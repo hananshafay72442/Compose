@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -25 574 168" width="574" height="168" role="img" aria-label="Compose" class="cp-logo" data-motion="ping" data-palette="violet">
+<title>Compose</title>
+<!-- Hover the SVG or add compose-hover to a containing navbar. The C is the first letter of Compose. --><style>
+.cp-logo[data-motion="ping"][data-palette="violet"] {
+  overflow:visible;
+  vertical-align:middle;
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-face-1 {
+  fill:var(--compose-top, #6452EB);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-face-2 {
+  fill:var(--compose-spine, #332782);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-face-3 {
+  fill:var(--compose-base, #9182F5);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-word {
+  fill:var(--compose-ink, #211D32);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-cursor, .cp-logo[data-motion="ping"][data-palette="violet"] .cp-bell {
+  color:var(--compose-top, #6452EB);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-particle {
+  fill:var(--compose-top, #6452EB);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-particle.tone-1 {
+  fill:var(--compose-spine, #332782);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-particle.tone-2 {
+  fill:var(--compose-base, #9182F5);
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-faces, .cp-logo[data-motion="ping"][data-palette="violet"] .cp-ring {
+  transform-box:fill-box;
+  transform-origin:center
+}
+.cp-logo[data-motion="ping"][data-palette="violet"] .cp-bell-body {
+  transform-origin:0 -17px
+}
+.cp-logo[data-motion="ping"][data-palette="violet"]:hover .cp-faces, a:focus-visible .cp-logo[data-motion="ping"][data-palette="violet"] .cp-faces, .compose-hover:is(:hover, :focus-within) .cp-logo[data-motion="ping"][data-palette="violet"] .cp-faces {
+  animation:cp-ping-mark 1120ms both
+}
+.cp-logo[data-motion="ping"][data-palette="violet"]:hover .cp-bell, a:focus-visible .cp-logo[data-motion="ping"][data-palette="violet"] .cp-bell, .compose-hover:is(:hover, :focus-within) .cp-logo[data-motion="ping"][data-palette="violet"] .cp-bell {
+  animation:cp-ping-bell 1120ms both
+}
+.cp-logo[data-motion="ping"][data-palette="violet"]:hover .cp-bell-body, a:focus-visible .cp-logo[data-motion="ping"][data-palette="violet"] .cp-bell-body, .compose-hover:is(:hover, :focus-within) .cp-logo[data-motion="ping"][data-palette="violet"] .cp-bell-body {
+  animation:cp-swing 1120ms both
+}
+.cp-logo[data-motion="ping"][data-palette="violet"]:hover .cp-ring, a:focus-visible .cp-logo[data-motion="ping"][data-palette="violet"] .cp-ring, .compose-hover:is(:hover, :focus-within) .cp-logo[data-motion="ping"][data-palette="violet"] .cp-ring {
+  animation:cp-ring-out 1120ms both
+}
+@keyframes cp-ping-mark {
+  0%,100% {
+    transform:none;
+    opacity:1
+  }
+  20% {
+    transform:scale(.82);
+    opacity:.8
+  }
+  34%,71% {
+    transform:scale(1.22);
+    opacity:0
+  }
+  88% {
+    transform:scale(.96);
+    opacity:1
+  }
+}
+@keyframes cp-ping-bell {
+  0%,22%,85%,100% {
+    opacity:0
+  }
+  34%,70% {
+    opacity:1
+  }
+}
+@keyframes cp-swing {
+  0%,25%,80%,100% {
+    transform:rotate(0)
+  }
+  37% {
+    transform:rotate(25deg)
+  }
+  49% {
+    transform:rotate(-18deg)
+  }
+  60% {
+    transform:rotate(11deg)
+  }
+  70% {
+    transform:rotate(-5deg)
+  }
+}
+@keyframes cp-ring-out {
+  0%,26%,100% {
+    opacity:0;
+    transform:scale(.65)
+  }
+  38% {
+    opacity:.65;
+    transform:scale(.76)
+  }
+  73%,90% {
+    opacity:0;
+    transform:scale(1.4)
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-logo[data-motion="ping"][data-palette="violet"] * {
+    animation:none !important
+  }
+}
+</style>
+<g transform="translate(0 3)"><g class="cp-faces"><path class="cp-face cp-face-1" fill="#6452EB" d="M10 30 31 9Q33 7 36 7H69Q73 7 76 10L91 24Q92 25 91 26L78 39Q77 40 76 39L65 28H44L29 44Z"/><path class="cp-face cp-face-2" fill="#332782" d="M8 33 27 47V57L8 76Q7 75 7 72V37Q7 35 8 33Z"/><path class="cp-face cp-face-3" fill="#9182F5" d="M10 79 29 60 44 74H65L77 62Q78 61 79 62L92 75Q93 76 92 77L76 92Q73 95 69 95H36Q33 95 30 92Z"/></g></g><g transform="translate(92 10) scale(1.26)"><g class="cp-word" fill="#211D32" fill-rule="evenodd"><path transform="translate(0)" d="M27 18C42 18 52 29 52 44S42 70 27 70 2 59 2 44 12 18 27 18ZM27 28C18 28 13 35 13 44S18 60 27 60 41 53 41 44 36 28 27 28Z"/><path transform="translate(54)" d="M4 19H15V26C18 21 23 18 30 18 38 18 43 22 46 28 50 21 56 18 63 18 74 18 79 25 79 38V69H68V40C68 32 65 28 59 28 52 28 48 34 48 42V69H37V40C37 32 34 28 28 28 21 28 15 34 15 43V69H4Z"/><path transform="translate(135)" d="M4 19H15V26C19 21 24 18 32 18 46 18 54 29 54 44S45 70 32 70C24 70 19 67 15 62V86H4ZM29 28C20 28 15 35 15 44S20 60 29 60 43 53 43 44 38 28 29 28Z"/><path transform="translate(190)" d="M27 18C42 18 52 29 52 44S42 70 27 70 2 59 2 44 12 18 27 18ZM27 28C18 28 13 35 13 44S18 60 27 60 41 53 41 44 36 28 27 28Z"/><path transform="translate(244)" d="M41 26 35 33C31 29 26 27 21 27 16 27 13 29 13 32 13 36 16 37 24 39 36 42 42 46 42 55 42 64 34 70 22 70 13 70 5 67 1 61L7 54C11 58 16 61 22 61 28 61 32 59 32 55 32 51 28 50 21 48 9 45 3 42 3 33 3 24 10 18 22 18 30 18 37 21 41 26Z"/><path transform="translate(290)" d="M50 47H13C14 55 19 60 28 60 34 60 39 58 43 54L49 61C43 67 37 70 27 70 12 70 2 60 2 44S12 18 27 18C41 18 50 28 50 43ZM13 39H39C38 32 34 27 27 27 20 27 15 31 13 39Z"/></g></g>
+<g transform="translate(50 53)"><circle class="cp-ring" r="29" fill="none" stroke="var(--compose-top,#6452EB)" stroke-width="2.5" opacity="0"/><g class="cp-bell" opacity="0"><g class="cp-bell-body" fill="none" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round"><path d="M-17 11H17C13 6 12 4 12-5 12-12 7-17 0-17S-12-12-12-5C-12 4-13 7-17 11Z"/><path d="M-5 16Q0 22 5 16M0-21V-18"/></g></g></g>
+</svg>

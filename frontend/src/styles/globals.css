@@ -1,0 +1,25 @@
+*{
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    /* Main Colors */
+    --primary-violet: #9182f5;
+    --secondary-violet: #6452eb;
+    --tertiary-violet: #332782;
+    
+    --primary-purple: #8a3bd4;
+    --secondary-purple: #7b27ca;
+
+    --white: #ffffff;
+    --creamy-white: #fff6f2;
+
+    --light-gray: #c4c4c494;
+}
+
+@font-face {
+    font-family: "Space Grotesk";
+    src: url("../assets/fonts/space-grotesk/space-grotesk-variable.ttf");
+}

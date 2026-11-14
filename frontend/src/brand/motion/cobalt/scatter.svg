@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -25 574 168" width="574" height="168" role="img" aria-label="Compose" class="cp-logo" data-motion="scatter" data-palette="cobalt">
+<title>Compose</title>
+<!-- Hover the SVG or add compose-hover to a containing navbar. The C is the first letter of Compose. --><style>
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] {
+  overflow:visible;
+  vertical-align:middle;
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-face-1 {
+  fill:var(--compose-top, #245BE2);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-face-2 {
+  fill:var(--compose-spine, #153683);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-face-3 {
+  fill:var(--compose-base, #6597FF);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-word {
+  fill:var(--compose-ink, #18243B);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-cursor, .cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-bell {
+  color:var(--compose-top, #245BE2);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-particle {
+  fill:var(--compose-top, #245BE2);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-particle.tone-1 {
+  fill:var(--compose-spine, #153683);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-particle.tone-2 {
+  fill:var(--compose-base, #6597FF);
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-particle {
+  opacity:0;
+  transform-box:fill-box;
+  transform-origin:center
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"]:hover .cp-faces, a:focus-visible .cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-faces, .compose-hover:is(:hover, :focus-within) .cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-faces {
+  animation:cp-erode 1860ms linear both
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"]:hover .cp-particle, a:focus-visible .cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-particle, .compose-hover:is(:hover, :focus-within) .cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-particle {
+  animation:cp-drift 1110ms ease-in-out var(--dt) both
+}
+@keyframes cp-erode {
+  0%,10%,91%,100% {
+    clip-path:polygon(-10% -14%,28% -8%,60% -12%,104% -5%,104% 110%,-10% 110%)
+  }
+  25%,75% {
+    clip-path:polygon(-10% 47%,28% 28%,60% 45%,104% 30%,104% 110%,-10% 110%)
+  }
+  43%,54% {
+    clip-path:polygon(-10% 107%,28% 102%,60% 108%,104% 102%,104% 110%,-10% 110%)
+  }
+}
+@keyframes cp-drift {
+  0%,9% {
+    opacity:0;
+    transform:translate(0,0) scale(.55)
+  }
+  20% {
+    opacity:.95;
+    transform:translate(0,0) scale(1.15)
+  }
+  53% {
+    opacity:.58;
+    transform:translate(var(--dx),var(--dy)) scale(.66)
+  }
+  84% {
+    opacity:.9;
+    transform:translate(0,0) scale(.9)
+  }
+  100% {
+    opacity:0;
+    transform:translate(0,0) scale(.4)
+  }
+}
+.cp-logo[data-motion="scatter"][data-palette="cobalt"] .cp-faces {
+  transform-box:fill-box
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-logo[data-motion="scatter"][data-palette="cobalt"] * {
+    animation:none !important
+  }
+}
+</style>
+<g transform="translate(0 3)"><g class="cp-faces"><path class="cp-face cp-face-1" fill="#245BE2" d="M10 30 31 9Q33 7 36 7H69Q73 7 76 10L91 24Q92 25 91 26L78 39Q77 40 76 39L65 28H44L29 44Z"/><path class="cp-face cp-face-2" fill="#153683" d="M8 33 27 47V57L8 76Q7 75 7 72V37Q7 35 8 33Z"/><path class="cp-face cp-face-3" fill="#6597FF" d="M10 79 29 60 44 74H65L77 62Q78 61 79 62L92 75Q93 76 92 77L76 92Q73 95 69 95H36Q33 95 30 92Z"/></g></g><g transform="translate(92 10) scale(1.26)"><g class="cp-word" fill="#18243B" fill-rule="evenodd"><path transform="translate(0)" d="M27 18C42 18 52 29 52 44S42 70 27 70 2 59 2 44 12 18 27 18ZM27 28C18 28 13 35 13 44S18 60 27 60 41 53 41 44 36 28 27 28Z"/><path transform="translate(54)" d="M4 19H15V26C18 21 23 18 30 18 38 18 43 22 46 28 50 21 56 18 63 18 74 18 79 25 79 38V69H68V40C68 32 65 28 59 28 52 28 48 34 48 42V69H37V40C37 32 34 28 28 28 21 28 15 34 15 43V69H4Z"/><path transform="translate(135)" d="M4 19H15V26C19 21 24 18 32 18 46 18 54 29 54 44S45 70 32 70C24 70 19 67 15 62V86H4ZM29 28C20 28 15 35 15 44S20 60 29 60 43 53 43 44 38 28 29 28Z"/><path transform="translate(190)" d="M27 18C42 18 52 29 52 44S42 70 27 70 2 59 2 44 12 18 27 18ZM27 28C18 28 13 35 13 44S18 60 27 60 41 53 41 44 36 28 27 28Z"/><path transform="translate(244)" d="M41 26 35 33C31 29 26 27 21 27 16 27 13 29 13 32 13 36 16 37 24 39 36 42 42 46 42 55 42 64 34 70 22 70 13 70 5 67 1 61L7 54C11 58 16 61 22 61 28 61 32 59 32 55 32 51 28 50 21 48 9 45 3 42 3 33 3 24 10 18 22 18 30 18 37 21 41 26Z"/><path transform="translate(290)" d="M50 47H13C14 55 19 60 28 60 34 60 39 58 43 54L49 61C43 67 37 70 27 70 12 70 2 60 2 44S12 18 27 18C41 18 50 28 50 43ZM13 39H39C38 32 34 27 27 27 20 27 15 31 13 39Z"/></g></g>
+<g aria-hidden="true"><circle class="cp-particle tone-0" cx="29" cy="28" r="2.4" style="--dx:18px;--dy:-17px;--dt:132ms"/><circle class="cp-particle tone-0" cx="72" cy="33" r="1.35" style="--dx:2px;--dy:-21px;--dt:159ms"/><circle class="cp-particle tone-0" cx="33" cy="17" r="1.05" style="--dx:-6px;--dy:-13px;--dt:78ms"/><circle class="cp-particle tone-0" cx="54" cy="31" r="1.55" style="--dx:-2px;--dy:-15px;--dt:135ms"/><circle class="cp-particle tone-0" cx="81" cy="25" r="1.55" style="--dx:4px;--dy:-24px;--dt:99ms"/><circle class="cp-particle tone-0" cx="35" cy="11" r="2.4" style="--dx:16px;--dy:-32px;--dt:51ms"/><circle class="cp-particle tone-0" cx="56" cy="27" r="2.4" style="--dx:3px;--dy:-30px;--dt:121ms"/><circle class="cp-particle tone-0" cx="76" cy="23" r="0.8" style="--dx:-9px;--dy:-29px;--dt:85ms"/><circle class="cp-particle tone-0" cx="70" cy="16" r="1.55" style="--dx:-21px;--dy:-15px;--dt:55ms"/><circle class="cp-particle tone-0" cx="52" cy="15" r="1.35" style="--dx:16px;--dy:-23px;--dt:69ms"/><circle class="cp-particle tone-0" cx="58" cy="29" r="2.4" style="--dx:2px;--dy:-12px;--dt:137ms"/><circle class="cp-particle tone-0" cx="34" cy="35" r="1.55" style="--dx:8px;--dy:-26px;--dt:140ms"/><circle class="cp-particle tone-0" cx="26" cy="31" r="1.05" style="--dx:-6px;--dy:-14px;--dt:139ms"/><circle class="cp-particle tone-0" cx="59" cy="10" r="0.8" style="--dx:15px;--dy:-29px;--dt:36ms"/><circle class="cp-particle tone-0" cx="33" cy="35" r="1.55" style="--dx:13px;--dy:-16px;--dt:158ms"/><circle class="cp-particle tone-0" cx="39" cy="29" r="2.4" style="--dx:-6px;--dy:-29px;--dt:127ms"/><circle class="cp-particle tone-0" cx="68" cy="13" r="1.05" style="--dx:-3px;--dy:-10px;--dt:34ms"/><circle class="cp-particle tone-0" cx="62" cy="26" r="2.4" style="--dx:-22px;--dy:-14px;--dt:120ms"/><circle class="cp-particle tone-0" cx="38" cy="28" r="1.55" style="--dx:-6px;--dy:-28px;--dt:107ms"/><circle class="cp-particle tone-0" cx="55" cy="27" r="2" style="--dx:-2px;--dy:-21px;--dt:125ms"/><circle class="cp-particle tone-0" cx="27" cy="17" r="1.05" style="--dx:19px;--dy:-18px;--dt:66ms"/><circle class="cp-particle tone-0" cx="70" cy="12" r="2" style="--dx:25px;--dy:-14px;--dt:47ms"/><circle class="cp-particle tone-0" cx="62" cy="19" r="2" style="--dx:7px;--dy:-28px;--dt:77ms"/><circle class="cp-particle tone-0" cx="37" cy="15" r="2" style="--dx:-21px;--dy:-16px;--dt:65ms"/><circle class="cp-particle tone-0" cx="78" cy="21" r="1.55" style="--dx:25px;--dy:-28px;--dt:86ms"/><circle class="cp-particle tone-0" cx="75" cy="22" r="2" style="--dx:-22px;--dy:-28px;--dt:102ms"/><circle class="cp-particle tone-0" cx="19" cy="29" r="2" style="--dx:-17px;--dy:-31px;--dt:118ms"/><circle class="cp-particle tone-0" cx="63" cy="24" r="0.8" style="--dx:-20px;--dy:-32px;--dt:109ms"/><circle class="cp-particle tone-0" cx="29" cy="18" r="2.4" style="--dx:21px;--dy:-22px;--dt:63ms"/><circle class="cp-particle tone-0" cx="37" cy="29" r="2.4" style="--dx:-4px;--dy:-23px;--dt:134ms"/><circle class="cp-particle tone-0" cx="83" cy="32" r="2.4" style="--dx:6px;--dy:-10px;--dt:129ms"/><circle class="cp-particle tone-0" cx="49" cy="14" r="2" style="--dx:8px;--dy:-30px;--dt:43ms"/><circle class="cp-particle tone-0" cx="38" cy="32" r="0.8" style="--dx:27px;--dy:-21px;--dt:125ms"/><circle class="cp-particle tone-0" cx="33" cy="29" r="1.05" style="--dx:10px;--dy:-14px;--dt:125ms"/><circle class="cp-particle tone-0" cx="72" cy="12" r="2.4" style="--dx:15px;--dy:-16px;--dt:36ms"/><circle class="cp-particle tone-0" cx="54" cy="10" r="0.8" style="--dx:24px;--dy:-28px;--dt:21ms"/><circle class="cp-particle tone-0" cx="52" cy="12" r="1.35" style="--dx:13px;--dy:-21px;--dt:44ms"/><circle class="cp-particle tone-0" cx="46" cy="19" r="2.4" style="--dx:10px;--dy:-17px;--dt:64ms"/><circle class="cp-particle tone-0" cx="62" cy="11" r="2.4" style="--dx:7px;--dy:-30px;--dt:39ms"/><circle class="cp-particle tone-0" cx="39" cy="14" r="1.55" style="--dx:16px;--dy:-26px;--dt:62ms"/><circle class="cp-particle tone-1" cx="18" cy="46" r="1.55" style="--dx:-16px;--dy:-15px;--dt:197ms"/><circle class="cp-particle tone-1" cx="14" cy="42" r="2" style="--dx:-15px;--dy:-20px;--dt:187ms"/><circle class="cp-particle tone-1" cx="13" cy="74" r="1.05" style="--dx:25px;--dy:-16px;--dt:351ms"/><circle class="cp-particle tone-1" cx="12" cy="58" r="1.05" style="--dx:22px;--dy:-28px;--dt:256ms"/><circle class="cp-particle tone-1" cx="7" cy="71" r="2.4" style="--dx:-6px;--dy:-16px;--dt:327ms"/><circle class="cp-particle tone-1" cx="21" cy="50" r="2.4" style="--dx:14px;--dy:-27px;--dt:234ms"/><circle class="cp-particle tone-1" cx="14" cy="46" r="2" style="--dx:-22px;--dy:-18px;--dt:205ms"/><circle class="cp-particle tone-1" cx="20" cy="60" r="2.4" style="--dx:-6px;--dy:-27px;--dt:275ms"/><circle class="cp-particle tone-1" cx="13" cy="62" r="2.4" style="--dx:27px;--dy:-31px;--dt:275ms"/><circle class="cp-particle tone-1" cx="25" cy="61" r="1.05" style="--dx:-4px;--dy:-15px;--dt:279ms"/><circle class="cp-particle tone-1" cx="14" cy="68" r="0.8" style="--dx:-19px;--dy:-18px;--dt:314ms"/><circle class="cp-particle tone-1" cx="7" cy="65" r="1.05" style="--dx:-6px;--dy:-24px;--dt:300ms"/><circle class="cp-particle tone-1" cx="20" cy="62" r="0.8" style="--dx:18px;--dy:-10px;--dt:294ms"/><circle class="cp-particle tone-1" cx="10" cy="71" r="1.05" style="--dx:-21px;--dy:-30px;--dt:323ms"/><circle class="cp-particle tone-1" cx="16" cy="61" r="1.05" style="--dx:-10px;--dy:-11px;--dt:293ms"/><circle class="cp-particle tone-1" cx="15" cy="72" r="2.4" style="--dx:-11px;--dy:-18px;--dt:330ms"/><circle class="cp-particle tone-1" cx="23" cy="51" r="2.4" style="--dx:-10px;--dy:-24px;--dt:219ms"/><circle class="cp-particle tone-1" cx="16" cy="66" r="1.35" style="--dx:16px;--dy:-14px;--dt:292ms"/><circle class="cp-particle tone-1" cx="16" cy="68" r="0.8" style="--dx:-19px;--dy:-15px;--dt:313ms"/><circle class="cp-particle tone-2" cx="45" cy="78" r="1.55" style="--dx:1px;--dy:-22px;--dt:354ms"/><circle class="cp-particle tone-2" cx="31" cy="89" r="2.4" style="--dx:4px;--dy:-23px;--dt:407ms"/><circle class="cp-particle tone-2" cx="69" cy="90" r="1.05" style="--dx:20px;--dy:-22px;--dt:413ms"/><circle class="cp-particle tone-2" cx="30" cy="90" r="0.8" style="--dx:-5px;--dy:-29px;--dt:415ms"/><circle class="cp-particle tone-2" cx="39" cy="81" r="1.05" style="--dx:2px;--dy:-24px;--dt:367ms"/><circle class="cp-particle tone-2" cx="22" cy="85" r="2.4" style="--dx:17px;--dy:-18px;--dt:398ms"/><circle class="cp-particle tone-2" cx="26" cy="77" r="1.55" style="--dx:-10px;--dy:-30px;--dt:361ms"/><circle class="cp-particle tone-2" cx="35" cy="84" r="1.55" style="--dx:14px;--dy:-23px;--dt:381ms"/><circle class="cp-particle tone-2" cx="34" cy="91" r="1.55" style="--dx:-19px;--dy:-21px;--dt:419ms"/><circle class="cp-particle tone-2" cx="53" cy="85" r="1.05" style="--dx:-7px;--dy:-21px;--dt:401ms"/><circle class="cp-particle tone-2" cx="68" cy="96" r="0.8" style="--dx:26px;--dy:-29px;--dt:451ms"/><circle class="cp-particle tone-2" cx="34" cy="88" r="2" style="--dx:24px;--dy:-29px;--dt:400ms"/><circle class="cp-particle tone-2" cx="58" cy="85" r="1.55" style="--dx:7px;--dy:-15px;--dt:406ms"/><circle class="cp-particle tone-2" cx="30" cy="94" r="2" style="--dx:5px;--dy:-12px;--dt:440ms"/><circle class="cp-particle tone-2" cx="83" cy="71" r="0.8" style="--dx:26px;--dy:-25px;--dt:329ms"/><circle class="cp-particle tone-2" cx="14" cy="78" r="0.8" style="--dx:-1px;--dy:-11px;--dt:375ms"/><circle class="cp-particle tone-2" cx="48" cy="77" r="1.55" style="--dx:6px;--dy:-13px;--dt:357ms"/><circle class="cp-particle tone-2" cx="39" cy="81" r="2.4" style="--dx:16px;--dy:-31px;--dt:362ms"/><circle class="cp-particle tone-2" cx="14" cy="82" r="2.4" style="--dx:1px;--dy:-16px;--dt:387ms"/><circle class="cp-particle tone-2" cx="37" cy="71" r="1.55" style="--dx:-8px;--dy:-23px;--dt:311ms"/><circle class="cp-particle tone-2" cx="27" cy="88" r="1.35" style="--dx:22px;--dy:-19px;--dt:420ms"/><circle class="cp-particle tone-2" cx="30" cy="92" r="2" style="--dx:-9px;--dy:-27px;--dt:426ms"/><circle class="cp-particle tone-2" cx="68" cy="97" r="1.35" style="--dx:-3px;--dy:-17px;--dt:466ms"/><circle class="cp-particle tone-2" cx="37" cy="84" r="0.8" style="--dx:-7px;--dy:-12px;--dt:402ms"/><circle class="cp-particle tone-2" cx="84" cy="73" r="2.4" style="--dx:-20px;--dy:-20px;--dt:335ms"/><circle class="cp-particle tone-2" cx="46" cy="81" r="1.55" style="--dx:12px;--dy:-31px;--dt:385ms"/><circle class="cp-particle tone-2" cx="70" cy="78" r="1.05" style="--dx:-11px;--dy:-31px;--dt:369ms"/><circle class="cp-particle tone-2" cx="41" cy="83" r="2.4" style="--dx:6px;--dy:-31px;--dt:389ms"/><circle class="cp-particle tone-2" cx="74" cy="80" r="2" style="--dx:-20px;--dy:-25px;--dt:372ms"/><circle class="cp-particle tone-2" cx="72" cy="81" r="1.35" style="--dx:-5px;--dy:-23px;--dt:364ms"/><circle class="cp-particle tone-2" cx="38" cy="84" r="1.55" style="--dx:-20px;--dy:-15px;--dt:401ms"/><circle class="cp-particle tone-2" cx="21" cy="85" r="1.55" style="--dx:19px;--dy:-27px;--dt:398ms"/><circle class="cp-particle tone-2" cx="41" cy="91" r="0.8" style="--dx:8px;--dy:-28px;--dt:425ms"/><circle class="cp-particle tone-2" cx="21" cy="85" r="2.4" style="--dx:-14px;--dy:-14px;--dt:387ms"/><circle class="cp-particle tone-2" cx="65" cy="89" r="1.35" style="--dx:8px;--dy:-30px;--dt:399ms"/><circle class="cp-particle tone-2" cx="82" cy="82" r="2.4" style="--dx:-13px;--dy:-20px;--dt:375ms"/><circle class="cp-particle tone-2" cx="39" cy="94" r="2" style="--dx:8px;--dy:-24px;--dt:441ms"/><circle class="cp-particle tone-2" cx="48" cy="83" r="0.8" style="--dx:2px;--dy:-19px;--dt:373ms"/><circle class="cp-particle tone-2" cx="22" cy="83" r="2.4" style="--dx:-3px;--dy:-14px;--dt:370ms"/><circle class="cp-particle tone-2" cx="84" cy="82" r="1.55" style="--dx:-16px;--dy:-19px;--dt:367ms"/><circle class="cp-particle tone-2" cx="29" cy="78" r="0.8" style="--dx:-9px;--dy:-11px;--dt:349ms"/><circle class="cp-particle tone-2" cx="79" cy="80" r="2.4" style="--dx:-19px;--dy:-10px;--dt:369ms"/></g>
+</svg>
