@@ -1,12 +1,34 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import RegisterForm from '../../features/auth/RegisterForm';
+import { register } from '../../features/auth/authApi';
 import styles from '../../features/auth/AuthPage.module.css';
 
 export default function RegisterPage() {
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState('');
+    const navigate = useNavigate();
+
+    async function handleRegister(fields) {
+        if (isSubmitting) return;
+        setError('');
+        setIsSubmitting(true);
+
+        try {
+            await register(fields);
+            navigate('/login', {
+                replace: true,
+                state: { message: 'Account created. You can now sign in.' },
+            });
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
 
     return (
         <div className={styles.page}>
@@ -28,6 +50,9 @@ export default function RegisterPage() {
                     <RegisterForm
                         showPassword={showPassword}
                         onShowPasswordChange={setShowPassword}
+                        onRegister={handleRegister}
+                        isSubmitting={isSubmitting}
+                        error={error}
                     />
 
                     <p className={styles.switchPage}>

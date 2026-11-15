@@ -10,7 +10,7 @@ class RegistrationForm(Form):
     name = StringField(
         validators=[
             DataRequired(),
-            Length(min=1, max=120),
+            Length(min=1, max=100),
         ]
     )
     

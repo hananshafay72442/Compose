@@ -1,12 +1,32 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import LoginForm from '../../features/auth/LoginForm';
+import { login } from '../../features/auth/authApi';
 import styles from '../../features/auth/AuthPage.module.css';
 
 export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState('');
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    async function handleLogin(fields) {
+        if (isSubmitting) return;
+        setError('');
+        setIsSubmitting(true);
+
+        try {
+            await login(fields);
+            navigate('/', { replace: true });
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
 
     return (
         <div className={styles.page}>
@@ -28,6 +48,10 @@ export default function LoginPage() {
                     <LoginForm
                         showPassword={showPassword}
                         onShowPasswordChange={setShowPassword}
+                        onLogin={handleLogin}
+                        isSubmitting={isSubmitting}
+                        error={error}
+                        message={location.state?.message}
                     />
 
                     <p className={styles.switchPage}>

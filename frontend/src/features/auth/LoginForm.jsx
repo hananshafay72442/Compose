@@ -1,6 +1,6 @@
 import styles from './AuthForm.module.css';
 
-export default function LoginForm({ showPassword, onShowPasswordChange, onLogin }) {
+export default function LoginForm({ showPassword, onShowPasswordChange, onLogin, isSubmitting, error, message }) {
     function handleSubmit(event) {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
@@ -14,7 +14,9 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin 
     }
 
     return (
-        <form className={styles.form} onSubmit={handleSubmit}>
+        <form className={styles.form} onSubmit={handleSubmit} aria-busy={isSubmitting}>
+            {message && <p className={styles.success} role="status">{message}</p>}
+            {error && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.field}>
                 <label htmlFor="login-email">Email address</label>
                 <input
@@ -23,6 +25,7 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin 
                     type="email"
                     placeholder="you@example.com"
                     autoComplete="username"
+                    maxLength={254}
                     required
                 />
             </div>
@@ -36,6 +39,7 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin 
                         type={showPassword ? 'text' : 'password'}
                         placeholder="Enter your password"
                         autoComplete="current-password"
+                        maxLength={128}
                         required
                     />
                     <button
@@ -51,8 +55,8 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin 
                 </div>
             </div>
 
-            <button className={styles.submitButton} type="submit">
-                Sign in <span aria-hidden="true">→</span>
+            <button className={styles.submitButton} type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Signing in…' : 'Sign in'} <span aria-hidden="true">→</span>
             </button>
         </form>
     );

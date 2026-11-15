@@ -16,6 +16,9 @@ def create_app(config_class=None):
 
     from .models import User
 
+    from .auth import auth_bp
+    app.register_blueprint(auth_bp)
+
     from .errors import register_error_handlers
     register_error_handlers(app)
 

@@ -1,0 +1,53 @@
+async function request(path, options = {}) {
+    let response;
+
+    try {
+        response = await fetch(`/api/auth${path}`, {
+            ...options,
+            credentials: 'same-origin',
+        });
+    } catch {
+        throw new Error('Could not reach the server. Please try again.');
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        const errors = data.errors || data.error;
+        let message = 'Something went wrong. Please try again.';
+
+        if (typeof errors === 'string') {
+            message = errors;
+        } else if (errors && typeof errors === 'object') {
+            message = Object.entries(errors)
+                .map(([field, messages]) => `${field.replaceAll('_', ' ')}: ${[].concat(messages).join(' ')}`)
+                .join(' ');
+        }
+
+        throw new Error(message);
+    }
+
+    return data;
+}
+
+async function submit(path, fields) {
+    // Fetch a fresh token because logging in clears the previous session.
+    const { csrf_token } = await request('/csrf', { cache: 'no-store' });
+
+    return request(path, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrf_token,
+        },
+        body: JSON.stringify(fields),
+    });
+}
+
+export function login(fields) {
+    return submit('/login', fields);
+}
+
+export function register(fields) {
+    return submit('/registration', fields);
+}
