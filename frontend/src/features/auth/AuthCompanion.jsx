@@ -13,11 +13,6 @@ export default function AuthCompanion({ showPassword }) {
             <div className={styles.avatarStage}>
                 <ComposeAvatar size={214} showPassword={showPassword} label="" />
             </div>
-
-            <p className={styles.companionStatus}>
-                <span className={styles.statusDot} aria-hidden="true" />
-                {showPassword ? 'Looking your way.' : 'Eyes closed. Carry on.'}
-            </p>
         </aside>
     );
 }

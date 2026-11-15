@@ -18,7 +18,26 @@
     transition: transform 350ms ease, opacity 160ms ease;
 }
 
-/* Idle animation is only used outside the password interaction. */
+/* These groups move independently of the visor, so he stays alive in both states. */
+.body { transform-origin: 180px 600px; }
+.rightArm { transform-origin: 90px 210px; }
+.leftArm { transform-origin: 270px 210px; }
+
+.avatar[data-animated='true'] .body { animation: idleSway 6.5s ease-in-out infinite; }
+.avatar[data-animated='true'] .rightArm { animation: armDrift 5s ease-in-out infinite; }
+.avatar[data-animated='true'] .leftArm { animation: armDrift 5.8s ease-in-out -2.5s infinite; }
+
+@keyframes idleSway {
+    0%, 100% { transform: rotate(-.7deg); }
+    50% { transform: rotate(.7deg); }
+}
+
+@keyframes armDrift {
+    0%, 100% { transform: rotate(-1.5deg); }
+    50% { transform: rotate(1.5deg); }
+}
+
+/* Idle blinking and extra head movement are only used outside the password interaction. */
 .avatar[data-animated='true']:not([data-password-visible]) .eyes {
     animation: blink 6.4s infinite;
 }
@@ -59,7 +78,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .head, .eyes, .upperLid, .lowerLid, .closedEyes { animation: none !important; transition: none; }
+    .body, .rightArm, .leftArm, .head, .eyes, .upperLid, .lowerLid, .closedEyes { animation: none !important; transition: none; }
 }
 
 .body, .legs, .rightArm, .leftArm { opacity: 1; }
