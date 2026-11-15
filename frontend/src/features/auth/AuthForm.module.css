@@ -1,0 +1,89 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 32px;
+}
+
+.field { display: flex; flex-direction: column; gap: 9px; }
+
+.field label {
+    color: var(--auth-ink, #292432);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 50px;
+    padding: 14px 15px;
+    font: inherit;
+    font-size: 13px;
+    color: #292432;
+    background: #fff;
+    border: 1px solid var(--auth-border, #e7e2ed);
+    border-radius: 9px;
+    transition: border-color 160ms, box-shadow 160ms;
+}
+
+.field input::placeholder { color: #9a92a3; opacity: 1; }
+.field input:hover { border-color: #c4b9d2; }
+.field input:focus {
+    outline: none;
+    border-color: #8b749f;
+    box-shadow: 0 0 0 3px #8b749f1c;
+}
+
+.passwordField { position: relative; }
+.passwordField input { padding-right: 72px; }
+
+.passwordToggle {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    min-width: 56px;
+    min-height: 42px;
+    padding: 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #675276;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 160ms;
+}
+
+.passwordToggle:hover { background: #f2eef7; }
+.passwordToggle:focus-visible { outline: 2px solid #796196; outline-offset: -2px; }
+
+.submitButton {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 50px;
+    margin-top: 4px;
+    padding: 14px 18px;
+    border: 1px solid #514064;
+    border-radius: 9px;
+    color: #fff;
+    background: #514064;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: 0 3px 8px #44345414;
+    transition: background 160ms, transform 160ms, box-shadow 160ms;
+}
+
+.submitButton span { font-size: 19px; line-height: 1; }
+.submitButton:hover { background: #423251; box-shadow: 0 5px 14px #44345424; }
+.submitButton:active { transform: translateY(1px); }
+.submitButton:focus-visible { outline: 2px solid #796196; outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .field input, .passwordToggle, .submitButton { transition: none; }
+}

@@ -1,0 +1,66 @@
+.avatar {
+    display: block;
+    width: var(--avatar-size, 240px);
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.head {
+    transform-origin: 180px 126px;
+    transition: transform 450ms cubic-bezier(.2, .7, .25, 1);
+}
+
+.eyes {
+    opacity: 1;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 350ms ease, opacity 160ms ease;
+}
+
+/* Idle animation is only used outside the password interaction. */
+.avatar[data-animated='true']:not([data-password-visible]) .eyes {
+    animation: blink 6.4s infinite;
+}
+
+.avatar[data-animated='true']:not([data-password-visible]) .head {
+    animation: attention 8s ease-in-out infinite;
+}
+
+/* Desktop: the form sits to his right. */
+.avatar[data-password-visible='true'] .head { transform: translate(4px, 1px) rotate(5deg); }
+.avatar[data-password-visible='true'] .eyes { transform: translate(6px, 3px); opacity: 1; }
+.avatar[data-password-visible='false'] .head { transform: rotate(-5deg); }
+.avatar[data-password-visible='false'] .eyes { transform: scaleY(.08); opacity: 0; }
+
+/* The shutters are clipped to the visor and slide apart when he opens his eyes. */
+.upperLid, .lowerLid { transition: transform 400ms cubic-bezier(.2, .7, .25, 1); }
+.upperLid { transform: translateY(-26px); }
+.lowerLid { transform: translateY(26px); }
+.closedEyes { opacity: 0; transition: opacity 250ms ease; }
+.avatar[data-password-visible='false'] .upperLid,
+.avatar[data-password-visible='false'] .lowerLid { transform: translateY(0); }
+.avatar[data-password-visible='false'] .closedEyes { opacity: 1; }
+
+@keyframes blink {
+    0%, 43%, 47%, 100% { transform: scaleY(1); }
+    45% { transform: scaleY(.08); }
+}
+
+@keyframes attention {
+    0%, 35%, 100% { transform: rotate(0); }
+    48%, 66% { transform: rotate(-2deg); }
+}
+
+/* Mobile: his portrait is above the form, so he looks down instead. */
+@media (max-width: 760px) {
+    .avatar[data-password-visible='true'] .head { transform: translateY(3px); }
+    .avatar[data-password-visible='true'] .eyes { transform: translateY(5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .head, .eyes, .upperLid, .lowerLid, .closedEyes { animation: none !important; transition: none; }
+}
+
+.body, .legs, .rightArm, .leftArm { opacity: 1; }
+.shadow { pointer-events: none; }
