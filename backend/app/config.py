@@ -1,0 +1,43 @@
+from dotenv import load_dotenv
+from sqlalchemy.engine import URL
+import os
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
+
+ca_path = os.environ.get("DB_CA_PATH")
+
+connect_args = {
+    "ssl_verify_cert":True,
+    "ssl_verify_identity":True,
+}
+
+if ca_path:
+    path = Path(ca_path)
+
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+
+    connect_args["ssl_ca"] = str(path)
+
+class Config:
+    SECRET_KEY = os.environ["SECRET_KEY"]
+
+    SQLALCHEMY_DATABASE_URI = URL.create(
+        drivername = "mysql+pymysql",
+        username   = os.environ["DB_USER"],
+        password   = os.environ["DB_PASSWORD"],
+        host       = os.environ["DB_HOST"],
+        port       = int(os.getenv("DB_PORT", "4000")),
+        database   = os.environ["DB_NAME"],
+    )
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "connect_args": connect_args,
+        "pool_pre_ping": True,
+    }
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    SESSION_COOKIE_SECURE = os.getenv("RENDER") == "true"
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
