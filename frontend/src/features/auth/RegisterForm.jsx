@@ -49,6 +49,27 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
                         {showPassword ? 'Hide' : 'Show'}
                     </button>
                 </div>
+                <label htmlFor="confirm-password">Confirm password</label>
+                <div className={styles.passwordField}>
+                    <input
+                        id="confirm-password"
+                        name="confirm-password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Confirm password"
+                        autoComplete="confirm-password"
+                        required
+                    />
+                    <button
+                        className={styles.passwordToggle}
+                        type="button"
+                        aria-controls="confirm-password"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showPassword}
+                        onClick={() => onShowPasswordChange(!showPassword)}
+                    >
+                        {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                </div>
             </div>
 
             <button className={styles.submitButton} type="submit">

@@ -5,7 +5,6 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin 
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
 
-        // The page can supply its sign-in handler when authentication is connected.
         if (onLogin) {
             onLogin({
                 email: fields.get('email'),

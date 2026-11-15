@@ -1,0 +1,146 @@
+from flask import jsonify, request, session
+from flask_wtf.csrf import generate_csrf
+from .forms import RegistrationForm, LoginForm
+from .services import register_user, authenticate_user, EmailAlreadyRegisteredError, InvalidCredentialsError
+
+from ..extensions import db
+from ..models import User
+
+from . import auth_bp
+
+@auth_bp.get("/csrf")
+def get_csrf_token():
+    response = jsonify({
+        "csrf_token": generate_csrf()
+    })
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+@auth_bp.post("/registration")
+def register():
+    payload = request.get_json(silent=True)
+
+    if not isinstance(payload, dict):
+        return {"error": "Send a JSON Object."}, 400
+
+    fields = ("name", "email", "password", "confirm_password")
+
+    for field in fields:
+        if not isinstance(payload.get(field, ""), str):
+            return {"error": f"The {field} field should be Text"}, 400
+
+    payload["name"] = payload.get("name", "").strip()
+    payload["email"] = payload.get("email", "").strip().lower()
+
+    form = RegistrationForm(data=payload)
+
+    if not form.validate():
+        return {"errors": form.errors}, 400
+
+    try:
+        user = register_user(
+            name=form.name.data,
+            email=form.email.data,
+            password=form.password.data,
+        )
+    except EmailAlreadyRegisteredError as error:
+        return {"errors": str(error)}, 409
+
+    response = jsonify({
+        "message": "Account created.",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+        },
+    })
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response, 201
+
+@auth_bp.post("/login")
+def login():
+    payload = request.get_json(silent=True)
+
+    if not isinstance(payload, dict):
+        return {"error": "Send a JSON Object."}, 400
+
+    for field in ("email", "password"):
+        if not isinstance(payload.get(field), str):
+            return {"error": f"The {field} field should be Text"}, 400
+
+    payload["email"] = payload.get("email", "").strip().lower()
+
+    form = LoginForm(data=payload)
+
+    if not form.validate():
+        return {"error": form.errors}, 400
+
+    try:
+        user = authenticate_user(
+            email=form.email.data,
+            password=form.password.data,
+        )
+    except InvalidCredentialsError as error:
+        return {"error": str(error)}, 401
+
+    session.clear()
+    session["user_id"] = user.id
+
+    response = jsonify({
+        "message": "Logged in.",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+        },
+    })
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+@auth_bp.get("/me")
+def get_current_user():
+    user_id = session.get("user_id")
+
+    user = (
+        db.session.get(User, user_id)
+        if user_id is not None
+        else None
+    )
+
+    if user is None:
+        session.pop("user_id", None)
+
+        response = jsonify({
+            "error": "Authentication required!"
+        })
+        response.status_code = 401
+    else:
+        response = jsonify({
+            "user": {
+                "id": user.id,
+                "name": user.name,
+                "email": user.email,
+            }
+        })
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+@auth_bp.post("/logout")
+def logout():
+    session.clear()
+
+    response = jsonify({
+        "message": "Logged Out!"
+    })
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response

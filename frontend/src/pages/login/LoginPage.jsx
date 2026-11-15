@@ -6,7 +6,6 @@ import LoginForm from '../../features/auth/LoginForm';
 import styles from '../../features/auth/AuthPage.module.css';
 
 export default function LoginPage() {
-    // The form and avatar share this one password-visibility state.
     const [showPassword, setShowPassword] = useState(false);
 
     return (
@@ -22,7 +21,7 @@ export default function LoginPage() {
                 <AuthCompanion showPassword={showPassword} />
 
                 <section className={styles.formPanel} aria-labelledby="login-heading">
-                    <p className={styles.eyebrow}>YOUR WORKSPACE AWAITS</p>
+                    <p className={styles.eyebrow}>YOUR WORKSPACE</p>
                     <h1 id="login-heading">Welcome back.</h1>
                     <p className={styles.description}>Pick up your ideas right where you left them.</p>
 
