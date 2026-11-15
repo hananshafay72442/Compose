@@ -1,5 +1,6 @@
+import { Link } from 'react-router';
 import { useRef } from 'react';
-import ComposeLogo from '../../brand/react/ComposeLogo.jsx'
+import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx'
 import styles from './Navbar.module.css'
 
 export default function Navbar() {
@@ -63,43 +64,43 @@ export default function Navbar() {
 
     return (
         <nav className={styles.navbar} ref={navRef} onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove}>
-            <a href="/" aria-label="Compose home">
+            <Link to="/" aria-label="Compose home">
                 <ComposeLogo
                 palette="violet"
                 motion="fold"
                 width={140}
                 label=""
                 />
-            </a>
+            </Link>
 
             <ul>
                 <li>
-                    <a href="/" {...magneticProps}>
+                    <Link to="/" {...magneticProps}>
                         <span>Home</span>
-                    </a>
+                    </Link>
                 </li>
                 <li>
-                    <a href="/about" {...magneticProps}>
+                    <Link to="/about" {...magneticProps}>
                         <span>About</span>
-                    </a>
+                    </Link>
                 </li>
                 <li>
-                    <a href="/dashboard" {...magneticProps}>
+                    <Link to="/dashboard" {...magneticProps}>
                         <span>Dashboard</span>
-                    </a>
+                    </Link>
                 </li>
                 <li>
-                    <a href="/how-it-works" {...magneticProps}>
+                    <Link to="/how-it-works" {...magneticProps}>
                         <span>How it works</span>
-                    </a>
+                    </Link>
                 </li>
             </ul>
 
             <div className={styles.authLinks}>
-                <a id={styles.signInButton}  {...magneticProps} href="/sign-in">
+                <Link id={styles.signInButton}  {...magneticProps} to="/login">
                     <span>Sign In</span>
-                </a>
-                <a id={styles.registerButton} onPointerEnter={createRippleEffect} href="/register">
+                </Link>
+                <Link id={styles.registerButton} onPointerEnter={createRippleEffect} to="/register">
                     <div className={styles.ripple}></div>
                     <span>Get Started</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden >
@@ -111,7 +112,7 @@ export default function Navbar() {
                             strokeLinejoin="round"
                         />
                     </svg>
-                </a>
+                </Link>
             </div>
         </nav>
     );

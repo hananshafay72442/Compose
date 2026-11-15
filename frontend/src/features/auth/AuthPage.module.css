@@ -1,0 +1,17 @@
+.page {
+    font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    box-sizing: border-box;
+}
+
+.card {
+    width: min(100%, 32rem);
+    padding: 2rem;
+    box-sizing: border-box;
+    background-color: rgb(24, 24, 24);
+    color: white;
+    border-radius: 1rem;
+}

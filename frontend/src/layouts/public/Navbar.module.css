@@ -114,7 +114,7 @@
     z-index: -1;
 
     transform: translate(-50%, -50%) scale(0);
-    transition: transform 450ms ease;
+    transition: transform 650ms ease;
 }
 
 #registerButton:hover .ripple {
