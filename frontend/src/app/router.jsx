@@ -7,6 +7,8 @@ import RegisterPage from '../pages/register/RegisterPage.jsx';
 
 import DashboardLayout from '../layouts/dashboard/DashboardLayout.jsx';
 import DashboardPage from '../pages/dashboard/DashboardPage.jsx';
+import RoomPage from '../pages/rooms/RoomPage.jsx';
+import SettingsPage from '../pages/settings/SettingsPage.jsx';
 
 export const router = createBrowserRouter([
     { path: '/', Component: HomePage },
@@ -32,6 +34,12 @@ export const router = createBrowserRouter([
                 index: true,
                 Component: DashboardPage,
             },
+        ],
+
+        children: [
+            { index: true, Component: DashboardPage },
+            { path: 'rooms', Component: RoomPage },
+            { path: 'settings', Component: SettingsPage },
         ],
     },
 ]);

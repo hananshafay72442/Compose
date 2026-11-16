@@ -6,6 +6,7 @@
 
 :root {
     /* Main Colors */
+    --light-violet: #d3cdff;
     --primary-violet: #9182f5;
     --secondary-violet: #6452eb;
     --tertiary-violet: #332782;
@@ -22,4 +23,9 @@
 @font-face {
     font-family: "Space Grotesk";
     src: url("../assets/fonts/space-grotesk/space-grotesk-variable.ttf");
+}
+
+@font-face {
+    font-family: "Manrope";
+    src: url("../assets/fonts/manrope/manrope-variable.ttf");
 }
