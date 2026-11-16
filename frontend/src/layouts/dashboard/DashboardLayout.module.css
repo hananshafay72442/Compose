@@ -1,0 +1,57 @@
+.layout {
+    position: relative;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    min-height: 100dvh;
+}
+.sidebar {
+    transition: transform 450ms ease-out;
+}
+.collapsed {
+    grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.main {
+    min-width: 0;
+    padding: 64px 32px 32px;
+}
+
+.layout {
+    position: relative;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    min-height: 100dvh;
+    overflow-x: clip;
+    transition: grid-template-columns 450ms ease-out;
+}
+
+.collapsed {
+    grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.sidebar {
+    width: 240px;
+
+    transition:
+        transform 450ms ease-out,
+        visibility 0s linear;
+}
+
+.active {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+.disabled {
+    transform: translateX(-100%);
+    visibility: hidden;
+
+    transition-delay: 0s, 450ms;
+}
+
+.sidebarControls {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 2;
+}

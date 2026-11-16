@@ -51,3 +51,21 @@ export function login(fields) {
 export function register(fields) {
     return submit('/registration', fields);
 }
+
+export async function getUser() {
+    const response = await fetch('/api/auth/me', {
+        credentials: 'same-origin',
+    });
+
+    if (response.status === 401) {
+        return null;
+    }
+
+    if (!response.ok) {
+        throw new Error('Could not load your account.');
+    }
+
+    const data = await response.json();
+
+    return data.user;
+}

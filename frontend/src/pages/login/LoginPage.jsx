@@ -20,7 +20,7 @@ export default function LoginPage() {
 
         try {
             await login(fields);
-            navigate('/', { replace: true });
+            navigate('/dashboard', { replace: true });
         } catch (error) {
             setError(error.message);
         } finally {
