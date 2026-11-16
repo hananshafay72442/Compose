@@ -91,20 +91,20 @@ export default function DashboardPage() {
                 <p>Create a room or join your team.</p>
 
                 <div className={styles.actions}>
-                    <button className={styles.newButton} type="button">
+                    <Link className={styles.newButton} to="/dashboard/rooms/new">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <rect x="3" y="3" width="18" height="18" rx="4" />
                             <path d="M12 7v10M7 12h10" />
                         </svg>
                         New
-                    </button>
+                    </Link>
 
-                    <button className={styles.joinButton} type="button">
+                    <Link className={styles.joinButton} to="/dashboard/rooms/join">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
                         </svg>
                         Join
-                    </button>
+                    </Link>
                 </div>
             </div>
         </section>

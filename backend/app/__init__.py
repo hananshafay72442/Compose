@@ -14,10 +14,13 @@ def create_app(config_class=None):
     csrf.init_app(app)
     migrate.init_app(app, db)
 
-    from .models import User
+    from . import models
 
     from .auth import auth_bp
     app.register_blueprint(auth_bp)
+
+    from .rooms import rooms_bp
+    app.register_blueprint(rooms_bp)
 
     from .errors import register_error_handlers
     register_error_handlers(app)

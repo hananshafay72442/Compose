@@ -20,7 +20,8 @@ export default function LoginPage() {
 
         try {
             await login(fields);
-            navigate('/dashboard', { replace: true });
+            const next = new URLSearchParams(location.search).get('next');
+            navigate(next?.startsWith('/dashboard/') ? next : '/dashboard', { replace: true });
         } catch (error) {
             setError(error.message);
         } finally {
@@ -55,7 +56,7 @@ export default function LoginPage() {
                     />
 
                     <p className={styles.switchPage}>
-                        New to Compose? <Link to="/register">Create an account <span aria-hidden="true">↗</span></Link>
+                        New to Compose? <Link to={"/register" + location.search}>Create an account <span aria-hidden="true">↗</span></Link>
                     </p>
                 </section>
             </main>

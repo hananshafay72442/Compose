@@ -1,0 +1,78 @@
+import secrets
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from ..extensions import db
+from ..models import Room, RoomMember
+
+
+def room_data(room, user_id):
+    member_count = db.session.scalar(
+        select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)
+    )
+    return {
+        "token": room.token,
+        "roomName": room.room_name,
+        "description": room.description,
+        "preset": room.preset,
+        "memberCount": member_count,
+        "isOwner": room.owner_id == user_id,
+    }
+
+
+def list_rooms(user_id):
+    # Count all members while filtering the room list to the signed-in user's rooms.
+    counts = (
+        select(RoomMember.room_id, func.count().label("member_count"))
+        .group_by(RoomMember.room_id).subquery()
+    )
+    rows = db.session.execute(
+        select(Room, counts.c.member_count)
+        .join(RoomMember, RoomMember.room_id == Room.id)
+        .join(counts, counts.c.room_id == Room.id)
+        .where(RoomMember.user_id == user_id)
+        .order_by(Room.created_at.desc(), Room.id.desc())
+    ).all()
+    return [{
+        "token": room.token,
+        "roomName": room.room_name,
+        "description": room.description,
+        "preset": room.preset,
+        "memberCount": count,
+        "isOwner": room.owner_id == user_id,
+    } for room, count in rows]
+
+
+def create_room(user_id, room_name, description, preset):
+    # A unique constraint handles simultaneous requests generating the same token.
+    for _ in range(10):
+        room = Room(
+            token=str(secrets.randbelow(900000) + 100000),
+            room_name=room_name, description=description, preset=preset, owner_id=user_id,
+        )
+        db.session.add(room)
+        try:
+            db.session.flush()
+            db.session.add(RoomMember(room_id=room.id, user_id=user_id))
+            db.session.commit()
+            return room
+        except IntegrityError:
+            db.session.rollback()
+            if db.session.scalar(select(Room.id).where(Room.token == room.token)) is None:
+                raise
+    raise RuntimeError("Could not generate a room token. Please try again.")
+
+
+def join_room(room, user_id):
+    key = (room.id, user_id)
+    if db.session.get(RoomMember, key) is None:
+        db.session.add(RoomMember(room_id=room.id, user_id=user_id))
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            # Joining twice, including concurrent requests, creates one membership.
+            if db.session.get(RoomMember, key) is None:
+                raise
+    return room

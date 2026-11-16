@@ -1,10 +1,59 @@
-import styles from './RoomPage.module.css'
+import { Link, useLoaderData } from 'react-router';
+import RoomsIcon from '../../components/icons/RoomsIcon';
+import roomsIllustration from '../../assets/images/empty-state-art.svg';
+import styles from './RoomPage.module.css';
 
 export default function RoomPage() {
+    const rooms = useLoaderData();
+
     return (
-        <section>
-            <h1>Your Rooms</h1>
-            <p>All your Rooms will appear here.</p>
+        <section className={styles.page}>
+            <header className={styles.heading}>
+                <div>
+                    <h1>Your rooms</h1>
+                    <p>Bring your team, ideas, and work together.</p>
+                </div>
+                <div className={styles.actions}>
+                    <Link to="/dashboard/rooms/new" className={styles.newButton}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3" y="3" width="18" height="18" rx="4" />
+                            <path d="M12 7v10M7 12h10" />
+                        </svg>
+                        New
+                    </Link>
+                    <Link to="/dashboard/rooms/join" className={styles.joinButton}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
+                        </svg>
+                        Join
+                    </Link>
+                </div>
+            </header>
+
+            {rooms.length === 0 ? (
+                <div className={styles.emptyState}>
+                    <img src={roomsIllustration} alt="" />
+                    <h2>Your next idea needs a room</h2>
+                    <p>Create a room or join your team using the buttons above.</p>
+                </div>
+            ) : (
+                <div className={styles.grid} aria-label="Your rooms">
+                    {rooms.map(room => (
+                        <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}>
+                            <div className={styles.cardTop}>
+                                <span className={styles.icon}><RoomsIcon /></span>
+                                <span className={styles.badge}>{room.preset === 'project' ? 'Project' : 'University'}</span>
+                            </div>
+                            <h2>{room.roomName}</h2>
+                            <p>{room.description || 'A shared space for your team.'}</p>
+                            <div className={styles.meta}>
+                                <span>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                                <span>{room.isOwner ? 'Owner' : 'Member'} <span aria-hidden="true">↗</span></span>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            )}
         </section>
     );
 }

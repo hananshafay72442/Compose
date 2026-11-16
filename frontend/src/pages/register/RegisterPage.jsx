@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import RegisterForm from '../../features/auth/RegisterForm';
@@ -11,6 +11,7 @@ export default function RegisterPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
     const navigate = useNavigate();
+    const location = useLocation();
 
     async function handleRegister(fields) {
         if (isSubmitting) return;
@@ -19,7 +20,7 @@ export default function RegisterPage() {
 
         try {
             await register(fields);
-            navigate('/login', {
+            navigate('/login' + location.search, {
                 replace: true,
                 state: { message: 'Account created. You can now sign in.' },
             });
@@ -56,7 +57,7 @@ export default function RegisterPage() {
                     />
 
                     <p className={styles.switchPage}>
-                        Already have an account? <Link to="/login">Sign in <span aria-hidden="true">↗</span></Link>
+                        Already have an account? <Link to={"/login" + location.search}>Sign in <span aria-hidden="true">↗</span></Link>
                     </p>
                 </section>
             </main>
