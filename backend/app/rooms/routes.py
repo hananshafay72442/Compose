@@ -71,6 +71,8 @@ def post_join():
     room = db.session.scalar(select(Room).where(Room.token == form.token.data))
     if room is None:
         return {"error": "Room not found. Check the token and try again."}, 404
+    if not room.allow_joining and db.session.get(RoomMember, (room.id, g.user.id)) is None:
+        return {"error": "This room is not accepting new members."}, 403
     join_room(room, g.user.id)
     return room_data(room, g.user.id)
 

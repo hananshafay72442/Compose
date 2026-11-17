@@ -9,7 +9,7 @@ import SidebarIcon from '../../components/icons/SidebarIcon';
 
 export default function DashboardLayout() {
     const user = useLoaderData();
-    const [showSidebar, setShowSidebar] = useState(true);
+    const [showSidebar, setShowSidebar] = useState(() => window.matchMedia('(min-width: 761px)').matches);
 
     return (
         <div className={`${styles.layout} ${showSidebar ? '' : styles.collapsed}`}>

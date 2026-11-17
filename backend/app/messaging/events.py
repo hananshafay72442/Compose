@@ -1,0 +1,67 @@
+from flask_socketio import join_room, leave_room
+from flask_wtf.csrf import ValidationError, validate_csrf
+
+from ..extensions import socketio
+from .services import MessagingError, require_group
+
+
+def channel(room_id, group_id):
+    return f"messaging:room:{room_id}:group:{group_id}"
+
+
+def changed(room_id, group_id):
+    # Sockets carry invalidation signals only. Fetching message bodies and files
+    # always checks the current HTTP session, membership and permissions again.
+    socketio.emit("msg:changed", {"roomId": room_id, "groupId": group_id},
+                  to=channel(room_id, group_id))
+
+
+def room_changed(room_id):
+    from sqlalchemy import select
+    from ..extensions import db
+    from ..models import RoomGroup
+    for group_id in db.session.scalars(select(RoomGroup.id).where(RoomGroup.room_id == room_id)):
+        changed(room_id, group_id)
+
+
+def connect(auth=None):
+    from ..extensions import db
+    from ..models import User
+    from flask import session
+    if not isinstance(auth, dict) or not isinstance(auth.get("csrfToken"), str):
+        return False
+    try:
+        validate_csrf(auth["csrfToken"])
+    except ValidationError:
+        return False
+    user_id = session.get("user_id")
+    if user_id is None or db.session.get(User, user_id) is None:
+        return False
+
+
+def join(payload):
+    try:
+        if not isinstance(payload, dict):
+            raise MessagingError("Invalid group.")
+        room_id, group_id = payload.get("roomId"), payload.get("groupId")
+        if any(type(value) is not int or not 0 < value <= 2147483647 for value in (room_id, group_id)):
+            raise MessagingError("Invalid group.")
+        require_group(room_id, group_id)
+        join_room(channel(room_id, group_id))
+        return {"ok": True}
+    except MessagingError as error:
+        return {"ok": False, "error": str(error)}
+
+
+def leave(payload):
+    if isinstance(payload, dict):
+        room_id, group_id = payload.get("roomId"), payload.get("groupId")
+        if type(room_id) is int and type(group_id) is int:
+            leave_room(channel(room_id, group_id))
+    return {"ok": True}
+
+
+def register_socket_events():
+    socketio.on_event("connect", connect)
+    socketio.on_event("msg:join", join)
+    socketio.on_event("msg:leave", leave)

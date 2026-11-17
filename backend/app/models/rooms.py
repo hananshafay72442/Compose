@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
@@ -15,6 +15,10 @@ class Room(db.Model):
     description: Mapped[str] = mapped_column(String(200), default="")
     preset: Mapped[str] = mapped_column(String(16), default="university")
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    messaging_mode: Mapped[str] = mapped_column(String(16), default="all")
+    allow_uploads: Mapped[bool] = mapped_column(Boolean, default=True)
+    members_can_create_groups: Mapped[bool] = mapped_column(Boolean, default=False)
+    allow_joining: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -25,6 +29,18 @@ class RoomMember(db.Model):
 
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(16), default="member")
+    can_message: Mapped[bool] = mapped_column(Boolean, default=True)
     joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+
+
+class RoomGroup(db.Model):
+    __tablename__ = "room_groups"
+    __table_args__ = (db.UniqueConstraint("room_id", "name", name="uq_room_groups_name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    messaging_mode: Mapped[str] = mapped_column(String(16), default="inherit")

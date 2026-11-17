@@ -1,0 +1,263 @@
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from uuid import uuid4
+
+from flask import g
+from flask_migrate import upgrade, downgrade
+from sqlalchemy import select, text
+
+from app import create_app
+from app.extensions import db, socketio
+from app.models import Room, RoomGroup, RoomMember, User
+
+
+class MessagingTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        class Config:
+            TESTING = True
+            SECRET_KEY = 'messaging-test'
+            SQLALCHEMY_DATABASE_URI = 'sqlite:///' + str(Path(self.temp.name) / 'chat.db')
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            MESSAGING_UPLOAD_DIR = str(Path(self.temp.name) / 'uploads')
+        self.app = create_app(Config)
+        self.context = self.app.app_context()
+        self.context.push()
+        self.migrations = str(Path(__file__).resolve().parents[1] / 'migrations')
+        upgrade(directory=self.migrations)
+        db.session.add_all([User(name=name, email=name.lower() + '@example.com', password_hash='unused')
+                            for name in ('Owner', 'Member', 'Outsider', 'Admin')])
+        db.session.commit()
+        self.client = self.app.test_client()
+        self.sign_in(1)
+        self.token = self.write('/api/room', {'roomName': 'Team'}).json['token']
+        self.base = '/api/room/' + self.token
+        data = self.client.get(self.base + '/workspace').json
+        self.room_id, self.group_id = data['room']['id'], data['groups'][0]['id']
+        self.root = f'/api/rooms/{self.room_id}/groups/{self.group_id}/messages'
+        for user in (2, 4):
+            self.sign_in(user)
+            self.write('/api/room/join', {'token': self.token})
+        self.sign_in(1)
+        self.write(self.base + '/members/4', {'role': 'admin'}, 'PATCH')
+
+    def tearDown(self):
+        db.session.remove()
+        db.engine.dispose()
+        self.context.pop()
+        self.temp.cleanup()
+
+    def sign_in(self, user_id):
+        db.session.expire_all()
+        with self.client.session_transaction() as session:
+            session.clear()
+            if user_id:
+                session['user_id'] = user_id
+
+    def headers(self):
+        g.pop('csrf_token', None)
+        return {'X-CSRFToken': self.client.get('/api/auth/csrf').json['csrf_token']}
+
+    def write(self, path, body=None, method='POST'):
+        return self.client.open(path, method=method, json=body, headers=self.headers())
+
+    def send(self, body='Hello', client_id=None, root=None):
+        return self.write(root or self.root, {'body': body, 'clientId': client_id or str(uuid4())})
+
+    def settings(self, **data):
+        return self.write(self.base + '/settings', data, 'PATCH')
+
+    def upload(self, name='notes.txt', content=b'Hello'):
+        return self.client.post(self.root + '/upload', data={'file': (io.BytesIO(content), name)},
+                                headers=self.headers(), content_type='multipart/form-data')
+
+    def test_persistence_retry_and_sender_names(self):
+        self.sign_in(2)
+        identifier = str(uuid4())
+        first = self.send('  Hello team  ', identifier)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(first.json['senderName'], 'Member')
+        self.assertEqual(first.json['body'], 'Hello team')
+        self.assertEqual(self.send('Hello team', identifier).json['id'], first.json['id'])
+        db.session.remove()
+        self.assertEqual(len(self.client.get(self.root).json['messages']), 1)
+        self.sign_in(4)
+        self.assertEqual(self.client.get(self.root).json['messages'][0]['id'], first.json['id'])
+
+    def test_nonmembers_and_logged_out_users(self):
+        self.sign_in(3)
+        for result in (self.client.get(self.root), self.send(), self.upload(), self.client.get(self.base + '/workspace')):
+            self.assertEqual(result.status_code, 404)
+        for user in (None, 999):
+            self.sign_in(user)
+            self.assertEqual(self.send().status_code, 401)
+            self.assertEqual(self.client.get(self.root).status_code, 401)
+
+    def test_room_and_group_permissions(self):
+        self.assertEqual(self.settings(messagingMode='admins').status_code, 200)
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 403)
+        self.assertEqual(self.upload().status_code, 403)
+        self.assertEqual(self.settings(messagingMode='all').status_code, 403)
+        self.sign_in(4)
+        self.assertEqual(self.send().status_code, 201)
+        self.sign_in(1)
+        group_url = self.base + f'/groups/{self.group_id}'
+        self.write(group_url, {'messagingMode': 'all'}, 'PATCH')
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 403)
+        self.sign_in(1)
+        self.settings(messagingMode='all')
+        self.write(group_url, {'messagingMode': 'admins'}, 'PATCH')
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 403)
+        self.sign_in(1)
+        self.settings(messagingMode='disabled')
+        self.assertEqual(self.send().status_code, 403)
+        self.assertEqual(self.client.get(self.root).status_code, 200)
+
+    def test_member_restriction_and_owner_controls(self):
+        self.write(self.base + '/members/2', {'canMessage': False}, 'PATCH')
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 403)
+        self.assertEqual(self.upload().status_code, 403)
+        self.assertEqual(self.client.get(self.root).status_code, 200)
+        self.sign_in(4)
+        self.assertEqual(self.write(self.base + '/members/2', {'role': 'admin'}, 'PATCH').status_code, 403)
+        self.sign_in(1)
+        self.assertEqual(self.write(self.base + '/members/1', {'role': 'member'}, 'PATCH').status_code, 403)
+        self.write(self.base + '/members/2', {'canMessage': True, 'role': 'admin'}, 'PATCH')
+        self.settings(messagingMode='admins')
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 201)
+
+    def test_groups_permissions_and_cross_room_isolation(self):
+        self.sign_in(2)
+        self.assertEqual(self.write(self.base + '/groups', {'name': 'Design'}).status_code, 403)
+        self.sign_in(1)
+        self.settings(membersCanCreateGroups=True)
+        self.sign_in(2)
+        created = self.write(self.base + '/groups', {'name': 'Design'})
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.write(self.base + '/groups', {'name': 'Design'}).status_code, 409)
+        other_group = f'/api/rooms/{self.room_id}/groups/{created.json["id"]}/messages'
+        self.assertEqual(self.send(root=other_group).status_code, 201)
+        self.assertEqual(self.client.get(self.root).json['messages'], [])
+        self.sign_in(1)
+        token = self.write('/api/room', {'roomName': 'Other'}).json['token']
+        other_id = self.client.get('/api/room/' + token + '/workspace').json['room']['id']
+        wrong = f'/api/rooms/{other_id}/groups/{self.group_id}/messages'
+        self.assertEqual(self.client.get(wrong).status_code, 404)
+        self.assertEqual(self.send(root=wrong).status_code, 404)
+
+    def test_pause_joining_preserves_existing_members(self):
+        self.settings(allowJoining=False)
+        self.sign_in(3)
+        self.assertEqual(self.write('/api/room/join', {'token': self.token}).status_code, 403)
+        self.sign_in(2)
+        self.assertEqual(self.write('/api/room/join', {'token': self.token}).status_code, 200)
+        self.assertEqual(self.send().status_code, 201)
+
+    def test_private_files_and_deletion(self):
+        self.sign_in(2)
+        response = self.upload('../notes.txt')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json['attachment']['name'], 'notes.txt')
+        url = self.root + '/files/' + str(response.json['attachment']['id'])
+        self.sign_in(3)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.sign_in(4)
+        result = self.client.get(url)
+        self.assertEqual(result.data, b'Hello')
+        self.assertIn('attachment;', result.headers['Content-Disposition'])
+        result.close()
+        self.assertEqual(self.write(self.root + '/' + str(response.json['id']), method='DELETE').status_code, 200)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(self.root).json['messages'], [])
+
+    def test_file_validation_and_upload_permission(self):
+        for filename, content in [('notes.exe', b'x'), ('notes.pdf', b'not pdf'), ('notes.txt', b'')]:
+            self.assertEqual(self.upload(filename, content).status_code, 400)
+        self.assertEqual(self.upload(content=b'x' * (10 * 1024 * 1024 + 1)).status_code, 413)
+        self.assertEqual(self.upload('notes.pdf', b'%PDF-1.4 test').status_code, 201)
+        self.settings(allowUploads=False)
+        self.assertEqual(self.upload().status_code, 403)
+        self.assertEqual(self.send().status_code, 201)
+
+    def test_delete_authorization(self):
+        self.sign_in(2)
+        member_message = self.send().json
+        self.sign_in(4)
+        admin_message = self.send().json
+        self.sign_in(2)
+        self.assertEqual(self.write(self.root + '/' + str(admin_message['id']), method='DELETE').status_code, 403)
+        self.assertEqual(self.write(self.root + '/' + str(member_message['id']), method='DELETE').status_code, 200)
+        self.sign_in(1)
+        self.assertEqual(self.write(self.root + '/' + str(admin_message['id']), method='DELETE').status_code, 200)
+
+    def test_history_pagination_and_validation(self):
+        for number in range(55):
+            self.assertEqual(self.send(str(number)).status_code, 201)
+        recent = self.client.get(self.root).json
+        self.assertEqual(len(recent['messages']), 50)
+        self.assertTrue(recent['hasMore'])
+        older = self.client.get(self.root + '?before=' + str(recent['messages'][0]['id'])).json
+        self.assertEqual(len(older['messages']), 5)
+        self.assertFalse(older['hasMore'])
+        for before in ('no', '0', '-1', '99999999999999999999'):
+            self.assertEqual(self.client.get(self.root + '?before=' + before).status_code, 400)
+        for body in ('', ' ', 'x' * 2001, [], None):
+            self.assertEqual(self.send(body).status_code, 400)
+        self.assertEqual(self.write(self.root, {'body': 'Hi', 'clientId': 'bad'}).status_code, 400)
+        self.assertEqual(self.settings(messagingMode=[]).status_code, 400)
+        self.assertEqual(self.settings(allowUploads='true').status_code, 400)
+
+    def test_csrf_and_removed_membership(self):
+        self.assertEqual(self.client.post(self.root, json={'body': 'Hi'}).status_code, 400)
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 201)
+        db.session.delete(db.session.get(RoomMember, (self.room_id, 2)))
+        db.session.commit()
+        self.assertEqual(self.send().status_code, 404)
+        self.assertEqual(self.client.get(self.root).status_code, 404)
+
+    def test_socketio_auth_live_signal_and_group_isolation(self):
+        token = self.headers()['X-CSRFToken']
+        denied = socketio.test_client(self.app, flask_test_client=self.client, auth={'csrfToken': 'bad'})
+        self.assertFalse(denied.is_connected())
+        client = socketio.test_client(self.app, flask_test_client=self.client, auth={'csrfToken': token})
+        self.assertTrue(client.is_connected())
+        self.assertTrue(client.emit('msg:join', {'roomId': self.room_id, 'groupId': self.group_id}, callback=True)['ok'])
+        self.assertFalse(client.emit('msg:join', {'roomId': self.room_id, 'groupId': 99999}, callback=True)['ok'])
+        self.send('Live message')
+        received = client.get_received()
+        self.assertEqual(received[-1]['name'], 'msg:changed')
+        self.assertEqual(received[-1]['args'][0], {'roomId': self.room_id, 'groupId': self.group_id})
+        self.assertNotIn('Live message', str(received))
+        client.emit('msg:leave', {'roomId': self.room_id, 'groupId': self.group_id}, callback=True)
+        self.send('Not subscribed')
+        self.assertEqual(client.get_received(), [])
+        client.disconnect()
+        self.sign_in(3)
+        outsider = socketio.test_client(self.app, flask_test_client=self.client,
+                                        auth={'csrfToken': self.headers()['X-CSRFToken']})
+        self.assertFalse(outsider.emit('msg:join', {'roomId': self.room_id, 'groupId': self.group_id}, callback=True)['ok'])
+        outsider.disconnect()
+
+    def test_existing_rooms_migration_backfill(self):
+        db.session.remove()
+        downgrade(revision='b42d8910a731', directory=self.migrations)
+        db.session.execute(text("INSERT INTO rooms (token, room_name, description, preset, owner_id, created_at) VALUES ('123456', 'Legacy', '', 'project', 1, CURRENT_TIMESTAMP)"))
+        db.session.commit()
+        upgrade(directory=self.migrations)
+        legacy = db.session.scalar(select(Room).where(Room.token == '123456'))
+        groups = db.session.scalars(select(RoomGroup).where(RoomGroup.room_id == legacy.id)).all()
+        self.assertEqual([group.name for group in groups], ['General'])
+        self.assertEqual(legacy.messaging_mode, 'all')
+        self.assertEqual(len(db.session.scalars(select(User)).all()), 4)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -4,14 +4,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import Room, RoomMember
+from ..models import Room, RoomMember, RoomGroup
 
 
-def room_data(room, user_id):
+def room_data(room, user_id, *, workspace=False):
     member_count = db.session.scalar(
         select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)
     )
-    return {
+    data = {
         "token": room.token,
         "roomName": room.room_name,
         "description": room.description,
@@ -19,6 +19,20 @@ def room_data(room, user_id):
         "memberCount": member_count,
         "isOwner": room.owner_id == user_id,
     }
+    if workspace:
+        member = db.session.get(RoomMember, (room.id, user_id))
+        data.update({
+            "id": room.id, "userId": user_id,
+            "role": "owner" if room.owner_id == user_id else member.role,
+            "canMessage": member.can_message,
+            "settings": {
+                "messagingMode": room.messaging_mode,
+                "allowUploads": room.allow_uploads,
+                "membersCanCreateGroups": room.members_can_create_groups,
+                "allowJoining": room.allow_joining,
+            },
+        })
+    return data
 
 
 def list_rooms(user_id):
@@ -55,6 +69,7 @@ def create_room(user_id, room_name, description, preset):
         try:
             db.session.flush()
             db.session.add(RoomMember(room_id=room.id, user_id=user_id))
+            db.session.add(RoomGroup(room_id=room.id, name="General"))
             db.session.commit()
             return room
         except IntegrityError:

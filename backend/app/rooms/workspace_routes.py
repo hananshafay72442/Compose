@@ -1,0 +1,138 @@
+from flask import request
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from . import rooms_bp
+from .permissions import (MODES, MODERATORS, RoomAccessError as MessagingError,
+                          require_admin, require_room)
+from .services import room_data
+from ..extensions import db
+from ..messaging.events import changed, room_changed
+from ..models import RoomGroup, RoomMember, User
+
+
+@rooms_bp.errorhandler(MessagingError)
+def workspace_error(error):
+    return {"error": str(error)}, error.status
+
+
+def group_data(group):
+    return {"id": group.id, "name": group.name, "messagingMode": group.messaging_mode}
+
+
+def payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise MessagingError("Send a JSON object.")
+    return data
+
+
+def mode(value, *, inherit=False):
+    if not isinstance(value, str) or value not in MODES | ({"inherit"} if inherit else set()):
+        raise MessagingError("Choose a valid messaging permission.")
+    return value
+
+
+def name(value):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= 60:
+        raise MessagingError("Group names must be between 1 and 60 characters.")
+    return value.strip()
+
+
+@rooms_bp.get("/<token>/workspace")
+def workspace(token):
+    room, member, role = require_room(token=token)
+    groups = db.session.scalars(select(RoomGroup).where(
+        RoomGroup.room_id == room.id).order_by(RoomGroup.id)).all()
+    members = db.session.execute(select(User, RoomMember).join(
+        RoomMember, RoomMember.user_id == User.id).where(
+        RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
+    return {"room": room_data(room, member.user_id, workspace=True),
+            "groups": [group_data(group) for group in groups],
+            "members": [{"id": user.id, "name": user.name,
+                         "role": "owner" if room.owner_id == user.id else row.role,
+                         "canMessage": row.can_message} for user, row in members]}
+
+
+@rooms_bp.patch("/<token>/settings")
+def settings(token):
+    room, member, role = require_room(token=token)
+    require_admin(role)
+    data = payload()
+    updates = {}
+    if "messagingMode" in data:
+        updates["messaging_mode"] = mode(data["messagingMode"])
+    for key, column in (("allowUploads", "allow_uploads"),
+                        ("membersCanCreateGroups", "members_can_create_groups"),
+                        ("allowJoining", "allow_joining")):
+        if key in data:
+            if type(data[key]) is not bool:
+                raise MessagingError(f"{key} must be true or false.")
+            updates[column] = data[key]
+    for column, value in updates.items():
+        setattr(room, column, value)
+    db.session.commit()
+    room_changed(room.id)
+    return room_data(room, member.user_id, workspace=True)
+
+
+@rooms_bp.patch("/<token>/members/<int:user_id>")
+def member_settings(token, user_id):
+    room, member, role = require_room(token=token)
+    if role != "owner":
+        raise MessagingError("Only the room owner can manage members.", 403)
+    target = db.session.get(RoomMember, (room.id, user_id))
+    if target is None:
+        raise MessagingError("Member not found.", 404)
+    if user_id == room.owner_id:
+        raise MessagingError("The owner's permissions cannot be changed.", 403)
+    data = payload()
+    if "role" in data and data["role"] not in ("admin", "member"):
+        raise MessagingError("Choose admin or member.")
+    if "canMessage" in data and type(data["canMessage"]) is not bool:
+        raise MessagingError("canMessage must be true or false.")
+    if "role" in data:
+        target.role = data["role"]
+    if "canMessage" in data:
+        target.can_message = data["canMessage"]
+    db.session.commit()
+    room_changed(room.id)
+    return {"ok": True}
+
+
+@rooms_bp.post("/<token>/groups")
+def create_group(token):
+    room, member, role = require_room(token=token)
+    if role not in MODERATORS and not room.members_can_create_groups:
+        raise MessagingError("Only room admins can create groups.", 403)
+    data = payload()
+    group = RoomGroup(room_id=room.id, name=name(data.get("name")))
+    db.session.add(group)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise MessagingError("A group with that name already exists.", 409) from None
+    room_changed(room.id)
+    return group_data(group), 201
+
+
+@rooms_bp.patch("/<token>/groups/<int:group_id>")
+def update_group(token, group_id):
+    room, member, role = require_room(token=token)
+    require_admin(role)
+    group = db.session.get(RoomGroup, group_id)
+    if group is None or group.room_id != room.id:
+        raise MessagingError("Group not found.", 404)
+    data = payload()
+    new_name = name(data["name"]) if "name" in data else group.name
+    new_mode = mode(data["messagingMode"], inherit=True) if "messagingMode" in data else group.messaging_mode
+    group.name, group.messaging_mode = new_name, new_mode
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise MessagingError("A group with that name already exists.", 409) from None
+    changed(room.id, group.id)
+    return group_data(group)
+

@@ -1,0 +1,73 @@
+from pathlib import Path
+from uuid import uuid4
+
+from werkzeug.utils import secure_filename
+
+from ..extensions import db
+from ..models.messaging import MessageAttachment, RoomMessage
+from .services import MessagingError
+
+MAX_FILE_BYTES = 10 * 1024 * 1024
+FILE_TYPES = {
+    "pdf": "application/pdf",
+    "doc": "application/msword",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "ppt": "application/vnd.ms-powerpoint",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "xls": "application/vnd.ms-excel",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "txt": "text/plain",
+    "csv": "text/csv",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+}
+
+
+def save_file_message(directory, upload, room_id, group_id, user_id, body):
+    if upload is None or not upload.filename:
+        raise MessagingError("Choose a file to upload.")
+
+    stem, dot, extension = upload.filename.rpartition(".")
+    extension = extension.lower()
+    if not dot or extension not in FILE_TYPES:
+        raise MessagingError("This file type is not allowed.")
+    safe_stem = secure_filename(stem)[:255 - len(extension) - 1] or "file"
+    if extension == "pdf":
+        if upload.stream.read(4) != b"%PDF":
+            raise MessagingError("This file is not a valid PDF.")
+        upload.stream.seek(0)
+
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{uuid4().hex}.{extension}"
+    size = 0
+    created = False
+    try:
+        with path.open("xb") as destination:
+            created = True
+            while chunk := upload.stream.read(64 * 1024):
+                size += len(chunk)
+                if size > MAX_FILE_BYTES:
+                    raise MessagingError("Files must be 10 MB or smaller.", 413)
+                destination.write(chunk)
+        if not size:
+            raise MessagingError("The file is empty.")
+
+        message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id, kind="file", body=body)
+        message.attachment = MessageAttachment(
+            original_name=f"{safe_stem}.{extension}",
+            stored_name=path.name,
+            mime_type=FILE_TYPES[extension],
+            size_bytes=size,
+        )
+        db.session.add(message)
+        db.session.flush()
+        payload = message.to_dict()
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        if created:
+            path.unlink(missing_ok=True)
+        raise
+    return payload

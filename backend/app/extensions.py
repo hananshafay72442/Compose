@@ -1,3 +1,4 @@
+from flask_socketio import SocketIO
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
@@ -9,3 +10,6 @@ class Base(DeclarativeBase):
 db = SQLAlchemy(model_class=Base)
 migrate = Migrate()
 csrf = CSRFProtect()
+
+# Standard threads work with Flask and Gunicorn without monkey-patching.
+socketio = SocketIO(async_mode="threading", manage_session=False)

@@ -1,0 +1,33 @@
+import { roomRequest } from '../../rooms/workspaceApi';
+
+export function messagingApi(roomId, groupId) {
+  const root = `/rooms/${roomId}/groups/${groupId}/messages`;
+  return {
+    async history(signal, before) {
+      return (await roomRequest(root + (before ? `?before=${before}` : ''), { signal })).json();
+    },
+    async send(body, clientId) {
+      return (await roomRequest(root, { method: 'POST', body: { body, clientId } })).json();
+    },
+    async remove(messageId) {
+      await roomRequest(`${root}/${messageId}`, { method: 'DELETE' });
+    },
+    async upload(file, caption) {
+      const body = new FormData();
+      body.append('file', file);
+      if (caption) body.append('body', caption);
+      return (await roomRequest(root + '/upload', { method: 'POST', body })).json();
+    },
+    async download({ id, name }) {
+      const response = await roomRequest(`${root}/files/${id}`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  };
+}
