@@ -49,7 +49,16 @@ function RoomPermissions({ room, onRefresh }) {
         <label className={styles.field}>Who can send messages?
             <select value={settings.messagingMode} disabled={busy} onChange={event => update('messagingMode', event.target.value)}>
                 <MessagingOptions /></select></label>
+        <label className={styles.field}>Who can share videos?
+            <select value={settings.videoSharingMode} disabled={busy} onChange={event => update('videoSharingMode', event.target.value)}>
+                <option value="all">All members</option><option value="admins">Admins only</option><option value="disabled">Sharing paused</option>
+            </select></label>
+        <label className={styles.field}>Who can annotate the whiteboard?
+            <select value={settings.whiteboardMode} disabled={busy} onChange={event => update('whiteboardMode', event.target.value)}>
+                <option value="all">All members</option><option value="admins">Admins only</option><option value="disabled">View only</option>
+            </select></label>
         {[
+            ['whiteboardEnabled', 'Enable Insight Board', 'Enabled by default for project rooms. Opens first when enabled.'],
             ['allowUploads', 'Allow file sharing', 'Members who can message may attach documents and images.'],
             ['membersCanCreateGroups', 'Allow members to create groups', 'Admins can always create groups.'],
             ['allowJoining', 'Allow new members to join', 'People with your room token or invite link can join.'],

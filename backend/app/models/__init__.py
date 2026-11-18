@@ -1,3 +1,6 @@
 from .users import User
 from .rooms import Room, RoomMember, RoomGroup
 from .messaging import RoomMessage, MessageAttachment
+
+from .whiteboard import BoardElement
+from .video_workbench import Recording, Note, Task

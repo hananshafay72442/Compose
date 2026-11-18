@@ -1,10 +1,23 @@
-import { Link, useLoaderData } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { listRooms } from '../../features/rooms/roomApi';
+import Skeleton from '../../components/Skeleton';
+import RoomDataError from '../../features/rooms/RoomDataError';
 import RoomsIcon from '../../components/icons/RoomsIcon';
 import roomsIllustration from '../../assets/images/empty-state-art.svg';
 import styles from './RoomPage.module.css';
 
 export default function RoomPage() {
-    const rooms = useLoaderData();
+    const [rooms, setRooms] = useState(null);
+    const [error, setError] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        listRooms({ signal: controller.signal }).then(setRooms).catch(err => {
+            if (!controller.signal.aborted) setError(err);
+        });
+        return () => controller.abort();
+    }, [attempt]);
 
     return (
         <section className={styles.page}>
@@ -30,7 +43,8 @@ export default function RoomPage() {
                 </div>
             </header>
 
-            {rooms.length === 0 ? (
+            {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
+            : !rooms ? <Skeleton /> : rooms.length === 0 ? (
                 <div className={styles.emptyState}>
                     <img src={roomsIllustration} alt="" />
                     <h2>Your next idea needs a room</h2>

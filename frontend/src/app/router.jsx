@@ -12,20 +12,7 @@ import RoomCreate from '../features/rooms/RoomCreate';
 import RoomJoin from '../features/rooms/RoomJoin';
 import RoomDetail from '../features/rooms/RoomDetail';
 import RoomError from '../features/rooms/RoomError';
-import { getRoom, listRooms } from '../features/rooms/roomApi';
 import SettingsPage from '../pages/settings/SettingsPage.jsx';
-
-async function loadRoomData(request, load) {
-    try {
-        return await load();
-    } catch (error) {
-        if (error.status === 401) {
-            const url = new URL(request.url);
-            throw redirect('/login?next=' + encodeURIComponent(url.pathname + url.search));
-        }
-        throw error;
-    }
-}
 
 export const router = createBrowserRouter([
     { path: '/', Component: HomePage },
@@ -35,6 +22,7 @@ export const router = createBrowserRouter([
     {
         path: '/dashboard',
         Component: DashboardLayout,
+        shouldRevalidate: () => false,
 
         loader: async ({ request }) => {
             const user = await getUser();
@@ -53,12 +41,10 @@ export const router = createBrowserRouter([
                 path: 'rooms',
                 errorElement: <RoomError />,
                 children: [
-                    { index: true, Component: RoomPage,
-                        loader: ({ request }) => loadRoomData(request, () => listRooms({ signal: request.signal })) },
+                    { index: true, Component: RoomPage },
                     { path: 'new', Component: RoomCreate },
                     { path: 'join', Component: RoomJoin },
-                    { path: ':token', Component: RoomDetail,
-                        loader: ({ params, request }) => loadRoomData(request, () => getRoom(params.token, { signal: request.signal })) },
+                    { path: ':token', Component: RoomDetail },
                 ],
             },
             { path: 'settings', Component: SettingsPage },

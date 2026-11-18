@@ -1,0 +1,10 @@
+.compose-skeleton { display:grid; gap:20px; padding:24px; width:100%; }
+.compose-skeleton--cards { grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); padding:0; }
+.compose-skeleton-item { display:grid; gap:14px; padding:24px; border:1px solid #eeebf4; border-radius:16px; min-height:160px; }
+.compose-skeleton-item span { display:block; height:14px; width:80%; border-radius:6px; background:linear-gradient(100deg,#eeedf2 20%,#f8f7fa 45%,#eeedf2 70%); background-size:250% 100%; animation:compose-shimmer 1.5s linear infinite; }
+.compose-skeleton-item span:first-child { width:36%; height:28px; }
+.compose-skeleton-item span:last-child { width:60%; }
+.compose-skeleton--messages .compose-skeleton-item { min-height:80px; width:78%; padding:16px; border:0; background:#faf9fc; }
+.compose-skeleton--messages .compose-skeleton-item:nth-child(even) { justify-self:end; width:64%; }
+@keyframes compose-shimmer { to { background-position:-250% 0; } }
+@media(prefers-reduced-motion:reduce) { .compose-skeleton-item span { animation:none; } }

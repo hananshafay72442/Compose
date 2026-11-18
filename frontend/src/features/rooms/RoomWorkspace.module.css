@@ -70,3 +70,38 @@
     .invite > input, .invite > p { grid-column: 1 / -1; }
     .invite > .outline { grid-row: 1 / 3; grid-column: 2; }
 }
+.workspace { max-width:none; height:100%; display:flex; flex-direction:column; min-height:0; }
+.heading { flex:none; margin-bottom:12px; gap:16px; padding:8px 6px; }
+.heading .back { margin:0; white-space:nowrap; }
+.title { flex:1; min-width:0; gap:8px; }
+.title h1 { font-size:20px; letter-spacing:-.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.title > span { font-size:10px; }
+.shell { flex:1; min-height:0; grid-template-columns:190px minmax(0,1fr); border-radius:14px; }
+.groups { overflow:auto; padding:16px 10px; }
+.groups .groupHeading { padding:26px 10px 12px; }
+.groups nav { max-height:none; flex:none; }
+.content { height:100%; overflow:auto; min-height:0; }
+.content :global(.room-messaging) { height:100%; min-height:0; }
+.settings { height:100%; min-height:0; }
+.roomDetails { margin-top:24px; padding:12px 8px; border-top:1px solid #e8e4f0; color:#777381; font-size:11px; line-height:1.7; }
+.roomDetails summary { cursor:pointer; color:#514b63; font-weight:600; }
+.roomDetails > p { padding-top:12px; overflow-wrap:anywhere; }
+.roomTip { color:#91899f; font-size:10px; line-height:1.8; padding:24px 8px 0; margin-top:auto; }
+@media(max-width:760px) {
+    .heading { flex-direction:row; align-items:center; flex-wrap:wrap; padding:12px; margin:0; gap:10px; }
+    .heading .back { font-size:11px; }
+    .heading .outline { padding:8px 10px; font-size:10px !important; }
+    .title h1 { font-size:17px; }
+    .title > span { display:none; }
+    .shell { display:flex; flex-direction:column; border-radius:0; border-left:0; border-right:0; }
+    .groups { flex:none; padding:8px; max-height:180px; display:block; border-right:0; }
+    .groups nav { display:flex; flex-direction:row; overflow-x:auto; gap:4px; }
+    .groups nav button { padding:7px 10px; font-size:11px; white-space:nowrap; }
+    .groups .groupHeading { display:none; }
+    .roomDetails { margin:4px 0 0; padding:4px 8px; }
+    .roomTip { display:none; }
+    .content { flex:1; min-height:0; }
+    .content :global(.compose-whiteboard) { min-height:0; }
+    .invite { display:grid; grid-template-columns:1fr; }
+    .invite > .outline { grid-row:auto; grid-column:auto; }
+}

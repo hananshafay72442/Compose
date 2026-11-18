@@ -80,3 +80,8 @@
 @media (max-width: 760px) {
     .main { padding: 64px 16px 24px; }
 }
+
+.focused { height:100dvh; min-height:0; transition:none; }
+.focused .main { padding:12px; min-height:0; overflow:hidden; }
+.focused .sidebar { display:none; }
+@media(max-width:760px) { .focused .main { padding:0; } }

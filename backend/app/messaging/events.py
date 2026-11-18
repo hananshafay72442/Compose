@@ -17,6 +17,7 @@ def changed(room_id, group_id):
 
 
 def room_changed(room_id):
+    socketio.emit("room:changed", {"area": "workspace"}, to=f"workspace:{room_id}")
     from sqlalchemy import select
     from ..extensions import db
     from ..models import RoomGroup
@@ -65,3 +66,16 @@ def register_socket_events():
     socketio.on_event("connect", connect)
     socketio.on_event("msg:join", join)
     socketio.on_event("msg:leave", leave)
+    socketio.on_event("room:join", join_workspace)
+
+
+def join_workspace(payload):
+    from ..rooms.permissions import require_room
+    try:
+        if not isinstance(payload, dict) or not isinstance(payload.get("token"), str):
+            raise MessagingError("Invalid room.")
+        room, _, _ = require_room(token=payload["token"])
+        join_room(f"workspace:{room.id}")
+        return {"ok": True}
+    except MessagingError as error:
+        return {"ok": False, "error": str(error)}

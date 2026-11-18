@@ -1,127 +1,139 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useLoaderData } from 'react-router';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router';
 import { RoomMessaging } from '../messaging';
 import { roomRequest } from './workspaceApi';
+import { roomSocket } from './roomSocket';
 import RoomSettings from './RoomSettings';
+import RoomDataError from './RoomDataError';
+import Skeleton from '../../components/Skeleton';
 import styles from './RoomWorkspace.module.css';
 
+const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
+const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
+
 export default function RoomDetail() {
-    const room = useLoaderData();
-    return <RoomWorkspace key={room.token} initialRoom={room} />;
+    const { token } = useParams();
+    return <RoomWorkspace key={token} token={token} />;
 }
 
-function RoomWorkspace({ initialRoom }) {
+function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
-    const [showSettings, setShowSettings] = useState(false);
-    const [error, setError] = useState('');
+    const [area, setArea] = useState(null);
+    const [error, setError] = useState(null);
     const [groupName, setGroupName] = useState('');
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState('');
     const [copyStatus, setCopyStatus] = useState('');
-    const root = '/room/' + initialRoom.token;
+    const lifetime = useRef(null);
+    const inFlight = useRef(null);
+    const root = '/room/' + encodeURIComponent(token);
 
-    const refresh = useCallback(async signal => {
-        const data = await (await roomRequest(root + '/workspace', { signal })).json();
-        setWorkspace(data);
-        setError('');
-        return data;
+    const refresh = useCallback(() => {
+        if (inFlight.current) return inFlight.current;
+        const signal = lifetime.current?.signal;
+        const promise = roomRequest(root + '/workspace', { signal }).then(response => response.json()).then(data => {
+            if (!signal?.aborted) { setWorkspace(data); setError(null); }
+            return data;
+        }).catch(err => {
+            if (!signal?.aborted) {
+                if (err.status === 401 || err.status === 404) setWorkspace(null);
+                setError(err);
+            }
+            throw err;
+        }).finally(() => { if (inFlight.current === promise) inFlight.current = null; });
+        inFlight.current = promise;
+        return promise;
     }, [root]);
 
     useEffect(() => {
         const controller = new AbortController();
+        lifetime.current = controller;
         let timer;
         async function poll() {
-            try { await refresh(controller.signal); }
-            catch (err) {
-                if (controller.signal.aborted) return;
-                if (err.status === 401 || err.status === 404) setWorkspace(null);
-                setError(err.message);
-            } finally {
-                if (!controller.signal.aborted) timer = setTimeout(poll, 5000);
-            }
+            try { if (!document.hidden) await refresh(); }
+            catch { /* The room shows a recoverable error. */ }
+            finally { if (!controller.signal.aborted) timer = setTimeout(poll, 15000); }
         }
         poll();
-        return () => { controller.abort(); clearTimeout(timer); };
+        const onVisible = () => { if (!document.hidden) refresh().catch(() => {}); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => { controller.abort(); inFlight.current = null; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
     }, [refresh]);
 
-    const room = workspace?.room || initialRoom;
+    const room = workspace?.room;
+    const roomId = room?.id;
+    useEffect(() => {
+        if (!roomId) return;
+        const socket = roomSocket();
+        socket.on('connect', () => socket.emit('room:join', { token }, () => refresh().catch(() => {})));
+        socket.on('room:changed', event => {
+            if (event.area !== 'video') refresh().catch(() => {});
+        });
+        socket.connect();
+        return () => { socket.removeAllListeners(); socket.disconnect(); };
+    }, [roomId, token, refresh]);
+
     const group = workspace?.groups.find(item => item.id === selectedId) || workspace?.groups[0];
-    const admin = room.role === 'owner' || room.role === 'admin';
-    const canCreate = admin || room.settings?.membersCanCreateGroups;
-    const inviteUrl = window.location.origin + '/dashboard/rooms/join?token=' + room.token;
+    const admin = room?.role === 'owner' || room?.role === 'admin';
+    const activeArea = area || (room?.settings.whiteboardEnabled ? 'board' : 'chat');
+    const visibleArea = activeArea === 'board' && !room?.settings.whiteboardEnabled ? 'chat' : activeArea;
+    const inviteUrl = window.location.origin + '/dashboard/rooms/join?token=' + token;
 
     async function createGroup(event) {
-        event.preventDefault();
-        setCreating(true);
-        setCreateError('');
+        event.preventDefault(); setCreating(true); setCreateError('');
         try {
-            const created = await (await roomRequest(root + '/groups', {
-                method: 'POST', body: { name: groupName },
-            })).json();
-            setGroupName('');
-            await refresh();
-            setSelectedId(created.id);
-            setShowSettings(false);
+            const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name: groupName } })).json();
+            setGroupName(''); await refresh(); setSelectedId(created.id); setArea('chat');
         } catch (err) { setCreateError(err.message); }
         finally { setCreating(false); }
     }
-
     async function copyInvite() {
-        try {
-            await navigator.clipboard.writeText(inviteUrl);
-            setCopyStatus('Invite link copied.');
-        } catch { setCopyStatus('Select and copy the link below.'); }
+        try { await navigator.clipboard.writeText(inviteUrl); setCopyStatus('Invite link copied.'); }
+        catch { setCopyStatus('Select and copy the invite link.'); }
     }
 
-    return (
-        <section className={styles.workspace}>
-            <header className={styles.heading}>
-                <div>
-                    <Link to="/dashboard/rooms" className={styles.back}>← Your rooms</Link>
-                    <div className={styles.title}><h1>{room.roomName}</h1>
-                        <span>{room.preset === 'project' ? 'Project' : 'University'}</span></div>
-                    <p>{room.description || 'A shared space for your team.'}</p>
-                </div>
-                <button type="button" className={styles.outline} aria-pressed={showSettings}
-                    onClick={() => setShowSettings(value => !value)}>{showSettings ? 'Back to chat' : 'Room settings'}</button>
-            </header>
-            {error && <p className={styles.error} role="alert">{error}</p>}
-            <div className={styles.shell}>
-                <aside className={styles.groups} aria-label="Room groups">
-                    <div className={styles.groupHeading}><strong>Groups</strong><span>{workspace?.groups.length || 0}</span></div>
-                    <nav aria-label="Choose a group">
-                        {workspace?.groups.map(item => (
-                            <button key={item.id} type="button" className={item.id === group?.id && !showSettings ? styles.selected : ''}
-                                aria-current={item.id === group?.id && !showSettings ? 'page' : undefined}
-                                onClick={() => { setSelectedId(item.id); setShowSettings(false); }}>
-                                <span aria-hidden="true">#</span><span>{item.name}</span>
-                            </button>
-                        ))}
-                    </nav>
-                    {canCreate && <form className={styles.newGroup} onSubmit={createGroup}>
-                        <label htmlFor="new-group">New group</label>
-                        <div><input id="new-group" placeholder="e.g. Design" required maxLength={60}
-                            value={groupName} disabled={creating} onChange={event => setGroupName(event.target.value)} />
-                            <button type="submit" aria-label="Create group" disabled={creating || !groupName.trim()}>+</button></div>
+    return <section className={styles.workspace}>
+        <header className={styles.heading}>
+            <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
+            <div className={styles.title}><h1>{room?.roomName || 'Opening room…'}</h1>
+                {room && <span>{room.preset === 'project' ? 'Project' : 'University'} · {room.memberCount} members</span>}</div>
+            <button type="button" className={styles.outline} disabled={!workspace} aria-pressed={visibleArea === 'settings'} onClick={() => setArea(visibleArea === 'settings' ? null : 'settings')}>Room settings</button>
+        </header>
+        {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
+        {!workspace ? !error && <Skeleton kind="workspace" /> : <div className={styles.shell}>
+            <aside className={styles.groups} aria-label="Room navigation">
+                <nav aria-label="Room tools">
+                    {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
+                    <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
+                </nav>
+                <div className={styles.groupHeading}><strong>Conversations</strong><span>{workspace.groups.length}</span></div>
+                <nav aria-label="Choose a group">
+                    {workspace.groups.map(item => <button key={item.id} type="button" className={item.id === group?.id && visibleArea === 'chat' ? styles.selected : ''} aria-current={item.id === group?.id && visibleArea === 'chat' ? 'page' : undefined} onClick={() => { setSelectedId(item.id); setArea('chat'); }}><span aria-hidden="true">#</span><span>{item.name}</span></button>)}
+                </nav>
+                <details className={styles.roomDetails}>
+                    <summary>Room details & invite</summary>
+                    <p>{room.description || 'Your team’s shared workspace.'}</p>
+                    {(admin || room.settings.membersCanCreateGroups) && <form className={styles.newGroup} onSubmit={createGroup}>
+                        <label htmlFor="new-group">New group</label><div><input id="new-group" placeholder="e.g. Design" required maxLength={60} value={groupName} disabled={creating} onChange={event => setGroupName(event.target.value)} /><button type="submit" aria-label="Create group" disabled={creating || !groupName.trim()}>+</button></div>
                         {createError && <p className={styles.error} role="alert">{createError}</p>}
                     </form>}
-                    <div className={styles.invite}>
-                        <strong>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</strong>
-                        <span>Room token <b>{room.token}</b></span>
-                        <button type="button" className={styles.outline} onClick={copyInvite}>Copy invite link</button>
-                        {copyStatus && <><p role="status">{copyStatus}</p><input aria-label="Invite link" readOnly
-                            value={inviteUrl} onFocus={event => event.target.select()} /></>}
-                        {room.settings?.allowJoining === false && <p>New members cannot join right now.</p>}
+                    <div className={styles.invite}><span>Room token <b>{room.token}</b></span><button type="button" className={styles.outline} onClick={copyInvite}>Copy invite link</button>
+                        {copyStatus && <><p role="status">{copyStatus}</p><input aria-label="Invite link" readOnly value={inviteUrl} onFocus={event => event.target.select()} /></>}
+                        {!room.settings.allowJoining && <p>New members cannot join right now.</p>}
                     </div>
-                </aside>
-                <div className={styles.content}>
-                    {!workspace ? <p className={styles.loading} role="status">{error ? 'Workspace unavailable.' : 'Opening your workspace…'}</p>
-                        : showSettings ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                </details>
+                <p className={styles.roomTip}>Keep ideas on the board, discussions in groups, and feedback beside your videos.</p>
+            </aside>
+            <div className={styles.content}>
+                <Suspense fallback={<Skeleton kind="workspace" />}>
+                    {visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                        : visibleArea === 'board' ? <RoomWhiteboard room={room} />
+                        : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                         : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
-                        : <p className={styles.loading}>Create a group to start a conversation.</p>}
-                </div>
+                        : <p className={styles.loading}>Create a group in room details to start a conversation.</p>}
+                </Suspense>
             </div>
-        </section>
-    );
+        </div>}
+    </section>;
 }

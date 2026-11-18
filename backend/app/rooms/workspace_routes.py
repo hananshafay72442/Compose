@@ -62,7 +62,11 @@ def settings(token):
     updates = {}
     if "messagingMode" in data:
         updates["messaging_mode"] = mode(data["messagingMode"])
-    for key, column in (("allowUploads", "allow_uploads"),
+    for key, column in (("whiteboardMode", "whiteboard_mode"), ("videoSharingMode", "video_sharing_mode")):
+        if key in data:
+            updates[column] = mode(data[key])
+    for key, column in (("whiteboardEnabled", "whiteboard_enabled"),
+                        ("allowUploads", "allow_uploads"),
                         ("membersCanCreateGroups", "members_can_create_groups"),
                         ("allowJoining", "allow_joining")):
         if key in data:

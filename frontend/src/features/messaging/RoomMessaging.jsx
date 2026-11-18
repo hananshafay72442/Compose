@@ -7,8 +7,8 @@ export default function RoomMessaging({ room, group, onWorkspaceChange }) {
   return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} onWorkspaceChange={onWorkspaceChange} />;
 }
 
-function RoomChat({ room, group, onWorkspaceChange }) {
-  const chat = useRoomMessages(room.id, group.id, onWorkspaceChange);
+function RoomChat({ room, group }) {
+  const chat = useRoomMessages(room.id, group.id, room.userId);
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = [room.settings.messagingMode, group.messagingMode];
   const canSend = room.canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins'));

@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { VideoProvider, useVideo } from './VideoContext';
+import Workbench from './Workbench';
+import Skeleton from '../../components/Skeleton';
+import getYoutubeId from './utils/youtube';
+import './workbench.css';
+
+export default function RoomVideos({ room, currentUser }) {
+  return <VideoProvider room={room}><VideoLibrary room={room} currentUser={currentUser} /></VideoProvider>;
+}
+
+function VideoLibrary({ room, currentUser }) {
+  const { api, admin, revision } = useVideo();
+  const [recordings, setRecordings] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [link, setLink] = useState('');
+  const [version, setVersion] = useState(1);
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const canShare = room.settings.videoSharingMode === 'all' || (admin && room.settings.videoSharingMode === 'admins');
+  useEffect(() => {
+    let stopped = false;
+    let timer;
+    async function poll() {
+      try {
+        const data = await api.listRecordings();
+        if (!stopped) { setRecordings(data.recordings); setSelectedId(value => value || data.recordings[0]?.id || null); setError(''); }
+      } catch (err) { if (!stopped) setError(err.message); }
+      finally { if (!stopped) timer = setTimeout(poll, document.hidden ? 60000 : 15000); }
+    }
+    poll();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [api, revision]);
+  const selected = recordings?.find(item => item.id === selectedId) || recordings?.[0];
+  async function share(event) {
+    event.preventDefault();
+    const videoId = getYoutubeId(link.trim());
+    if (!videoId) { setError('Paste a valid YouTube link.'); return; }
+    setBusy(true); setError('');
+    try {
+      const { recording } = await api.resolveRecording({ external_id: videoId, source_url: link.trim(), version: Number(version), title: title.trim() });
+      setRecordings(items => [recording, ...(items || []).filter(item => item.id !== recording.id)]);
+      setSelectedId(recording.id); setLink(''); setTitle('');
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  return <div className="video-workbench wb-library">
+    <div className="wb-card-head"><div><p className="wb-eyebrow">Room recordings</p><h2>Watch, annotate, discuss.</h2></div>
+      {recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>
+    {canShare ? <form className="wb-load-form" onSubmit={share}>
+      <label className="wb-field wb-load-link"><span>YouTube link</span><input type="url" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" maxLength={1000} disabled={busy} /></label>
+      <label className="wb-field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Sprint review" maxLength={255} disabled={busy} /></label>
+      <label className="wb-field wb-version-field"><span>Version</span><input type="number" required min="1" max="2147483647" step="1" value={version} onChange={event => setVersion(event.target.value)} disabled={busy} /></label>
+      <button type="submit" className="wb-button wb-button-primary" disabled={busy}>{busy ? 'Sharing…' : 'Share video'}</button>
+    </form> : <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Room admins can share videos here.'} You can watch shared recordings below.</p>}
+    {error && <p className="wb-inline-error" role="alert">{error}</p>}
+    {!recordings ? <Skeleton kind="workspace" /> : !recordings.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
+      <label className="wb-field wb-library-select"><span>Shared recording</span><select value={selected?.id || ''} onChange={event => setSelectedId(Number(event.target.value))}>{recordings.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} · Version {item.version}</option>)}</select></label>
+      {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser} />}
+    </>}
+  </div>;
+}

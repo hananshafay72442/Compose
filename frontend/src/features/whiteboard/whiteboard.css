@@ -1,0 +1,193 @@
+.compose-whiteboard { --surface:#fff; --ink:#6452eb; --muted:#777381; --line:#e8e4f0; --hover:#f4f1ff; --selected:#ebe6ff; --shadow:0 6px 24px #3327820d; color:#252332; height:100%; min-height:480px; position:relative; }
+.compose-whiteboard button { font:inherit; cursor:pointer; }
+.compose-whiteboard button:disabled { opacity:.4; cursor:default; }
+.compose-whiteboard .app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+
+.compose-whiteboard .whiteboard {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--grid-color) 1px, transparent 1.15px) var(--grid-x) var(--grid-y) / var(--grid-spacing) var(--grid-spacing);
+  overflow: hidden;
+}
+.compose-whiteboard .whiteboard canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.compose-whiteboard .whiteboard--pan canvas { cursor: grab; }
+.compose-whiteboard .whiteboard--pan canvas:active { cursor: grabbing; }
+.compose-whiteboard .whiteboard--eraser canvas { cursor: none; }
+.compose-whiteboard .brush-cursor {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+  width: var(--brush-diameter);
+  height: var(--brush-diameter);
+  border: 1px solid #3e6155;
+  border-radius: 50%;
+  background: #e3f1ea33;
+}
+.compose-whiteboard .whiteboard:not(.whiteboard--eraser) .brush-cursor { display: none; }
+
+.compose-whiteboard .board-header {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: 64px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: #fffffff5;
+  border-bottom: 1px solid var(--line);
+}
+.compose-whiteboard .board-name, .compose-whiteboard .board-actions { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.compose-whiteboard .board-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #ede9ff;
+  color: #6452eb;
+}
+.compose-whiteboard .board-name h1 { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compose-whiteboard .board-actions { flex-shrink: 0; gap: 16px; }
+.compose-whiteboard .presence { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.compose-whiteboard .presence > span { width: 7px; height: 7px; border-radius: 50%; background: #a87122; }
+.compose-whiteboard .presence[data-state="live"] > span { background: #26855e; }
+.compose-whiteboard .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 13px;
+  color: white;
+  background: #6452eb;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.compose-whiteboard .primary-button:hover { background: #5140b1; }
+.compose-whiteboard .share-wrap { position: relative; z-index: 2; }
+.compose-whiteboard .share-panel, .compose-whiteboard .tool-panel, .compose-whiteboard .load-card {
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.compose-whiteboard .share-panel { position: absolute; right: 0; top: calc(100% + 12px); width: min(330px, calc(100vw - 24px)); }
+.compose-whiteboard .share-panel h2, .compose-whiteboard .tool-panel h2 { font-size: 13px; font-weight: 650; }
+.compose-whiteboard .share-panel p, .compose-whiteboard .load-card p { margin: 7px 0 12px; color: var(--muted); font-size: 13px; }
+.compose-whiteboard .copy-row { display: flex; gap: 6px; }
+.compose-whiteboard .copy-row input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f7f9f8;
+  color: #35473f;
+  font-size: 12px;
+}
+
+.compose-whiteboard .toolbar {
+  position: absolute;
+  top: calc(50% + 24px);
+  left: 18px;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  z-index: 1;
+}
+.compose-whiteboard .tool-group { display: grid; gap: 3px; }
+.compose-whiteboard .tool-group + .tool-group { border-top: 1px solid var(--line); padding-top: 5px; }
+.compose-whiteboard .tool-btn, .compose-whiteboard .zoom button {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+}
+.compose-whiteboard .tool-btn:hover:not(:disabled), .compose-whiteboard .zoom button:hover:not(:disabled), .compose-whiteboard .panel-option:hover { background: var(--hover); }
+.compose-whiteboard .tool-btn[aria-pressed="true"], .compose-whiteboard .tool-btn[aria-expanded="true"], .compose-whiteboard .panel-option[aria-pressed="true"] {
+  background: var(--selected);
+}
+.compose-whiteboard .current-ink, .compose-whiteboard .swatch { display: block; border-radius: 50%; background: var(--ink); }
+.compose-whiteboard .current-ink { width: 19px; height: 19px; box-shadow: inset 0 0 0 1px #26352f30; }
+.compose-whiteboard .tool-panel { position: absolute; left: calc(100% + 10px); top: 0; width: 234px; }
+.compose-whiteboard .tool-panel h2 { margin: 0 0 11px; }
+.compose-whiteboard .panel-option {
+  width: 100%;
+  padding: 8px;
+  text-align: start;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+  font-size: 12px;
+}
+.compose-whiteboard .shape-grid, .compose-whiteboard .palette { display: grid; gap: 5px; }
+.compose-whiteboard .shape-grid { grid-template-columns: 1fr 1fr; }
+.compose-whiteboard .shape-grid .panel-option { display: flex; align-items: center; gap: 6px; }
+.compose-whiteboard .eraser-option { display: grid; gap: 3px; padding: 10px; }
+.compose-whiteboard .eraser-option + .eraser-option { margin-top: 4px; }
+.compose-whiteboard .eraser-option span { color: var(--muted); }
+.compose-whiteboard .palette { grid-template-columns: repeat(4, 1fr); justify-items: center; gap: 10px 5px; margin: 5px 0 14px; }
+.compose-whiteboard .swatch { width: 27px; height: 27px; border: 1px solid #0002; }
+.compose-whiteboard .swatch:hover, .compose-whiteboard .swatch[aria-pressed="true"] { outline: 1px solid #357768; outline-offset: 3px; }
+.compose-whiteboard .custom-color, .compose-whiteboard .width-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.compose-whiteboard .custom-color { font-size: 12px; color: var(--muted); }
+.compose-whiteboard .custom-color input { width: 34px; height: 26px; border: 1px solid var(--line); background: white; border-radius: 5px; }
+.compose-whiteboard .width-option { width: 100%; }
+.compose-whiteboard .width-option span { display: block; width: 46px; border-radius: 9px; }
+
+.compose-whiteboard .zoom {
+  position: absolute;
+  bottom: 16px;
+  right: 18px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.compose-whiteboard .zoom button { width: 32px; height: 32px; }
+.compose-whiteboard .zoom .zoom-value { width: 49px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.compose-whiteboard .load-card { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%); min-width: 210px; max-width: 86vw; }
+.compose-whiteboard .load-card h2 { font-size: 16px; }
+.compose-whiteboard .board-notice { position: absolute; bottom: 20px; left: 18px; border-radius: 7px; padding: 8px 12px; background: #fff3d8; font-size: 12px; }
+@media (max-width: 600px), (max-height: 525px) {
+  .compose-whiteboard .board-header { min-height: 57px; padding: 9px 12px; }
+  .compose-whiteboard .board-actions { gap: 9px; }
+  .compose-whiteboard .toolbar {
+    top: auto;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+  }
+  .compose-whiteboard .tool-group { display: flex; gap: 2px; }
+  .compose-whiteboard .tool-group + .tool-group { padding: 0 0 0 4px; border-top: 0; border-left: 1px solid var(--line); }
+  .compose-whiteboard .tool-btn { width: clamp(31px, 10vw, 39px); height: 38px; }
+  .compose-whiteboard .tool-panel { top: auto; left: 0; bottom: calc(100% + 8px); }
+  .compose-whiteboard .zoom { bottom: 65px; right: 12px; }
+  .compose-whiteboard .board-notice { bottom: 70px; left: 12px; max-width: 50vw; }
+}@media (max-width: 355px) {
+  .compose-whiteboard .board-name { gap: 6px; }
+  .compose-whiteboard .board-mark { display: none; }
+}

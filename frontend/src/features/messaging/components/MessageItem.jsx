@@ -11,6 +11,7 @@ export default function MessageItem({ message, userId, role, onDelete, onDownloa
       <div className="rm-message-meta">
         <strong>{mine ? "You" : message.senderName}</strong>
         <time dateTime={message.createdAt} title={sent.toLocaleString()}>{timeFormat.format(sent)}</time>
+        {mine && <span className="rm-sent">Sent</span>}
         {canDelete && (
           <button
             type="button"

@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState } from "react";
+import Youtube from "react-youtube";
+
+import ControlBar from "./ControlBar";
+
+// controls: 0 hides YouTube's own controls so the workbench draws its own bar,
+// including markers for timestamped notes.
+const opts = {
+  width: "100%",
+  height: "100%",
+  playerVars: {
+    autoplay: 0,
+    controls: 0,
+    rel: 0,
+    modestbranding: 1,
+    playsinline: 1,
+    disablekb: 1,
+  },
+};
+
+export default function VideoPlayer({
+  playerRef,
+  notes,
+  currentTime,
+  duration,
+  activeNoteIds,
+  recording,
+  onTime,
+  onDuration,
+  onSeek,
+}) {
+  const boxRef = useRef(null);
+  const videoId = recording.external_id;
+  const sourceUrl = recording.source_url;
+  const [error, setError] = useState("");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isFull, setIsFull] = useState(false);
+
+  // Read the player's current time a few times per second.
+  useEffect(() => {
+    if (!videoId) return undefined;
+    const timer = setInterval(() => {
+      const player = playerRef.current;
+      if (player?.getCurrentTime) onTime(player.getCurrentTime());
+    }, 250);
+    return () => clearInterval(timer);
+  }, [videoId, playerRef, onTime]);
+
+  // Keep isFull in sync (also covers the Esc key).
+  useEffect(() => {
+    const onChange = () => setIsFull(document.fullscreenElement === boxRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  function onPlayerReady(event) {
+    playerRef.current = event.target;
+    onDuration(event.target.getDuration());
+    setIsMuted(event.target.isMuted());
+  }
+
+  function onStateChange(event) {
+    // 1 = playing; paused, ended and buffering count as not playing.
+    setIsPlaying(event.data === 1);
+    const player = playerRef.current;
+    if (player?.getDuration) onDuration(player.getDuration());
+  }
+
+  function onPlayerError() {
+    setError("This video can't be played (private or embedding is blocked).");
+  }
+
+  function togglePlay() {
+    const player = playerRef.current;
+    if (!player) return;
+    if (isPlaying) player.pauseVideo();
+    else player.playVideo();
+  }
+
+  function toggleMute() {
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.isMuted()) {
+      player.unMute();
+      setIsMuted(false);
+    } else {
+      player.mute();
+      setIsMuted(true);
+    }
+  }
+
+  async function toggleFull() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (boxRef.current?.requestFullscreen) await boxRef.current.requestFullscreen();
+      else setError("Fullscreen is unavailable in this browser.");
+    } catch { setError("Fullscreen could not be opened. You can keep watching here."); }
+  }
+
+  return (
+    <section className="wb-card wb-player-card">
+      <p className="wb-hint">
+        Each person controls their own playback. Changing the version opens a
+        separate discussion; old notes do not move to a new cut.
+      </p>
+
+      {error && (
+        <p className="wb-inline-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {videoId ? (
+        <div ref={boxRef} className={`wb-video-shell${isFull ? " is-fullscreen" : ""}`}>
+          <div className="wb-video-frame">
+            <Youtube
+              videoId={videoId}
+              opts={opts}
+              className="wb-youtube"
+              iframeClassName="wb-youtube-frame"
+              onReady={onPlayerReady}
+              onStateChange={onStateChange}
+              onError={onPlayerError}
+            />
+          </div>
+
+          <ControlBar
+            notes={notes}
+            currentTime={currentTime}
+            duration={duration}
+            activeNoteIds={activeNoteIds}
+            isPlaying={isPlaying}
+            isMuted={isMuted}
+            isFull={isFull}
+            onTogglePlay={togglePlay}
+            onToggleMute={toggleMute}
+            onToggleFull={toggleFull}
+            onSeek={onSeek}
+          />
+
+          {recording && (
+            <div className="wb-player-meta">
+              <span className="wb-version-pill">Version {recording.version}</span>
+              <span>{recording.title || "Loaded recording"}</span>
+              <span className="wb-source">
+                {sourceUrl || recording.source_url}
+              </span>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="wb-video-placeholder">
+          <p>No recording loaded yet.</p>
+          <span>
+            Paste a YouTube link above. Notes are stored against that video and
+            version.
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}

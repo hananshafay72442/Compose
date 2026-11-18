@@ -28,6 +28,13 @@ def create_app(config_class=None):
     from .messaging.events import register_socket_events
     register_socket_events()
 
+    from .video_workbench import video_bp
+    app.register_blueprint(video_bp)
+    for key, value in {"MAX_PAGE_SIZE": 500, "MAX_AUTHOR_LENGTH": 80, "MAX_TITLE_LENGTH": 200, "MAX_NOTE_LENGTH": 10000}.items():
+        app.config.setdefault(key, value)
+    from .whiteboard.events import register_board_events
+    register_board_events()
+
     from .errors import register_error_handlers
     register_error_handlers(app)
 

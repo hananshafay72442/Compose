@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useBoard } from './context/BoardContext.jsx';
+import { useTool } from './context/ToolContext.jsx';
+import { createStrokeHitTest, drawBoard, newActionKey } from './canvas/drawing.js';
+
+const MAX_POINTS = 5000;
+const BRUSH_RADIUS = { partial: 12, full: 7 };
+
+function pointAt(event, rect, camera) {
+  return {
+    x: (event.clientX - rect.left - camera.x) / camera.zoom,
+    y: (event.clientY - rect.top - camera.y) / camera.zoom,
+  };
+}
+
+function validShape(gesture) {
+  const { tool, points } = gesture.element;
+  if (!gesture.shape) return true;
+  const [a, b] = points;
+  if (tool === 'line' || tool === 'arrow') return Math.hypot(a.x - b.x, a.y - b.y) >= 1;
+  return Math.abs(a.x - b.x) >= 1 && Math.abs(a.y - b.y) >= 1;
+}
+
+export default function WhiteboardV2() {
+  const board = useBoard();
+  const settings = useTool();
+  const canvas = useRef(null);
+  const cursor = useRef(null);
+  const gesture = useRef(null);
+  const hitTest = useRef(null);
+  const frame = useRef(0);
+  const holdingSpace = useRef(false);
+  const scene = useRef(null);
+
+  const paint = useCallback(() => {
+    const surface = canvas.current;
+    const current = scene.current;
+    if (!surface || !current) return;
+
+    const ctx = surface.getContext('2d');
+    const { camera, elements, pending, previews } = current;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, surface.width, surface.height);
+    ctx.setTransform(dpr * camera.zoom, 0, 0, dpr * camera.zoom, dpr * camera.x, dpr * camera.y);
+    const drafts = [
+      ...Object.values(previews).map(({ element }) => element),
+      ...pending.map(({ element }) => element),
+    ];
+    if (gesture.current?.element) drafts.push(gesture.current.element);
+    drawBoard(ctx, elements, drafts);
+  }, []);
+
+  const requestPaint = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      paint();
+    });
+  }, [paint]);
+
+  useLayoutEffect(() => {
+    scene.current = board;
+    requestPaint();
+  }, [board, requestPaint]);
+
+  useLayoutEffect(() => {
+    const surface = canvas.current;
+    function resize() {
+      const rect = surface.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      surface.width = Math.max(1, Math.round(rect.width * dpr));
+      surface.height = Math.max(1, Math.round(rect.height * dpr));
+      requestPaint();
+    }
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(surface);
+    window.addEventListener('resize', resize);
+    resize();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    };
+  }, [requestPaint]);
+
+  function updateEraserCursor(event) {
+    const canShow = event.pointerType !== 'touch' && settings.tool === 'eraser' && !holdingSpace.current;
+    cursor.current.hidden = !canShow;
+    if (canShow) {
+      const rect = canvas.current.getBoundingClientRect();
+      cursor.current.style.transform = `translate(${event.clientX - rect.left}px, ${event.clientY - rect.top}px) translate(-50%, -50%)`;
+    }
+  }
+
+  function addSample(current, point, force = false) {
+    if (current.targets) {
+      hitTest.current ??= createStrokeHitTest();
+      const last = current.last;
+      // Keep a fast drag detailed enough to hit thin or nearly parallel marks.
+      const segments = Math.min(40, Math.max(1, Math.ceil(Math.hypot(point.x - last.x, point.y - last.y) / (current.radius * 6))));
+      let previous = last;
+      for (let index = 1; index <= segments; index += 1) {
+        const fraction = index / segments;
+        const next = { x: last.x + (point.x - last.x) * fraction, y: last.y + (point.y - last.y) * fraction };
+        hitTest.current(board.elements, current.targets, previous, next, current.radius);
+        previous = next;
+      }
+      current.last = point;
+      current.element.targets = [...current.targets];
+      return;
+    }
+    if (current.shape) {
+      current.element.points[1] = point;
+      return;
+    }
+
+    const { points } = current.element;
+    const last = points.at(-1);
+    const distance = Math.hypot(point.x - last.x, point.y - last.y);
+    if (distance < (force ? 0.01 : 0.7 / board.camera.zoom)) return;
+    if (points.length < MAX_POINTS) points.push(point);
+    else points[MAX_POINTS - 1] = point;
+  }
+
+  function broadcast(current, force = false) {
+    if (current.targets && !current.element.targets.length) return;
+    if (!validShape(current)) return;
+    const now = performance.now();
+    if (force || now - current.lastBroadcast >= 32) {
+      current.lastBroadcast = now;
+      board.preview(current.key, current.element);
+    }
+  }
+
+  function pointerDown(event) {
+    if (gesture.current || (event.button !== 0 && event.button !== 1)) return;
+    const pan = event.button === 1 || settings.tool === 'pan' || holdingSpace.current;
+    if (!pan && (board.connection !== 'live' || board.readOnly)) return;
+
+    event.preventDefault();
+    canvas.current.setPointerCapture(event.pointerId);
+    if (pan) {
+      gesture.current = {
+        pointerId: event.pointerId,
+        pan: { x: event.clientX - board.camera.x, y: event.clientY - board.camera.y },
+      };
+      return;
+    }
+
+    const point = pointAt(event, canvas.current.getBoundingClientRect(), board.camera);
+    const isShape = settings.tool === 'shape';
+    const isEraser = settings.tool === 'eraser';
+    const fullErase = isEraser && settings.eraserMode === 'full';
+    const radius = isEraser ? BRUSH_RADIUS[settings.eraserMode] / board.camera.zoom : 0;
+    const tool = isShape ? settings.shape : fullErase ? 'stroke-erase' : settings.tool;
+    const current = {
+      pointerId: event.pointerId,
+      key: newActionKey(),
+      shape: isShape,
+      radius,
+      last: point,
+      lastBroadcast: -Infinity,
+      targets: fullErase ? new Set() : null,
+      element: {
+        tool, color: settings.color,
+        strokeWidth: isEraser ? radius / 2 : settings.strokeWidth,
+        points: fullErase ? [] : isShape ? [point, point] : [point],
+        ...(fullErase ? { targets: [] } : {}),
+      },
+    };
+    if (fullErase) addSample(current, point);
+    gesture.current = current;
+    updateEraserCursor(event);
+    broadcast(current, true);
+    requestPaint();
+  }
+
+  function pointerMove(event) {
+    updateEraserCursor(event);
+    const current = gesture.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.pan) {
+      board.panTo(event.clientX - current.pan.x, event.clientY - current.pan.y);
+      return;
+    }
+
+    const rect = canvas.current.getBoundingClientRect();
+    const samples = current.shape ? [] : event.nativeEvent.getCoalescedEvents?.();
+    for (const sample of samples?.length ? samples : [event]) addSample(current, pointAt(sample, rect, board.camera));
+    broadcast(current);
+    requestPaint();
+  }
+
+  function endGesture(event, cancel = false) {
+    const current = gesture.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    gesture.current = null;
+    if (canvas.current.hasPointerCapture(event.pointerId)) canvas.current.releasePointerCapture(event.pointerId);
+    if (!current.element) return;
+
+    if (!cancel) addSample(current, pointAt(event, canvas.current.getBoundingClientRect(), board.camera), true);
+    if (cancel || (current.targets && !current.targets.size) || !validShape(current)) {
+      board.preview(current.key, null);
+    } else {
+      board.commit(current.key, current.element);
+    }
+    requestPaint();
+  }
+
+  const wheel = useEffectEvent((event) => {
+    event.preventDefault();
+    if (event.ctrlKey || event.metaKey) {
+      const rect = canvas.current.getBoundingClientRect();
+      board.zoomAt(Math.exp(-event.deltaY * 0.002), { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    } else board.panBy(-event.deltaX, -event.deltaY);
+  });
+
+  const keyDown = useEffectEvent((event) => {
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (event.code === 'Space' && !event.target.closest?.('button')) {
+      event.preventDefault();
+      holdingSpace.current = true;
+    }
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key === 'z' || key === 'y') {
+        event.preventDefault();
+        if (key === 'y' || event.shiftKey) board.redo();
+        else board.undo();
+      }
+      return;
+    }
+
+    const tool = { p: 'pen', e: 'eraser', s: 'shape', v: 'pan' }[key];
+    if (tool) settings.setTool(tool);
+    if (key === '+' || key === '=') board.zoomAt(1.2);
+    if (key === '-') board.zoomAt(1 / 1.2);
+    if (key === '0') board.resetView();
+  });
+
+  useEffect(() => {
+    const surface = canvas.current;
+    const onWheel = (event) => wheel(event);
+    const onKeyDown = (event) => keyDown(event);
+    const clearSpace = () => { holdingSpace.current = false; };
+    const keyUp = (event) => { if (event.code === 'Space') clearSpace(); };
+    surface.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', clearSpace);
+    return () => {
+      surface.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', keyUp);
+      window.removeEventListener('blur', clearSpace);
+    };
+  }, []);
+
+  const spacing = 28 * board.camera.zoom;
+  return (
+    <section
+      className={`whiteboard whiteboard--${settings.tool}`}
+      aria-label="Whiteboard canvas"
+      style={{
+        '--grid-spacing': `${Math.max(spacing, 5)}px`,
+        '--grid-x': `${board.camera.x % spacing}px`,
+        '--grid-y': `${board.camera.y % spacing}px`,
+        '--grid-color': spacing < 10 ? 'transparent' : '#d2dad6',
+      }}
+    >
+      <canvas
+        ref={canvas}
+        aria-label="Drawing surface"
+        onPointerDown={pointerDown}
+        onPointerMove={pointerMove}
+        onPointerUp={endGesture}
+        onPointerCancel={(event) => endGesture(event, true)}
+        onLostPointerCapture={(event) => endGesture(event, true)}
+        onPointerLeave={() => { cursor.current.hidden = true; }}
+      />
+      <span
+        ref={cursor}
+        className="brush-cursor"
+        style={{ '--brush-diameter': `${BRUSH_RADIUS[settings.eraserMode] * 2}px` }}
+        aria-hidden="true"
+        hidden
+      />
+    </section>
+  );
+}

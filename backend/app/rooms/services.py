@@ -30,6 +30,9 @@ def room_data(room, user_id, *, workspace=False):
                 "allowUploads": room.allow_uploads,
                 "membersCanCreateGroups": room.members_can_create_groups,
                 "allowJoining": room.allow_joining,
+                "whiteboardEnabled": room.whiteboard_enabled,
+                "whiteboardMode": room.whiteboard_mode,
+                "videoSharingMode": room.video_sharing_mode,
             },
         })
     return data
@@ -64,6 +67,7 @@ def create_room(user_id, room_name, description, preset):
         room = Room(
             token=str(secrets.randbelow(900000) + 100000),
             room_name=room_name, description=description, preset=preset, owner_id=user_id,
+            whiteboard_enabled=preset == "project",
         )
         db.session.add(room)
         try:

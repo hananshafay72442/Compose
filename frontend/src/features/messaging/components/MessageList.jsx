@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import MessageItem from "./MessageItem";
+import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
   messages, pending, loading, error, userId, role, onRetry, canRetry, onDelete, onDownload,
@@ -25,7 +26,7 @@ export default function MessageList({
     }} role="log" aria-label="Room messages">
       {messages.length === 0 && pending.length === 0 && !error && (
         <div className="rm-empty">
-          {loading ? <p>Loading messages…</p> : (
+          {loading ? <Skeleton kind="messages" /> : (
             <>
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
                 strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -1,14 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { io } from 'socket.io-client';
 import { messagingApi } from '../services/messagingApi';
 
-export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
+// Keep in-flight and failed sends when members switch tabs or groups. The key
+// includes the signed-in user; message bodies never go into browser storage.
+const outboxes = new Map();
+function getOutbox(key) {
+  if (!outboxes.has(key)) {
+    let snapshot = [];
+    const listeners = new Set();
+    outboxes.set(key, {
+      subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+      snapshot: () => snapshot,
+      update: change => { snapshot = change(snapshot); listeners.forEach(listener => listener()); },
+    });
+  }
+  return outboxes.get(key);
+}
+
+export function useRoomMessages(roomId, groupId, userId) {
   const api = useMemo(() => messagingApi(roomId, groupId), [roomId, groupId]);
   const [status, setStatus] = useState('connecting');
-  const onWorkspaceChangeRef = useRef(onWorkspaceChange);
-  useEffect(() => { onWorkspaceChangeRef.current = onWorkspaceChange; }, [onWorkspaceChange]);
   const [messages, setMessages] = useState([]);
-  const [pending, setPending] = useState([]);
+  const outbox = useMemo(() => getOutbox(`${userId}:${roomId}:${groupId}`), [userId, roomId, groupId]);
+  const pending = useSyncExternalStore(outbox.subscribe, outbox.snapshot, outbox.snapshot);
+  const setPending = outbox.update;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -43,6 +59,7 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
       clearTimeout(timer);
       fetching = true;
       const version = revision.current;
+      const started = performance.now();
       try {
         // Re-fetch loaded pages so deletions and missed updates are reconciled too.
         let before;
@@ -58,7 +75,7 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
         if (!stopped && version === revision.current) {
           setMessages(rows);
           const delivered = new Set(rows.map(message => message.clientId));
-          setPending(items => items.filter(item => !delivered.has(item.clientId)));
+          setPending(items => items.filter(item => !delivered.has(item.clientId) && !(item.state === 'sent' && item.acknowledgedAt <= started)));
           setHasMore(more);
           setError('');
         }
@@ -90,7 +107,6 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
     socket.on('msg:changed', change => {
       if (change.roomId !== roomId || change.groupId !== groupId) return;
       refresh();
-      onWorkspaceChangeRef.current?.().catch(() => {});
     });
     socket.connect();
     refresh();
@@ -102,7 +118,7 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [api, roomId, groupId]);
+  }, [api, roomId, groupId, setPending]);
 
   function addMessage(message) {
     revision.current += 1;
@@ -113,11 +129,10 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
     setPending(items => [...items.filter(item => item.clientId !== clientId), { clientId, body, state: 'sending' }]);
     try {
       const message = await api.send(body, clientId);
-      if (!active.current) return;
-      addMessage(message);
-      setPending(items => items.filter(item => item.clientId !== clientId));
+      if (active.current) addMessage(message);
+      setPending(items => items.map(item => item.clientId === clientId ? { ...item, state: 'sent', message, acknowledgedAt: performance.now() } : item));
     } catch (err) {
-      if (active.current) setPending(items => items.map(item => item.clientId === clientId
+      setPending(items => items.map(item => item.clientId === clientId
         ? { ...item, state: 'failed', error: err.message } : item));
     }
   }
@@ -126,6 +141,7 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
     setActionError('');
     try {
       await api.remove(id);
+      setPending(items => items.filter(item => item.message?.id !== id));
       if (active.current) {
         revision.current += 1;
         setMessages(items => items.filter(item => item.id !== id));
@@ -168,6 +184,8 @@ export function useRoomMessages(roomId, groupId, onWorkspaceChange) {
     }
   }
 
-  return { messages, pending, status, loading, error, actionError, uploading, hasMore, loadingOlder,
+  const visibleMessages = [...new Map([...messages, ...pending.filter(item => item.state === 'sent').map(item => item.message)]
+    .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id);
+  return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), status, loading, error, actionError, uploading, hasMore, loadingOlder,
     sendMessage, deleteMessage, uploadFile, downloadFile, loadOlder };
 }
