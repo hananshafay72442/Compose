@@ -73,6 +73,10 @@ def settings(token):
             if type(data[key]) is not bool:
                 raise MessagingError(f"{key} must be true or false.")
             updates[column] = data[key]
+    if "eventCreationMode" in data:
+        if data["eventCreationMode"] not in ("all", "admins"):
+            raise MessagingError("Choose who can create events.")
+        updates["event_creation_mode"] = data["eventCreationMode"]
     for column, value in updates.items():
         setattr(room, column, value)
     db.session.commit()

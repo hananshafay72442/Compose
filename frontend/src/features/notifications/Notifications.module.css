@@ -1,0 +1,28 @@
+.bellWrap { position:relative; font-family:'Manrope',sans-serif; z-index:10; }
+.bell { width:40px; height:40px; border:1px solid #e8e4f0; border-radius:12px; background:white; color:#6452eb; display:grid; place-items:center; cursor:pointer; position:relative; }
+.bell svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.bell > span { position:absolute; top:-5px; right:-6px; background:#6452eb; color:white; font-size:9px; border:2px solid white; min-width:19px; padding:3px; border-radius:20px; }
+.inbox { position:absolute; top:48px; right:0; width:min(360px,calc(100vw - 32px)); background:white; border:1px solid #e8e4f0; border-radius:16px; box-shadow:0 15px 55px #33278220; color:#252332; }
+.inbox header { display:flex; align-items:center; justify-content:space-between; padding:18px; gap:12px; }
+.inbox h2 { font-size:14px; }
+.inbox button { font:inherit; font-size:11px; border:0; background:transparent; color:#6452eb; cursor:pointer; }
+.inbox button:disabled { opacity:.4; }
+.inbox ul { list-style:none; max-height:380px; overflow:auto; }
+.inbox li { border-top:1px solid #f0edf5; }
+.inbox li[data-unread='true'] { background:#f7f4ff; }
+.inbox li a { display:grid; gap:6px; padding:16px 18px; color:inherit; text-decoration:none; }
+.inbox li strong { font-size:12px; overflow-wrap:anywhere; }
+.inbox li span,.inbox time { font-size:10px; color:#777381; }
+.inbox footer { border-top:1px solid #e8e4f0; padding:14px 18px; }
+.inbox footer a { color:#6452eb; font-size:11px; }
+.loadMore { padding:14px 18px; }
+.empty,.error { padding:16px 18px; font-size:12px; line-height:1.7; color:#777381; }
+.error { color:#a12a3a; }
+.toast { position:fixed; right:24px; bottom:24px; z-index:100; display:flex; gap:18px; width:min(390px,calc(100vw - 32px)); background:#fff; border:1px solid #ded6f5; border-left:4px solid #6452eb; padding:18px; box-shadow:0 10px 40px #33278220; border-radius:14px; font-family:'Manrope',sans-serif; }
+.toast > div { display:grid; gap:7px; min-width:0; }
+.toast span { color:#6452eb; text-transform:uppercase; letter-spacing:1px; font-size:9px; }
+.toast a { color:#252332; font-size:14px; font-weight:700; overflow-wrap:anywhere; }
+.toast p { color:#777381; font-size:11px; line-height:1.7; }
+.toast button { align-self:flex-start; color:#777381; background:transparent; border:0; font-size:23px; cursor:pointer; }
+.bell:focus-visible,.inbox :focus-visible,.toast :focus-visible { outline:2px solid #6452eb; outline-offset:3px; }
+@media(max-width:600px) { .toast { right:16px; bottom:16px; } }

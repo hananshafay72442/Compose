@@ -3,12 +3,20 @@ import { Outlet, useLoaderData, Link, useMatch  } from 'react-router';
 import styles from './DashboardLayout.module.css'
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import { AccountProvider, useAccount } from '../../features/account/AccountContext';
+import { NotificationProvider } from '../../features/notifications/NotificationProvider';
+import NotificationBell from '../../features/notifications/NotificationBell';
 
 import ComposeIcon from '../../components/icons/Compose';
 import SidebarIcon from '../../components/icons/SidebarIcon';
 
 export default function DashboardLayout() {
     const user = useLoaderData();
+    return <AccountProvider initialUser={user}><NotificationProvider><DashboardShell /></NotificationProvider></AccountProvider>;
+}
+
+function DashboardShell() {
+    const { user } = useAccount();
     const [showSidebar, setShowSidebar] = useState(() => window.matchMedia('(min-width: 761px)').matches);
 
     const roomMatch = useMatch('/dashboard/rooms/:token');
@@ -34,6 +42,7 @@ export default function DashboardLayout() {
 
             <Sidebar user={user} className={`${styles.sidebar} ${sidebarVisible ? styles.active : styles.disabled}`} />
 
+            {!focused && <div className={styles.notifications}><NotificationBell /></div>}
             <main className={styles.main}>
                 {!focused && <Topbar />}
                 

@@ -35,6 +35,13 @@ def create_app(config_class=None):
     from .whiteboard.events import register_board_events
     register_board_events()
 
+    from .account import account_bp
+    from .events import events_bp
+    from .notifications import notifications_bp, register_commands
+    for blueprint in (account_bp, events_bp, notifications_bp):
+        app.register_blueprint(blueprint)
+    register_commands(app)
+
     from .errors import register_error_handlers
     register_error_handlers(app)
 

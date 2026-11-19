@@ -38,6 +38,7 @@ def connect(auth=None):
     user_id = session.get("user_id")
     if user_id is None or db.session.get(User, user_id) is None:
         return False
+    join_room(f"user:{user_id}")
 
 
 def join(payload):

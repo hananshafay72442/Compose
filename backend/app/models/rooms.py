@@ -21,6 +21,7 @@ class Room(db.Model):
     allow_joining: Mapped[bool] = mapped_column(Boolean, default=True)
     whiteboard_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     whiteboard_mode: Mapped[str] = mapped_column(String(16), default="all")
+    event_creation_mode: Mapped[str] = mapped_column(String(16), default="all")
     video_sharing_mode: Mapped[str] = mapped_column(String(16), default="admins")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)

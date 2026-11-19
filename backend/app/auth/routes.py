@@ -135,6 +135,17 @@ def get_current_user():
 
 @auth_bp.post("/logout")
 def logout():
+    from hashlib import sha256
+    from sqlalchemy import select
+    from ..models.notifications import PushSubscription, PushDelivery
+    data = request.get_json(silent=True) or {}
+    endpoint = data.get('endpoint') if isinstance(data, dict) else None
+    if isinstance(endpoint, str):
+        row = db.session.scalar(select(PushSubscription).where(PushSubscription.user_id == session.get('user_id'), PushSubscription.endpoint_hash == sha256(endpoint.encode()).hexdigest()))
+        if row:
+            db.session.execute(db.delete(PushDelivery).where(PushDelivery.subscription_id == row.id))
+            db.session.delete(row)
+            db.session.commit()
     session.clear()
 
     response = jsonify({

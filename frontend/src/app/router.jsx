@@ -12,7 +12,7 @@ import RoomCreate from '../features/rooms/RoomCreate';
 import RoomJoin from '../features/rooms/RoomJoin';
 import RoomDetail from '../features/rooms/RoomDetail';
 import RoomError from '../features/rooms/RoomError';
-import SettingsPage from '../pages/settings/SettingsPage.jsx';
+import { EventsPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 
 export const router = createBrowserRouter([
     { path: '/', Component: HomePage },
@@ -48,6 +48,8 @@ export const router = createBrowserRouter([
                 ],
             },
             { path: 'settings', Component: SettingsPage },
+            { path: 'profile', Component: ProfilePage },
+            { path: 'events', Component: EventsPage },
         ],
     },
 ]);

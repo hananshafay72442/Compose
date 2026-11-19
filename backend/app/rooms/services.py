@@ -33,6 +33,7 @@ def room_data(room, user_id, *, workspace=False):
                 "whiteboardEnabled": room.whiteboard_enabled,
                 "whiteboardMode": room.whiteboard_mode,
                 "videoSharingMode": room.video_sharing_mode,
+                "eventCreationMode": room.event_creation_mode,
             },
         })
     return data

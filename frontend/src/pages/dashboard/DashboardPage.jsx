@@ -2,16 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import styles from './DashboardPage.module.css';
+import UpcomingEvents from '../../features/events/UpcomingEvents';
 import roomsIllustration from '../../assets/images/empty-state-art.svg';
 
 const announcements = [
     { title: 'Welcome to Compose', detail: 'Your shared space for ideas and teamwork.' },
     { title: 'Bring your team together', detail: 'Create a room and invite your teammates.' },
-];
-
-const events = [
-    { title: 'No upcoming events', detail: 'Your scheduled room events will appear here.' },
-    { title: 'Make time for teamwork', detail: 'Keep track of your team’s next session.' },
 ];
 
 function Showcase({ title, items, to }) {
@@ -77,11 +73,7 @@ export default function DashboardPage() {
                     to="/dashboard/announcements"
                 />
 
-                <Showcase
-                    title="Events"
-                    items={events}
-                    to="/dashboard/events"
-                />
+                <UpcomingEvents />
             </div>
 
             <div className={styles.emptyState}>

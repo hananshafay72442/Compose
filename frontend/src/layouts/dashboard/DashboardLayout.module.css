@@ -91,3 +91,6 @@
 .focused .main { padding:12px; min-height:0; overflow:hidden; }
 .focused .sidebar { display:none; }
 @media(max-width:760px) { .focused .main { padding:0; } }
+
+.notifications { position:absolute; top:20px; right:32px; z-index:10; }
+@media(max-width:760px) { .notifications {right:16px;top:16px;} }

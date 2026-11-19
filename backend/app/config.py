@@ -41,3 +41,6 @@ class Config:
     SESSION_COOKIE_SECURE = os.getenv("RENDER") == "true"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    VAPID_PUBLIC_KEY = os.getenv('VAPID_PUBLIC_KEY', '')
+    VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '')
+    VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', '')

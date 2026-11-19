@@ -1,0 +1,26 @@
+.page { max-width:820px; margin:0 auto; color:#252332; font-family:'Manrope',sans-serif; }
+.heading { margin-bottom:30px; }
+.heading h1 { font-family:'Space Grotesk',sans-serif; font-size:32px; font-weight:500; letter-spacing:-1px; }
+.heading p,.hint { color:#777381; font-size:12px; line-height:1.8; margin-top:8px; }
+.card { background:#fff; border:1px solid #e8e4f0; border-radius:18px; padding:clamp(22px,4vw,36px); margin-bottom:20px; display:grid; gap:22px; }
+.card h2 { font-size:15px; font-weight:700; }
+.profileHead { display:flex; gap:18px; align-items:center; margin-bottom:14px; }
+.avatar { width:72px; height:72px; display:grid; place-items:center; border-radius:24px; font-family:'Space Grotesk',sans-serif; font-size:28px; background:#eee9ff; color:#6452eb; flex-shrink:0; }
+.profileHead h2 { font-size:22px; overflow-wrap:anywhere; }
+.profileHead p { color:#777381; font-size:12px; margin-top:6px; overflow-wrap:anywhere; }
+.field { display:grid; gap:8px; color:#514b63; font-size:12px; font-weight:600; }
+.field input,.field textarea,.field select { width:100%; min-width:0; font:inherit; font-weight:400; color:#252332; background:#fcfbff; padding:12px 14px; border:1px solid #dfd9ef; border-radius:10px; }
+.field textarea { resize:vertical; line-height:1.7; }
+.field input:read-only { background:#f6f5f8; color:#777381; }
+.toggle { display:flex; align-items:center; justify-content:space-between; gap:24px; font-size:13px; }
+.toggle small { display:block; margin-top:7px; color:#777381; font-size:11px; line-height:1.8; max-width:440px; font-weight:400; }
+.toggle input { width:20px; height:20px; accent-color:#6452eb; flex:none; }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:14px; }
+.primary,.quiet { font:inherit; font-size:12px; border:1px solid #6452eb; border-radius:10px; padding:11px 17px; background:#6452eb; color:#fff; cursor:pointer; justify-self:start; }
+.quiet { background:white; color:#6452eb; border-color:#dfd9ef; }
+.primary:disabled,.quiet:disabled { opacity:.6; cursor:wait; }
+.status { font-size:12px; line-height:1.7; color:#51449a; }
+.error { color:#a12a3a; background:#fff5f6; padding:12px 14px; border-radius:9px; font-size:12px; line-height:1.7; }
+.divider { border-top:1px solid #eeebf4; padding-top:20px; }
+.page :focus-visible { outline:2px solid #6452eb; outline-offset:3px; }
+@media(max-width:600px) { .field input,.field textarea,.field select { font-size:16px; } .heading h1 { font-size:28px; } .avatar { width:58px; height:58px; border-radius:18px; } }

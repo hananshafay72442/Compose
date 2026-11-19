@@ -14,7 +14,7 @@ test('writes reuse a CSRF token and refresh after a session change', async () =>
     return response({ ok: true });
   };
   try {
-    const { roomRequest } = await import('../src/features/rooms/workspaceApi.js?csrf-test');
+    const { apiRequest: roomRequest } = await import('../src/api.js?csrf-test');
     await roomRequest('/test', { method: 'POST', body: { body: 'Hello' } });
     await roomRequest('/test', { method: 'POST', body: { body: 'Again' } });
     assert.equal(nextToken, 1);
@@ -35,7 +35,7 @@ test('ordinary validation errors are returned without resubmitting', async () =>
     return response({ error: 'Sharing is restricted' }, 403);
   };
   try {
-    const { roomRequest } = await import('../src/features/rooms/workspaceApi.js?error-test');
+    const { apiRequest: roomRequest } = await import('../src/api.js?error-test');
     await assert.rejects(roomRequest('/test', { method: 'POST', body: {} }), error => error.status === 403);
     assert.equal(writes, 1);
   } finally { globalThis.fetch = original; }

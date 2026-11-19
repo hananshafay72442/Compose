@@ -5,7 +5,7 @@ import DashboardIcon from '../../components/icons/DashboardIcon.jsx';
 import RoomsIcon from '../../components/icons/RoomsIcon.jsx'
 import SettingsIcon from '../../components/icons/SettingsIcon.jsx';
 import SupportIcon from '../../components/icons/SupportIcon.jsx';
-import NotificationIcon from '../../components/icons/NotificationIcon.jsx';
+import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
 import ProfileIcon from '../../components/icons/ProfileIcon.jsx';
 
 export default function Sidebar({ user, className = '' }) {
@@ -22,9 +22,9 @@ export default function Sidebar({ user, className = '' }) {
                     <span>Rooms</span>
                 </NavLink>
 
-                <NavLink to="/dashboard/settings" className={styles.link}>
-                    <SettingsIcon />
-                    <span>Settings</span>
+                <NavLink to="/dashboard/events" className={styles.link}>
+                    <CalendarIcon />
+                    <span>Events</span>
                 </NavLink>
             </nav>
 
@@ -34,9 +34,9 @@ export default function Sidebar({ user, className = '' }) {
                     <span>Support</span>
                 </NavLink>
 
-                <NavLink to="/dashboard/notifications" className={styles.link}>
-                    <NotificationIcon />
-                    <span>Notification</span>
+                <NavLink to="/dashboard/settings" className={styles.link}>
+                    <SettingsIcon />
+                    <span>Settings</span>
                 </NavLink>
 
                 <NavLink to="/dashboard/profile" className={styles.link}>

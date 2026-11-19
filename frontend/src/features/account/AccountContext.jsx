@@ -1,0 +1,42 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import { api } from '../../api';
+const AccountContext = createContext(null);
+
+export function AccountProvider({ initialUser, children }) {
+    const [account, setAccount] = useState({ user: initialUser, settings: null });
+    const [error, setError] = useState('');
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        api('/account', { signal: controller.signal }).then(data => {
+            if (!controller.signal.aborted) { setAccount(data); setError(''); }
+        }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
+        return () => controller.abort();
+    }, [attempt]);
+    async function saveSettings(values) {
+        const previous = account.settings;
+        setAccount(current => ({ ...current, settings: { ...current.settings, ...values } }));
+        try {
+            const result = await api('/account/settings', { method: 'PATCH', body: values });
+            setAccount(current => ({ ...current, settings: result.settings }));
+            return result.settings;
+        } catch (err) {
+            setAccount(current => ({ ...current, settings: previous }));
+            throw err;
+        }
+    }
+    async function saveProfile(values) {
+        const previous = account.user;
+        setAccount(current => ({ ...current, user: { ...current.user, ...values } }));
+        try {
+            const result = await api('/account/profile', { method: 'PATCH', body: values });
+            setAccount(current => ({ ...current, user: result.user }));
+        } catch (err) {
+            setAccount(current => ({ ...current, user: previous }));
+            throw err;
+        }
+    }
+    return <AccountContext.Provider value={{ ...account, error, retry: () => setAttempt(value => value + 1), saveSettings, saveProfile }}>{children}</AccountContext.Provider>;
+}
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAccount() { return useContext(AccountContext); }

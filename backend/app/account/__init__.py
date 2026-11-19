@@ -1,0 +1,104 @@
+from flask import Blueprint, session, request
+from sqlalchemy import select, func
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from ..extensions import db
+from ..models import User, RoomMember
+from ..models.notifications import UserSettings
+from ..rooms.permissions import RoomAccessError
+
+account_bp = Blueprint('account', __name__, url_prefix='/api/account')
+REMINDER_MINUTES = {15, 30, 60, 120, 1440, 10080}
+
+
+def current_user():
+    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+    if user is None:
+        raise RoomAccessError('Please sign in again.', 401)
+    return user
+
+
+def payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise RoomAccessError('Send a JSON object.')
+    return data
+
+
+def reminder_minutes(value, *, optional=False):
+    if optional and value is None:
+        return None
+    if type(value) is not int or value not in REMINDER_MINUTES | ({0} if optional else set()):
+        raise RoomAccessError('Choose a valid reminder time.')
+    return value
+
+
+def settings_data(user_id):
+    row = db.session.get(UserSettings, user_id)
+    return {'notificationsEnabled': row.notifications_enabled if row else True,
+            'reminderMinutes': row.reminder_minutes if row else 30,
+            'timezone': row.timezone if row else None,
+            'pushEnabled': row.push_enabled if row else False}
+
+
+def profile_data(user):
+    return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio,
+            'roomCount': db.session.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.user_id == user.id))}
+
+
+@account_bp.errorhandler(RoomAccessError)
+def error(error):
+    db.session.rollback()
+    return {'error': str(error)}, error.status
+
+
+@account_bp.after_request
+def no_cache(response):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@account_bp.get('')
+def account():
+    user = current_user()
+    return {'user': profile_data(user), 'settings': settings_data(user.id)}
+
+
+@account_bp.patch('/profile')
+def profile():
+    user = current_user()
+    data = payload()
+    name, bio = data.get('name', user.name), data.get('bio', user.bio)
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+        raise RoomAccessError('Your name must be between 1 and 100 characters.')
+    if not isinstance(bio, str) or len(bio.strip()) > 240:
+        raise RoomAccessError('Your bio must be 240 characters or fewer.')
+    user.name, user.bio = name.strip(), bio.strip()
+    db.session.commit()
+    return {'user': profile_data(user)}
+
+
+@account_bp.patch('/settings')
+def settings():
+    user, data = current_user(), payload()
+    row = db.session.get(UserSettings, user.id)
+    if row is None:
+        row = UserSettings(user_id=user.id)
+        db.session.add(row)
+    for key, column in [('notificationsEnabled', 'notifications_enabled'), ('pushEnabled', 'push_enabled')]:
+        if key in data:
+            if type(data[key]) is not bool:
+                raise RoomAccessError(f'{key} must be true or false.')
+            setattr(row, column, data[key])
+    if 'reminderMinutes' in data:
+        row.reminder_minutes = reminder_minutes(data['reminderMinutes'])
+    if 'timezone' in data:
+        zone = data['timezone']
+        try:
+            if not isinstance(zone, str) or len(zone) > 64:
+                raise ValueError()
+            ZoneInfo(zone)
+        except (ValueError, ZoneInfoNotFoundError):
+            raise RoomAccessError('Choose a valid time zone.') from None
+        row.timezone = zone
+    db.session.commit()
+    return {'settings': settings_data(user.id)}

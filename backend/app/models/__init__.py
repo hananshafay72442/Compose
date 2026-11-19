@@ -4,3 +4,6 @@ from .messaging import RoomMessage, MessageAttachment
 
 from .whiteboard import BoardElement
 from .video_workbench import Recording, Note, Task
+
+from .events import RoomEvent, EventReminderPreference
+from .notifications import UserSettings, EventNotification, PushSubscription, PushDelivery

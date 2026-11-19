@@ -6,9 +6,11 @@ import { roomSocket } from './roomSocket';
 import RoomSettings from './RoomSettings';
 import RoomDataError from './RoomDataError';
 import Skeleton from '../../components/Skeleton';
+import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
+const RoomEvents = lazy(() => import('../events/EventsPanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 
 export default function RoomDetail() {
@@ -98,6 +100,7 @@ function RoomWorkspace({ token }) {
             <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
             <div className={styles.title}><h1>{room?.roomName || 'Opening room…'}</h1>
                 {room && <span>{room.preset === 'project' ? 'Project' : 'University'} · {room.memberCount} members</span>}</div>
+            <NotificationBell />
             <button type="button" className={styles.outline} disabled={!workspace} aria-pressed={visibleArea === 'settings'} onClick={() => setArea(visibleArea === 'settings' ? null : 'settings')}>Room settings</button>
         </header>
         {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
@@ -106,6 +109,7 @@ function RoomWorkspace({ token }) {
                 <nav aria-label="Room tools">
                     {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
                     <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
+                    <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => setArea('events')}><span aria-hidden="true">◷</span><span>Events</span></button>
                 </nav>
                 <div className={styles.groupHeading}><strong>Conversations</strong><span>{workspace.groups.length}</span></div>
                 <nav aria-label="Choose a group">
@@ -129,6 +133,7 @@ function RoomWorkspace({ token }) {
                 <Suspense fallback={<Skeleton kind="workspace" />}>
                     {visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                         : visibleArea === 'board' ? <RoomWhiteboard room={room} />
+                        : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents roomToken={token} /></div>
                         : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                         : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
                         : <p className={styles.loading}>Create a group in room details to start a conversation.</p>}
