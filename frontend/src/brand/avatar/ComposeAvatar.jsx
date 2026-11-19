@@ -5,7 +5,7 @@ import styles from './ComposeAvatar.module.css';
  * Front-facing vector interpretation of the Compose robot.
  * size: CSS width in pixels (number) or any CSS length (string).
  * label: set to an empty string when the avatar is purely decorative.
- * showPassword: true looks toward the form; false closes the visor shutters.
+ * showPassword: true closes his eyes; false looks toward the form.
  * Leave it null for the normal idle animation.
  */
 export default function ComposeAvatar({
@@ -23,10 +23,10 @@ export default function ComposeAvatar({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 360 640"
+      viewBox="32 28 296 600"
       fill="none"
-      width="360"
-      height="640"
+      width="296"
+      height="600"
       className={`${styles.avatar} ${className}`}
       style={{ '--avatar-size': typeof size === 'number' ? `${size}px` : size, ...style }}
       data-animated={animated ? 'true' : 'false'}
@@ -146,7 +146,7 @@ export default function ComposeAvatar({
             <path d="M134 79H163L166 82V86L163 89H134L131 86V82Z"/>
             <path d="M197 79H226L229 82V86L226 89H197L194 86V82Z"/>
           </g>
-          {/* Two mechanical shutters meet over the eyes when the password is hidden. */}
+          {/* The shutters close when the password is visible. */}
           <g clipPath={`url(#${id}-visor)`} aria-hidden="true">
             <path className={styles.upperLid} d="M115 61H245V84H115Z" fill="#36333f" stroke="#61556f" strokeWidth="1" />
             <path className={styles.lowerLid} d="M115 84H245V108H115Z" fill="#2c2935" stroke="#61556f" strokeWidth="1" />

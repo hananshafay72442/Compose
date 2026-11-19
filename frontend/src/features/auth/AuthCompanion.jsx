@@ -3,15 +3,9 @@ import styles from './AuthPage.module.css';
 
 export default function AuthCompanion({ showPassword }) {
     return (
-        <aside className={styles.companion} aria-label="Your Compose companion">
-            <div className={styles.companionIntro}>
-                <p className={styles.eyebrow}>BETTER IN GOOD COMPANY</p>
-                <h2>A place for your<br />next great idea.</h2>
-                <p>Bring your notes, plans, and people together.</p>
-            </div>
-
+        <aside className={styles.companion} aria-hidden="true">
             <div className={styles.avatarStage}>
-                <ComposeAvatar size={214} showPassword={showPassword} label="" />
+                <ComposeAvatar size="var(--companion-size)" showPassword={showPassword} label="" />
             </div>
         </aside>
     );

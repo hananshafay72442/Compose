@@ -1,17 +1,18 @@
 .page {
     --auth-ink: #292432;
-    --auth-muted: #736d7e;
+    --auth-muted: #756e80;
     --auth-accent: #514064;
     --auth-border: #e7e2ed;
     min-height: 100dvh;
-    padding: 32px clamp(20px, 5vw, 72px) 24px;
+    padding: 32px clamp(16px, 5vw, 64px);
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 32px;
+    gap: 24px;
     color: var(--auth-ink);
     background: #faf9fc;
+    color-scheme: light;
     font-family: 'Space Grotesk', sans-serif;
     -webkit-font-smoothing: antialiased;
 }
@@ -20,119 +21,90 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    width: min(100%, 1020px);
+    width: min(100%, 920px);
     gap: 20px;
 }
-
 .header > a:first-child { display: inline-flex; }
-
 .backLink {
-    color: #625a6e;
-    font-size: 13px;
+    color: #6a6275;
+    font-size: 12px;
+    line-height: 1.5;
     text-decoration: none;
-    padding: 8px 0;
+    padding: 10px 0 10px 10px;
+    transition: color 160ms ease;
 }
-
 .backLink:hover { color: var(--auth-ink); }
 
 .card {
-    width: min(100%, 1020px);
+    position: relative;
+    width: min(100%, 920px);
     display: grid;
-    grid-template-columns: 0.95fr 1.05fr;
+    grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
     overflow: hidden;
     border: 1px solid var(--auth-border);
     border-radius: 24px;
     background: #fff;
-    box-shadow: 0 12px 50px -30px #49345c36;
+    box-shadow: 0 18px 64px -38px #49345c38;
 }
 
 .companion {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 36px 32px 26px;
-    background: #eeebf5;
-    border-right: 1px solid var(--auth-border);
+    --companion-size: 208px;
     position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    padding: 24px 26px;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 42%, #fbfaff 0%, #f0ecf7 75%);
+    border-right: 1px solid var(--auth-border);
     isolation: isolate;
 }
-
-.companionIntro { width: 100%; }
-
-.eyebrow {
-    color: #6e5b85;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 1.7px;
-    line-height: 1.6;
-}
-
-.companion h2 {
-    font-size: clamp(24px, 2.7vw, 31px);
-    font-weight: 500;
-    line-height: 1.15;
-    letter-spacing: -1.2px;
-    margin-top: 12px;
-}
-
-.companionIntro > p:last-child {
-    margin-top: 12px;
-    color: #6e667b;
-    font-size: 13px;
-    line-height: 1.6;
-}
-
+.registerCard .companion { --companion-size: 258px; }
 .avatarStage {
     display: grid;
     place-items: center;
-    flex: 1;
-    width: 100%;
     position: relative;
-    margin: 12px 0 6px;
+    width: 100%;
+    min-width: 0;
 }
-
-/* A quiet backdrop frames the character without becoming another UI card. */
 .avatarStage::before {
     content: '';
     position: absolute;
-    width: 240px;
-    height: 240px;
-    border: 1px solid #ddd5e8;
+    width: min(100%, 246px);
+    aspect-ratio: 1;
+    border: 1px solid #dfd8eb;
     border-radius: 50%;
-    background: #f5f2f9;
+    background: #ffffff60;
+    box-shadow: 0 0 0 18px #ffffff20;
     z-index: -1;
 }
 
 .formPanel {
-    padding: 54px clamp(28px, 4.6vw, 60px);
+    padding: 38px clamp(28px, 4.4vw, 52px);
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-width: 0;
 }
-
 .formPanel h1 {
-    margin: 12px 0;
-    font-size: clamp(28px, 3vw, 35px);
+    margin: 0 0 10px;
+    font-size: clamp(28px, 3vw, 34px);
     font-weight: 500;
-    letter-spacing: -1.4px;
-    line-height: 1.15;
+    letter-spacing: -1.25px;
+    line-height: 1.16;
 }
-
 .description {
     color: var(--auth-muted);
-    font-size: 14px;
-    line-height: 1.7;
-    max-width: 340px;
+    font-size: 13px;
+    line-height: 1.65;
+    text-wrap: pretty;
 }
-
 .switchPage {
-    margin-top: 28px;
+    margin-top: 24px;
     font-size: 12px;
     color: var(--auth-muted);
     line-height: 1.8;
 }
-
 .switchPage a {
     display: inline-block;
     color: var(--auth-accent);
@@ -141,52 +113,44 @@
     text-underline-offset: 4px;
     margin-left: 3px;
 }
-
-.switchPage a:hover { color: #332442; }
-
-.footer {
-    color: #847c90;
-    font-size: 11px;
-    text-align: center;
-}
-
+.switchPage a:hover { color: #332442; text-decoration-color: currentColor; }
 .page a:focus-visible {
     outline: 2px solid #796196;
-    outline-offset: 5px;
+    outline-offset: 4px;
     border-radius: 3px;
 }
 
-@media (max-width: 760px) {
-    .page { gap: 22px; padding: 24px 20px; }
+@media (max-width: 720px) {
+    .page { gap: 20px; padding: 24px 16px; }
     .header { max-width: 480px; }
-    .card { grid-template-columns: 1fr; max-width: 480px; border-radius: 20px; }
+    .card { grid-template-columns: minmax(0, 1fr); max-width: 480px; border-radius: 20px; }
     .companion {
-        flex-direction: row;
-        justify-content: center;
-        gap: 12px;
-        padding: 8px 22px 0;
-        border-right: 0;
-        border-bottom: 1px solid var(--auth-border);
+        position: absolute;
+        top: 25px;
+        right: 20px;
+        width: 88px;
+        height: 100px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        pointer-events: none;
     }
-    .companionIntro { display: none; }
-    .avatarStage {
-        width: 116px;
-        height: 120px;
-        flex: none;
-        overflow: hidden;
-        margin: 0;
-        align-items: start;
-    }
-    .avatarStage > svg { width: 140px; max-width: none; }
-    .avatarStage::before { width: 112px; height: 112px; top: 14px; }
-    .formPanel { padding: 32px 28px 36px; }
-    .formPanel h1 { font-size: 30px; }
-    .description { font-size: 13px; }
+    .avatarStage { display: block; height: 100%; }
+    .avatarStage::before { width: 86px; top: 8px; left: 1px; box-shadow: none; }
+    .avatarStage > svg { width: 128px; max-width: none; margin-left: -20px; }
+    .formPanel { padding: 30px 26px; }
+    .formPanel h1 { padding-right: 82px; font-size: 28px; letter-spacing: -.95px; }
+    .description { padding-right: 78px; min-height: 42px; font-size: 12px; line-height: 1.7; }
+    .switchPage { margin-top: 22px; }
 }
 
 @media (max-width: 380px) {
-    .page { padding-inline: 14px; }
+    .page { padding-inline: 12px; }
     .formPanel { padding-inline: 22px; }
-    .companion { padding-inline: 12px; gap: 4px; }
+    .formPanel h1 { font-size: 26px; }
+    .companion { right: 14px; }
     .backLink { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .backLink { transition: none; }
 }

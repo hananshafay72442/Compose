@@ -22,7 +22,7 @@ export default function RegisterPage() {
             await register(fields);
             navigate('/login' + location.search, {
                 replace: true,
-                state: { message: 'Account created. You can now sign in.' },
+                state: { message: 'Account created. You can now sign in.', email: fields.email.trim() },
             });
         } catch (error) {
             setError(error.message);
@@ -40,13 +40,12 @@ export default function RegisterPage() {
                 <Link to="/" className={styles.backLink}>← Back to home</Link>
             </header>
 
-            <main className={styles.card}>
+            <main className={`${styles.card} ${styles.registerCard}`}>
                 <AuthCompanion showPassword={showPassword} />
 
                 <section className={styles.formPanel} aria-labelledby="register-heading">
-                    <p className={styles.eyebrow}>START SOMETHING TOGETHER</p>
-                    <h1 id="register-heading">Your next chapter.</h1>
-                    <p className={styles.description}>Create your Compose account and make space for your ideas.</p>
+                    <h1 id="register-heading">Create your account.</h1>
+                    <p className={styles.description}>A shared space for you and your team.</p>
 
                     <RegisterForm
                         showPassword={showPassword}
@@ -61,7 +60,6 @@ export default function RegisterPage() {
                     </p>
                 </section>
             </main>
-            <p className={styles.footer}>A little structure. More room to create.</p>
         </div>
     );
 }

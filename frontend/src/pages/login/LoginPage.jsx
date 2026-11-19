@@ -42,9 +42,8 @@ export default function LoginPage() {
                 <AuthCompanion showPassword={showPassword} />
 
                 <section className={styles.formPanel} aria-labelledby="login-heading">
-                    <p className={styles.eyebrow}>YOUR WORKSPACE</p>
                     <h1 id="login-heading">Welcome back.</h1>
-                    <p className={styles.description}>Pick up your ideas right where you left them.</p>
+                    <p className={styles.description}>Sign in to your Compose workspace.</p>
 
                     <LoginForm
                         showPassword={showPassword}
@@ -53,6 +52,7 @@ export default function LoginPage() {
                         isSubmitting={isSubmitting}
                         error={error}
                         message={location.state?.message}
+                        defaultEmail={location.state?.email || ''}
                     />
 
                     <p className={styles.switchPage}>
@@ -60,7 +60,6 @@ export default function LoginPage() {
                     </p>
                 </section>
             </main>
-            <p className={styles.footer}>A little structure. More room to create.</p>
         </div>
     );
 }
