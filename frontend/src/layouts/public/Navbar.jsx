@@ -1,10 +1,12 @@
 import { Link } from 'react-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx'
 import styles from './Navbar.module.css'
 
 export default function Navbar() {
     const navRef = useRef(null);
+    const menuButtonRef = useRef(null);
+    const [menuOpen, setMenuOpen] = useState(false);
     const magneticProps = {
         className: styles.magneticLink,
         onPointerMove: handleTextMove,
@@ -62,57 +64,86 @@ export default function Navbar() {
         link.style.setProperty("--diameter", `${diameter}px`);
     }
 
+    function closeMenu() {
+        setMenuOpen(false);
+    }
+
+    function handleKeyDown(event) {
+        if (event.key === 'Escape' && menuOpen && menuButtonRef.current?.getClientRects().length) {
+            closeMenu();
+            menuButtonRef.current.focus();
+        }
+    }
+
     return (
-        <nav className={styles.navbar} ref={navRef} onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove}>
-            <Link to="/" aria-label="Compose home">
+        <nav className={styles.navbar} aria-label="Main navigation" ref={navRef}
+            onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
+            <Link className={styles.logo} to="/" aria-label="Compose home" onClick={closeMenu}>
                 <ComposeLogo
-                palette="violet"
-                motion="fold"
-                width={140}
-                label=""
+                    palette="violet"
+                    motion="fold"
+                    width={140}
+                    label=""
                 />
             </Link>
 
-            <ul>
-                <li>
-                    <Link to="/" {...magneticProps}>
-                        <span>Home</span>
-                    </Link>
-                </li>
-                <li>
-                    <Link to="/about" {...magneticProps}>
-                        <span>About</span>
-                    </Link>
-                </li>
-                <li>
-                    <Link to="/dashboard" {...magneticProps}>
-                        <span>Dashboard</span>
-                    </Link>
-                </li>
-                <li>
-                    <Link to="/how-it-works" {...magneticProps}>
-                        <span>How it works</span>
-                    </Link>
-                </li>
-            </ul>
+            <button
+                type="button"
+                className={styles.menuButton}
+                ref={menuButtonRef}
+                aria-controls="public-navigation"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(open => !open)}
+            >
+                {menuOpen ? 'Close' : 'Menu'}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 6h16M4 12h16M4 18h16'}
+                        stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                </svg>
+            </button>
 
-            <div className={styles.authLinks}>
-                <Link id={styles.signInButton}  {...magneticProps} to="/login">
-                    <span>Sign In</span>
-                </Link>
-                <Link id={styles.registerButton} onPointerEnter={createRippleEffect} to="/register">
-                    <div className={styles.ripple}></div>
-                    <span>Get Started</span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden >
-                        <path
-                            d="M7 17 17 7M7 7h10v10"
-                            stroke="currentColor"
-                            strokeWidth="1.7"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                    </svg>
-                </Link>
+            <div className={styles.navigation} id="public-navigation" data-open={menuOpen}>
+                <ul>
+                    <li>
+                        <Link to="/" {...magneticProps} onClick={closeMenu}>
+                            <span>Home</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link to="/about" {...magneticProps} onClick={closeMenu}>
+                            <span>About</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link to="/dashboard" {...magneticProps} onClick={closeMenu}>
+                            <span>Dashboard</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link to="/how-it-works" {...magneticProps} onClick={closeMenu}>
+                            <span>How it works</span>
+                        </Link>
+                    </li>
+                </ul>
+
+                <div className={styles.authLinks}>
+                    <Link {...magneticProps} to="/login" onClick={closeMenu}>
+                        <span>Sign In</span>
+                    </Link>
+                    <Link id={styles.registerButton} onPointerEnter={createRippleEffect} to="/register" onClick={closeMenu}>
+                        <span className={styles.ripple} aria-hidden="true" />
+                        <span>Get Started</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path
+                                d="M7 17 17 7M7 7h10v10"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </svg>
+                    </Link>
+                </div>
             </div>
         </nav>
     );
