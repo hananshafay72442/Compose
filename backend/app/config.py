@@ -21,6 +21,25 @@ if ca_path:
 
     connect_args["ssl_ca"] = str(path)
 
+connect_args = {}
+
+# Enable certificate verification for remote databases.
+if os.getenv("DB_HOST") not in ("localhost", "127.0.0.1", "::1"):
+    connect_args = {
+        "ssl_verify_cert": True,
+        "ssl_verify_identity": True,
+    }
+
+    ca_path = os.getenv("DB_CA_PATH")
+
+    if ca_path:
+        path = Path(ca_path)
+
+        if not path.is_absolute():
+            path = PROJECT_ROOT / path
+
+        connect_args["ssl_ca"] = str(path)
+
 class Config:
     SECRET_KEY = os.environ["SECRET_KEY"]
 

@@ -8,6 +8,7 @@ import RoomDataError from './RoomDataError';
 import Skeleton from '../../components/Skeleton';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
+import Announcement from "../announcements/Announcement";
 
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const RoomEvents = lazy(() => import('../events/EventsPanel'));
@@ -130,6 +131,7 @@ function RoomWorkspace({ token }) {
                 <p className={styles.roomTip}>Keep ideas on the board, discussions in groups, and feedback beside your videos.</p>
             </aside>
             <div className={styles.content}>
+                <Announcement key={roomId} roomId={roomId} />
                 <Suspense fallback={<Skeleton kind="workspace" />}>
                     {visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                         : visibleArea === 'board' ? <RoomWhiteboard room={room} />

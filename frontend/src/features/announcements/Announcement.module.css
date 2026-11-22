@@ -1,0 +1,162 @@
+.panel {
+    padding: clamp(16px, 3vw, 28px);
+    color: #252332;
+    font-family: "Manrope", sans-serif;
+    min-width: 0;
+}
+
+.heading {
+    margin-bottom: 20px;
+}
+
+.heading h2 {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -0.6px;
+}
+
+.heading p {
+    margin-top: 6px;
+    color: #777381;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.form {
+    display: grid;
+    gap: 18px;
+    padding: clamp(16px, 2vw, 22px);
+    background: #fcfbff;
+    border: 1px solid #e8e4f0;
+    border-radius: 16px;
+}
+
+.field {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.field label {
+    color: #514b63;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.panel .field input,
+.panel .field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #dfd9ef;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #252332;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.field textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+    color: #91899f;
+}
+
+.field input:focus,
+.field textarea:focus {
+    border-color: #6452eb;
+    outline: 2px solid #6452eb;
+    outline-offset: 2px;
+}
+
+.panel .button {
+    justify-self: start;
+    min-height: 44px;
+    padding: 11px 18px;
+    border: 1px solid #6452eb;
+    border-radius: 10px;
+    background: #6452eb;
+    color: #ffffff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.button:hover {
+    background: #5644d8;
+    border-color: #5644d8;
+}
+
+.button:focus-visible {
+    outline: 2px solid #6452eb;
+    outline-offset: 3px;
+}
+
+.button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.error {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #fff5f6;
+    color: #a12a3a;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.list {
+    display: grid;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #e8e4f0;
+    border-radius: 14px;
+    background: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.card h3 {
+    margin: 0;
+    color: #332782;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.card p {
+    margin-top: 8px;
+    color: #6d687c;
+    font-size: 13px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 600px) {
+    .panel .field input,
+    .panel .field textarea {
+        font-size: 16px;
+    }
+
+    .panel .button {
+        width: 100%;
+    }
+
+    .card {
+        padding: 16px;
+    }
+}

@@ -1,6 +1,7 @@
 from flask import Flask
 from .extensions import db, csrf, migrate, socketio
 
+
 def create_app(config_class=None):
     app = Flask(__name__)
 
@@ -44,5 +45,8 @@ def create_app(config_class=None):
 
     from .errors import register_error_handlers
     register_error_handlers(app)
+
+    from .announcements.routes import announcement_bp
+    app.register_blueprint(announcement_bp)
 
     return app
