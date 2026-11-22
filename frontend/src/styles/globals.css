@@ -40,10 +40,18 @@
 }
 
 :root.theme-rippling::view-transition-new(root) {
-    animation: theme-ripple 480ms cubic-bezier(0.22, 0.75, 0.25, 1) both;
+    animation:
+        theme-ripple 560ms cubic-bezier(0.42, 0, 0.24, 1) both,
+        theme-ripple-opacity 560ms ease-out both;
 }
 
 @keyframes theme-ripple {
     from { clip-path: circle(0 at var(--theme-ripple-origin)); }
     to { clip-path: circle(var(--theme-ripple-radius) at var(--theme-ripple-origin)); }
+}
+
+@keyframes theme-ripple-opacity {
+    0% { opacity: 0.28; }
+    42% { opacity: 0.8; }
+    78%, 100% { opacity: 1; }
 }

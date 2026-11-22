@@ -25,6 +25,15 @@
     pointer-events: none;
 }
 
+.sun,
+:global(:root[data-theme="dark"]) .moon {
+    display: none;
+}
+
+:global(:root[data-theme="dark"]) .sun {
+    display: block;
+}
+
 .ripple {
     position: absolute;
     inset: 0;

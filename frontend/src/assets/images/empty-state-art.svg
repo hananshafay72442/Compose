@@ -1,6 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="460" viewBox="0 0 640 460" fill="none">
 <title>A little room for big ideas</title>
 <desc>An inviting open room with a cobalt door, two chairs and a shared table, drawn in consistent isometric perspective for Compose.</desc>
+<style>
+  @media (prefers-color-scheme: dark) {
+    #room-wall stop:first-child { stop-color: #474454; }
+    #room-wall stop:last-child { stop-color: #353343; }
+    [fill="#FAFBFF"] { fill: #3d4555; }
+    [fill="#F0F3FC"] { fill: #323946; }
+    [fill="#F2F4FA"] { fill: #101217; }
+    [fill="#DBE3F5"], [fill="#E5EAF6"], [fill="#DDE4F3"] { fill: #282e3b; }
+    [fill="#DBE2F2"], [fill="#E4E9F6"], [fill="#DCE4F6"], [fill="#D7DFF1"] { fill: #65718a; }
+    [fill="#FFFFFF"], [fill="white"] { fill: #4e566b; }
+    [fill="#DDE5F6"], [fill="#E9EDFA"] { fill: #3b4253; }
+    [fill="#DED0F1"], [fill="#DED1F2"], [fill="#DFD3F3"], [fill="#DDCEF3"] { fill: #807394; }
+    [fill="#CDD9FB"], [fill="#C4D1F7"], [fill="#C7D5FC"] { fill: #798cb9; }
+    [fill="#F3EFFB"] { fill: #4a405e; }
+    [stroke="#64708A"], [stroke="#69738B"] { stroke: #8390ac; }
+    [stroke="#8870B6"] { stroke: #c2afe4; }
+    [stroke="#BBC7E6"], [stroke="#A7B5D9"], [stroke="#B7C2DD"] { stroke: #78839e; }
+  }
+</style>
 <defs>
 <linearGradient id="room-wall" x1="335" y1="70" x2="475" y2="285" gradientUnits="userSpaceOnUse"><stop stop-color="#F5F1FD"/><stop offset="1" stop-color="#E7DFF6"/></linearGradient>
 <linearGradient id="room-door" x1="165" y1="120" x2="225" y2="275" gradientUnits="userSpaceOnUse"><stop stop-color="#7185E7"/><stop offset="1" stop-color="#4764CC"/></linearGradient>

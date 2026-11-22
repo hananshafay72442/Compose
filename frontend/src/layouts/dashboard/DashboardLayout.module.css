@@ -63,7 +63,12 @@
 
 .sidebarControls button {
     border: none;
+    color: var(--sidebar-toggle-icon);
     cursor: pointer;
+}
+
+:global(:root[data-theme="dark"]) .sidebarControls button {
+    background: transparent;
 }
 
 .collapsed .sidebarControls {
