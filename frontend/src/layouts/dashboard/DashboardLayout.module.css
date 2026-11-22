@@ -69,13 +69,13 @@
 .collapsed .sidebarControls {
     gap: 10px;
     top: 26px;
-    border: 1px solid rgb(209, 209, 209);
-    border-radius: 8px;
+    border: 1px solid var(--sidebar-toggle-border);
+    border-radius: var(--radius-sm);
     cursor: pointer;
 }
 .collapsed .sidebarControls:hover {
-    border: 1px solid rgb(165, 165, 165);
-    box-shadow: 0px 0px 4px rgba(56, 56, 56, 0.11);
+    border: 1px solid var(--sidebar-toggle-border-hover);
+    box-shadow: var(--sidebar-toggle-shadow);
 }
 @media (max-width: 760px) {
     .main { padding: 64px 16px 24px; }

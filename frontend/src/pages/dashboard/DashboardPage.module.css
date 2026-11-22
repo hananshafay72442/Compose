@@ -4,8 +4,8 @@
     flex: 1;
     width: 100%;
     min-width: 0;
-    font-family: "Manrope", sans-serif;
-    color: #252332;
+    font-family: var(--font-body);
+    color: var(--text);
 }
 
 .heading h1 {
@@ -17,7 +17,7 @@
 
 .heading p {
     margin: 8px 0 0;
-    color: #777381;
+    color: var(--text-muted);
     font-size: 14px;
     line-height: 1.6;
 }
@@ -33,14 +33,14 @@
 .showcase {
     min-width: 0;
     padding: 16px;
-    border: 1px solid #eeedf3;
-    border-radius: 16px;
-    background-color: #fcfbfe;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-card);
+    background-color: var(--surface-tinted);
 }
 
 .showcase > h2 {
     margin: 0 0 12px;
-    color: #777381;
+    color: var(--text-muted);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.3px;
@@ -62,14 +62,14 @@
     padding: 0;
     border: none;
     border-radius: 50%;
-    background-color: #f0eef5;
-    color: #666172;
+    background-color: var(--carousel-control);
+    color: var(--carousel-control-text);
     cursor: pointer;
     transition: background-color 150ms;
 }
 
 .arrowButton:hover {
-    background-color: #e6e1f2;
+    background-color: var(--carousel-control-hover);
 }
 
 .showcaseLink {
@@ -92,7 +92,7 @@
 .showcaseLink p {
     margin: 6px 0 0;
     overflow: hidden;
-    color: #777381;
+    color: var(--text-muted);
     font-size: 12px;
     line-height: 1.6;
     white-space: nowrap;
@@ -100,7 +100,7 @@
 }
 
 .showcaseLink:hover h3 {
-    color: var(--secondary-violet);
+    color: var(--accent);
 }
 
 /* Main room illustration */
@@ -130,7 +130,7 @@
 
 .emptyState > p {
     margin: 10px 0 0;
-    color: #777381;
+    color: var(--text-muted);
     font-size: 14px;
     line-height: 1.6;
 }
@@ -161,21 +161,21 @@
 }
 
 .newButton {
-    color: var(--secondary-violet);
-    background-color: var(--light-violet);
+    color: var(--accent);
+    background-color: var(--accent-highlight);
 }
 
 .joinButton {
-    color: #fff;
-    background-color: var(--secondary-violet);
+    color: var(--text-on-accent);
+    background-color: var(--action);
 }
 
 .newButton:hover {
-    background-color: #c5bcff;
+    background-color: var(--accent-highlight-hover);
 }
 
 .joinButton:hover {
-    background-color: #5644e4;
+    background-color: var(--action-hover-violet);
 }
 
 .actions svg,
@@ -192,7 +192,7 @@
 .dashboard button:focus-visible,
 .actions a:focus-visible,
 .showcaseLink:focus-visible {
-    outline: 2px solid var(--secondary-violet);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 4px;
 }
 

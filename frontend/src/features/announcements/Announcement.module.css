@@ -1,7 +1,7 @@
 .panel {
     padding: clamp(16px, 3vw, 28px);
-    color: #252332;
-    font-family: "Manrope", sans-serif;
+    color: var(--text);
+    font-family: var(--font-body);
     min-width: 0;
 }
 
@@ -11,7 +11,7 @@
 
 .heading h2 {
     margin: 0;
-    font-family: "Space Grotesk", sans-serif;
+    font-family: var(--font-display);
     font-size: 23px;
     font-weight: 600;
     letter-spacing: -0.6px;
@@ -19,7 +19,7 @@
 
 .heading p {
     margin-top: 6px;
-    color: #777381;
+    color: var(--text-muted);
     font-size: 13px;
     line-height: 1.6;
 }
@@ -28,9 +28,9 @@
     display: grid;
     gap: 18px;
     padding: clamp(16px, 2vw, 22px);
-    background: #fcfbff;
-    border: 1px solid #e8e4f0;
-    border-radius: 16px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
 }
 
 .field {
@@ -40,7 +40,7 @@
 }
 
 .field label {
-    color: #514b63;
+    color: var(--text-label);
     font-size: 12px;
     font-weight: 600;
 }
@@ -50,10 +50,10 @@
     width: 100%;
     min-width: 0;
     padding: 12px 14px;
-    border: 1px solid #dfd9ef;
-    border-radius: 10px;
-    background: #ffffff;
-    color: #252332;
+    border: 1px solid var(--border-field);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
     font: inherit;
     font-size: 14px;
     line-height: 1.6;
@@ -66,13 +66,13 @@
 
 .field input::placeholder,
 .field textarea::placeholder {
-    color: #91899f;
+    color: var(--text-subtle);
 }
 
 .field input:focus,
 .field textarea:focus {
-    border-color: #6452eb;
-    outline: 2px solid #6452eb;
+    border-color: var(--focus-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
@@ -80,10 +80,10 @@
     justify-self: start;
     min-height: 44px;
     padding: 11px 18px;
-    border: 1px solid #6452eb;
-    border-radius: 10px;
-    background: #6452eb;
-    color: #ffffff;
+    border: 1px solid var(--action);
+    border-radius: var(--radius-control);
+    background: var(--action);
+    color: var(--text-on-accent);
     font: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -91,12 +91,12 @@
 }
 
 .button:hover {
-    background: #5644d8;
-    border-color: #5644d8;
+    background: var(--action-hover);
+    border-color: var(--action-hover);
 }
 
 .button:focus-visible {
-    outline: 2px solid #6452eb;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 3px;
 }
 
@@ -108,9 +108,9 @@
 .error {
     margin-top: 14px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background: #fff5f6;
-    color: #a12a3a;
+    border-radius: var(--radius-control);
+    background: var(--error-surface);
+    color: var(--error);
     font-size: 12px;
     line-height: 1.7;
 }
@@ -124,15 +124,15 @@
 .card {
     min-width: 0;
     padding: 20px;
-    border: 1px solid #e8e4f0;
-    border-radius: 14px;
-    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
     overflow-wrap: anywhere;
 }
 
 .card h3 {
     margin: 0;
-    color: #332782;
+    color: var(--accent-strong);
     font-size: 15px;
     font-weight: 700;
     line-height: 1.5;
@@ -140,7 +140,7 @@
 
 .card p {
     margin-top: 8px;
-    color: #6d687c;
+    color: var(--text-secondary);
     font-size: 13px;
     line-height: 1.8;
     white-space: pre-wrap;

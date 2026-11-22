@@ -4,11 +4,11 @@
     gap: 18px;
 
     width: 100%;
-    background-color: rgb(37, 37, 37);
-    color: white;
+    background-color: var(--footer-surface);
+    color: var(--text-on-accent);
 
     padding: 28px clamp(16px, 6vw, 80px);
-    font-family: "Manrope", "Segoe UI", sans-serif;
+    font-family: var(--font-body-footer);
     font-size: 16px;
 
     min-height: 150px;
@@ -26,12 +26,12 @@
     align-items: center;
     min-height: 44px;
     overflow-wrap: anywhere;
-    color: rgb(187, 187, 187);
+    color: var(--footer-link);
 }
 
 .links a:hover,
 .links a:focus-visible {
-    color: rgb(250, 250, 250);
+    color: var(--footer-link-hover);
 }
 
 @media (max-width: 600px) {
