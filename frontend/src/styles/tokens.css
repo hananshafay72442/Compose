@@ -18,6 +18,12 @@
     --radius-xl: 20px;
     --radius-dialog: 24px;
 
+    /* Floating theme control */
+    --theme-toggle-size: 48px;
+    --theme-toggle-inset: clamp(12px, 2vw, 20px);
+    --theme-toggle-bottom: calc(var(--theme-toggle-inset) + env(safe-area-inset-bottom, 0px));
+    --theme-toggle-clearance: calc(var(--theme-toggle-bottom) + var(--theme-toggle-size) + 8px);
+
     /* Surfaces and text */
     --surface: #ffffff;
     --surface-soft: #fcfbff;

@@ -1,0 +1,61 @@
+.toggle {
+    position: fixed;
+    right: max(var(--theme-toggle-inset), env(safe-area-inset-right, 0px));
+    bottom: var(--theme-toggle-bottom);
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    width: var(--theme-toggle-size);
+    height: var(--theme-toggle-size);
+    overflow: hidden;
+    border: 1px solid var(--accent-border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: var(--board-panel-shadow);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.toggle svg {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    pointer-events: none;
+}
+
+.ripple {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    .toggle:hover {
+        background: var(--accent-hover);
+        border-color: var(--focus-ring);
+        transform: translateY(-2px);
+    }
+}
+
+.toggle:active {
+    transform: scale(0.94);
+}
+
+.toggle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toggle,
+    .toggle:hover,
+    .toggle:active {
+        transform: none;
+        transition: none;
+    }
+}
