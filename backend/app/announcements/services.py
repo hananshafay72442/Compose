@@ -25,11 +25,12 @@ def create_announcement(title, announcement, room_id, creator_id):
         return {
             "id": record.id,
             "title": record.title,
-            "announcement": record.announcement
+            "announcement": record.announcement,
+            "canDelete": True,
         }, 201
 
 
-def get_announcements(room_id):
+def get_announcements(room_id, user_id, role):
     records = db.session.scalars(
         select(Announcements)
         .where(Announcements.room_id == room_id)
@@ -42,7 +43,30 @@ def get_announcements(room_id):
                 "id": record.id,
                 "title": record.title,
                 "announcement": record.announcement,
+                "canDelete": (
+                    record.creator_id == user_id
+                    or role in ("owner", "admin")
+                ),
             }
             for record in records
         ]
     }
+
+def delete_announcement(room_id, announcement_id, user_id, role):
+    record = db.session.scalar(
+        select(Announcements).where(
+            Announcements.id == announcement_id,
+            Announcements.room_id == room_id,
+        )
+    )
+
+    if record is None:
+        return {"error": "Announcement not found."}, 404
+
+    if record.creator_id != user_id and role not in ("owner", "admin"):
+        return {"error": "You cannot delete this announcement."}, 403
+
+    db.session.delete(record)
+    db.session.commit()
+
+    return {"ok": True}, 200

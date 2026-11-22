@@ -147,6 +147,7 @@
 }
 
 @media (max-width: 600px) {
+
     .panel .field input,
     .panel .field textarea {
         font-size: 16px;
@@ -158,5 +159,47 @@
 
     .card {
         padding: 16px;
+    }
+}
+
+.panel .deleteButton {
+    margin-top: 12px;
+    padding: 8px 12px;
+    border: 1px solid #efcbd2;
+    border-radius: 8px;
+    background: #fff5f6;
+    color: #a12a3a;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.deleteButton:hover {
+    background: #ffe9ed;
+}
+
+.card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px;
+}
+
+.cardContent {
+    min-width: 0;
+}
+
+.panel .deleteButton {
+    margin-top: 0;
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .card {
+        grid-template-columns: 1fr;
+    }
+
+    .panel .deleteButton {
+        justify-self: start;
     }
 }

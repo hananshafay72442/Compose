@@ -2,6 +2,11 @@ from flask import Blueprint, request
 
 from .services import create_announcement, get_announcements
 from ..rooms.permissions import require_room, RoomAccessError
+from .services import (
+    create_announcement,
+    get_announcements,
+    delete_announcement,
+)
 
 announcement_bp = Blueprint("announcements", __name__)
 
@@ -32,4 +37,17 @@ def receive_data(room_id):
 def list_announcements(room_id):
     room, member, role = require_room(room_id=room_id)
 
-    return get_announcements(room.id)
+    return get_announcements(room.id, member.user_id, role)
+
+@announcement_bp.delete(
+    "/api/rooms/<int:room_id>/announcements/<int:announcement_id>"
+)
+def remove_announcement(room_id, announcement_id):
+    room, member, role = require_room(room_id=room_id)
+
+    return delete_announcement(
+        room.id,
+        announcement_id,
+        member.user_id,
+        role,
+    )
