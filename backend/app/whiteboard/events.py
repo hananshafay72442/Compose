@@ -97,7 +97,7 @@ def join(token):
     _joined[request.sid] = token
     join_room(channel(room.id))
     rows = db.session.scalars(select(BoardElement).where(BoardElement.room_id == room.id).order_by(BoardElement.id)).all()
-    return {"board": {"publicId": token, "title": "Insight Board", "elements": [row.to_dict() for row in rows],
+    return {"board": {"publicId": token, "title": "Whiteboard", "elements": [row.to_dict() for row in rows],
                       "viewport": {"x": 0, "y": 0, "zoom": 1}}}
 
 

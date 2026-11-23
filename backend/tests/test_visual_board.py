@@ -1,0 +1,116 @@
+from datetime import datetime, timedelta, timezone
+import unittest
+
+from flask_migrate import downgrade, upgrade
+from sqlalchemy import inspect
+
+import test_messaging as fixtures
+from app.extensions import db, socketio
+from app.models import VisualComment
+
+
+class VisualBoardTest(unittest.TestCase):
+    tearDown = fixtures.MessagingTest.tearDown
+    sign_in = fixtures.MessagingTest.sign_in
+    headers = fixtures.MessagingTest.headers
+    write = fixtures.MessagingTest.write
+    upload = fixtures.MessagingTest.upload
+    settings = fixtures.MessagingTest.settings
+    send = fixtures.MessagingTest.send
+
+    def setUp(self):
+        fixtures.MessagingTest.setUp(self)
+        self.board = f'/api/rooms/{self.room_id}/visual-board'
+
+    def pin(self, kind='note', **data):
+        return self.write(self.board, {
+            'kind': kind, 'lane': 'ideas', 'color': 'lavender', 'title': 'Remember this', **data,
+        })
+
+    def pins(self):
+        return self.client.get(self.board).json['pins']
+
+    def test_reordering_persists_and_visual_board_has_own_socket_updates(self):
+        self.settings(whiteboardEnabled=False)
+        socket = socketio.test_client(self.app, flask_test_client=self.client,
+                                      auth={'csrfToken': self.headers()['X-CSRFToken']})
+        self.addCleanup(socket.disconnect)
+        self.assertTrue(socket.emit('room:join', {'token': self.token}, callback=True)['ok'])
+        first = self.pin().json['id']
+        second = self.pin(lane='updates').json['id']
+        moved = self.write(f'{self.board}/{second}', {'lane': 'ideas', 'beforeId': first}, 'PATCH')
+        self.assertEqual(moved.status_code, 200)
+        db.session.remove()
+        self.assertEqual([(p['id'], p['lane']) for p in self.pins()], [(second, 'ideas'), (first, 'ideas')])
+        self.assertTrue(any(event['name'] == 'room:changed' and event['args'][0]['area'] == 'visual-board'
+                            for event in socket.get_received()))
+
+    def test_source_pins_use_current_room_data_and_do_not_delete_it(self):
+        room = f'/api/rooms/{self.room_id}'
+        due = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+        deadline = self.write(room + '/deadlines', {'title': 'Report', 'dueAt': due}).json
+        event = self.write('/api/events', {'roomToken': self.token, 'title': 'Review',
+                                           'startsAt': due, 'durationMinutes': 30}).json
+        file = self.upload().json
+        source = self.write(room + '/announcements', {'title': 'Update', 'announcement': 'Bring notes'})
+        self.assertEqual(source.status_code, 201, source.json)
+        announcement = self.client.get(self.board + '/sources/announcement').json['sources'][0]
+        kinds = {'deadline': deadline['id'], 'event': event['id'],
+                 'file': file['attachment']['id'], 'announcement': announcement['id']}
+        for kind, source_id in kinds.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(self.pin(kind, sourceId=source_id).status_code, 201)
+                self.assertEqual(self.pin(kind, sourceId=source_id).status_code, 409)
+        self.write(f'{room}/deadlines/{deadline["id"]}', {'title': 'Updated report', 'completed': True}, 'PATCH')
+        pins = {pin['kind']: pin for pin in self.pins()}
+        self.assertEqual(pins['deadline']['title'], 'Updated report')
+        self.assertEqual(pins['deadline']['detail'], 'Completed')
+        self.assertEqual(pins['announcement']['body'], 'Bring notes')
+        with self.client.get(pins['file']['url']) as download:
+            self.assertEqual(download.data, b'Hello')
+        self.write(f'/api/events/{event["id"]}', method='DELETE')
+        self.assertTrue(next(pin for pin in self.pins() if pin['kind'] == 'event')['unavailable'])
+        self.write(f'{self.board}/{pins["file"]["id"]}', method='DELETE')
+        with self.client.get(pins['file']['url']) as download:
+            self.assertEqual(download.status_code, 200)
+
+    def test_permissions_checklist_updates_and_mentions(self):
+        pin = self.pin('checklist', tasks=[{'text': 'Review'}], assigneeIds=[2]).json['id']
+        path = f'{self.board}/{pin}'
+        task_id = self.pins()[0]['tasks'][0]['id']
+        self.sign_in(2)
+        self.assertEqual(self.write(path, {'lane': 'updates'}, 'PATCH').status_code, 403)
+        self.assertEqual(self.write(path, method='DELETE').status_code, 403)
+        self.assertEqual(self.write(f'{path}/tasks/{task_id}', {'checked': True}, 'PUT').status_code, 200)
+        comments = path + '/comments'
+        self.assertEqual(self.write(comments, {'body': '@Outsider Hi', 'mentionIds': [3]}).status_code, 400)
+        self.assertEqual(self.write(comments, {'body': '@Owner Ready', 'mentionIds': [1]}).status_code, 201)
+        self.assertEqual(self.client.get(comments).json['comments'][0]['mentions'][0]['name'], 'Owner')
+        self.sign_in(3)
+        self.assertEqual(self.client.get(self.board).status_code, 404)
+        self.assertEqual(self.client.get(comments).status_code, 404)
+        self.sign_in(4)
+        self.assertEqual(self.write(path, {'content': {'title': 'Revised',
+                         'tasks': [{'id': task_id, 'text': 'Review draft'}], 'assigneeIds': [2]}}, 'PATCH').status_code, 200)
+        self.assertTrue(self.pins()[0]['tasks'][0]['checked'])
+        self.assertEqual(self.write(path, method='DELETE').status_code, 200)
+        self.assertIsNone(db.session.get(VisualComment, 1))
+
+    def test_cross_room_sources_and_unsafe_links_are_rejected(self):
+        self.assertEqual(self.pin('link', url='javascript:alert(1)').status_code, 400)
+        self.assertEqual(self.pin('link', url='https://example.com/draft').status_code, 201)
+        other = self.write('/api/room', {'roomName': 'Other room'}).json
+        other_id = self.client.get('/api/room/' + other['token'] + '/workspace').json['room']['id']
+        item = self.write(f'/api/rooms/{other_id}/deadlines', {
+            'title': 'Other deadline', 'dueAt': (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        }).json
+        self.assertEqual(self.pin('deadline', sourceId=item['id']).status_code, 404)
+        self.assertEqual(self.client.post(self.board, json={}).status_code, 400)
+
+    def test_migration_keeps_existing_messages(self):
+        self.assertEqual(self.send('Before visual board').status_code, 201)
+        downgrade(directory=self.migrations, revision='07a4352f9648')
+        self.assertNotIn('visual_pins', inspect(db.engine).get_table_names())
+        upgrade(directory=self.migrations)
+        self.assertEqual(self.client.get(self.root).json['messages'][0]['body'], 'Before visual board')
+        self.assertEqual(self.pin().status_code, 201)

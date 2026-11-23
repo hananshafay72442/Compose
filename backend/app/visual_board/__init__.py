@@ -1,0 +1,282 @@
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from flask import Blueprint, request
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import joinedload
+
+from .sources import SOURCES, fetch_sources
+from ..extensions import db, socketio
+from ..messaging.services import message_context
+from ..models import Room, RoomMember, VisualComment, VisualPin
+from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
+
+visual_board_bp = Blueprint('visual_board', __name__, url_prefix='/api/rooms/<int:room_id>/visual-board')
+LANES = ('ideas', 'progress', 'updates')
+COLORS = ('lavender', 'paper', 'yellow', 'mint')
+KINDS = ('note', 'checklist', 'link', *SOURCES)
+MAX_PINS = 120
+
+
+@visual_board_bp.errorhandler(RoomAccessError)
+def access_error(error):
+    return {'error': str(error)}, error.status
+
+
+@visual_board_bp.after_request
+def no_cache(response):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise RoomAccessError('Send a JSON object.')
+    return data
+
+
+def member_access(room_id, *, write=False):
+    if not 0 < room_id <= 2147483647:
+        raise RoomAccessError('Room not found.', 404)
+    room, member, role = require_room(room_id=room_id)
+    if write:
+        # Serialize room board changes, including cross-column ordering and checkbox updates.
+        db.session.execute(select(Room.id).where(Room.id == room_id).with_for_update()).scalar_one()
+    return room, member, role
+
+
+def integer_id(value):
+    return type(value) is int and 0 < value <= 2147483647
+
+
+def pin_for(room_id, pin_id, *, write=False):
+    pin = db.session.get(VisualPin, pin_id, with_for_update=write) if integer_id(pin_id) else None
+    if pin is None or pin.room_id != room_id:
+        raise RoomAccessError('Pin not found.', 404)
+    return pin
+
+
+def can_edit(pin, member, role):
+    return pin.creator_id == member.user_id or role in MODERATORS
+
+
+def require_edit(pin, member, role):
+    if not can_edit(pin, member, role):
+        raise RoomAccessError('Only the creator or a room admin can change this pin.', 403)
+
+
+def text_field(value, label, limit, *, required=False):
+    if not isinstance(value, str) or len(value.strip()) > limit or (required and not value.strip()):
+        raise RoomAccessError(f'Enter {label} of up to {limit} characters.')
+    return value.strip()
+
+
+def choices(value, options, message):
+    if value not in options:
+        raise RoomAccessError(message)
+    return value
+
+
+def content_for(room, kind, data, previous=None):
+    if kind in SOURCES:
+        return {}
+    content = {'title': text_field(data.get('title'), 'a title', 150, required=True),
+               'body': text_field(data.get('body', ''), 'details', 2000)}
+    if kind == 'link':
+        url = text_field(data.get('url'), 'a link', 1000, required=True)
+        try:
+            parts = urlsplit(url)
+            valid = (parts.scheme in ('https', 'http') and parts.hostname and not parts.username
+                     and not parts.password and not any(c.isspace() or c == chr(92) or ord(c) < 32 for c in url))
+        except ValueError:
+            valid = False
+        if not valid:
+            raise RoomAccessError('Use a valid http or https link.')
+        content['url'] = url
+    if kind == 'checklist':
+        tasks = data.get('tasks')
+        if not isinstance(tasks, list) or not 1 <= len(tasks) <= 12:
+            raise RoomAccessError('Add between 1 and 12 checklist items.')
+        old = {task['id']: task for task in (previous or {}).get('tasks', [])}
+        seen = set()
+        content['tasks'] = []
+        for task in tasks:
+            if not isinstance(task, dict):
+                raise RoomAccessError('Enter a valid checklist item.')
+            task_id = task.get('id')
+            if task_id is None:
+                task_id = uuid4().hex
+                checked = False
+            elif isinstance(task_id, str) and task_id in old and task_id not in seen:
+                checked = old[task_id]['checked']
+            else:
+                raise RoomAccessError('A checklist item has changed. Reopen the editor.')
+            seen.add(task_id)
+            content['tasks'].append({'id': task_id, 'checked': checked,
+                                     'text': text_field(task.get('text'), 'an item', 180, required=True)})
+        assigned = data.get('assigneeIds', [])
+        if not isinstance(assigned, list) or len(assigned) > 12 or not all(map(integer_id, assigned)):
+            raise RoomAccessError('Choose up to 12 room members.')
+        if any(db.session.get(RoomMember, (room.id, user_id)) is None for user_id in assigned):
+            raise RoomAccessError('Choose current room members.')
+        content['assigneeIds'] = list(dict.fromkeys(assigned))
+    return content
+
+
+def ordered_pins(room_id):
+    return select(VisualPin).where(VisualPin.room_id == room_id).order_by(VisualPin.position, VisualPin.id)
+
+
+def changed(room_id):
+    db.session.commit()
+    socketio.emit('room:changed', {'area': 'visual-board'}, to=f'workspace:{room_id}')
+
+
+def pin_data(pin, member, role, sources, comment_counts):
+    source = sources.get(pin.kind, {}).get(pin.source_id)
+    return {
+        **(source or pin.content),
+        'id': pin.id, 'kind': pin.kind, 'lane': pin.lane, 'color': pin.color,
+        'sourceId': pin.source_id, 'creatorName': pin.creator.name if pin.creator else None,
+        'unavailable': pin.kind in SOURCES and source is None,
+        'canEdit': can_edit(pin, member, role), 'commentCount': comment_counts.get(pin.id, 0),
+    }
+
+
+@visual_board_bp.get('')
+def list_pins(room_id):
+    _, member, role = member_access(room_id)
+    pins = db.session.scalars(ordered_pins(room_id).options(joinedload(VisualPin.creator))).all()
+    sources = {kind: fetch_sources(room_id, kind, {pin.source_id for pin in pins if pin.kind == kind})
+               for kind in SOURCES}
+    counts = dict(db.session.execute(
+        select(VisualComment.pin_id, func.count(VisualComment.id))
+        .join(VisualPin).where(VisualPin.room_id == room_id).group_by(VisualComment.pin_id)
+    ).all())
+    return {'pins': [pin_data(pin, member, role, sources, counts) for pin in pins]}
+
+
+@visual_board_bp.get('/sources/<kind>')
+def list_sources(room_id, kind):
+    member_access(room_id)
+    choices(kind, SOURCES, 'Choose a valid pin type.')
+    return {'sources': [{'id': item_id, 'title': item['title']}
+                        for item_id, item in fetch_sources(room_id, kind).items()]}
+
+
+@visual_board_bp.post('')
+def add_pin(room_id):
+    room, member, _ = member_access(room_id, write=True)
+    data = payload()
+    kind = choices(data.get('kind'), KINDS, 'Choose a valid pin type.')
+    lane = choices(data.get('lane'), LANES, 'Choose a section.')
+    color = choices(data.get('color'), COLORS, 'Choose a paper color.')
+    pins = db.session.scalars(ordered_pins(room_id).with_for_update()).all()
+    if len(pins) >= MAX_PINS:
+        raise RoomAccessError('This board is full. Unpin an item before adding another.', 409)
+    source_id = None
+    if kind in SOURCES:
+        source_id = data.get('sourceId')
+        if not integer_id(source_id) or not fetch_sources(room_id, kind, {source_id}):
+            raise RoomAccessError('Choose an available item from this room.', 404)
+        if any(pin.kind == kind and pin.source_id == source_id for pin in pins):
+            raise RoomAccessError('That item is already pinned.', 409)
+    position = max((pin.position for pin in pins if pin.lane == lane), default=-1) + 1
+    pin = VisualPin(room_id=room_id, creator_id=member.user_id, kind=kind, lane=lane, color=color,
+                    source_id=source_id, position=position, content=content_for(room, kind, data))
+    db.session.add(pin)
+    changed(room_id)
+    return {'id': pin.id}, 201
+
+
+def move_pin(pin, lane, before_id):
+    query = ordered_pins(pin.room_id).where(VisualPin.lane == lane).with_for_update()
+    others = [other for other in db.session.scalars(query) if other.id != pin.id]
+    index = len(others)
+    if before_id is not None:
+        index = next((i for i, other in enumerate(others) if other.id == before_id), None)
+        if index is None:
+            raise RoomAccessError('That card has moved. Try again.', 409)
+    pin.lane = lane
+    others.insert(index, pin)
+    for position, other in enumerate(others):
+        other.position = position
+
+
+@visual_board_bp.patch('/<int:pin_id>')
+def edit_pin(room_id, pin_id):
+    room, member, role = member_access(room_id, write=True)
+    pin = pin_for(room_id, pin_id, write=True)
+    require_edit(pin, member, role)
+    data = payload()
+    lane = choices(data.get('lane', pin.lane), LANES, 'Choose a section.')
+    if 'content' in data:
+        if not isinstance(data['content'], dict):
+            raise RoomAccessError('Enter valid pin details.')
+        pin.content = content_for(room, pin.kind, data['content'], pin.content)
+    if 'color' in data:
+        pin.color = choices(data['color'], COLORS, 'Choose a paper color.')
+    if lane != pin.lane or 'beforeId' in data:
+        before_id = data.get('beforeId')
+        if before_id is not None and not integer_id(before_id):
+            raise RoomAccessError('Choose a valid destination.')
+        move_pin(pin, lane, before_id)
+    changed(room_id)
+    return {'ok': True}
+
+
+@visual_board_bp.put('/<int:pin_id>/tasks/<task_id>')
+def check_task(room_id, pin_id, task_id):
+    _, member, role = member_access(room_id, write=True)
+    pin = pin_for(room_id, pin_id, write=True)
+    if not can_edit(pin, member, role) and member.user_id not in pin.content.get('assigneeIds', []):
+        raise RoomAccessError('Only the creator, assigned members or room admins can check items.', 403)
+    checked = payload().get('checked')
+    if type(checked) is not bool:
+        raise RoomAccessError('Choose a valid checklist status.')
+    tasks = pin.content.get('tasks', [])
+    if not any(task['id'] == task_id for task in tasks):
+        raise RoomAccessError('Checklist item not found.', 404)
+    pin.content = {**pin.content, 'tasks': [
+        {**task, 'checked': checked} if task['id'] == task_id else task for task in tasks
+    ]}
+    changed(room_id)
+    return {'ok': True}
+
+
+@visual_board_bp.delete('/<int:pin_id>')
+def remove_pin(room_id, pin_id):
+    _, member, role = member_access(room_id, write=True)
+    pin = pin_for(room_id, pin_id, write=True)
+    require_edit(pin, member, role)
+    db.session.execute(delete(VisualComment).where(VisualComment.pin_id == pin.id))
+    db.session.delete(pin)
+    changed(room_id)
+    return {'ok': True}
+
+
+@visual_board_bp.get('/<int:pin_id>/comments')
+def list_comments(room_id, pin_id):
+    member_access(room_id)
+    pin_for(room_id, pin_id)
+    latest = db.session.scalars(select(VisualComment).where(VisualComment.pin_id == pin_id)
+                               .options(joinedload(VisualComment.author))
+                               .order_by(VisualComment.id.desc()).limit(100)).all()
+    return {'comments': [{'id': row.id, 'author': row.author.name if row.author else 'Former member',
+                          'body': row.body, 'mentions': row.mentions} for row in reversed(latest)]}
+
+
+@visual_board_bp.post('/<int:pin_id>/comments')
+def add_comment(room_id, pin_id):
+    room, member, role = member_access(room_id, write=True)
+    pin_for(room_id, pin_id, write=True)
+    if not member.can_message or room.messaging_mode == 'disabled' or (
+            room.messaging_mode == 'admins' and role not in MODERATORS):
+        raise RoomAccessError('Commenting is restricted in this room.', 403)
+    data = payload()
+    body = text_field(data.get('body'), 'a comment', 2000, required=True)
+    context = message_context(room_id, None, body, mention_ids=data.get('mentionIds'))
+    db.session.add(VisualComment(pin_id=pin_id, author_id=member.user_id, body=body, mentions=context['mentions']))
+    changed(room_id)
+    return {'ok': True}, 201

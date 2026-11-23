@@ -52,7 +52,7 @@ export default function RoomSkeleton({ backLink }) {
         </div>
         <div className={layout.roomMain}>
             <div className={`${layout.roomTabs} ${styles.toolsNavigation}`} aria-hidden="true">
-                {[60, 82, 116, 42, 60].map((width, index) => <div key={index} className={styles.tabItem}><SkeletonBar width={width} height={13} /></div>)}
+                {[60, 82, 78, 116, 42, 60].map((width, index) => <div key={index} className={styles.tabItem}><SkeletonBar width={width} height={13} /></div>)}
             </div>
             <div className={`${layout.content} ${styles.content}`}><OverviewPlaceholder /></div>
         </div>

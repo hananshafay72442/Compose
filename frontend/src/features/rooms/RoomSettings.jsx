@@ -62,7 +62,7 @@ function RoomPermissions({ room, onRefresh }) {
                 <option value="all">All members</option><option value="admins">Admins only</option><option value="disabled">View only</option>
             </select></label>
         {[
-            ['whiteboardEnabled', 'Enable Insight Board', 'Enabled by default for project rooms. Opens first when enabled.'],
+            ['whiteboardEnabled', 'Enable Whiteboard', 'Enabled by default for project rooms.'],
             ['allowUploads', 'Allow file sharing', 'Members who can message may attach documents and images.'],
             ['membersCanCreateGroups', 'Allow members to create groups', 'Admins can always create groups.'],
             ['allowJoining', 'Allow new members to join', 'People with your room token or invite link can join.'],

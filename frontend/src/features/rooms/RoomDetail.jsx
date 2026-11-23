@@ -12,6 +12,7 @@ import RoomOverview from "./RoomOverview";
 import RoomSkeleton from "./RoomSkeleton";
 import RoomDeadlines from "../deadlines/DeadlinesPanel";
 
+const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const RoomEvents = lazy(() => import('../events/EventsPanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
@@ -25,6 +26,7 @@ function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
     const [area, setArea] = useState(null);
+    const [pinRevision, setPinRevision] = useState(0);
     const [createEvent, setCreateEvent] = useState(false);
     const [groupSearch, setGroupSearch] = useState('');
     const [error, setError] = useState(null);
@@ -69,9 +71,14 @@ function RoomWorkspace({ token }) {
     useEffect(() => {
         if (!roomId) return;
         const socket = roomSocket();
-        socket.on('connect', () => socket.emit('room:join', { token }, () => refresh().catch(() => {})));
+        socket.on('connect', () => socket.emit('room:join', { token }, () => {
+            refresh().catch(() => {});
+            setPinRevision(previous => previous + 1);
+        }));
+        socket.on('events:changed', () => setPinRevision(previous => previous + 1));
         socket.on('room:changed', event => {
-            if (event.area !== 'video') refresh().catch(() => {});
+            if (event.area !== 'video') setPinRevision(previous => previous + 1);
+            if (event.area !== 'video' && event.area !== 'visual-board') refresh().catch(() => {});
         });
         socket.connect();
         return () => { socket.removeAllListeners(); socket.disconnect(); };
@@ -96,7 +103,8 @@ function RoomWorkspace({ token }) {
 
     const roomTools = room && <nav className={visibleArea === 'chat' ? styles.sidebarTools : styles.roomTabs} aria-label="Room tools">
         <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
-        {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
+        <button type="button" className={visibleArea === 'visual-board' ? styles.selected : ''} aria-current={visibleArea === 'visual-board' ? 'page' : undefined} onClick={() => setArea('visual-board')}><span aria-hidden="true">📌</span><span>Visual Board</span></button>
+        {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Whiteboard</span></button>}
         <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
         <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => { setCreateEvent(false); setArea('events'); }}><span aria-hidden="true">◷</span><span>Events</span></button>
         <button type="button" className={visibleArea === 'deadlines' ? styles.selected : ''} aria-current={visibleArea === 'deadlines' ? 'page' : undefined} onClick={() => setArea('deadlines')}><span aria-hidden="true">☑</span><span>Deadlines</span></button>
@@ -132,6 +140,7 @@ function RoomWorkspace({ token }) {
                     <LazyPanel resetKey={visibleArea}>
                         {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} onCreateGroup={createGroup} />
                             : visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                            : visibleArea === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : visibleArea === 'board' ? <RoomWhiteboard room={room} />
                             : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
                             : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
