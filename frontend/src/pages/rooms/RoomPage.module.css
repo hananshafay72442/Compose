@@ -8,7 +8,7 @@
     min-height: 46px; padding: 12px 24px; border-radius: 28px;
     font-size: 14px; font-weight: 600; text-decoration: none; transition: background 150ms;
 }
-.newButton { color: var(--accent); background: var(--accent-highlight); }
+.newButton { color: var(--accent-strong); background: var(--accent-highlight); }
 .joinButton { color: var(--text-on-accent); background: var(--action); }
 .newButton:hover { background: var(--accent-highlight-hover); }
 .joinButton:hover { background: var(--action-hover-violet); }

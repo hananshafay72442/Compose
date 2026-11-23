@@ -80,7 +80,7 @@ export default function Navbar() {
             onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
             <Link className={styles.logo} to="/" aria-label="Compose home" onClick={closeMenu}>
                 <ComposeLogo
-                    palette="violet"
+                    palette="theme"
                     motion="fold"
                     width={140}
                     label=""

@@ -8,6 +8,10 @@
         if (localStorage.getItem('compose-theme') === 'dark') {
           document.documentElement.dataset.theme = 'dark';
         }
+        const palette = localStorage.getItem('compose-palette');
+        if (palette === 'cobalt' || palette === 'green') {
+          document.documentElement.dataset.palette = palette;
+        }
       } catch {
         // Compose still works when storage is unavailable.
       }

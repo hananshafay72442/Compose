@@ -7,8 +7,8 @@
 .form { margin-top: 26px; }
 .fields { border: 0; padding: 0; margin: 0; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.field label { color: var(--auth-ink); font-size: 12px; font-weight: 500; line-height: 1.5; }
-.hint { color: var(--auth-hint); font-size: 11px; line-height: 1.5; }
+.field label { color: var(--auth-ink); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.hint { color: var(--auth-hint); font-size: 12px; line-height: 1.5; }
 .fieldError { color: var(--error); font-size: 12px; line-height: 1.5; }
 .error, .success {
     padding: 12px 14px;
@@ -31,15 +31,16 @@
     font-size: 14px;
     line-height: 1.5;
     color: var(--auth-ink);
-    background: var(--surface);
+    background: var(--surface-soft);
     border: 1px solid var(--auth-border);
-    border-radius: var(--radius-field);
+    border-radius: var(--radius-control);
     transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 .field input::placeholder { color: var(--auth-placeholder); opacity: 1; }
 .field input:hover:not(:disabled) { border-color: var(--auth-field-hover); }
 .field input:focus {
     outline: none;
+    background: var(--surface);
     border-color: var(--auth-field-focus);
     box-shadow: 0 0 0 3px var(--auth-field-ring);
 }
@@ -85,17 +86,17 @@
     min-height: 50px;
     padding: 13px 17px;
     border: 1px solid var(--auth-button);
-    border-radius: var(--radius-field);
+    border-radius: var(--radius-control);
     color: var(--text-on-accent);
     background: var(--auth-button);
     font: inherit;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 700;
     cursor: pointer;
     box-shadow: var(--auth-button-shadow);
     transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
-.buttonIcon { display: inline-block; font-size: 20px; line-height: 1; flex-shrink: 0; }
+.buttonIcon { display: inline-block; font-size: 20px; line-height: 1; flex-shrink: 0; transition: transform 180ms ease; }
 .buttonIcon[data-loading='true'] {
     width: 17px;
     height: 17px;
@@ -106,6 +107,7 @@
     animation: spin 800ms linear infinite;
 }
 .submitButton:hover:not(:disabled) { background: var(--auth-button-hover); box-shadow: var(--auth-button-hover-shadow); }
+.submitButton:hover:not(:disabled) .buttonIcon { transform: translateX(3px); }
 .submitButton:active:not(:disabled) { transform: translateY(1px); }
 .submitButton:focus-visible { outline: 2px solid var(--focus-ring-soft); outline-offset: 4px; }
 .submitButton:disabled { background: var(--auth-button-disabled); border-color: var(--auth-button-disabled); cursor: wait; }
@@ -115,6 +117,7 @@
     .form { margin-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .field input, .passwordToggle, .submitButton { transition: none; }
+    .field input, .passwordToggle, .submitButton, .buttonIcon { transition: none; }
+    .submitButton:hover:not(:disabled) .buttonIcon { transform: none; }
     .buttonIcon[data-loading='true'] { animation: none; }
 }

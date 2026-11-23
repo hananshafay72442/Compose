@@ -1,13 +1,17 @@
-.toggle {
+.control {
     position: fixed;
     right: max(var(--theme-toggle-inset), env(safe-area-inset-right, 0px));
     bottom: var(--theme-toggle-bottom);
     z-index: 90;
-    display: grid;
-    place-items: center;
     width: var(--theme-toggle-size);
     height: var(--theme-toggle-size);
-    overflow: hidden;
+}
+
+.toggle,
+.paletteTrigger,
+.swatch {
+    display: grid;
+    place-items: center;
     border: 1px solid var(--accent-border);
     border-radius: 50%;
     background: var(--surface);
@@ -15,10 +19,19 @@
     box-shadow: var(--board-panel-shadow);
     cursor: pointer;
     touch-action: manipulation;
-    transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.toggle svg {
+.toggle {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.moon,
+.sun {
     position: relative;
     width: 22px;
     height: 22px;
@@ -34,37 +47,125 @@
     display: block;
 }
 
-.ripple {
+.ripple,
+.progress {
     position: absolute;
     inset: 0;
+    pointer-events: none;
+    opacity: 0;
+}
+.ripple {
     border-radius: inherit;
     background: currentColor;
+}
+.progress {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    transition: opacity 160ms ease;
+}
+.progressTrack { stroke: currentColor; opacity: .22; }
+.progressStroke {
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+}
+.toggle[data-charging='true'] .progress { opacity: 1; }
+.toggle[data-charging='true'] .progressStroke {
+    animation: traceRing 680ms linear forwards;
+}
+.control[data-open='true'] .progress { opacity: .66; }
+.control[data-open='true'] .progressStroke { stroke-dashoffset: 0; }
+@keyframes traceRing { to { stroke-dashoffset: 0; } }
+
+.paletteTrigger,
+.swatch {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+}
+.paletteTrigger {
+    right: calc(100% + 7px);
+    bottom: 2px;
     opacity: 0;
     pointer-events: none;
+    transition: opacity 160ms ease, background-color 160ms ease;
+}
+.paletteTrigger svg { width: 24px; height: 24px; }
+.paletteTrigger:focus-visible { opacity: 1; pointer-events: auto; }
+@media (any-pointer: coarse), (hover: none) {
+    .paletteTrigger { opacity: 1; pointer-events: auto; }
+}
+
+.swatch {
+    right: 2px;
+    bottom: 2px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(.35);
+    transition:
+        transform 325ms cubic-bezier(.22, .72, .28, 1.16),
+        opacity 160ms ease,
+        visibility 0s linear 325ms,
+        background-color 180ms ease;
+}
+.swatch[data-color="violet"] {
+    --swatch-fill: var(--swatch-violet);
+    --swatch-position: -105px, -9px;
+    --swatch-delay: 60ms;
+}
+.swatch[data-color="cobalt"] {
+    --swatch-fill: var(--swatch-cobalt);
+    --swatch-position: -76px, -63px;
+    --swatch-delay: 30ms;
+}
+.swatch[data-color="green"] {
+    --swatch-fill: var(--swatch-green);
+    --swatch-position: -22px, -92px;
+    --swatch-delay: 0ms;
+}
+.control[data-open="true"] .swatch {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate(var(--swatch-position)) scale(1);
+    transition-delay: var(--swatch-delay), var(--swatch-delay), 0s, 0s;
+}
+.swatch[aria-pressed='true'] { border-color: var(--swatch-fill); }
+.swatchColor {
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    color: var(--text-on-accent);
+    background: var(--swatch-fill);
+}
+.swatchColor svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 @media (hover: hover) {
-    .toggle:hover {
+    .toggle:hover, .paletteTrigger:hover, .swatch:hover {
         background: var(--accent-hover);
-        border-color: var(--focus-ring);
-        transform: translateY(-2px);
     }
 }
-
-.toggle:active {
-    transform: scale(0.94);
-}
-
-.toggle:focus-visible {
+.toggle:focus-visible,
+.paletteTrigger:focus-visible,
+.swatch:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .toggle,
-    .toggle:hover,
-    .toggle:active {
-        transform: none;
-        transition: none;
-    }
+    .toggle, .paletteTrigger, .progress, .swatch { transition: none; }
+    .progressStroke { animation: none !important; }
 }

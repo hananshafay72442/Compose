@@ -128,7 +128,9 @@
     --auth-stage-end: #f0ecf7;
     --auth-stage-outline: #dfd8eb;
     --auth-stage-disc: #ffffff60;
-    --auth-stage-halo: #ffffff20;
+    --auth-stage-halo: #ffffff52;
+    --auth-stage-grid: #7b5ca911;
+    --auth-platform: #d9cfe965;
     --auth-card-shadow: 0 18px 64px -38px #49345c38;
     --auth-hint: #81758d;
     --auth-placeholder: #9a92a3;
@@ -354,6 +356,8 @@
     --auth-stage-outline: #514a60;
     --auth-stage-disc: #c5b3dc17;
     --auth-stage-halo: #c5b3dc0b;
+    --auth-stage-grid: #d4c4e211;
+    --auth-platform: #12101b56;
     --auth-card-shadow: 0 18px 64px -38px #0009;
     --auth-hint: #b8b0c5;
     --auth-placeholder: #aaa3b6;

@@ -32,12 +32,15 @@ export default function ComposeLogo({
   width = 140,
   label = 'Compose',
 }) {
-  const colorOptions = logos[palette] || logos.cobalt;
+  const colorOptions = palette === 'theme' || palette === 'green'
+    ? logos.violet
+    : logos[palette] || logos.cobalt;
   const logoSvg = colorOptions[motion] || colorOptions.fold;
 
   return (
     <span
       className="compose-logo"
+      data-color={palette}
       style={{ width }}
       role={label ? 'img' : undefined}
       aria-label={label || undefined}

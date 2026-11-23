@@ -10,6 +10,18 @@
   height: auto;
 }
 
+.compose-logo[data-color="theme"] {
+  --compose-top: var(--brand-top);
+  --compose-spine: var(--brand-spine);
+  --compose-base: var(--brand-base);
+}
+
+.compose-logo[data-color="green"] {
+  --compose-top: var(--swatch-green, #23734f);
+  --compose-spine: var(--green-brand-spine, #154532);
+  --compose-base: var(--green-brand-base, #55a982);
+}
+
 :root[data-theme="dark"] .compose-logo {
   --compose-ink: var(--logo-ink);
 }

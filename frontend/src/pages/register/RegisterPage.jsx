@@ -35,7 +35,7 @@ export default function RegisterPage() {
         <div className={styles.page}>
             <header className={styles.header}>
                 <Link to="/" aria-label="Compose home">
-                    <ComposeLogo palette="violet" width={136} label="" />
+                    <ComposeLogo palette="theme" width={136} label="" />
                 </Link>
                 <Link to="/" className={styles.backLink}>← Back to home</Link>
             </header>
@@ -56,7 +56,7 @@ export default function RegisterPage() {
                     />
 
                     <p className={styles.switchPage}>
-                        Already have an account? <Link to={"/login" + location.search}>Sign in <span aria-hidden="true">↗</span></Link>
+                        Already have an account? <Link to={"/login" + location.search}>Sign in</Link>
                     </p>
                 </section>
             </main>

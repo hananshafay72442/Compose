@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import { SkeletonBar } from '../../components/Skeleton';
+import ThemeToggle from '../../components/ThemeToggle';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
@@ -212,6 +213,7 @@ export default function DashboardPage() {
                 </div>
             </div>
         </div>
+        <ThemeToggle />
     </section>;
 }
 

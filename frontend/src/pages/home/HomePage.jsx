@@ -2,6 +2,7 @@ import styles from "./HomePage.module.css"
 import Navbar from "../../layouts/public/Navbar"
 import Footer from "../../layouts/public/Footer";
 import Hero from "./components/Hero"
+import ThemeToggle from "../../components/ThemeToggle";
 
 function HomePage() {
 
@@ -14,6 +15,7 @@ function HomePage() {
             </main>
 
             <Footer></Footer>
+            <ThemeToggle />
         </div>
     );
 }

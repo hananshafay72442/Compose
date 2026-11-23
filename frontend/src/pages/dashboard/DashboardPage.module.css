@@ -26,7 +26,7 @@
 .actions { display:flex; flex:none; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:16px; }
 .actions a { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:56px; padding:14px clamp(18px,2vw,32px); border:0; border-radius:28px; font:inherit; font-size:16px; font-weight:600; text-decoration:none; transition:background-color 150ms; }
 .actions svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.newButton { color:var(--accent); background:var(--accent-highlight); --ripple-fill:var(--accent-highlight-hover); }
+.newButton { color:var(--accent-strong); background:var(--accent-highlight); --ripple-fill:var(--accent-highlight-hover); }
 .joinButton { color:var(--text-on-accent); background:var(--action); --ripple-fill:var(--action-hover-violet); }
 .dashboard :focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
 @media(max-width:1100px) and (min-width:701px) { .activityGrid { gap:12px; } .activitySection { padding:var(--card-padding-compact); } .sectionHeading { flex-wrap:wrap; gap:4px; } }

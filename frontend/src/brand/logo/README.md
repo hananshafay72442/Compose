@@ -55,7 +55,7 @@ This version uses CSS for hover. Remove useRef, navRef, ref={navRef}, and trigge
 <ComposeLogo palette="violet" motion="scatter" width={240} />
 ```
 
-The supported palette values are cobalt and violet. Defaults are cobalt, fold and a width of 140 pixels. Use label="" inside a home link that already has an accessible name. Use the default label when displaying the logo on its own.
+The supported palette values are `cobalt`, `violet`, `green`, and `theme`. Use `theme` in Compose to follow the active palette from `src/styles/palettes.css`. Green and theme reuse the same SVG animations through CSS color variables. Defaults are cobalt, fold and a width of 140 pixels. Use label="" inside a home link that already has an accessible name. Use the default label when displaying the logo on its own.
 
 ## How the component works
 
