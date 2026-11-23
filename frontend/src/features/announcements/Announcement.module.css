@@ -1,222 +1,109 @@
 .panel {
-    padding: clamp(16px, 3vw, 28px);
-    color: var(--text);
-    font-family: var(--font-body);
+    --accent: var(--secondary-violet, #6452eb);
     min-width: 0;
+    color: #252332;
+    font-family: "Manrope", sans-serif;
 }
-
 .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-bottom: 20px;
+    min-height: 42px;
 }
-
 .heading h2 {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: 23px;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: clamp(19px, 1.65vw, 24px);
     font-weight: 600;
-    letter-spacing: -0.6px;
+    letter-spacing: -.65px;
+    line-height: 1.3;
 }
-
-.heading p {
-    margin-top: 6px;
-    color: var(--text-muted);
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.form {
-    display: grid;
-    gap: 18px;
-    padding: clamp(16px, 2vw, 22px);
-    background: var(--surface-soft);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-}
-
-.field {
-    display: grid;
-    gap: 8px;
-    min-width: 0;
-}
-
-.field label {
-    color: var(--text-label);
+.panel .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 10px 14px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: var(--accent);
+    color: white;
+    font: inherit;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    flex: none;
+    justify-self: start;
 }
-
-.panel .field input,
-.panel .field textarea {
+.button:hover { background: #5644d8; }
+.panel button:disabled { cursor: default; opacity: .55; }
+.panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.form {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding: 18px;
+    border: 1px solid #e5e0f2;
+    border-radius: 12px;
+    background: #fcfbff;
+}
+.field { display: grid; gap: 7px; min-width: 0; }
+.field label { color: #514b63; font-size: 12px; font-weight: 600; }
+.panel .field input, .panel .field textarea {
     width: 100%;
     min-width: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--border-field);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    color: var(--text);
+    padding: 11px 13px;
+    border: 1px solid #dfd9ef;
+    border-radius: 9px;
+    background: white;
+    color: #252332;
     font: inherit;
     font-size: 14px;
     line-height: 1.6;
 }
-
-.field textarea {
-    min-height: 110px;
-    resize: vertical;
-}
-
-.field input::placeholder,
-.field textarea::placeholder {
-    color: var(--text-subtle);
-}
-
-.field input:focus,
-.field textarea:focus {
-    border-color: var(--focus-ring);
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-}
-
-.panel .button {
-    justify-self: start;
-    min-height: 44px;
-    padding: 11px 18px;
-    border: 1px solid var(--action);
-    border-radius: var(--radius-control);
-    background: var(--action);
-    color: var(--text-on-accent);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.button:hover {
-    background: var(--action-hover);
-    border-color: var(--action-hover);
-}
-
-.button:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 3px;
-}
-
-.button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
-.error {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: var(--radius-control);
-    background: var(--error-surface);
-    color: var(--error);
-    font-size: 12px;
-    line-height: 1.7;
-}
-
-.list {
-    display: grid;
-    gap: 12px;
-    margin-top: 22px;
-}
-
-.card {
-    min-width: 0;
-    padding: 20px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-panel);
-    background: var(--surface);
-    overflow-wrap: anywhere;
-}
-
-.card h3 {
-    margin: 0;
-    color: var(--accent-strong);
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.5;
-}
-
-.card p {
-    margin-top: 8px;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 1.8;
-    white-space: pre-wrap;
-}
-
-@media (max-width: 600px) {
-
-    .panel .field input,
-    .panel .field textarea {
-        font-size: 16px;
-    }
-
-    .panel .button {
-        width: 100%;
-    }
-
-    .card {
-        padding: 16px;
-    }
-}
-
-.panel .deleteButton {
-    margin-top: 12px;
-    padding: 8px 12px;
-    border: 1px solid #efcbd2;
-    border-radius: 8px;
-    background: #fff5f6;
-    color: #a12a3a;
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.deleteButton:hover {
-    background: #ffe9ed;
-}
-
+.field textarea { min-height: 105px; resize: vertical; }
+.field input::placeholder, .field textarea::placeholder { color: #91899f; }
+.field input:focus, .field textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.list { display: grid; gap: 15px; }
 .card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
-    gap: 16px;
-}
-
-.cardContent {
+    gap: 14px;
     min-width: 0;
+    padding: 20px;
+    border: 1px solid #dfd9f0;
+    border-radius: 12px;
+    background: white;
 }
-
-.panel .deleteButton {
-    margin-top: 0;
-    white-space: nowrap;
+.cardContent { min-width: 0; overflow-wrap: anywhere; }
+.card h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.3px; }
+.date { display: block; margin-top: 6px; color: #827b96; font-size: 12px; line-height: 1.5; }
+.body { margin: 8px 0 0; color: #514b63; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.panel .deleteButton, .panel .viewAll, .panel .readMore {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
 }
-
+.panel .deleteButton { color: #827b96; min-height: 30px; padding: 3px 0 3px 6px; white-space: nowrap; }
+.panel .deleteButton:hover { color: #a12a3a; }
+.panel .viewAll { display: inline-flex; align-items: center; gap: 12px; color: var(--accent); margin-top: 18px; min-height: 36px; font-size: 13px; }
+.panel .readMore { color: var(--accent); margin-top: 8px; min-height: 28px; }
+.viewAll:hover, .readMore:hover { text-decoration: underline; }
+.empty { margin: 0; padding: 16px 0; color: #827b96; font-size: 13px; line-height: 1.7; }
+.error { margin: 0 0 16px; padding: 12px 14px; border-radius: 9px; background: #fff5f6; color: #a12a3a; font-size: 12px; line-height: 1.7; }
 @media (max-width: 600px) {
-    .card {
-        grid-template-columns: 1fr;
-    }
-
-    .panel .deleteButton {
-        justify-self: start;
-    }
-}
-
-.heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-}
-
-.heading .button {
-    flex-shrink: 0;
-}
-
-@media (max-width: 600px) {
-    .heading {
-        flex-direction: column;
-    }
+    .heading { align-items: flex-start; }
+    .panel .field input, .panel .field textarea { font-size: 16px; }
+    .card { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 8px; }
+    .panel .deleteButton { justify-self: start; padding-left: 0; min-height: 36px; }
 }

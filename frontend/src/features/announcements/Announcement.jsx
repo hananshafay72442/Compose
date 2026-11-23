@@ -1,192 +1,169 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiRequest } from "../../api";
 import styles from "./Announcement.module.css";
 
-export default function Announcement({ roomId }) {
-    const [values, setValues] = useState({
-        title: "",
-        announcement: "",
-    });
+function displayDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) return "Today";
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
 
-    const [showForm, setShowForm] = useState(false);
+export default function Announcement({ roomId }) {
+    const [values, setValues] = useState({ title: "", announcement: "" });
     const [announcements, setAnnouncements] = useState([]);
+    const [showForm, setShowForm] = useState(false);
+    const [showAll, setShowAll] = useState(false);
+    const [expanded, setExpanded] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(null);
     const [error, setError] = useState("");
 
-    // Load this room's saved announcements.
     useEffect(() => {
         if (!roomId) return;
-
+        let active = true;
         async function loadAnnouncements() {
             try {
-                const res = await apiRequest(
-                    `/rooms/${roomId}/announcements`
-                );
-
-                const data = await res.json();
-
-                setAnnouncements(data.announcements);
-                setError("");
+                const response = await apiRequest(`/rooms/${roomId}/announcements`);
+                const data = await response.json();
+                if (!Array.isArray(data.announcements)) throw new Error("Could not read announcements.");
+                if (active) { setAnnouncements(data.announcements); setError(""); }
             } catch (err) {
-                setError(err.message || "Could not load announcements.");
+                if (active) setError(err.message || "Could not load announcements.");
+            } finally {
+                if (active) setLoading(false);
             }
         }
-
         loadAnnouncements();
+        return () => { active = false; };
     }, [roomId]);
 
-    function handleChange(e) {
-        setValues({
-            ...values,
-            [e.target.name]: e.target.value,
-        });
+    function handleChange(event) {
+        setValues(previous => ({ ...previous, [event.target.name]: event.target.value }));
     }
 
-    // Save a new announcement.
-    async function handleSubmit(e) {
-        e.preventDefault();
-
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (saving || loading || !roomId) return;
         const title = values.title.trim();
         const announcement = values.announcement.trim();
-
-        if (!title || !announcement) {
-            setError("Title and announcement are required.");
-            return;
-        }
-
+        if (!title || !announcement) { setError("Title and announcement are required."); return; }
+        if (title.length > 150) { setError("Title must be 150 characters or fewer."); return; }
+        setSaving(true);
         setError("");
-
         try {
-            const res = await apiRequest(
-                `/rooms/${roomId}/announcements`,
-                {
-                    method: "POST",
-                    body: { title, announcement },
-                }
-            );
-
-            const data = await res.json();
-
-            setAnnouncements(previous => [data, ...previous]);
-
-            setValues({
-                title: "",
-                announcement: "",
+            const response = await apiRequest(`/rooms/${roomId}/announcements`, {
+                method: "POST", body: { title, announcement },
             });
-
+            const data = await response.json();
+            setAnnouncements(previous => [data, ...previous]);
+            setValues({ title: "", announcement: "" });
             setShowForm(false);
         } catch (err) {
             setError(err.message || "Could not save announcement.");
+        } finally {
+            setSaving(false);
         }
     }
 
-    // Delete an announcement after confirmation.
     async function handleDelete(id) {
-        if (!window.confirm("Delete this announcement?")) return;
-
+        if (deleting !== null || !window.confirm("Delete this announcement?")) return;
+        setDeleting(id);
+        setError("");
         try {
-            await apiRequest(
-                `/rooms/${roomId}/announcements/${id}`,
-                { method: "DELETE" }
-            );
-
-            setAnnouncements(previous =>
-                previous.filter(item => item.id !== id)
-            );
-
-            setError("");
+            await apiRequest(`/rooms/${roomId}/announcements/${id}`, { method: "DELETE" });
+            setAnnouncements(previous => previous.filter(item => item.id !== id));
         } catch (err) {
             setError(err.message || "Could not delete announcement.");
+        } finally {
+            setDeleting(null);
         }
     }
 
-    return (
-        <section className={styles.panel}>
-            <header className={styles.heading}>
-                <div>
-                    <h2>Announcements</h2>
-                    <p>Share updates with your room.</p>
-                </div>
+    function toggleExpanded(id) {
+        setExpanded(previous => previous.includes(id)
+            ? previous.filter(value => value !== id) : [...previous, id]);
+    }
 
-                <button
-                    type="button"
-                    className={styles.button}
+    const shown = showAll ? announcements : announcements.slice(0, 3);
+
+    return (
+        <section className={styles.panel} aria-labelledby={`announcements-heading-${roomId}`}>
+            <header className={styles.heading}>
+                <h2 id={`announcements-heading-${roomId}`}>Announcements</h2>
+                <button type="button" className={styles.button}
                     onClick={() => setShowForm(previous => !previous)}
-                    aria-expanded={showForm}
-                    disabled={!roomId}
-                >
-                    {showForm ? "Cancel" : "+ New announcement"}
+                    aria-expanded={showForm} aria-controls={`announcement-form-${roomId}`}
+                    disabled={!roomId || loading || saving}>
+                    {showForm ? "Cancel" : <><span aria-hidden="true">＋</span> New announcement</>}
                 </button>
             </header>
 
             {showForm && (
-                <form className={styles.form} onSubmit={handleSubmit}>
+                <form id={`announcement-form-${roomId}`} className={styles.form} onSubmit={handleSubmit}>
                     <div className={styles.field}>
-                        <label htmlFor="title">Title</label>
-
-                        <input
-                            type="text"
-                            name="title"
-                            id="title"
-                            placeholder="What’s the update?"
-                            value={values.title}
-                            onChange={handleChange}
-                            maxLength={150}
-                            required
-                        />
+                        <label htmlFor={`announcement-title-${roomId}`}>Title</label>
+                        <input id={`announcement-title-${roomId}`} name="title" type="text"
+                            placeholder="What’s the update?" value={values.title}
+                            onChange={handleChange} maxLength={150} disabled={saving} required autoFocus />
                     </div>
-
                     <div className={styles.field}>
-                        <label htmlFor="announcement">
-                            Announcement
-                        </label>
-
-                        <textarea
-                            name="announcement"
-                            id="announcement"
-                            placeholder="Write the details here..."
-                            value={values.announcement}
-                            onChange={handleChange}
-                            rows={4}
-                            required
-                        />
+                        <label htmlFor={`announcement-body-${roomId}`}>Announcement</label>
+                        <textarea id={`announcement-body-${roomId}`} name="announcement"
+                            placeholder="Write the details here…" rows={4} value={values.announcement}
+                            onChange={handleChange} maxLength={10000} disabled={saving} required />
                     </div>
-
-                    <button
-                        className={styles.button}
-                        type="submit"
-                        disabled={!roomId}
-                    >
-                        Post announcement
+                    <button className={styles.button} type="submit" disabled={saving}>
+                        {saving ? "Posting…" : "Post announcement"}
                     </button>
                 </form>
             )}
 
-            {error && (
-                <p className={styles.error} role="alert">
-                    {error}
-                </p>
+            {error && <p className={styles.error} role="alert">{error}</p>}
+            {loading && <p className={styles.empty} role="status">Loading announcements…</p>}
+            {!loading && !error && announcements.length === 0 && (
+                <p className={styles.empty}>No announcements yet. Share the first update with your room.</p>
             )}
 
             <div className={styles.list}>
-                {announcements.map(item => (
-                    <article className={styles.card} key={item.id}>
-                        <div className={styles.cardContent}>
-                            <h3>{item.title}</h3>
-                            <p>{item.announcement}</p>
-                        </div>
-
-                        {item.canDelete && (
-                            <button
-                                type="button"
-                                className={styles.deleteButton}
-                                onClick={() => handleDelete(item.id)}
-                            >
-                                Delete
-                            </button>
-                        )}
-                    </article>
-                ))}
+                {shown.map(item => {
+                    const date = displayDate(item.createdAt);
+                    const long = item.announcement.length > 180 || item.announcement.split("\n").length > 3;
+                    const open = expanded.includes(item.id);
+                    return (
+                        <article className={styles.card} key={item.id}>
+                            <div className={styles.cardContent}>
+                                <h3>{item.title}</h3>
+                                {date && <time className={styles.date} dateTime={item.createdAt}>{date}</time>}
+                                <p className={`${styles.body} ${long && !open ? styles.clamped : ""}`}>
+                                    {item.announcement}
+                                </p>
+                                {long && <button type="button" className={styles.readMore}
+                                    aria-expanded={open} onClick={() => toggleExpanded(item.id)}>
+                                    {open ? "Show less" : "Read more"}
+                                </button>}
+                            </div>
+                            {item.canDelete && <button type="button" className={styles.deleteButton}
+                                disabled={deleting !== null} onClick={() => handleDelete(item.id)}
+                                aria-label={`Delete announcement: ${item.title}`}>
+                                {deleting === item.id ? "Deleting…" : "Delete"}
+                            </button>}
+                        </article>
+                    );
+                })}
             </div>
+
+            {announcements.length > 3 && <button type="button" className={styles.viewAll}
+                aria-expanded={showAll} onClick={() => setShowAll(previous => !previous)}>
+                {showAll ? "Show recent announcements" : "View all announcements"}
+                <span aria-hidden="true">{showAll ? "↑" : "→"}</span>
+            </button>}
         </section>
     );
 }

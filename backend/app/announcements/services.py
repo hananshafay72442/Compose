@@ -1,33 +1,48 @@
-from flask import Flask, request, jsonify
+from datetime import timezone
+
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
 from ..extensions import db
 from ..models.announcements import Announcements
-from sqlalchemy import select
+
+
+def announcement_data(record, user_id, role):
+    created = record.created_at
+    if created is not None:
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        created = created.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return {
+        "id": record.id,
+        "title": record.title,
+        "announcement": record.announcement,
+        "createdAt": created,
+        "canDelete": record.creator_id == user_id or role in ("owner", "admin"),
+    }
 
 
 def create_announcement(title, announcement, room_id, creator_id):
-    if isinstance(title, str) or isinstance(announcement, str):
-        if title.strip() == "":
-            return {"error":"Title is required"}, 400
-        elif announcement.strip() == "":
-            return {"error":"Announcement is required"}, 400
-
-        record = Announcements(
-            title=title.strip(),
-            announcement=announcement.strip(),
-            room_id=room_id,
-            creator_id=creator_id,
-        )
-
-        db.session.add(record)
+    if not isinstance(title, str) or not isinstance(announcement, str):
+        return {"error": "Title and announcement must be text."}, 400
+    title, announcement = title.strip(), announcement.strip()
+    if not title:
+        return {"error": "Title is required."}, 400
+    if len(title) > 150:
+        return {"error": "Title must be 150 characters or fewer."}, 400
+    if not announcement:
+        return {"error": "Announcement is required."}, 400
+    if len(announcement) > 10000:
+        return {"error": "Announcement must be 10,000 characters or fewer."}, 400
+    record = Announcements(title=title, announcement=announcement,
+                           room_id=room_id, creator_id=creator_id)
+    db.session.add(record)
+    try:
         db.session.commit()
-
-
-        return {
-            "id": record.id,
-            "title": record.title,
-            "announcement": record.announcement,
-            "canDelete": True,
-        }, 201
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return announcement_data(record, creator_id, "member"), 201
 
 
 def get_announcements(room_id, user_id, role):
@@ -36,37 +51,22 @@ def get_announcements(room_id, user_id, role):
         .where(Announcements.room_id == room_id)
         .order_by(Announcements.id.desc())
     ).all()
+    return {"announcements": [announcement_data(record, user_id, role) for record in records]}
 
-    return {
-        "announcements": [
-            {
-                "id": record.id,
-                "title": record.title,
-                "announcement": record.announcement,
-                "canDelete": (
-                    record.creator_id == user_id
-                    or role in ("owner", "admin")
-                ),
-            }
-            for record in records
-        ]
-    }
 
 def delete_announcement(room_id, announcement_id, user_id, role):
-    record = db.session.scalar(
-        select(Announcements).where(
-            Announcements.id == announcement_id,
-            Announcements.room_id == room_id,
-        )
-    )
-
+    record = db.session.scalar(select(Announcements).where(
+        Announcements.id == announcement_id,
+        Announcements.room_id == room_id,
+    ))
     if record is None:
         return {"error": "Announcement not found."}, 404
-
     if record.creator_id != user_id and role not in ("owner", "admin"):
         return {"error": "You cannot delete this announcement."}, 403
-
     db.session.delete(record)
-    db.session.commit()
-
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
     return {"ok": True}, 200
