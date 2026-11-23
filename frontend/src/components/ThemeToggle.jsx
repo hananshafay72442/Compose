@@ -48,9 +48,13 @@ function changeAppearance(control, key, value, onChange, fallbackRipple) {
   root.style.setProperty('--theme-ripple-radius', `${Math.ceil(radius)}px`);
   root.classList.add('theme-rippling');
 
-  const transition = document.startViewTransition(apply);
+  const showPaletteWave = key === 'palette' && root.dataset.theme !== 'dark';
+  const transition = document.startViewTransition(() => {
+    apply();
+    if (showPaletteWave) root.classList.add('palette-rippling');
+  });
   function clearRipple() {
-    root.classList.remove('theme-rippling');
+    root.classList.remove('theme-rippling', 'palette-rippling');
     root.style.removeProperty('--theme-ripple-origin');
     root.style.removeProperty('--theme-ripple-radius');
   }

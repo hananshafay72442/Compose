@@ -27,6 +27,8 @@ textarea {
 }
 
 :root.theme-rippling::view-transition {
+    --ripple-duration: 560ms;
+    --ripple-easing: cubic-bezier(0.42, 0, 0.24, 1);
     pointer-events: none;
 }
 
@@ -46,8 +48,55 @@ textarea {
 
 :root.theme-rippling::view-transition-new(root) {
     animation:
-        theme-ripple 560ms cubic-bezier(0.42, 0, 0.24, 1) both,
-        theme-ripple-opacity 560ms ease-out both;
+        theme-ripple var(--ripple-duration) var(--ripple-easing) both,
+        theme-ripple-opacity var(--ripple-duration) ease-out both;
+}
+
+@property --palette-wave-radius {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+/* Give the wave its own layer above the two page snapshots. */
+:root.palette-rippling::after {
+    content: "";
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+    view-transition-name: palette-wave;
+}
+
+:root.palette-rippling::view-transition-group(palette-wave) {
+    inset: 0;
+    width: auto;
+    height: auto;
+    transform: none;
+    z-index: 1;
+    background: radial-gradient(circle at var(--theme-ripple-origin),
+        transparent max(0px, calc(var(--palette-wave-radius) - 28px)),
+        color-mix(in srgb, var(--accent) 7%, transparent) max(0px, calc(var(--palette-wave-radius) - 16px)),
+        color-mix(in srgb, var(--accent) 23%, transparent) max(0px, calc(var(--palette-wave-radius) - 2px)),
+        transparent calc(var(--palette-wave-radius) + 5px)
+    );
+    animation:
+        palette-wave-travel var(--ripple-duration) var(--ripple-easing) both,
+        palette-wave-fade var(--ripple-duration) linear both;
+}
+
+:root.palette-rippling::view-transition-new(palette-wave) {
+    animation: none;
+}
+
+@keyframes palette-wave-travel {
+    to { --palette-wave-radius: var(--theme-ripple-radius); }
+}
+
+@keyframes palette-wave-fade {
+    0%, 100% { opacity: 0; }
+    20%, 65% { opacity: 1; }
 }
 
 @keyframes theme-ripple {
