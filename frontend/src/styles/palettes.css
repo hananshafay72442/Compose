@@ -72,6 +72,7 @@
     --auth-password-hover: var(--accent-hover);
     --auth-button: var(--action);
     --auth-button-hover: var(--action-hover);
+    --auth-button-disabled: color-mix(in srgb, var(--auth-button) 88%, var(--surface));
 
     --event-date-surface: var(--accent-soft);
     --event-empty-icon: var(--accent);
