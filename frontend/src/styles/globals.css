@@ -6,6 +6,10 @@
     box-sizing: border-box;
 }
 
+textarea {
+    resize: none !important;
+}
+
 @font-face {
     font-family: "Space Grotesk";
     src: url("../assets/fonts/space-grotesk/space-grotesk-variable.ttf");
