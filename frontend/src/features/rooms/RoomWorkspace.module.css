@@ -87,17 +87,17 @@
     .invite > input, .invite > p { grid-column: 1 / -1; }
     .invite > .outline { grid-row: 1 / 3; grid-column: 2; }
 }
-.workspace { max-width:none; height:100%; display:flex; flex-direction:column; min-height:0; }
+.workspace { max-width:none; width:100%; height:100%; margin:0; display:flex; flex-direction:column; min-height:0; background:var(--surface); }
 .heading { flex:none; margin-bottom:12px; gap:16px; padding:8px 6px; }
 .heading .back { margin:0; white-space:nowrap; }
 .title { flex:1; min-width:0; gap:8px; }
 .title h1 { font-size:20px; letter-spacing:-.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .title > span { font-size:10px; }
-.shell { flex:1; min-height:0; grid-template-columns:190px minmax(0,1fr); border-radius:var(--radius-panel); }
-.groups { overflow:auto; padding:16px 10px; }
+.shell { flex:1; min-height:0; grid-template-columns:220px minmax(0,1fr); border:0; border-radius:0; box-shadow:none; }
+.groups { overflow:auto; padding:20px 12px; scrollbar-width:thin; }
 .groups .groupHeading { padding:26px 10px 12px; }
 .groups nav { max-height:none; flex:none; }
-.content { height:100%; overflow:auto; min-height:0; }
+.content { height:100%; overflow:auto; min-height:0; scrollbar-width:thin; }
 .content :global(.room-messaging) { height:100%; min-height:0; }
 .settings { height:100%; min-height:0; }
 .roomDetails { margin-top:24px; padding:12px 8px; border-top:1px solid var(--border); color:var(--text-muted); font-size:11px; line-height:1.7; }
@@ -142,7 +142,7 @@
     .groups {
         flex: none;
         padding: 8px;
-        max-height: 180px;
+        max-height: 40dvh;
         display: block;
         border-right: 0;
     }
@@ -191,4 +191,31 @@
         grid-row: auto;
         grid-column: auto;
     }
+}
+
+.roomIdentity { min-width:0; padding:0 8px 20px; }
+.roomIdentity .back { margin:0 0 16px; }
+.roomIdentity h1 { margin:0; font-family:var(--font-display); font-size:20px; line-height:1.35; letter-spacing:-.5px; overflow-wrap:anywhere; }
+.roomIdentity > p { margin-top:6px; color:var(--text-muted); font-size:11px; line-height:1.6; }
+.roomControls { display:flex; align-items:center; gap:10px; margin-top:16px; }
+.roomControls .outline { min-height:40px; padding:8px 12px; }
+/* The inbox must escape the independently scrolling room sidebar. */
+.roomControls :global(section[aria-label="Notification inbox"]) {
+    position:fixed;
+    top:140px;
+    left:12px;
+    right:auto;
+    width:min(360px,calc(100vw - 24px));
+    max-height:calc(100dvh - 152px);
+    overflow:auto;
+    z-index:100;
+}
+@media(max-width:760px) {
+    .roomIdentity { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; padding:4px 4px 12px; }
+    .roomIdentity .back { grid-column:1; margin:0 0 4px; font-size:11px; }
+    .roomIdentity h1 { grid-column:1; font-size:17px; }
+    .roomIdentity > p { grid-column:1; margin:0; font-size:10px; }
+    .roomControls { grid-column:2; grid-row:1 / 4; margin:0; gap:6px; }
+    .roomControls .outline { font-size:11px !important; padding:8px 10px; }
+    .roomControls :global(section[aria-label="Notification inbox"]) { top:80px; max-height:calc(100dvh - 92px); }
 }

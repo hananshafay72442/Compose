@@ -97,16 +97,21 @@ function RoomWorkspace({ token }) {
     }
 
     return <section className={styles.workspace}>
-        <header className={styles.heading}>
-            <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
-            <div className={styles.title}><h1>{room?.roomName || 'Opening room…'}</h1>
-                {room && <span>{room.preset === 'project' ? 'Project' : 'University'} · {room.memberCount} members</span>}</div>
-            <NotificationBell />
-            <button type="button" className={styles.outline} disabled={!workspace} aria-pressed={visibleArea === 'settings'} onClick={() => setArea(visibleArea === 'settings' ? null : 'settings')}>Room settings</button>
-        </header>
+        {!workspace && <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>}
         {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
         {!workspace ? !error && <Skeleton kind="workspace" /> : <div className={styles.shell}>
             <aside className={styles.groups} aria-label="Room navigation">
+                <div className={styles.roomIdentity}>
+                    <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
+                    <h1>{room.roomName}</h1>
+                    <p>{room.preset === 'project' ? 'Project' : 'University'} · {room.memberCount} members</p>
+                    <div className={styles.roomControls}>
+                        <button type="button" className={styles.outline} aria-label="Room settings"
+                            aria-pressed={visibleArea === 'settings'}
+                            onClick={() => setArea(visibleArea === 'settings' ? null : 'settings')}>Settings</button>
+                        <NotificationBell />
+                    </div>
+                </div>
                 <nav aria-label="Room tools">
                     <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
                     {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
@@ -129,7 +134,6 @@ function RoomWorkspace({ token }) {
                         {!room.settings.allowJoining && <p>New members cannot join right now.</p>}
                     </div>
                 </details>
-                <p className={styles.roomTip}>Keep ideas on the board, discussions in groups, and feedback beside your videos.</p>
             </aside>
             <div className={styles.content}>
                 <Suspense fallback={<Skeleton kind="workspace" />}>
