@@ -52,4 +52,8 @@ def create_app(config_class=None):
     from .deadlines import deadlines_bp
     app.register_blueprint(deadlines_bp)
 
+    from .dashboard import dashboard_bp
+    app.register_blueprint(dashboard_bp)
+
     return app
+
