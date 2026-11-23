@@ -95,13 +95,13 @@ export default function DashboardPage() {
                 items={data?.deadlines} loading={!data && loading} empty="No open deadlines." zone={settings?.timezone} />
         </div>}
 
-        {data?.roomCount === 0 && <div className={styles.emptyState}>
+        <div className={styles.emptyState}>
             <img src={roomsIllustration} alt="" />
             <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
             <div className={styles.actions}>
-                <Link className={styles.newButton} to="/dashboard/rooms/new">+ New room</Link>
-                <Link className={styles.joinButton} to="/dashboard/rooms/join">Join a room</Link>
+                <Link className={styles.newButton} to="/dashboard/rooms/new">+ Create room</Link>
+                <Link className={styles.joinButton} to="/dashboard/rooms/join">Join room</Link>
             </div>
-        </div>}
+        </div>
     </section>;
 }
