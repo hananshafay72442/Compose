@@ -1,11 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { RoomMessaging } from '../messaging';
 import { roomRequest } from './workspaceApi';
 import { roomSocket } from './roomSocket';
 import RoomSettings from './RoomSettings';
 import RoomDataError from './RoomDataError';
-import Skeleton from '../../components/Skeleton';
+import LazyPanel from '../../components/LazyPanel';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
@@ -129,7 +129,7 @@ function RoomWorkspace({ token }) {
             <div className={styles.roomMain}>
                 {visibleArea !== 'chat' && roomTools}
                 <div className={styles.content}>
-                    <Suspense fallback={<Skeleton kind="workspace" />}>
+                    <LazyPanel resetKey={visibleArea}>
                         {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} onCreateGroup={createGroup} />
                             : visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                             : visibleArea === 'board' ? <RoomWhiteboard room={room} />
@@ -138,10 +138,11 @@ function RoomWorkspace({ token }) {
                             : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
                             : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}
-                    </Suspense>
+                    </LazyPanel>
                 </div>
             </div>
         </div>}
     </section>;
 }
+
 

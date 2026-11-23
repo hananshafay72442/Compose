@@ -1,16 +1,17 @@
-import { lazy, Suspense } from 'react';
-import Skeleton from '../components/Skeleton';
+import { lazy } from 'react';
+import LazyPanel from '../components/LazyPanel';
 
 const EventsPanel = lazy(() => import('../features/events/EventsPanel.jsx'));
 const Settings = lazy(() => import('./settings/SettingsPage.jsx'));
 const Profile = lazy(() => import('./profile/ProfilePage.jsx'));
 
 export function EventsPage() {
-    return <Suspense fallback={<Skeleton kind="workspace" />}><EventsPanel /></Suspense>;
+    return <LazyPanel><EventsPanel /></LazyPanel>;
 }
 export function SettingsPage() {
-    return <Suspense fallback={<Skeleton kind="workspace" />}><Settings /></Suspense>;
+    return <LazyPanel><Settings /></LazyPanel>;
 }
 export function ProfilePage() {
-    return <Suspense fallback={<Skeleton kind="workspace" />}><Profile /></Suspense>;
+    return <LazyPanel><Profile /></LazyPanel>;
 }
+

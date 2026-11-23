@@ -118,8 +118,8 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  box-shadow: var(--card-hover-shadow);
-  padding: 18px;
+  box-shadow: var(--card-shadow);
+  padding: var(--card-padding);
   min-width: 0;
 }
 
@@ -665,7 +665,8 @@
   border-left: 4px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--workbench-surface-soft);
-  padding: 13px;
+  padding: var(--card-padding-compact);
+  box-shadow: var(--card-shadow);
   transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -673,7 +674,7 @@
   background: var(--workbench-note-active);
   border-color: var(--workbench-note-border);
   border-left-color: var(--workbench-live);
-  box-shadow: 0 8px 22px var(--workbench-note-live-shadow);
+  box-shadow: var(--card-shadow), 0 8px 22px var(--workbench-note-live-shadow);
 }
 
 .wb-note-head {
@@ -1017,7 +1018,7 @@
   }
 
   .wb-notes-panel {
-    padding: 14px;
+    padding: var(--card-padding);
   }
 
   .wb-video-shell,
@@ -1046,7 +1047,7 @@
 .wb-library .wb-layout { grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr); gap:16px; }
 .wb-library .wb-button-primary { background:var(--action); color:var(--text-on-accent); border-color:var(--action); }
 .wb-library .wb-button-primary:hover { background:var(--action-hover-deep); }
-.wb-library .wb-note.is-active { border-color:var(--workbench-note-focus-border); background:var(--workbench-note-active); box-shadow:0 0 0 2px var(--workbench-note-focus-ring); }
+.wb-library .wb-note.is-active { border-color:var(--workbench-note-focus-border); background:var(--workbench-note-active); box-shadow:var(--card-shadow),0 0 0 2px var(--workbench-note-focus-ring); }
 .wb-library .wb-version-pill, .wb-library .wb-time-chip { background:var(--accent-soft); color:var(--accent); border-color:var(--workbench-note-border); }
 @media(max-width:1100px) { .wb-library .wb-layout { grid-template-columns:minmax(0,1fr); } }
 @media(prefers-reduced-motion:reduce) { .video-workbench *, .compose-whiteboard * { scroll-behavior:auto !important; animation:none !important; transition:none !important; } }
@@ -1054,3 +1055,4 @@
 .wb-library > .wb-load-form { grid-template-columns:minmax(0,2fr) minmax(0,1fr) 88px auto; }
 @media(max-width:900px) { .wb-library > .wb-load-form { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
 @media(max-width:540px) { .wb-library > .wb-load-form { grid-template-columns:minmax(0,1fr); } }
+

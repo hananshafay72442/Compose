@@ -18,9 +18,9 @@
 .overview .linkButton { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 7px 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
 .linkButton:hover { text-decoration: underline; }
 .overview button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.eventList { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.eventList { box-shadow:var(--card-shadow); list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .eventList li + li { border-top: 1px solid var(--border-divider); }
-.overview .eventRow { display: flex; align-items: center; gap: 15px; width: 100%; border: 0; background: var(--surface); padding: 17px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.overview .eventRow { display: flex; align-items: center; gap: 15px; width: 100%; border: 0; background: var(--surface); padding: var(--card-padding); text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .eventRow:hover { background: var(--surface-soft); }
 .dateTile { display: grid; place-items: center; align-content: center; gap: 2px; width: 54px; min-height: 57px; flex: none; border-radius: 10px; background: var(--accent-tint); color: var(--accent-strong); }
 .dateTile strong { font-family: var(--font-display); font-size: 23px; line-height: 1; font-weight: 600; }
@@ -62,3 +62,4 @@
     .groupFields input { flex:1; width:auto; font-size:16px; }
     .manualCopy { font-size:16px; }
 }
+

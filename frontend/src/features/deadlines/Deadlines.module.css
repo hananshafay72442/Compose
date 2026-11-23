@@ -17,7 +17,7 @@
 .tabs { display:flex; gap:8px; margin-bottom:20px; }
 .tabs button { padding:9px 13px; color:var(--text-muted); background:transparent; border:0; border-radius:var(--radius-field); font:inherit; font-size:12px; cursor:pointer; }
 .tabs button[aria-pressed='true'] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
-.editor { display:grid; gap:16px; padding:18px; margin-bottom:18px; background:var(--surface-soft); border:1px solid var(--border); border-radius:var(--radius-md); }
+.editor { display:grid; gap:16px; padding:var(--card-padding); box-shadow:var(--card-shadow); margin-bottom:18px; background:var(--surface-soft); border:1px solid var(--border); border-radius:var(--radius-md); }
 .formHeading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .formHeading h3 { font-size:15px; }
 .editor label { display:grid; gap:7px; color:var(--text-label); font-size:12px; font-weight:600; }
@@ -26,14 +26,14 @@
 .editor small { color:var(--text-muted); font-size:10px; font-weight:400; }
 .editor > .saveButton { justify-self:start; }
 .list { display:grid; gap:10px; }
-.card { border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); min-width:0; }
-.card summary { display:grid; grid-template-columns:17px minmax(0,1fr); align-items:start; gap:6px 12px; padding:16px; cursor:pointer; list-style:none; }
+.card { box-shadow:var(--card-shadow); border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); min-width:0; }
+.card summary { display:grid; grid-template-columns:17px minmax(0,1fr); align-items:start; gap:6px 12px; padding:var(--card-padding); cursor:pointer; list-style:none; }
 .card summary::-webkit-details-marker { display:none; }
 .card summary strong { font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
 .marker { display:grid; place-items:center; width:16px; height:16px; margin-top:3px; border:1.5px solid var(--accent); border-radius:50%; color:var(--accent); font-size:10px; }
 .when { grid-column:2; color:var(--text-muted); font-size:11px; line-height:1.7; }
 .overdue { color:var(--error); }
-.details { padding:0 16px 16px 45px; }
+.details { padding:0 var(--card-padding) var(--card-padding) calc(var(--card-padding) + 29px); }
 .details > p { color:var(--text-label); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; }
 .cardActions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:12px; }
 .cardActions button { border:0; background:transparent; color:var(--accent); font:inherit; font-size:11px; min-height:30px; cursor:pointer; }
@@ -44,7 +44,8 @@
 @media(max-width:600px) { .editor input,.editor textarea { font-size:16px; } .heading h1 { font-size:28px; } }
 
 .popupPanel { max-width:none; margin:0; padding:0; }
-.popupForm { margin:0; padding:0; border:0; background:transparent; }
+.popupForm { margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
 .formActions { display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap; }
 .panel .cancelButton { padding:10px 13px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--text-label); font:inherit; font-size:12px; cursor:pointer; }
 .cancelButton:hover:not(:disabled) { background:var(--surface-soft); }
+

@@ -1,0 +1,5 @@
+.errorCard { margin:24px; padding:var(--card-padding); border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); font-family:var(--font-body); }
+.errorCard h2 { margin:0; font-size:20px; }
+.errorCard p { margin:12px 0 20px; color:var(--text-muted); font-size:13px; line-height:1.7; }
+.errorCard button { padding:10px 16px; border:0; border-radius:var(--radius-control); background:var(--action); color:var(--text-on-accent); font:inherit; font-size:13px; cursor:pointer; }
+.errorCard button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }

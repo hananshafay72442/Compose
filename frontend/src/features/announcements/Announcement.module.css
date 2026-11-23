@@ -46,7 +46,8 @@
     display: grid;
     gap: 16px;
     margin-bottom: 18px;
-    padding: 18px;
+    padding: var(--card-padding);
+    box-shadow: var(--card-shadow);
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--surface-soft);
@@ -75,7 +76,8 @@
     align-items: start;
     gap: 14px;
     min-width: 0;
-    padding: 20px;
+    padding: var(--card-padding);
+    box-shadow: var(--card-shadow);
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--surface);
@@ -142,11 +144,12 @@
 @media (max-width: 600px) {
     .heading { align-items: flex-start; }
     .panel .field input, .panel .field textarea { font-size: 16px; }
-    .card { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 8px; }
+    .card { grid-template-columns: minmax(0, 1fr); padding: var(--card-padding); gap: 8px; }
     .panel .deleteButton { justify-self: start; min-height: 36px; }
 }
 
-.popupForm { padding:0; margin:0; border:0; background:transparent; }
+.popupForm { padding:0; margin:0; border:0; background:transparent; box-shadow:none; }
 .formActions { display:flex; justify-content:flex-end; align-items:center; gap:12px; flex-wrap:wrap; }
 .panel .cancelButton { padding:10px 14px; min-height:42px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--text-label); font:inherit; font-size:12px; cursor:pointer; }
 .cancelButton:hover:not(:disabled) { background:var(--surface-soft); }
+

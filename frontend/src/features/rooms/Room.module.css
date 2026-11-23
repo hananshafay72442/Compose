@@ -6,11 +6,11 @@
 .roomCard {
     width: min(100%, 660px);
     margin: 24px auto;
-    padding: clamp(24px, 4vw, 40px);
+    padding: clamp(var(--card-padding), 4vw, 44px);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-dialog);
     background: var(--surface);
-    box-shadow: var(--room-shadow);
+    box-shadow: var(--card-shadow);
 }
 .backLink {
     display: inline-block;
@@ -136,3 +136,4 @@
     outline: 2px solid var(--focus-ring); outline-offset: 4px;
 }
 @media (prefers-reduced-motion: reduce) { .roomBtn { transition: none; } }
+
