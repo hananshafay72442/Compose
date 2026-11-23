@@ -193,7 +193,7 @@
     }
 }
 
-/* Room tools stay above the content; the sidebar is reserved for conversations. */
+/* Room tools use top tabs, moving below conversations while a group is open. */
 .groups { padding:12px; overflow:hidden; min-height:0; }
 .sidebarTop { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; margin-bottom:20px; }
 .sidebarTop .back { margin:0; white-space:nowrap; }
@@ -210,8 +210,6 @@
 .noGroups { padding:8px; color:var(--text-muted); font-size:12px; line-height:1.6; }
 .roomMain { display:flex; flex-direction:column; min-width:0; min-height:0; height:100%; overflow:hidden; }
 .roomMain > .content { flex:1; height:auto; min-height:0; }
-.shell.chatExpanded { grid-template-columns:minmax(0,1fr); }
-.chatExpanded .groups,.chatExpanded .roomTabs { display:none; }
 .roomTabs { display:flex; align-items:center; gap:6px; flex:none; min-height:56px; padding:8px 18px; overflow-x:auto; scrollbar-width:thin; background:var(--surface); border-bottom:1px solid var(--border); }
 .roomTabs button { display:flex; align-items:center; justify-content:center; gap:7px; flex:none; min-height:36px; padding:8px 13px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--text-secondary); font-size:12px; white-space:nowrap; }
 .roomTabs button > span:first-child { font-size:17px; }
@@ -245,4 +243,14 @@
     .roomTabs { min-height:48px; padding:6px 10px; gap:2px; }
     .roomTabs button { min-height:34px; padding:7px 9px; font-size:11px; }
     .roomTabs button > span:first-child { display:none; }
+}
+
+
+.groups nav.sidebarTools { flex:none; flex-direction:column; gap:2px; margin-top:12px; padding-top:4px; max-height:45%; overflow:auto; scrollbar-width:thin; }
+.groups nav.sidebarTools button { flex:none; min-height:32px; padding:6px 10px; gap:9px; font-size:12px; }
+.groups nav.sidebarTools button > span:first-child { font-size:17px; }
+.groups nav.sidebarTools button > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-width:760px) {
+    .groups nav.sidebarTools { grid-column:1 / -1; flex-direction:row; margin:0; padding:0; max-height:none; }
+    .groups nav.sidebarTools button { font-size:11px; }
 }

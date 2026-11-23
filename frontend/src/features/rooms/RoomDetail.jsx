@@ -27,7 +27,6 @@ function RoomWorkspace({ token }) {
     const [area, setArea] = useState(null);
     const [createEvent, setCreateEvent] = useState(false);
     const [groupSearch, setGroupSearch] = useState('');
-    const [chatExpanded, setChatExpanded] = useState(false);
     const [error, setError] = useState(null);
     const lifetime = useRef(null);
     const inFlight = useRef(null);
@@ -82,18 +81,6 @@ function RoomWorkspace({ token }) {
     const activeArea = area || 'overview';
     const visibleArea = activeArea === 'board' && !room?.settings.whiteboardEnabled ? 'overview' : activeArea;
     const filteredGroups = workspace?.groups.filter(item => item.name.toLowerCase().includes(groupSearch.trim().toLowerCase())) || [];
-    const expandedChat = visibleArea === 'chat' && chatExpanded;
-
-    useEffect(() => {
-        if (!expandedChat) return;
-        function restoreLayout(event) {
-            if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
-                setChatExpanded(false);
-            }
-        }
-        document.addEventListener('keydown', restoreLayout);
-        return () => document.removeEventListener('keydown', restoreLayout);
-    }, [expandedChat]);
 
     async function createGroup(name) {
         const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name } })).json();
@@ -107,10 +94,18 @@ function RoomWorkspace({ token }) {
         setArea('chat');
     }
 
+    const roomTools = room && <nav className={visibleArea === 'chat' ? styles.sidebarTools : styles.roomTabs} aria-label="Room tools">
+        <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
+        {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
+        <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
+        <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => { setCreateEvent(false); setArea('events'); }}><span aria-hidden="true">◷</span><span>Events</span></button>
+        <button type="button" className={visibleArea === 'deadlines' ? styles.selected : ''} aria-current={visibleArea === 'deadlines' ? 'page' : undefined} onClick={() => setArea('deadlines')}><span aria-hidden="true">☑</span><span>Deadlines</span></button>
+    </nav>;
+
     return <section className={styles.workspace}>
         {!workspace && error && <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>}
         {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
-        {!workspace ? !error && <RoomSkeleton backLink={<Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>} /> : <div className={`${styles.shell} ${expandedChat ? styles.chatExpanded : ''}`}>
+        {!workspace ? !error && <RoomSkeleton backLink={<Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>} /> : <div className={styles.shell}>
             <aside className={styles.groups} aria-label="Room navigation">
                 <div className={styles.sidebarTop}>
                     <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
@@ -129,15 +124,10 @@ function RoomWorkspace({ token }) {
                     {filteredGroups.map(item => <button key={item.id} type="button" className={item.id === group?.id && visibleArea === 'chat' ? styles.selected : ''} aria-current={item.id === group?.id && visibleArea === 'chat' ? 'page' : undefined} onClick={() => { setSelectedId(item.id); setArea('chat'); }}><span aria-hidden="true">#</span><span>{item.name}</span></button>)}
                     {filteredGroups.length === 0 && <p className={styles.noGroups}>{groupSearch.trim() ? 'No matching conversations.' : 'Create a group from Overview.'}</p>}
                 </nav>
+                {visibleArea === 'chat' && roomTools}
             </aside>
             <div className={styles.roomMain}>
-                <nav className={styles.roomTabs} aria-label="Room tools">
-                    <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
-                    {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
-                    <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
-                    <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => { setCreateEvent(false); setArea('events'); }}><span aria-hidden="true">◷</span><span>Events</span></button>
-                    <button type="button" className={visibleArea === 'deadlines' ? styles.selected : ''} aria-current={visibleArea === 'deadlines' ? 'page' : undefined} onClick={() => setArea('deadlines')}><span aria-hidden="true">☑</span><span>Deadlines</span></button>
-                </nav>
+                {visibleArea !== 'chat' && roomTools}
                 <div className={styles.content}>
                     <Suspense fallback={<Skeleton kind="workspace" />}>
                         {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} onCreateGroup={createGroup} />
@@ -146,7 +136,7 @@ function RoomWorkspace({ token }) {
                             : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
                             : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
                             : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
-                            : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} expanded={expandedChat} onToggleExpanded={() => setChatExpanded(previous => !previous)} />
+                            : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
                             : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}
                     </Suspense>
                 </div>
@@ -154,3 +144,4 @@ function RoomWorkspace({ token }) {
         </div>}
     </section>;
 }
+
