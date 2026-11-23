@@ -94,8 +94,47 @@
     font-size: 12px;
     cursor: pointer;
 }
-.panel .deleteButton { color: #827b96; min-height: 30px; padding: 3px 0 3px 6px; white-space: nowrap; }
-.panel .deleteButton:hover { color: #a12a3a; }
+.panel .deleteButton {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    color: #827b96;
+    min-height: 32px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    white-space: nowrap;
+    transition: color 180ms ease;
+}
+.deleteButton::before {
+    content: "";
+    position: absolute;
+    left: var(--ripple-x, 50%);
+    top: var(--ripple-y, 50%);
+    width: var(--ripple-size, 180px);
+    height: var(--ripple-size, 180px);
+    border-radius: 50%;
+    background: #dc3545;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+    transition: transform 450ms cubic-bezier(.2, .7, .2, 1), opacity 200ms ease;
+}
+.deleteLabel { position: relative; z-index: 1; }
+@media (hover: hover) {
+    .panel .deleteButton:hover:not(:disabled) { color: white; }
+    .deleteButton:hover:not(:disabled)::before {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+    }
+}
+.panel .deleteButton:focus-visible { color: white; }
+.deleteButton:focus-visible::before {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+    .panel .deleteButton, .deleteButton::before { transition: none; }
+}
 .panel .viewAll { display: inline-flex; align-items: center; gap: 12px; color: var(--accent); margin-top: 18px; min-height: 36px; font-size: 13px; }
 .panel .readMore { color: var(--accent); margin-top: 8px; min-height: 28px; }
 .viewAll:hover, .readMore:hover { text-decoration: underline; }
@@ -105,5 +144,5 @@
     .heading { align-items: flex-start; }
     .panel .field input, .panel .field textarea { font-size: 16px; }
     .card { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 8px; }
-    .panel .deleteButton { justify-self: start; padding-left: 0; min-height: 36px; }
+    .panel .deleteButton { justify-self: start; min-height: 36px; }
 }

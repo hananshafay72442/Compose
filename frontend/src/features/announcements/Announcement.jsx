@@ -48,6 +48,21 @@ export default function Announcement({ roomId }) {
         setValues(previous => ({ ...previous, [event.target.name]: event.target.value }));
     }
 
+    function startDeleteRipple(event) {
+        const button = event.currentTarget;
+        const rect = button.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        // Reach the furthest corner, even when entering from an edge.
+        const radius = Math.hypot(
+            Math.max(x, rect.width - x),
+            Math.max(y, rect.height - y)
+        );
+        button.style.setProperty("--ripple-x", `${x}px`);
+        button.style.setProperty("--ripple-y", `${y}px`);
+        button.style.setProperty("--ripple-size", `${radius * 2}px`);
+    }
+
     async function handleSubmit(event) {
         event.preventDefault();
         if (saving || loading || !roomId) return;
@@ -150,9 +165,12 @@ export default function Announcement({ roomId }) {
                                 </button>}
                             </div>
                             {item.canDelete && <button type="button" className={styles.deleteButton}
+                                onPointerEnter={startDeleteRipple}
                                 disabled={deleting !== null} onClick={() => handleDelete(item.id)}
                                 aria-label={`Delete announcement: ${item.title}`}>
-                                {deleting === item.id ? "Deleting…" : "Delete"}
+                                <span className={styles.deleteLabel}>
+                                    {deleting === item.id ? "Deleting…" : "Delete"}
+                                </span>
                             </button>}
                         </article>
                     );
