@@ -1,8 +1,7 @@
 .panel {
-    --accent: var(--secondary-violet, #6452eb);
     min-width: 0;
-    color: #252332;
-    font-family: "Manrope", sans-serif;
+    color: var(--text);
+    font-family: var(--font-body);
 }
 .heading {
     display: flex;
@@ -15,7 +14,7 @@
 }
 .heading h2 {
     margin: 0;
-    font-family: "Space Grotesk", sans-serif;
+    font-family: var(--font-display);
     font-size: clamp(19px, 1.65vw, 24px);
     font-weight: 600;
     letter-spacing: -.65px;
@@ -28,10 +27,10 @@
     gap: 7px;
     min-height: 42px;
     padding: 10px 14px;
-    border: 1px solid var(--accent);
+    border: 1px solid var(--action);
     border-radius: 10px;
-    background: var(--accent);
-    color: white;
+    background: var(--action);
+    color: var(--text-on-accent);
     font: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -40,35 +39,35 @@
     flex: none;
     justify-self: start;
 }
-.button:hover { background: #5644d8; }
+.panel .button:hover:not(:disabled) { background: var(--action-hover); }
 .panel button:disabled { cursor: default; opacity: .55; }
-.panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.panel button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .form {
     display: grid;
     gap: 16px;
     margin-bottom: 18px;
     padding: 18px;
-    border: 1px solid #e5e0f2;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: #fcfbff;
+    background: var(--surface-soft);
 }
 .field { display: grid; gap: 7px; min-width: 0; }
-.field label { color: #514b63; font-size: 12px; font-weight: 600; }
+.field label { color: var(--text-label); font-size: 12px; font-weight: 600; }
 .panel .field input, .panel .field textarea {
     width: 100%;
     min-width: 0;
     padding: 11px 13px;
-    border: 1px solid #dfd9ef;
+    border: 1px solid var(--border-field);
     border-radius: 9px;
-    background: white;
-    color: #252332;
+    background: var(--surface);
+    color: var(--text);
     font: inherit;
     font-size: 14px;
     line-height: 1.6;
 }
 .field textarea { min-height: 105px; resize: vertical; }
-.field input::placeholder, .field textarea::placeholder { color: #91899f; }
-.field input:focus, .field textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field input::placeholder, .field textarea::placeholder { color: var(--text-subtle); }
+.field input:focus, .field textarea:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .list { display: grid; gap: 15px; }
 .card {
     display: grid;
@@ -77,14 +76,14 @@
     gap: 14px;
     min-width: 0;
     padding: 20px;
-    border: 1px solid #dfd9f0;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: white;
+    background: var(--surface);
 }
 .cardContent { min-width: 0; overflow-wrap: anywhere; }
 .card h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.3px; }
-.date { display: block; margin-top: 6px; color: #827b96; font-size: 12px; line-height: 1.5; }
-.body { margin: 8px 0 0; color: #514b63; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+.date { display: block; margin-top: 6px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.body { margin: 8px 0 0; color: var(--text-label); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 .clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .panel .deleteButton, .panel .viewAll, .panel .readMore {
     border: 0;
@@ -98,7 +97,7 @@
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    color: #827b96;
+    color: var(--text-muted);
     min-height: 32px;
     padding: 6px 10px;
     border-radius: 7px;
@@ -121,13 +120,13 @@
 }
 .deleteLabel { position: relative; z-index: 1; }
 @media (hover: hover) {
-    .panel .deleteButton:hover:not(:disabled) { color: white; }
+    .panel .deleteButton:hover:not(:disabled) { color: var(--text-on-accent); }
     .deleteButton:hover:not(:disabled)::before {
         transform: translate(-50%, -50%) scale(1);
         opacity: 1;
     }
 }
-.panel .deleteButton:focus-visible { color: white; }
+.panel .deleteButton:focus-visible { color: var(--text-on-accent); }
 .deleteButton:focus-visible::before {
     transform: translate(-50%, -50%) scale(1);
     opacity: 1;
@@ -138,8 +137,8 @@
 .panel .viewAll { display: inline-flex; align-items: center; gap: 12px; color: var(--accent); margin-top: 18px; min-height: 36px; font-size: 13px; }
 .panel .readMore { color: var(--accent); margin-top: 8px; min-height: 28px; }
 .viewAll:hover, .readMore:hover { text-decoration: underline; }
-.empty { margin: 0; padding: 16px 0; color: #827b96; font-size: 13px; line-height: 1.7; }
-.error { margin: 0 0 16px; padding: 12px 14px; border-radius: 9px; background: #fff5f6; color: #a12a3a; font-size: 12px; line-height: 1.7; }
+.empty { margin: 0; padding: 16px 0; color: var(--text-muted); font-size: 13px; line-height: 1.7; }
+.error { margin: 0 0 16px; padding: 12px 14px; border-radius: 9px; background: var(--error-surface); color: var(--error); font-size: 12px; line-height: 1.7; }
 @media (max-width: 600px) {
     .heading { align-items: flex-start; }
     .panel .field input, .panel .field textarea { font-size: 16px; }
