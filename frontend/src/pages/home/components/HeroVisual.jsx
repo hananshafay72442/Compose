@@ -5,51 +5,70 @@ const clamp = (value) => Math.max(-1, Math.min(1, value));
 
 export default function HeroVisual() {
     const visual = useRef(null);
+    const blob = useRef(null);
+    const scene = useRef(null);
     const id = useId();
 
     useEffect(() => {
         const layer = visual.current;
+        const backdrop = blob.current;
+        const artwork = scene.current;
         const hero = layer.closest('section');
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         const current = { x: 0, y: 0 };
         const target = { x: 0, y: 0 };
         let frame = 0;
+        let lastFrame = 0;
+        let pointer;
 
-        function draw() {
+        function draw(time) {
             frame = 0;
-            current.x += (target.x - current.x) * .13;
-            current.y += (target.y - current.y) * .13;
-            const settled = Math.hypot(target.x - current.x, target.y - current.y) < .12;
+            if (pointer) {
+                const rect = hero.getBoundingClientRect();
+                const range = pointer.pointerType === 'touch' ? 8 : 19;
+                target.x = range * clamp(2 * (pointer.clientX - rect.left) / rect.width - 1);
+                target.y = range * clamp(2 * (pointer.clientY - rect.top) / rect.height - 1);
+                pointer = undefined;
+            }
+
+            const elapsed = lastFrame ? Math.min(time - lastFrame, 34) : 16;
+            const easing = 1 - Math.exp(-elapsed / 110);
+            current.x += (target.x - current.x) * easing;
+            current.y += (target.y - current.y) * easing;
+            const settled = Math.abs(target.x - current.x) + Math.abs(target.y - current.y) < .15;
             if (settled) Object.assign(current, target);
-            layer.style.setProperty('--follow-x', `${current.x.toFixed(2)}px`);
-            layer.style.setProperty('--follow-y', `${current.y.toFixed(2)}px`);
-            layer.style.setProperty('--follow-tilt', `${(current.x / 7).toFixed(2)}deg`);
+            backdrop.style.translate = `${current.x.toFixed(2)}px ${current.y.toFixed(2)}px`;
+            artwork.style.translate = `${(current.x * .24).toFixed(2)}px ${(current.y * .24).toFixed(2)}px`;
+            lastFrame = settled ? 0 : time;
             if (!settled) frame = requestAnimationFrame(draw);
         }
 
         function move(event) {
-            if (reduced.matches || (event.pointerType === 'touch' && !event.buttons)) return;
-            const rect = hero.getBoundingClientRect();
-            const limit = event.pointerType === 'touch' ? 9 : 22;
-            target.x = limit * clamp(2 * (event.clientX - rect.left) / rect.width - 1);
-            target.y = limit * clamp(2 * (event.clientY - rect.top) / rect.height - 1);
+            if (reduced.matches || layer.dataset.offscreen === 'true' || (event.pointerType === 'touch' && !event.buttons)) return;
+            pointer = event;
             if (!frame) frame = requestAnimationFrame(draw);
         }
 
         function release() {
+            pointer = undefined;
             target.x = 0;
             target.y = 0;
-            if (!frame && !reduced.matches) frame = requestAnimationFrame(draw);
+            if (!frame && (current.x || current.y)) frame = requestAnimationFrame(draw);
+        }
+
+        function finishTouch(event) {
+            if (event.pointerType !== 'mouse') release();
         }
 
         function reset() {
             cancelAnimationFrame(frame);
             frame = 0;
+            lastFrame = 0;
+            pointer = undefined;
             Object.assign(current, { x: 0, y: 0 });
             Object.assign(target, current);
-            layer.style.removeProperty('--follow-x');
-            layer.style.removeProperty('--follow-y');
-            layer.style.removeProperty('--follow-tilt');
+            backdrop.style.removeProperty('translate');
+            artwork.style.removeProperty('translate');
         }
 
         const visibility = new IntersectionObserver(([entry]) => {
@@ -60,7 +79,7 @@ export default function HeroVisual() {
         hero.addEventListener('pointermove', move, { passive: true });
         hero.addEventListener('pointerdown', move, { passive: true });
         hero.addEventListener('pointerleave', release);
-        hero.addEventListener('pointerup', release);
+        hero.addEventListener('pointerup', finishTouch);
         hero.addEventListener('pointercancel', release);
         reduced.addEventListener('change', reset);
 
@@ -69,7 +88,7 @@ export default function HeroVisual() {
             hero.removeEventListener('pointermove', move);
             hero.removeEventListener('pointerdown', move);
             hero.removeEventListener('pointerleave', release);
-            hero.removeEventListener('pointerup', release);
+            hero.removeEventListener('pointerup', finishTouch);
             hero.removeEventListener('pointercancel', release);
             reduced.removeEventListener('change', reset);
             reset();
@@ -78,8 +97,8 @@ export default function HeroVisual() {
 
     return (
         <div className={styles.visual} ref={visual} aria-hidden="true">
-            <div className={styles.blob} />
-            <svg className={styles.scene} viewBox="0 0 640 510" fill="none">
+            <div className={styles.blob} ref={blob} />
+            <svg className={styles.scene} ref={scene} viewBox="0 0 640 510" fill="none">
                 <defs>
                     <linearGradient id={`${id}-desk`} x1="96" y1="383" x2="549" y2="453" gradientUnits="userSpaceOnUse">
                         <stop stopColor="var(--surface)" />
@@ -89,9 +108,9 @@ export default function HeroVisual() {
                         <stop stopColor="var(--brand-top)" />
                         <stop offset="1" stopColor="var(--brand-spine)" />
                     </linearGradient>
-                    <linearGradient id={`${id}-laptop`} x1="306" y1="297" x2="413" y2="396" gradientUnits="userSpaceOnUse">
+                    <linearGradient id={`${id}-laptop`} x1="309" y1="299" x2="426" y2="393" gradientUnits="userSpaceOnUse">
                         <stop stopColor="var(--hero-device)" />
-                        <stop offset="1" stopColor="var(--hero-device-edge)" />
+                        <stop offset="1" stopColor="var(--hero-device-shade)" />
                     </linearGradient>
                     <pattern id={`${id}-dots`} width="9" height="9" patternUnits="userSpaceOnUse">
                         <circle cx="2" cy="2" r="1" fill="var(--accent)" opacity=".24" />
@@ -101,7 +120,7 @@ export default function HeroVisual() {
                 <path d="M78 348a242 242 0 0 1 460-127m28 50a242 242 0 0 1-5 98"
                     stroke="var(--hero-line)" strokeDasharray="3 7" strokeLinecap="round" />
                 <path d="M60 226h60v-58H60zm471 111h61v-73h-61z" fill={`url(#${id}-dots)`} />
-                <g className={styles.sparkles} stroke="var(--accent)" strokeWidth="1.4" strokeLinecap="round">
+                <g opacity=".72" stroke="var(--accent)" strokeWidth="1.4" strokeLinecap="round">
                     <path d="M123 120v18m-9-9h18m401 68v17m-8.5-8.5h17m-53-102v12m-6-6h12" />
                     <circle cx="95" cy="287" r="3" fill="var(--accent)" />
                     <circle cx="552" cy="247" r="3" fill="var(--accent)" />
@@ -122,7 +141,7 @@ export default function HeroVisual() {
                         <path d="M264 118h19m-19 7h13m-13 7h16" stroke="var(--accent-strong)" strokeLinecap="round" opacity=".55" />
                         <circle cx="274" cy="106" r="2.5" fill="var(--accent)" />
                     </g>
-                    <g className={styles.boardNote}>
+                    <g>
                         <rect x="310" y="144" width="46" height="25" rx="5" fill="var(--hero-memo)" />
                         <path d="m318 156 3 3 5-6m6 3h15" stroke="var(--hero-memo-ink)" strokeWidth="1.4"
                             strokeLinecap="round" strokeLinejoin="round" />
@@ -137,22 +156,26 @@ export default function HeroVisual() {
                 <ellipse cx="323" cy="435" rx="254" ry="22" fill="var(--hero-line)" opacity=".37" />
 
                 {/* Student with an open notebook. */}
-                <path d="M149 193c-25 12-28 35-20 49-10 6-22 4-29-2 7-6 8-20 8-34 2-20 19-29 41-21Z"
-                    fill="#26243b" />
                 <path d="M115 388l6-81c2-34 21-57 56-63l24-2c31 1 56 19 65 45l26 87-46 14Z"
                     fill={`url(#${id}-sweater)`} />
-                <path d="M169 216v29c4 17 36 26 46 7l-9-32Z" fill="#ae735d" />
-                <path d="M167 244c6 14 33 28 49 9" stroke="var(--text-on-accent)" strokeOpacity=".43" strokeWidth="2.3" strokeLinecap="round" />
-                <path d="M141 182c-4-30 25-50 54-41 28 8 38 39 33 65-4 23-16 36-33 33-24-4-47-23-54-57Z" fill="#d49b7c" />
-                <path d="M225 185c5 7 12 13 11 16-1 2-6 3-10 3" fill="#d49b7c" />
-                <path d="M149 209c-9-5-18-14-20-27-10-25 9-54 33-56 13-9 37-7 52 7 9 7 14 16 15 26-18 4-39-3-49-13-4 18-15 31-27 37l2 19Z" fill="#26243b" />
-                <path d="M137 165c4-18 17-29 30-30m13 3c11 10 26 15 39 16" stroke="#655571" strokeWidth="1.7" strokeLinecap="round" />
-                <path d="M155 185c-12-6-14 11-2 16l8 3" fill="#d49b7c" />
-                <path d="M152 190c3-1 6 1 7 5" stroke="#9b6252" strokeWidth="1.3" strokeLinecap="round" />
-                <circle cx="155" cy="204" r="3.2" fill="#ffd88b" />
-                <path d="M204 178c4-2 9-2 12 0m-8 37c5 2 9 1 12-2" stroke="#65413d"
-                    strokeWidth="1.7" strokeLinecap="round" />
-                <path className={styles.leftEye} d="M211 187v2" stroke="#26243b" strokeWidth="2.7" strokeLinecap="round" />
+                <path d="m168 218-3 27c6 16 36 25 50 7l-7-32Z" fill="#a76b55" />
+                <path d="M166 243c4 13 36 25 48 10l8-9c9 5 16 12 18 19-17 2-27 14-43 13-17-2-30-14-45-15 1-7 6-14 14-18Z"
+                    fill="var(--hero-sleeve-line)" />
+                <path d="M155 254c13 3 26 15 42 16 14 1 29-11 40-12m-48 16-2 22m24-23 5 19"
+                    stroke="var(--brand-base)" strokeOpacity=".8" strokeWidth="1.6" strokeLinecap="round" />
+                <path d="M140 178c2-27 27-47 53-42 26 5 33 23 36 45l3 10c7 5 10 8 8 11-1 2-6 3-10 3l-2 14c-1 7-7 14-15 17l-13 4c-10 1-24-6-36-18-13-11-24-25-24-44Z"
+                    fill="#d49b7c" />
+                <path d="M150 206c-12-6-18-16-21-27-6-22 5-43 23-53 11-13 34-17 55-10 10 3 18 7 27 6-1 16-8 25-21 27-10 2-22-2-34-5-3 13-10 23-20 28l-1 17-6 18Z"
+                    fill="#26243b" />
+                <path d="M137 163c4-16 17-27 31-32m11-5c17-3 32 6 46 4m-84 44c3-12 10-20 18-26"
+                    stroke="#655571" strokeWidth="1.8" strokeLinecap="round" />
+                <path d="M156 183c-12-6-14 11-3 17l8 3" fill="#d49b7c" />
+                <path d="M153 188c3-1 6 1 7 5" stroke="#9b6252" strokeWidth="1.3" strokeLinecap="round" />
+                <path d="M201 176c6-3 12-3 17-1m-10 40c5 2 11 1 15-1" stroke="#65413d"
+                    strokeWidth="1.8" strokeLinecap="round" />
+                <path className={styles.leftEye} d="M213 186v2" stroke="#26243b" strokeWidth="2.7" strokeLinecap="round" />
+                <path d="m159 183 43-2m0 0 24-1-2 11c-1 4-5 6-11 6-7 0-10-2-11-6Z"
+                    stroke="#373044" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
                 <path d="M239 276c3 13 7 56 12 77" stroke="#17152a" strokeOpacity=".27" strokeWidth="2" strokeLinecap="round" />
 
                 {/* Teammate leaning in to review the project. */}
@@ -160,6 +183,8 @@ export default function HeroVisual() {
                     fill="var(--hero-shirt)" />
                 <path d="m454 221-9 27c1 13 23 25 41 3l-5-31Z" fill="#9b6249" />
                 <path d="M444 249c8 15 24 18 38 8" stroke="var(--hero-shirt-detail)" strokeWidth="2.3" strokeLinecap="round" />
+                <path d="M475 284h22v13c-6 7-16 7-22 0Z" stroke="var(--hero-shirt-detail)"
+                    strokeWidth="1.5" strokeLinejoin="round" opacity=".65" />
                 <path d="M419 178c5-29 32-49 58-34 19 10 24 29 16 56-8 26-29 40-48 38-21-2-30-34-26-60Z" fill="#be8965" />
                 <path d="M422 183c-3 7-13 13-12 16 0 3 6 5 10 4" fill="#be8965" />
                 <path d="M481 194c-3-15-7-30-16-36-13 6-39 10-48 0-6-7-4-16 2-22-1-8 5-17 15-18 7-8 19-8 26-3 10-5 23 1 26 7 23 5 28 33 16 50-3 12-11 27-19 30Z" fill="#332b30" />
@@ -175,18 +200,23 @@ export default function HeroVisual() {
                 <path d="M107 371h437l49 36c6 5 2 12-7 12H62c-9 0-13-7-7-12Z"
                     fill={`url(#${id}-desk)`} stroke="var(--hero-line)" />
 
-                <path d="M195 386c29-9 58-4 76 0 15-8 32-8 52-7l-19 28c-15 0-23 1-34 4-20-5-49-7-88-4Z"
+                <path d="M195 387c29-9 58-4 76 0 15-8 32-8 52-7l-19 31c-15 0-23 1-34 4-20-5-49-7-88-4Z"
+                    fill="var(--hero-paper-shadow)" stroke="var(--hero-line)" strokeLinejoin="round" />
+                <path d="M195 384c29-9 58-4 76 0 15-8 32-8 52-7l-19 28c-15 0-23 1-34 4-20-5-49-7-88-4Z"
                     fill="var(--surface)" stroke="var(--hero-line)" strokeLinejoin="round" />
-                <path d="m270 387-3 21m-63-10c13-1 24 0 35 2m40 0c7-3 16-4 25-4" stroke="var(--hero-line)" strokeLinecap="round" />
+                <path d="m270 385-3 22m-71-7c16-3 33-2 49 0m-44-5c10-2 21-1 31 0m46 3c7-3 16-4 25-4m-23-3c7-2 14-3 22-3"
+                    stroke="var(--hero-line)" strokeLinecap="round" />
 
                 <path d="M136 281c-16 5-26 21-25 36l5 31c3 16 15 32 30 35l75 11 7-22-60-16-4-53"
                     fill={`url(#${id}-sweater)`} stroke="var(--hero-sleeve-line)" strokeWidth="1.3" strokeLinejoin="round" />
-                <path d="M215 374c7 0 18-1 25 3l15 7c4 3 2 8-2 8l-15-3c5 2 4 7-1 7l-20-5Z" fill="#d49b7c" />
+                <path d="m214 369 14 3-7 22-14-2Z" fill="var(--hero-sleeve-line)" />
+                <path d="M224 374c7-1 13 0 19 4l10 6c3 2 2 6-1 6l-12-3 4 4c3 3 0 6-4 5l-21-6Z" fill="#d49b7c" />
                 <g className={styles.pencil}>
-                    <path d="m228 373 18-24" stroke="var(--accent-strong)" strokeWidth="4.3" strokeLinecap="round" />
-                    <path d="m227 374-2 5 4-4" fill="#44352b" />
-                    <path d="M228 372c5 0 9 1 11 4l2 6" stroke="#d49b7c" strokeWidth="5" strokeLinecap="round" />
+                    <path d="m226 387 22-34" stroke="var(--accent-strong)" strokeWidth="3.6" strokeLinecap="round" />
+                    <path d="m224 386-2 6 5-3Z" fill="#b88460" />
                 </g>
+                <path d="M228 376c5-1 8 1 10 4l2 3" stroke="#d49b7c" strokeWidth="5" strokeLinecap="round" />
+                <path d="m238 386 5 3" stroke="#a76b55" strokeWidth="1.1" strokeLinecap="round" />
 
                 <path d="M507 276c19 3 34 18 38 35l6 32c4 16-7 35-23 39l-70 12-6-22 56-18-10-42"
                     fill="var(--hero-shirt)" stroke="var(--hero-shirt-detail)" strokeWidth="1.4" strokeLinejoin="round" />
@@ -203,13 +233,26 @@ export default function HeroVisual() {
                 <path className={styles.steam} d="M512 369c-7-6 6-8 2-17m5 17c-5-5 5-7 4-12"
                     stroke="var(--hero-memo-ink)" strokeWidth="1.3" strokeLinecap="round" />
 
-                <path d="M307 390h134l17 10a2 2 0 0 1-1 4H305a5 5 0 0 1-5-5v-4Z"
-                    fill="var(--hero-device-edge)" stroke="var(--hero-device-outline)" />
-                <path d="M291 315a9 9 0 0 1 9-10h124a9 9 0 0 1 9 8l9 80H303Z"
-                    fill={`url(#${id}-laptop)`} stroke="var(--hero-device-outline)" strokeWidth="1.7" strokeLinejoin="round" />
-                <path d="M299 317a5 5 0 0 1 5-5h117" stroke="var(--surface)" strokeWidth="1.8" strokeLinecap="round" opacity=".57" />
-                <path d="M378 344a12 12 0 1 0 0 15" stroke="var(--accent-strong)" strokeWidth="3.3" strokeLinecap="round" />
-                <path d="m375 343 4 1-1-4m-3 20 4-1-1 4" stroke="var(--accent-strong)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                <g strokeLinejoin="round">
+                    <ellipse cx="367" cy="405" rx="95" ry="4" fill="var(--hero-device-outline)" opacity=".18" />
+                    <path d="M313 389h138l15 10v3c0 2-3 3-6 3H303c-4 0-6-2-6-5v-2Z"
+                        fill="var(--hero-device-edge)" stroke="var(--hero-device-outline)" />
+                    <path d="M313 386h135l18 13H297Z" fill="var(--hero-device)" stroke="var(--hero-device-outline)" />
+                    <path d="M292 315c-1-6 3-11 9-11l127-3c6 0 10 4 11 10l11 77-6 5H302Z"
+                        fill="var(--hero-device-edge)" stroke="var(--hero-device-outline)" />
+                    <path d="M287 315c-1-6 3-10 9-10l128-3c6 0 10 4 11 10l11 79-145 2Z"
+                        fill={`url(#${id}-laptop)`} stroke="var(--hero-device-outline)" strokeWidth="1.6" />
+                    <path d="M293 317c-1-4 2-7 6-7l123-3m-116 81 132-2" stroke="var(--hero-device-highlight)"
+                        strokeWidth="1.4" strokeLinecap="round" />
+                    <path d="M310 393h16m96-1h17m8 10h4m4 0h3" stroke="var(--hero-device-outline)"
+                        strokeWidth="1.55" strokeLinecap="round" />
+                    {/* The same folded C as the navbar, scaled to fit the lid. */}
+                    <g transform="translate(352 335) rotate(-2) scale(.28)">
+                        <path d="M10 30 31 9Q33 7 36 7H69Q73 7 76 10L91 24Q92 25 91 26L78 39Q77 40 76 39L65 28H44L29 44Z" fill="var(--brand-top)" />
+                        <path d="M8 33 27 47V57L8 76Q7 75 7 72V37Q7 35 8 33Z" fill="var(--hero-device-mark)" />
+                        <path d="M10 79 29 60 44 74H65L77 62Q78 61 79 62L92 75Q93 76 92 77L76 92Q73 95 69 95H36Q33 95 30 92Z" fill="var(--brand-base)" />
+                    </g>
+                </g>
             </svg>
         </div>
     );
