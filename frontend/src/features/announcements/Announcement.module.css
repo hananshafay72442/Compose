@@ -203,3 +203,20 @@
         justify-self: start;
     }
 }
+
+.heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.heading .button {
+    flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+    .heading {
+        flex-direction: column;
+    }
+}

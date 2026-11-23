@@ -8,6 +8,7 @@ export default function Announcement({ roomId }) {
         announcement: "",
     });
 
+    const [showForm, setShowForm] = useState(false);
     const [announcements, setAnnouncements] = useState([]);
     const [error, setError] = useState("");
 
@@ -71,18 +72,22 @@ export default function Announcement({ roomId }) {
                 title: "",
                 announcement: "",
             });
+
+            setShowForm(false);
         } catch (err) {
             setError(err.message || "Could not save announcement.");
         }
     }
 
+    // Delete an announcement after confirmation.
     async function handleDelete(id) {
         if (!window.confirm("Delete this announcement?")) return;
 
         try {
-            await apiRequest(`/rooms/${roomId}/announcements/${id}`, {
-                method: "DELETE",
-            });
+            await apiRequest(
+                `/rooms/${roomId}/announcements/${id}`,
+                { method: "DELETE" }
+            );
 
             setAnnouncements(previous =>
                 previous.filter(item => item.id !== id)
@@ -97,46 +102,64 @@ export default function Announcement({ roomId }) {
     return (
         <section className={styles.panel}>
             <header className={styles.heading}>
-                <h2>Announcements</h2>
-                <p>Share updates with your room.</p>
-            </header>
-
-            <form className={styles.form} onSubmit={handleSubmit}>
-                <div className={styles.field}>
-                    <label htmlFor="title">Title</label>
-                    <input
-                        type="text"
-                        name="title"
-                        id="title"
-                        placeholder="What’s the update?"
-                        value={values.title}
-                        onChange={handleChange}
-                        maxLength={150}
-                        required
-                    />
-                </div>
-
-                <div className={styles.field}>
-                    <label htmlFor="announcement">Announcement</label>
-                    <textarea
-                        name="announcement"
-                        id="announcement"
-                        placeholder="Write the details here..."
-                        value={values.announcement}
-                        onChange={handleChange}
-                        rows={4}
-                        required
-                    />
+                <div>
+                    <h2>Announcements</h2>
+                    <p>Share updates with your room.</p>
                 </div>
 
                 <button
+                    type="button"
                     className={styles.button}
-                    type="submit"
+                    onClick={() => setShowForm(previous => !previous)}
+                    aria-expanded={showForm}
                     disabled={!roomId}
                 >
-                    Post announcement
+                    {showForm ? "Cancel" : "+ New announcement"}
                 </button>
-            </form>
+            </header>
+
+            {showForm && (
+                <form className={styles.form} onSubmit={handleSubmit}>
+                    <div className={styles.field}>
+                        <label htmlFor="title">Title</label>
+
+                        <input
+                            type="text"
+                            name="title"
+                            id="title"
+                            placeholder="What’s the update?"
+                            value={values.title}
+                            onChange={handleChange}
+                            maxLength={150}
+                            required
+                        />
+                    </div>
+
+                    <div className={styles.field}>
+                        <label htmlFor="announcement">
+                            Announcement
+                        </label>
+
+                        <textarea
+                            name="announcement"
+                            id="announcement"
+                            placeholder="Write the details here..."
+                            value={values.announcement}
+                            onChange={handleChange}
+                            rows={4}
+                            required
+                        />
+                    </div>
+
+                    <button
+                        className={styles.button}
+                        type="submit"
+                        disabled={!roomId}
+                    >
+                        Post announcement
+                    </button>
+                </form>
+            )}
 
             {error && (
                 <p className={styles.error} role="alert">
@@ -166,5 +189,4 @@ export default function Announcement({ roomId }) {
             </div>
         </section>
     );
-
 }
