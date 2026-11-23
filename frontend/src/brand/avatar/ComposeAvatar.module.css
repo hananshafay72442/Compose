@@ -77,6 +77,45 @@
     48%, 66% { transform: rotate(-2deg); }
 }
 
+.avatar[data-animated='true'][data-companion-motion='true'] .body {
+    animation: companionSway 5.4s ease-in-out infinite;
+}
+.avatar[data-animated='true'][data-companion-motion='true'] .rightArm {
+    animation: companionArmDrift 4.8s ease-in-out infinite;
+}
+.avatar[data-animated='true'][data-companion-motion='true'] .leftArm {
+    animation: companionArmDrift 5.9s ease-in-out -2.3s infinite reverse;
+}
+.avatar[data-animated='true'][data-companion-motion='true'] .head {
+    animation: companionNod 5.8s ease-in-out infinite;
+}
+.avatar[data-animated='true'][data-companion-motion='true'][data-password-visible='false'] .eyes {
+    animation: companionGlance 5.8s ease-in-out infinite;
+}
+
+@keyframes companionSway {
+    0%, 100% { transform: rotate(-1.8deg); }
+    46%, 60% { transform: rotate(1.7deg); }
+}
+@keyframes companionArmDrift {
+    0%, 100% { transform: rotate(-3deg); }
+    46%, 58% { transform: rotate(3deg); }
+}
+/* The nod layers onto the head pose, so the visor can react at any point in the cycle. */
+@keyframes companionNod {
+    0%, 100% { rotate: -2deg; translate: 0 0; }
+    28%, 40% { rotate: 3deg; translate: 0 5px; }
+    62% { rotate: -1deg; translate: 0 1px; }
+    73%, 81% { rotate: 2deg; translate: 0 3px; }
+}
+@keyframes companionGlance {
+    0%, 100% { translate: 0 0; scale: 1 1; }
+    27%, 39% { translate: 5px 2px; scale: 1 1; }
+    42% { translate: 5px 2px; scale: 1 .08; }
+    45% { translate: 5px 2px; scale: 1 1; }
+    74% { translate: -2px 0; scale: 1 1; }
+}
+
 /* Mobile: his portrait is above the form, so he looks down instead. */
 @media (max-width: 720px) {
     .avatar[data-password-visible='false'] .head { transform: translateY(3px); }

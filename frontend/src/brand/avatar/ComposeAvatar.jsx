@@ -13,6 +13,7 @@ export default function ComposeAvatar({
   animated = true,
   showPassword = null,
   showShadow = true,
+  companionMotion = false,
   label = 'Compose robot',
   className = '',
   style,
@@ -30,6 +31,7 @@ export default function ComposeAvatar({
       className={`${styles.avatar} ${className}`}
       style={{ '--avatar-size': typeof size === 'number' ? `${size}px` : size, ...style }}
       data-animated={animated ? 'true' : 'false'}
+      data-companion-motion={companionMotion || undefined}
       data-password-visible={showPassword === null ? undefined : showPassword}
       role={label ? 'img' : undefined}
       aria-labelledby={label ? titleId : undefined}

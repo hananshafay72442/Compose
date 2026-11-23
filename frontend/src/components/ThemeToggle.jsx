@@ -4,7 +4,7 @@ import styles from './ThemeToggle.module.css';
 const palettes = [
   { value: 'violet', label: 'Violet' },
   { value: 'cobalt', label: 'Cobalt' },
-  { value: 'green', label: 'Green' },
+  { value: 'green', label: 'Green', caption: 'Pine Green' },
 ];
 
 function prefersReducedMotion() {
@@ -173,23 +173,26 @@ export default function ThemeToggle() {
       </button>
 
       <div id={optionsId} role="group" aria-label="Accent colors" aria-hidden={!open}>
-        {palettes.map(({ value, label }) => (
+        {palettes.map(({ value, label, caption = label }) => (
           <button
             key={value}
             type="button"
             className={styles.swatch}
             data-color={value}
             aria-label={label}
-            title={label}
             aria-pressed={palette === value}
             tabIndex={open ? 0 : -1}
             onClick={event => {
               if (palette !== value) changeAppearance(event.currentTarget, 'palette', value, setPalette);
             }}
           >
-            <span className={styles.swatchColor}>
-              {palette === value && <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 8 2.5 2.5L12 5" /></svg>}
-            </span>
+            <span className={styles.swatchFace} aria-hidden="true" />
+            {palette === value && (
+              <span className={styles.swatchCheck} aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>
+              </span>
+            )}
+            <span className={styles.swatchLabel} aria-hidden="true">{caption}</span>
           </button>
         ))}
       </div>
