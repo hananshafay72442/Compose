@@ -98,3 +98,12 @@
 
 .notifications { position:absolute; top:20px; right:32px; z-index:10; }
 @media(max-width:760px) { .notifications {right:16px;top:16px;} }
+
+.main.dashboardHome { padding:32px; }
+/* Leave room for the sidebar toggle when the sidebar is collapsed. */
+.collapsed .main.dashboardHome { padding-top:72px; }
+@media(max-width:760px) {
+    .main.dashboardHome { padding:24px 16px; }
+    .collapsed .main.dashboardHome { padding-top:64px; }
+}
+

@@ -20,6 +20,7 @@ function DashboardShell() {
     const [showSidebar, setShowSidebar] = useState(() => window.matchMedia('(min-width: 761px)').matches);
 
     const roomMatch = useMatch('/dashboard/rooms/:token');
+    const dashboardHome = Boolean(useMatch({ path: '/dashboard', end: true }));
     const focused = Boolean(roomMatch && !['new', 'join'].includes(roomMatch.params.token));
     const sidebarVisible = showSidebar && !focused;
 
@@ -42,9 +43,9 @@ function DashboardShell() {
 
             <Sidebar user={user} className={`${styles.sidebar} ${sidebarVisible ? styles.active : styles.disabled}`} />
 
-            {!focused && <div className={styles.notifications}><NotificationBell /></div>}
-            <main className={styles.main}>
-                {!focused && <Topbar />}
+            {!focused && !dashboardHome && <div className={styles.notifications}><NotificationBell /></div>}
+            <main className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
+                {!focused && !dashboardHome && <Topbar />}
                 
                 <Outlet />
             </main>

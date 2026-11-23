@@ -78,12 +78,7 @@ export default function DashboardPage() {
         return () => { controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
     }, [attempt]);
 
-    return <section className={styles.dashboard}>
-        <header className={styles.heading}>
-            <div><h1>Your dashboard</h1><p>Updates and upcoming work across your rooms.</p></div>
-            <Link className={styles.roomsLink} to="/dashboard/rooms">Your rooms →</Link>
-        </header>
-
+    return <section className={styles.dashboard} aria-label="Dashboard">
         {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
 
         {(data || loading) && <div className={styles.activityGrid}>
@@ -99,9 +94,21 @@ export default function DashboardPage() {
             <img src={roomsIllustration} alt="" />
             <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
             <div className={styles.actions}>
-                <Link className={styles.newButton} to="/dashboard/rooms/new">+ Create room</Link>
-                <Link className={styles.joinButton} to="/dashboard/rooms/join">Join room</Link>
+                <Link className={styles.newButton} to="/dashboard/rooms/new" aria-label="Create room">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="4" />
+                        <path d="M12 7v10M7 12h10" />
+                    </svg>
+                    New
+                </Link>
+                <Link className={styles.joinButton} to="/dashboard/rooms/join" aria-label="Join room">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
+                    </svg>
+                    Join
+                </Link>
             </div>
         </div>
     </section>;
 }
+
