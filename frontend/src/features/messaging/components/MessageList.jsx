@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import MessageItem from "./MessageItem";
 import MessageAvatar from "./MessageAvatar";
+import MessageText from "./MessageText";
+import ReplyPreview from "./ReplyPreview";
 import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, role, currentUserName, onRetry, canRetry, onDelete, onDownload,
+  messages, pending, loading, error, userId, currentUserName, onRetry, canRetry, onOpenMenu, onDownload,
 }) {
   const list = useRef(null);
   const newestId = messages.at(-1)?.id;
@@ -42,9 +44,9 @@ export default function MessageList({
       )}
       <ol className="rm-message-list">
         {messages.map((message) => (
-          <MessageItem key={message.id} {...{ message, userId, role, currentUserName, onDelete, onDownload }} />
+          <MessageItem key={message.id} {...{ message, userId, currentUserName, onOpenMenu, onDownload }} />
         ))}
-        {pending.map(({ clientId, body, state, error: sendError }) => (
+        {pending.map(({ clientId, body, state, context = {}, error: sendError }) => (
           <li className="rm-message rm-message--mine" key={clientId}>
             <MessageAvatar name={currentUserName} />
             <div className="rm-message-content">
@@ -56,7 +58,7 @@ export default function MessageList({
                     onClick={() => onRetry(body, clientId)}>Retry</button>
                 )}
               </div>
-              <div className="rm-bubble"><p>{body}</p></div>
+              <div className="rm-bubble"><ReplyPreview reply={context.replyTo} /><MessageText body={body} mentions={context.mentions} userId={userId} /></div>
               {sendError && <small className="rm-send-error">{sendError}</small>}
             </div>
           </li>
@@ -65,4 +67,5 @@ export default function MessageList({
     </div>
   );
 }
+
 

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -26,16 +26,27 @@ class RoomMessage(db.Model):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     client_id: Mapped[str | None] = mapped_column(String(36))
+    reply_to_id: Mapped[int | None] = mapped_column(ForeignKey('room_messages.id', ondelete='SET NULL'), index=True)
+    mentions: Mapped[list[dict] | None] = mapped_column(JSON, default=list)
     sender: Mapped["User"] = relationship()
     attachment: Mapped["MessageAttachment | None"] = relationship(back_populates="message")
+    reply_to: Mapped["RoomMessage | None"] = relationship(remote_side=[id], foreign_keys=[reply_to_id])
 
     def to_dict(self):
+        quote = self.reply_to
+        reply = None
+        if quote and quote.room_id == self.room_id and quote.group_id == self.group_id:
+            deleted = quote.deleted_at is not None
+            reply = {'id': quote.id, 'senderName': quote.sender.name, 'deleted': deleted,
+                     'body': None if deleted else (quote.body or '')[:240],
+                     'attachmentName': quote.attachment.original_name if not deleted and quote.attachment else None}
         return {
             "id": self.id, "roomId": self.room_id, "groupId": self.group_id,
             "senderId": self.sender_id, "senderName": self.sender.name,
             "kind": self.kind, "body": self.body, "clientId": self.client_id,
             "createdAt": self.created_at.isoformat() + "Z",
             "attachment": self.attachment.to_dict() if self.attachment else None,
+            'replyTo': reply, 'mentions': self.mentions or [],
         }
 
 
@@ -53,3 +64,4 @@ class MessageAttachment(db.Model):
     def to_dict(self):
         return {"id": self.id, "name": self.original_name,
                 "size": self.size_bytes, "mimeType": self.mime_type}
+

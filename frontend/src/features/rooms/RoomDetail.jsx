@@ -136,7 +136,7 @@ function RoomWorkspace({ token }) {
                             : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
                             : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
                             : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
-                            : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
+                            : group ? <RoomMessaging room={room} group={group} members={workspace.members} onWorkspaceChange={refresh} />
                             : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}
                     </LazyPanel>
                 </div>
@@ -144,5 +144,6 @@ function RoomWorkspace({ token }) {
         </div>}
     </section>;
 }
+
 
 

@@ -1,41 +1,99 @@
-import { useState } from "react";
-import FileUploadButton from "./FileUploadButton";
+import { useEffect, useId, useRef, useState } from 'react';
+import FileUploadButton from './FileUploadButton';
+import MessageAvatar from './MessageAvatar';
+import ReplyPreview from './ReplyPreview';
+import { replyPreview, selectedMentions } from '../mentions';
 
-export default function MessageInput({ disabled, uploading, allowUploads, onSend, onUpload }) {
-  const [body, setBody] = useState("");
-  const [fileError, setFileError] = useState("");
+export default function MessageInput({ disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed }) {
+  const [body, setBody] = useState('');
+  const [fileError, setFileError] = useState('');
+  const [caret, setCaret] = useState(0);
+  const [active, setActive] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
+  const input = useRef(null);
+  const listId = useId();
   const trimmed = body.trim();
+  const match = body.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
+  const suggestions = match && !dismissed && !disabled
+    ? members.filter(member => member.name.toLocaleLowerCase().includes(match[1].toLocaleLowerCase())).slice(0, 6) : [];
+  const selected = Math.min(active, suggestions.length - 1);
+  const [taggedMembers, setTaggedMembers] = useState([]);
+
+  useEffect(() => { if (replyTo) input.current?.focus(); }, [replyTo]);
+
+  function context() {
+    const mentions = selectedMentions(trimmed, taggedMembers);
+    return { replyToId: replyTo?.id || null, replyTo: replyPreview(replyTo), mentions,
+      mentionIds: mentions.map(member => member.userId) };
+  }
 
   function submit(event) {
     event.preventDefault();
     if (disabled || !trimmed) return;
-    onSend(trimmed);
-    setBody("");
+    onSend(trimmed, context());
+    onReplyUsed?.(replyTo?.id);
+    setBody(''); setTaggedMembers([]); setCaret(0); setDismissed(false); setFileError('');
   }
 
   async function upload(file) {
-    await onUpload(file, trimmed);
-    // Preserve text entered while the upload was running.
-    setBody((draft) => draft === body ? "" : draft);
+    const sentReplyId = replyTo?.id;
+    await onUpload(file, trimmed, context());
+    // Preserve text or a different reply selected while the upload was running.
+    setBody(draft => draft === body ? '' : draft);
+    onReplyUsed?.(sentReplyId);
   }
 
-  return (
-    <form className="rm-composer" onSubmit={submit}>
-      {fileError && <p className="rm-composer-error" role="alert">{fileError}</p>}
-      <div className="rm-compose-row">
-        {allowUploads && <FileUploadButton disabled={disabled} uploading={uploading} onUpload={upload}
-          onError={setFileError} />}
-        <textarea aria-label="Message" rows="2" placeholder="Write a message…" value={body}
-          maxLength={2000} disabled={disabled} onChange={(event) => setBody(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.currentTarget.form.requestSubmit();
-            }
-          }} />
-        <button type="submit" className="rm-send-button" disabled={disabled || !trimmed}>Send</button>
+  function chooseMember(member) {
+    if (!match) return;
+    const existing = selectedMentions(body, taggedMembers);
+    if (existing.length >= 20 && !existing.some(row => row.userId === member.id)) {
+      setFileError('Tag up to 20 room members per message.'); return;
+    }
+    const start = caret - match[1].length - 1;
+    const inserted = `@${member.name} `;
+    const next = body.slice(0, start) + inserted + body.slice(caret);
+    if (next.length > 2000) { setFileError('Messages can be at most 2000 characters.'); return; }
+    setBody(next); setCaret(start + inserted.length); setDismissed(true); setActive(0);
+    setTaggedMembers(previous => [...previous.filter(row => row.id !== member.id), member]);
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(start + inserted.length, start + inserted.length); });
+  }
+
+  function keyDown(event) {
+    if (event.nativeEvent.isComposing) return;
+    if (suggestions.length) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault(); setActive((selected + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length); return;
+      }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissed(true); return; }
+      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); chooseMember(suggestions[selected]); return; }
+    }
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit(); }
+  }
+
+  return <form className="rm-composer" onSubmit={submit}>
+    {replyTo && <div className="rm-reply-composer">
+      <ReplyPreview reply={replyTo} />
+      <button type="button" aria-label="Cancel reply" onClick={() => { onClearReply?.(); input.current?.focus(); }}>×</button>
+    </div>}
+    {fileError && <p className="rm-composer-error" role="alert">{fileError}</p>}
+    <div className="rm-compose-row">
+      {allowUploads && <FileUploadButton disabled={disabled} uploading={uploading} onUpload={upload} onError={setFileError} />}
+      <div className="rm-input-wrap">
+        {suggestions.length > 0 && <ul className="rm-mention-menu" id={listId} role="listbox" aria-label="Room members">
+          {suggestions.map((member, index) => <li key={member.id} id={`${listId}-${member.id}`} role="option" aria-selected={index === selected}
+            onMouseDown={event => event.preventDefault()} onClick={() => chooseMember(member)}>
+            <MessageAvatar name={member.name} /><span>{member.name}</span>
+          </li>)}
+        </ul>}
+        <textarea ref={input} aria-label="Message" rows="2" placeholder="Write a message…" value={body} role="combobox"
+          aria-autocomplete="list" aria-expanded={suggestions.length > 0} aria-controls={suggestions.length ? listId : undefined}
+          aria-activedescendant={suggestions.length ? `${listId}-${suggestions[selected].id}` : undefined}
+          maxLength={2000} disabled={disabled} onChange={event => {
+            setBody(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(false);
+          }} onSelect={event => setCaret(event.target.selectionStart)} onKeyDown={keyDown} />
       </div>
-      <small className="rm-composer-hint">{allowUploads ? 'Enter to send · Shift + Enter for a new line · Files up to 10 MB' : 'Enter to send · Shift + Enter for a new line · File sharing is disabled'}</small>
-    </form>
-  );
+      <button type="submit" className="rm-send-button" disabled={disabled || !trimmed}>Send</button>
+    </div>
+    <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · File sharing is disabled'}</small>
+  </form>;
 }

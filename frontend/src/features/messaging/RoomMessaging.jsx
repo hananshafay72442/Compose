@@ -1,16 +1,23 @@
+import { useCallback, useEffect, useState } from 'react';
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
+import MessageContextMenu from './components/MessageContextMenu';
 import { useRoomMessages } from './hooks/useRoomMessages';
 import { useAccount } from '../account/AccountContext';
 import './messaging.css';
 
-export default function RoomMessaging({ room, group, onWorkspaceChange }) {
-  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} onWorkspaceChange={onWorkspaceChange} />;
+export default function RoomMessaging({ room, group, members = [], onWorkspaceChange }) {
+  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} onWorkspaceChange={onWorkspaceChange} />;
 }
 
-function RoomChat({ room, group }) {
+function RoomChat({ room, group, members }) {
   const account = useAccount();
   const chat = useRoomMessages(room.id, group.id, room.userId);
+  const [replyTo, setReplyTo] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const openMenu = useCallback((message, anchor, x, y) => setMenu({ message, anchor, x, y }), []);
+  useEffect(() => { if (menu && !chat.messages.some(message => message.id === menu.message.id)) setMenu(null); }, [chat.messages, menu]);
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = [room.settings.messagingMode, group.messagingMode];
   const canSend = room.canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins'));
@@ -32,13 +39,18 @@ function RoomChat({ room, group }) {
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
         error={chat.error} userId={room.userId} role={room.role} currentUserName={account?.user?.name}
         onRetry={chat.sendMessage}
-        canRetry={canSend} onDelete={chat.deleteMessage} onDownload={chat.downloadFile} />
+        canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
       <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
-        allowUploads={room.settings.allowUploads} onSend={chat.sendMessage} onUpload={chat.uploadFile} />
+        allowUploads={room.settings.allowUploads} members={members} replyTo={replyTo}
+        onClearReply={() => setReplyTo(null)} onReplyUsed={id => setReplyTo(current => current?.id === id ? null : current)}
+        onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile} />
+      {menu && <MessageContextMenu menu={menu} canDelete={admin || menu.message.senderId === room.userId}
+        canReply={canSend && !chat.error} onClose={closeMenu} onReply={message => setReplyTo({ ...message })} onDelete={chat.deleteMessage} />}
     </section>
   );
 }
+
 
 
 

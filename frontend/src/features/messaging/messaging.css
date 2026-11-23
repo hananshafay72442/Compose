@@ -96,3 +96,25 @@
   .rm-status { display: none; }
 }
 
+
+
+.rm-message[tabindex]:focus-visible { border-radius:8px; }
+.rm-message-menu { position:fixed; z-index:1100; width:190px; max-width:calc(100vw - 16px); padding:6px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); font-family:var(--font-body); }
+.rm-message-menu button { display:block; width:100%; min-height:36px; padding:8px 12px; border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
+.rm-message-menu button:hover:not(:disabled),.rm-message-menu button:focus-visible { background:var(--accent-selection); outline:none; }
+.rm-message-menu button:disabled { opacity:.5; cursor:default; }
+.rm-message-menu .rm-menu-delete { color:var(--message-error); }
+.rm-quote { display:grid; gap:4px; width:100%; margin:0 0 8px; padding:8px 10px; border-left:3px solid var(--accent); border-radius:6px; background:var(--surface-soft); text-align:left; }
+.rm-quote strong { color:var(--accent); font-size:11px; }
+.rm-quote p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--text-secondary); font-size:12px; line-height:1.5; }
+.rm-reply-composer { display:flex; align-items:flex-start; gap:8px; margin-bottom:8px; }
+.rm-reply-composer .rm-quote { flex:1; min-width:0; margin:0; }
+.rm-reply-composer > button { flex:none; width:30px; height:30px; border:0; border-radius:50%; background:var(--surface-soft); color:var(--text-secondary); font-size:22px; }
+.rm-mention { border-radius:3px; padding:0 2px; background:var(--accent-soft); color:var(--accent-strong); font-weight:650; }
+.rm-mention--me { background:var(--accent-selection); text-decoration:underline; text-underline-offset:2px; }
+.rm-input-wrap { position:relative; display:flex; flex:1; min-width:0; }
+.rm-input-wrap textarea { width:100%; }
+.rm-mention-menu { position:absolute; z-index:20; bottom:calc(100% + 8px); left:0; width:min(360px,100%); max-height:220px; overflow:auto; margin:0; padding:6px; list-style:none; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); }
+.rm-mention-menu li { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
+.rm-mention-menu li[aria-selected='true'],.rm-mention-menu li:hover { background:var(--accent-selection); }
+.rm-mention-menu .rm-message-avatar { width:28px; height:28px; flex-basis:28px; font-size:10px; }

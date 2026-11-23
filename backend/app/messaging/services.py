@@ -1,3 +1,4 @@
+import re
 from uuid import UUID
 
 from sqlalchemy import select
@@ -6,6 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from ..extensions import db
 from ..models.messaging import RoomMessage
+from ..models import RoomMember, User
 from ..rooms.permissions import RoomAccessError as MessagingError, require_group
 
 def validate_body(body, *, optional=False):
@@ -20,19 +22,52 @@ def validate_body(body, *, optional=False):
 
 def message_query(room_id, group_id):
     return select(RoomMessage).options(
-        selectinload(RoomMessage.attachment), selectinload(RoomMessage.sender)
+        selectinload(RoomMessage.attachment), selectinload(RoomMessage.sender),
+        selectinload(RoomMessage.reply_to).selectinload(RoomMessage.sender),
+        selectinload(RoomMessage.reply_to).selectinload(RoomMessage.attachment),
     ).where(RoomMessage.room_id == room_id, RoomMessage.group_id == group_id,
             RoomMessage.deleted_at.is_(None))
 
 
-def save_text(room_id, group_id, user_id, body, client_id):
+def message_context(room_id, group_id, body, reply_to_id=None, mention_ids=None):
+    if reply_to_id is not None:
+        if type(reply_to_id) is not int or not 0 < reply_to_id <= 2147483647:
+            raise MessagingError('Choose a valid message to reply to.')
+        original = db.session.scalar(message_query(room_id, group_id).where(RoomMessage.id == reply_to_id))
+        if original is None:
+            raise MessagingError('The message you are replying to is no longer available in this group.', 404)
+    mention_ids = [] if mention_ids is None else mention_ids
+    if (not isinstance(mention_ids, list) or len(mention_ids) > 20 or
+            any(type(value) is not int or not 0 < value <= 2147483647 for value in mention_ids) or
+            len(set(mention_ids)) != len(mention_ids)):
+        raise MessagingError('Choose up to 20 room members to tag.')
+    users = db.session.scalars(select(User).join(RoomMember, RoomMember.user_id == User.id)
+        .where(RoomMember.room_id == room_id, User.id.in_(mention_ids))).all() if mention_ids else []
+    names = {user.id: user.name for user in users}
+    if set(names) != set(mention_ids):
+        raise MessagingError('You can only tag members of this room.')
+    mentions = []
+    for user_id in mention_ids:
+        pattern = r'(?<!\S)@' + re.escape(names[user_id]) + r'(?=$|[\s.,!?;:()\[\]{}])'
+        if not re.search(pattern, body or '', re.IGNORECASE):
+            raise MessagingError('A selected tag no longer matches the message. Select that member again.')
+        mentions.append({'userId': user_id, 'name': names[user_id]})
+    return {'reply_to_id': reply_to_id, 'mentions': mentions}
+
+
+def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, mention_ids=None):
     body = validate_body(body)
     try:
         client_id = str(UUID(client_id))
     except (ValueError, AttributeError, TypeError):
         raise MessagingError("Invalid message identifier.") from None
+    existing = db.session.scalar(message_query(room_id, group_id).where(
+        RoomMessage.sender_id == user_id, RoomMessage.client_id == client_id))
+    if existing is not None:
+        return existing.to_dict()
+    context = message_context(room_id, group_id, body, reply_to_id, mention_ids)
     message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id,
-                          kind="text", body=body, client_id=client_id)
+                          kind="text", body=body, client_id=client_id, **context)
     db.session.add(message)
     try:
         db.session.commit()
@@ -43,3 +78,4 @@ def save_text(room_id, group_id, user_id, body, client_id):
         if message is None:
             raise MessagingError("This message could not be sent. It may have been deleted.", 409)
     return message.to_dict()
+

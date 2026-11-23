@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from flask import current_app, request, send_from_directory
@@ -6,7 +7,7 @@ from sqlalchemy import select
 from . import messaging_bp
 from .events import changed
 from .file_rules import MAX_FILE_BYTES, save_file_message
-from .services import MessagingError, message_query, save_text, validate_body
+from .services import MessagingError, message_context, message_query, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
 from ..extensions import db
 from ..models.messaging import MessageAttachment, RoomMessage, utc_now
@@ -56,7 +57,8 @@ def history(room_id, group_id):
 def send(room_id, group_id):
     room, member, role, group = require_group(room_id, group_id, writing=True)
     data = payload()
-    message = save_text(room_id, group_id, member.user_id, data.get("body"), data.get("clientId"))
+    message = save_text(room_id, group_id, member.user_id, data.get("body"), data.get("clientId"),
+                        data.get('replyToId'), data.get('mentionIds'))
     changed(room_id, group_id)
     return message, 201
 
@@ -67,8 +69,19 @@ def upload(room_id, group_id):
     request.max_content_length = min(request.max_content_length or MAX_FILE_BYTES + 65536,
                                      MAX_FILE_BYTES + 65536)
     body = validate_body(request.form.get("body"), optional=True)
+    raw_reply = request.form.get('replyToId')
+    try:
+        if raw_reply and (not raw_reply.isascii() or not raw_reply.isdigit() or len(raw_reply) > 10):
+            raise ValueError()
+        raw_mentions = request.form.get('mentionIds', '[]')
+        if len(raw_mentions) > 1000:
+            raise ValueError()
+        mention_ids = json.loads(raw_mentions)
+    except (ValueError, TypeError):
+        raise MessagingError('Invalid reply or room tags.') from None
+    context = message_context(room_id, group_id, body, int(raw_reply) if raw_reply else None, mention_ids)
     directory = current_app.config.get("MESSAGING_UPLOAD_DIR", str(Path(current_app.instance_path) / "uploads"))
-    message = save_file_message(directory, request.files.get("file"), room_id, group_id, member.user_id, body)
+    message = save_file_message(directory, request.files.get("file"), room_id, group_id, member.user_id, body, **context)
     changed(room_id, group_id)
     return message, 201
 
@@ -100,3 +113,4 @@ def download(room_id, group_id, attachment_id):
                                    download_name=attachment.original_name, mimetype=attachment.mime_type)
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+

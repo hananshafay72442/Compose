@@ -6,16 +6,18 @@ export function messagingApi(roomId, groupId) {
     async history(signal, before) {
       return (await roomRequest(root + (before ? `?before=${before}` : ''), { signal })).json();
     },
-    async send(body, clientId) {
-      return (await roomRequest(root, { method: 'POST', body: { body, clientId } })).json();
+    async send(body, clientId, context = {}) {
+      return (await roomRequest(root, { method: 'POST', body: { body, clientId, replyToId: context.replyToId || null, mentionIds: context.mentionIds || [] } })).json();
     },
     async remove(messageId) {
       await roomRequest(`${root}/${messageId}`, { method: 'DELETE' });
     },
-    async upload(file, caption) {
+    async upload(file, caption, context = {}) {
       const body = new FormData();
       body.append('file', file);
       if (caption) body.append('body', caption);
+      if (context.replyToId) body.append('replyToId', String(context.replyToId));
+      body.append('mentionIds', JSON.stringify(context.mentionIds || []));
       return (await roomRequest(root + '/upload', { method: 'POST', body })).json();
     },
     async download({ id, name }) {
@@ -31,3 +33,4 @@ export function messagingApi(roomId, groupId) {
     },
   };
 }
+

@@ -125,10 +125,11 @@ export function useRoomMessages(roomId, groupId, userId) {
     setMessages(items => [...items.filter(item => item.id !== message.id), message].sort((a, b) => a.id - b.id));
   }
 
-  async function sendMessage(body, clientId = crypto.randomUUID()) {
-    setPending(items => [...items.filter(item => item.clientId !== clientId), { clientId, body, state: 'sending' }]);
+  async function sendMessage(body, clientId = crypto.randomUUID(), context) {
+    context = context || outbox.snapshot().find(item => item.clientId === clientId)?.context || {};
+    setPending(items => [...items.filter(item => item.clientId !== clientId), { clientId, body, context, state: 'sending' }]);
     try {
-      const message = await api.send(body, clientId);
+      const message = await api.send(body, clientId, context);
       if (active.current) addMessage(message);
       setPending(items => items.map(item => item.clientId === clientId ? { ...item, state: 'sent', message, acknowledgedAt: performance.now() } : item));
     } catch (err) {
@@ -141,20 +142,27 @@ export function useRoomMessages(roomId, groupId, userId) {
     setActionError('');
     try {
       await api.remove(id);
-      setPending(items => items.filter(item => item.message?.id !== id));
+      const deletedQuote = reply => ({ ...reply, deleted: true, body: null, attachmentName: null });
+      setPending(items => items.filter(item => item.message?.id !== id).map(item => {
+        let updated = item;
+        if (item.message?.replyTo?.id === id) updated = { ...updated, message: { ...item.message, replyTo: deletedQuote(item.message.replyTo) } };
+        if (item.context?.replyTo?.id === id) updated = { ...updated, context: { ...item.context, replyTo: deletedQuote(item.context.replyTo) } };
+        return updated;
+      }));
       if (active.current) {
         revision.current += 1;
-        setMessages(items => items.filter(item => item.id !== id));
+        setMessages(items => items.filter(item => item.id !== id).map(item => item.replyTo?.id === id
+          ? { ...item, replyTo: { ...item.replyTo, deleted: true, body: null, attachmentName: null } } : item));
       }
     } catch (err) {
       if (active.current) setActionError(err.message);
     }
   }
 
-  async function uploadFile(file, caption) {
+  async function uploadFile(file, caption, context) {
     setUploading(true);
     try {
-      const message = await api.upload(file, caption);
+      const message = await api.upload(file, caption, context);
       if (active.current) addMessage(message);
     } finally {
       if (active.current) setUploading(false);
@@ -189,3 +197,4 @@ export function useRoomMessages(roomId, groupId, userId) {
   return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), status, loading, error, actionError, uploading, hasMore, loadingOlder,
     sendMessage, deleteMessage, uploadFile, downloadFile, loadOlder };
 }
+

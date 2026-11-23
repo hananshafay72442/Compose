@@ -24,7 +24,7 @@ FILE_TYPES = {
 }
 
 
-def save_file_message(directory, upload, room_id, group_id, user_id, body):
+def save_file_message(directory, upload, room_id, group_id, user_id, body, reply_to_id=None, mentions=None):
     if upload is None or not upload.filename:
         raise MessagingError("Choose a file to upload.")
 
@@ -54,7 +54,8 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body):
         if not size:
             raise MessagingError("The file is empty.")
 
-        message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id, kind="file", body=body)
+        message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id, kind="file", body=body,
+                              reply_to_id=reply_to_id, mentions=mentions or [])
         message.attachment = MessageAttachment(
             original_name=f"{safe_stem}.{extension}",
             stored_name=path.name,
@@ -71,3 +72,4 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body):
             path.unlink(missing_ok=True)
         raise
     return payload
+
