@@ -26,10 +26,6 @@ function RoomWorkspace({ token }) {
     const [area, setArea] = useState(null);
     const [createEvent, setCreateEvent] = useState(false);
     const [error, setError] = useState(null);
-    const [groupName, setGroupName] = useState('');
-    const [creating, setCreating] = useState(false);
-    const [createError, setCreateError] = useState('');
-    const [copyStatus, setCopyStatus] = useState('');
     const lifetime = useRef(null);
     const inFlight = useRef(null);
     const root = '/room/' + encodeURIComponent(token);
@@ -80,22 +76,18 @@ function RoomWorkspace({ token }) {
     }, [roomId, token, refresh]);
 
     const group = workspace?.groups.find(item => item.id === selectedId) || workspace?.groups[0];
-    const admin = room?.role === 'owner' || room?.role === 'admin';
     const activeArea = area || 'overview';
     const visibleArea = activeArea === 'board' && !room?.settings.whiteboardEnabled ? 'overview' : activeArea;
-    const inviteUrl = window.location.origin + '/dashboard/rooms/join?token=' + token;
 
-    async function createGroup(event) {
-        event.preventDefault(); setCreating(true); setCreateError('');
-        try {
-            const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name: groupName } })).json();
-            setGroupName(''); await refresh(); setSelectedId(created.id); setArea('chat');
-        } catch (err) { setCreateError(err.message); }
-        finally { setCreating(false); }
-    }
-    async function copyInvite() {
-        try { await navigator.clipboard.writeText(inviteUrl); setCopyStatus('Invite link copied.'); }
-        catch { setCopyStatus('Select and copy the invite link.'); }
+    async function createGroup(name) {
+        const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name } })).json();
+        // A refresh failure must not turn a saved group into a failed creation.
+        await refresh().catch(() => {});
+        setWorkspace(current => current ? { ...current,
+            groups: current.groups.some(item => item.id === created.id) ? current.groups : [...current.groups, created],
+        } : current);
+        setSelectedId(created.id);
+        setArea('chat');
     }
 
     return <section className={styles.workspace}>
@@ -125,29 +117,18 @@ function RoomWorkspace({ token }) {
                 <nav aria-label="Choose a group">
                     {workspace.groups.map(item => <button key={item.id} type="button" className={item.id === group?.id && visibleArea === 'chat' ? styles.selected : ''} aria-current={item.id === group?.id && visibleArea === 'chat' ? 'page' : undefined} onClick={() => { setSelectedId(item.id); setArea('chat'); }}><span aria-hidden="true">#</span><span>{item.name}</span></button>)}
                 </nav>
-                <details className={styles.roomDetails}>
-                    <summary>Room details & invite</summary>
-                    <p>{room.description || 'Your team’s shared workspace.'}</p>
-                    {(admin || room.settings.membersCanCreateGroups) && <form className={styles.newGroup} onSubmit={createGroup}>
-                        <label htmlFor="new-group">New group</label><div><input id="new-group" placeholder="e.g. Design" required maxLength={60} value={groupName} disabled={creating} onChange={event => setGroupName(event.target.value)} /><button type="submit" aria-label="Create group" disabled={creating || !groupName.trim()}>+</button></div>
-                        {createError && <p className={styles.error} role="alert">{createError}</p>}
-                    </form>}
-                    <div className={styles.invite}><span>Room token <b>{room.token}</b></span><button type="button" className={styles.outline} onClick={copyInvite}>Copy invite link</button>
-                        {copyStatus && <><p role="status">{copyStatus}</p><input aria-label="Invite link" readOnly value={inviteUrl} onFocus={event => event.target.select()} /></>}
-                        {!room.settings.allowJoining && <p>New members cannot join right now.</p>}
-                    </div>
-                </details>
+
             </aside>
             <div className={styles.content}>
                 <Suspense fallback={<Skeleton kind="workspace" />}>
-                    {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} />
+                    {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} onCreateGroup={createGroup} />
                         : visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                         : visibleArea === 'board' ? <RoomWhiteboard room={room} />
                         : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
                         : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
                         : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                         : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
-                        : <p className={styles.loading}>Create a group in room details to start a conversation.</p>}
+                        : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}
                 </Suspense>
             </div>
         </div>}
