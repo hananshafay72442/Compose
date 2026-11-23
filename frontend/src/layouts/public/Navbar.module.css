@@ -1,6 +1,6 @@
 .navbar{
     position: sticky;
-    top: 0;
+    top: 10px;
     z-index: 5;
     display: flex;
     align-items: center;
@@ -9,14 +9,15 @@
 
     justify-content: space-between;
     padding: 18px 30px;
-    background-color: var(--navbar-surface);
+    background-color: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(16px);
 
-    width: min(1160px, calc(100% - 32px));
+    width: min(var(--landing-width, 1160px), calc(100% - 2 * var(--landing-gutter, 16px)));
     min-height: 73px;
 
-    border: 1px solid var(--navbar-border);
+    border: 1px solid var(--border);
     border-radius: 15px;
-    box-shadow: var(--navbar-shadow);
+    box-shadow: var(--card-hover-shadow);
 
     isolation: isolate;
     overflow: hidden;
@@ -48,9 +49,9 @@
 .navbar a{
     position: relative;
     text-decoration: none;
-    font-family: var(--font-navigation);
-    font-weight: 500;
-    font-size: 16px;
+    font-family: var(--font-body);
+    font-weight: 650;
+    font-size: .9rem;
     color: var(--navbar-text);
 }
 
@@ -99,7 +100,7 @@
     border-radius: var(--radius-sm);
     font-weight: 400;
     color: var(--text-on-accent);
-    background-color: var(--navbar-action);
+    background-color: var(--action);
 
     display: inline-flex;
     align-items: center;
@@ -124,7 +125,7 @@
     left: var(--cursor-x, 50%);
     top: var(--cursor-y, 50%);
 
-    background-color: var(--navbar-action-ripple);
+    background-color: var(--action-hover);
     pointer-events: none;
     z-index: -1;
 

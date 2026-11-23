@@ -1,20 +1,31 @@
-import styles from './Footer.module.css'
+import { Link } from 'react-router';
+import ComposeLogo from '../../brand/logo/react/ComposeLogo';
+import styles from './Footer.module.css';
 
 export default function Footer() {
-    
-    return(
+    return (
         <footer className={styles.footer}>
-            <p>&copy; All Rights Reserved</p>
-            <div className={styles.links}>
-                <ul>
-                    <li><a href="">FAQ</a></li>
-                    <li><a href="">Help Center</a></li>
-                    <li><a href="">Account</a></li>
-                    <li><a href="">Privacy</a></li>
-                    <li><a href="">Terms of Use</a></li>
-                    <li><a href="">Contact Us</a></li>
-                    <li><a href="">How to use</a></li>
-                </ul>
+            <div className={styles.inner}>
+                <div className={styles.brand}>
+                    <a href="#hero" aria-label="Compose, back to top"><ComposeLogo palette="theme" width={139} label="" /></a>
+                    <p>© {new Date().getFullYear()} Compose</p>
+                </div>
+                <nav aria-label="Explore Compose" className={styles.links}>
+                    <h2>Explore</h2>
+                    <ul>
+                        <li><a href="#about">About Compose</a></li>
+                        <li><a href="#room-preview">Room preview</a></li>
+                        <li><a href="#how-it-works">How it works</a></li>
+                    </ul>
+                </nav>
+                <nav aria-label="Account" className={styles.links}>
+                    <h2>Account</h2>
+                    <ul>
+                        <li><Link to="/login">Sign in</Link></li>
+                        <li><Link to="/register">Create an account</Link></li>
+                        <li><Link to="/dashboard">Dashboard</Link></li>
+                    </ul>
+                </nav>
             </div>
         </footer>
     );

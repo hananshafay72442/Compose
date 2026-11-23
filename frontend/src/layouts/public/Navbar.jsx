@@ -43,7 +43,7 @@ export default function Navbar() {
 
     function resetTextPosition(event) {
         const link = event.currentTarget;
-        
+
         link.style.setProperty("--text-x", `0px`);
         link.style.setProperty("--text-y", `0px`);
         link.style.setProperty("--text-rotation", `0deg`);
@@ -110,9 +110,9 @@ export default function Navbar() {
                         </Link>
                     </li>
                     <li>
-                        <Link to="/about" {...magneticProps} onClick={closeMenu}>
+                        <a href="#about" {...magneticProps} onClick={closeMenu}>
                             <span>About</span>
-                        </Link>
+                        </a>
                     </li>
                     <li>
                         <Link to="/dashboard" {...magneticProps} onClick={closeMenu}>
@@ -120,9 +120,9 @@ export default function Navbar() {
                         </Link>
                     </li>
                     <li>
-                        <Link to="/how-it-works" {...magneticProps} onClick={closeMenu}>
+                        <a href="#how-it-works" {...magneticProps} onClick={closeMenu}>
                             <span>How it works</span>
-                        </Link>
+                        </a>
                     </li>
                 </ul>
 

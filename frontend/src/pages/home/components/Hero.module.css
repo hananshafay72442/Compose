@@ -1,0 +1,177 @@
+.hero {
+    position: relative;
+    isolation: isolate;
+    width: min(var(--landing-width), calc(100% - 2 * var(--landing-gutter)));
+    min-height: clamp(540px, 72svh, 760px);
+    margin: 0 auto;
+    padding: clamp(38px, 6.4vw, 95px);
+    display: grid;
+    grid-template-columns: 1fr .96fr;
+    align-items: center;
+    gap: clamp(1px, 1vw, 22px);
+    border: 1px solid var(--border);
+    border-radius: clamp(22px, 3.2vw, 44px);
+    overflow: clip;
+    background: var(--landing-paper);
+    box-shadow: var(--landing-shadow);
+}
+
+.hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(var(--landing-grid) .85px, transparent 1px) 8px 7px / 15px 15px;
+    mask-image: linear-gradient(112deg, transparent 14%, #000 78%);
+    pointer-events: none;
+}
+
+.copy { position: relative; z-index: 1; animation: heroIn .62s var(--landing-motion) both; }
+.copy h1 {
+    font: 600 clamp(2.65rem, 4.9vw, 5.4rem)/1.025 var(--font-display);
+    letter-spacing: -.075em;
+}
+.copy h1 span {
+    position: relative;
+    display: inline-block;
+    color: var(--accent-strong);
+    white-space: nowrap;
+}
+.copy h1 span::after {
+    content: '';
+    position: absolute;
+    inset: auto 1% -.11em 1%;
+    height: .105em;
+    border: solid var(--accent);
+    border-width: .035em 0 0;
+    border-radius: 52% 48% 0 0;
+    transform: rotate(-3deg);
+    animation: underlineIn .7s .24s var(--landing-motion) both;
+}
+.copy p {
+    max-width: 35ch;
+    margin-top: clamp(22px, 3vw, 36px);
+    font-size: clamp(1rem, 1.4vw, 1.14rem);
+    line-height: 1.7;
+    color: var(--text-secondary);
+}
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 27px; }
+.primary, .secondary {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 0 17px;
+    border-radius: var(--radius-control);
+    font-weight: 750;
+    font-size: .9rem;
+    text-decoration: none;
+    transition: background .22s ease, color .22s ease, transform .25s var(--landing-motion);
+}
+.primary { color: var(--text-on-accent); background: var(--action); }
+.primary:hover { background: var(--action-hover); transform: translateY(-2px); }
+.secondary { padding-inline: 3px; color: var(--accent-strong); }
+.secondary svg { width: 17px; height: 17px; transition: transform .24s ease; }
+.secondary:hover svg { transform: translateY(4px); }
+
+.visual {
+    position: relative;
+    isolation: isolate;
+    width: 114%;
+    margin-left: -7%;
+    aspect-ratio: 560 / 490;
+    touch-action: pan-y pinch-zoom;
+}
+.blob {
+    position: absolute;
+    z-index: -1;
+    inset: 14% 14% 13%;
+    border-radius: 51% 49% 60% 40% / 42% 52% 48% 58%;
+    background:
+        radial-gradient(ellipse at 34% 26%, color-mix(in srgb, var(--surface) 92%, var(--brand-base)), transparent 52%),
+        linear-gradient(146deg, var(--accent-soft), color-mix(in srgb, var(--surface) 58%, var(--brand-base)));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), var(--landing-shadow);
+    transform: translate(var(--follow-x, 0px), var(--follow-y, 0px)) rotate(var(--follow-tilt, 0deg));
+    animation: blobMorph 10s ease-in-out infinite alternate;
+}
+.orbit {
+    width: 100%;
+    height: 100%;
+    transform: translate(var(--follow-x, 0px), var(--follow-y, 0px)) rotate(var(--follow-tilt, 0deg));
+}
+.orbitLines { color: var(--accent); stroke: currentColor; opacity: .45; }
+.ribbon { transform-origin: center; animation: ribbonBreathe 7s ease-in-out infinite; }
+.ribbonLight { stop-color: color-mix(in srgb, var(--brand-base) 66%, var(--text-on-accent)); }
+.ribbonCenter { stop-color: var(--brand-top); }
+.ribbonDepth { stop-color: var(--brand-spine); }
+.satellite { animation: drift 4.9s ease-in-out infinite; }
+.satelliteSmall { animation: drift 6s -2s ease-in-out infinite; }
+
+.note {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 12px 9px 9px;
+    border: 1px solid var(--accent-border);
+    border-radius: 13px;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--surface) 94%, var(--accent-soft));
+    box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--accent-strong) 65%, transparent);
+    animation: noteFloat 5s ease-in-out infinite;
+}
+.noteTop { top: 12%; right: 0; --note-angle: 6deg; }
+.noteBottom { bottom: 10%; left: 0; --note-angle: -6deg; animation-delay: -2s; }
+.noteIcon {
+    display: grid;
+    place-items: center;
+    width: 37px;
+    height: 37px;
+    border-radius: 9px;
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+}
+.noteIcon svg { width: 19px; height: 19px; }
+.note strong { display: block; font-size: .79rem; font-weight: 800; }
+.note small { display: block; margin-top: 3px; font-size: .69rem; color: var(--text-secondary); }
+.visual[data-offscreen='true'] :is(.blob, .ribbon, .satellite, .satelliteSmall, .note) {
+    animation-play-state: paused;
+}
+
+@keyframes heroIn { from { opacity: 0; transform: translateY(14px); } }
+@keyframes underlineIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes blobMorph { to { border-radius: 64% 36% 44% 56% / 54% 45% 55% 46%; } }
+@keyframes ribbonBreathe { 50% { transform: translateY(-9px) rotate(-3deg); } }
+@keyframes drift { 50% { transform: translate(4px, -12px); } }
+@keyframes noteFloat {
+    0%, 100% { transform: translate(calc(var(--follow-x, 0px) * -.35), calc(var(--follow-y, 0px) * -.35)) rotate(var(--note-angle)); }
+    50% { transform: translate(calc(var(--follow-x, 0px) * -.35), calc(var(--follow-y, 0px) * -.35 - 8px)) rotate(var(--note-angle)); }
+}
+
+@media (max-width: 920px) {
+    .hero { min-height: 490px; padding: clamp(26px, 5vw, 65px); }
+    .copy h1 { font-size: clamp(2.32rem, 5.1vw, 4.5rem); }
+    .visual { width: 108%; margin-left: -4%; }
+}
+@media (max-width: 700px) {
+    .hero { grid-template-columns: 1fr; gap: 6px; min-height: 0; padding: 36px clamp(18px, 5vw, 38px) 14px; }
+    .copy h1 { font-size: clamp(2.63rem, 9vw, 4.3rem); max-width: 13ch; }
+    .copy p { margin-top: 22px; }
+    .actions { margin-top: 17px; }
+    .desktopBreak { display: none; }
+    .visual { width: min(100%, 480px); margin: 0 auto; }
+    .note { gap: 6px; padding: 6px 8px 6px 6px; }
+    .noteIcon { width: 28px; height: 28px; }
+    .noteIcon svg { width: 15px; height: 15px; }
+    .note strong { font-size: .69rem; }
+    .note small { font-size: .62rem; }
+    .noteTop { top: 10%; }
+    .noteBottom { bottom: 9%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .copy, .copy h1 span::after, .blob, .ribbon, .satellite, .satelliteSmall, .note { animation: none; }
+    .note { transform: rotate(var(--note-angle)); }
+    .primary, .secondary svg { transition: none; }
+}
