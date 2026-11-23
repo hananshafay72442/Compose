@@ -25,7 +25,7 @@ function DashboardShell() {
     const sidebarVisible = showSidebar && !focused;
 
     return (
-        <div className={`${styles.layout} ${sidebarVisible ? '' : styles.collapsed} ${focused ? styles.focused : ''}`}>
+        <div className={`${styles.layout} ${sidebarVisible ? '' : styles.collapsed} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''}`}>
             {!focused && <div className={styles.sidebarControls}>
                 <Link to={"/dashboard"}>
                     <ComposeIcon />
@@ -52,3 +52,4 @@ function DashboardShell() {
         </div>
     );
 }
+

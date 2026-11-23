@@ -107,3 +107,10 @@
     .collapsed .main.dashboardHome { padding-top:64px; }
 }
 
+/* Fit the dashboard to a desktop viewport; narrow or very short windows keep normal flow. */
+@media(min-width:761px) and (min-height:500px) {
+    .layout.dashboardViewport { height:100dvh; min-height:0; grid-template-rows:minmax(0,1fr); overflow:hidden; }
+    .dashboardViewport .sidebar { height:100%; min-height:0; overflow:auto; }
+    .main.dashboardHome { display:flex; flex-direction:column; box-sizing:border-box; height:100%; min-height:0; padding:24px 32px; overflow:hidden; }
+    .collapsed .main.dashboardHome { padding-top:72px; }
+}
