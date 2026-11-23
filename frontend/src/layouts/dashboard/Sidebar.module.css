@@ -3,10 +3,10 @@
     flex-direction: column;
     min-height: 100dvh;
     min-width: 0;
-    background-color: #f8f9fa;
-    border-right: 1px solid #e5e9eb;
-    color: #172b36;
-    font-family: 'Space Grotesk', sans-serif;
+    background-color: var(--sidebar-surface);
+    border-right: 1px solid var(--sidebar-border);
+    color: var(--sidebar-text);
+    font-family: var(--font-display);
     font-size: 14px;
 
 }
@@ -25,7 +25,7 @@
 
 .bottomNavigation {
     margin-top: auto;
-    border-top: 1px solid #dce2e5;
+    border-top: 1px solid var(--sidebar-divider);
 }
 
 .link {
@@ -34,7 +34,7 @@
     gap: 10px;
     min-height: 36px;
     padding: 8px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     color: inherit;
     text-decoration: none;
     font-weight: 500;
@@ -53,14 +53,14 @@
 }
 
 .link:hover {
-    background-color: #e9edef;
+    background-color: var(--sidebar-hover);
 }
 
 .link[aria-current='page'] {
-    background-color: #dce4e7;
+    background-color: var(--sidebar-selected);
 }
 
 .link:focus-visible {
-    outline: 2px solid #796196;
+    outline: 2px solid var(--focus-ring-soft);
     outline-offset: 2px;
 }

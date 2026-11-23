@@ -1,34 +1,34 @@
 .roomApp {
     width: 100%;
-    color: #252332;
-    font-family: "Manrope", sans-serif;
+    color: var(--text);
+    font-family: var(--font-body);
 }
 .roomCard {
     width: min(100%, 660px);
     margin: 24px auto;
     padding: clamp(24px, 4vw, 40px);
-    border: 1px solid #eeedf3;
-    border-radius: 24px;
-    background: #fff;
-    box-shadow: 0 12px 40px #33278206;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-dialog);
+    background: var(--surface);
+    box-shadow: var(--room-shadow);
 }
 .backLink {
     display: inline-block;
     margin-bottom: 24px;
-    color: var(--secondary-violet);
+    color: var(--accent);
     font-size: 13px;
     text-decoration: none;
 }
 .roomHeader { margin-bottom: 28px; }
 .roomHeader h1 {
-    font-family: "Space Grotesk", sans-serif;
+    font-family: var(--font-display);
     font-size: clamp(26px, 3vw, 34px);
     letter-spacing: -1px;
     overflow-wrap: anywhere;
 }
 .roomEyebrow {
     margin-bottom: 10px;
-    color: var(--secondary-violet);
+    color: var(--accent);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 1px;
@@ -36,7 +36,7 @@
 }
 .roomMuted {
     margin-top: 10px;
-    color: #777381;
+    color: var(--text-muted);
     font-size: 14px;
     line-height: 1.7;
     white-space: pre-wrap;
@@ -49,10 +49,10 @@
     width: 100%;
     min-width: 0;
     padding: 13px 15px;
-    border: 1px solid #dfdce9;
-    border-radius: 12px;
-    background: #fcfbfe;
-    color: #252332;
+    border: 1px solid var(--border-field-soft);
+    border-radius: var(--radius-md);
+    background: var(--surface-tinted);
+    color: var(--text);
     font: inherit;
     font-weight: 400;
     line-height: 1.6;
@@ -70,9 +70,9 @@
     min-height: 46px;
     padding: 12px 24px;
     border: 1px solid transparent;
-    border-radius: 24px;
-    background: var(--secondary-violet);
-    color: white;
+    border-radius: var(--radius-dialog);
+    background: var(--action);
+    color: var(--text-on-accent);
     font: inherit;
     font-size: 14px;
     font-weight: 600;
@@ -80,13 +80,13 @@
     cursor: pointer;
     transition: background 150ms ease;
 }
-.roomBtn:hover { background: #5644e4; }
+.roomBtn:hover { background: var(--action-hover-violet); }
 .roomBtn:disabled { opacity: .65; cursor: wait; }
-.roomBtnGhost { color: var(--secondary-violet); background: #f1eefc; }
-.roomBtnGhost:hover { background: #e6e1fa; }
+.roomBtnGhost { color: var(--accent); background: var(--room-ghost-surface); }
+.roomBtnGhost:hover { background: var(--room-ghost-hover); }
 .roomBtnArrow { font-size: 20px; }
 .roomAlert {
-    color: #a72c43;
+    color: var(--error-room);
     font-size: 13px;
     line-height: 1.6;
     margin-top: 10px;
@@ -94,9 +94,9 @@
 .roomTitleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .roomBadge {
     padding: 6px 10px;
-    border-radius: 8px;
-    background: #f1eefc;
-    color: var(--secondary-violet);
+    border-radius: var(--radius-sm);
+    background: var(--room-ghost-surface);
+    color: var(--accent);
     font-size: 11px;
     font-weight: 600;
 }
@@ -106,17 +106,17 @@
     align-items: center;
     margin-bottom: 24px;
     padding: 24px 16px;
-    border-radius: 18px;
-    background: #f7f5ff;
+    border-radius: var(--radius-lg);
+    background: var(--room-code-surface);
     text-align: center;
 }
-.roomTokenLabel { color: #777381; font-size: 12px; }
+.roomTokenLabel { color: var(--text-muted); font-size: 12px; }
 .roomToken {
     margin-top: 6px;
-    font-family: "Space Grotesk", sans-serif;
+    font-family: var(--font-display);
     font-size: clamp(30px, 6vw, 42px);
     letter-spacing: 6px;
-    color: var(--tertiary-violet);
+    color: var(--accent-strong);
 }
 .roomActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
 .roomActions .backLink { margin: 0; }
@@ -127,12 +127,12 @@
     gap: 10px;
     margin-top: 28px;
     padding-top: 20px;
-    border-top: 1px solid #eeedf3;
+    border-top: 1px solid var(--border-soft);
     font-size: 12px;
-    color: #777381;
+    color: var(--text-muted);
 }
 .roomMeta p { flex-basis: 100%; font-size: 12px; }
 .roomApp a:focus-visible, .roomApp button:focus-visible {
-    outline: 2px solid var(--secondary-violet); outline-offset: 4px;
+    outline: 2px solid var(--focus-ring); outline-offset: 4px;
 }
 @media (prefers-reduced-motion: reduce) { .roomBtn { transition: none; } }

@@ -1,23 +1,9 @@
+@import "./tokens.css";
+
 *{
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-}
-
-:root {
-    /* Main Colors */
-    --light-violet: #d3cdff;
-    --primary-violet: #9182f5;
-    --secondary-violet: #6452eb;
-    --tertiary-violet: #332782;
-    
-    --primary-purple: #8a3bd4;
-    --secondary-purple: #7b27ca;
-
-    --white: #ffffff;
-    --creamy-white: #fff6f2;
-
-    --light-gray: #c4c4c494;
 }
 
 @font-face {
@@ -28,4 +14,44 @@
 @font-face {
     font-family: "Manrope";
     src: url("../assets/fonts/manrope/manrope-variable.ttf");
+}
+
+:root[data-theme="dark"] body {
+    background-color: var(--page-background);
+    color: var(--text);
+}
+
+:root.theme-rippling::view-transition {
+    pointer-events: none;
+}
+
+:root.theme-rippling::view-transition-group(root),
+:root.theme-rippling::view-transition-old(root) {
+    animation: none;
+}
+
+:root.theme-rippling::view-transition-image-pair(root) {
+    isolation: isolate;
+}
+
+:root.theme-rippling::view-transition-old(root),
+:root.theme-rippling::view-transition-new(root) {
+    mix-blend-mode: normal;
+}
+
+:root.theme-rippling::view-transition-new(root) {
+    animation:
+        theme-ripple 560ms cubic-bezier(0.42, 0, 0.24, 1) both,
+        theme-ripple-opacity 560ms ease-out both;
+}
+
+@keyframes theme-ripple {
+    from { clip-path: circle(0 at var(--theme-ripple-origin)); }
+    to { clip-path: circle(var(--theme-ripple-radius) at var(--theme-ripple-origin)); }
+}
+
+@keyframes theme-ripple-opacity {
+    0% { opacity: 0.28; }
+    42% { opacity: 0.8; }
+    78%, 100% { opacity: 1; }
 }
