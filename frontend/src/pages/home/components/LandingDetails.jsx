@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
 import LandingArt, { LandingIcon } from './LandingArt';
+import LandingCta from './LandingCta';
 import styles from './LandingDetails.module.css';
 
 const views = [
@@ -97,7 +97,7 @@ export function GettingStarted() {
             <div className={styles.startLead}>
                 <h2 id="start-title">Start with<br /> a room.</h2>
                 <p>Set up a place for the next thing your team is working on.</p>
-                <Link to="/register" className={styles.startLink}>Create an account</Link>
+                <LandingCta to="/register" className={styles.startLink}>Create an account</LandingCta>
             </div>
             <div className={styles.steps}>
                 {steps.map((step, index) => {

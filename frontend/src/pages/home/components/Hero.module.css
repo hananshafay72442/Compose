@@ -1,19 +1,28 @@
 .hero {
+    --hero-line: color-mix(in srgb, var(--accent) 28%, var(--border));
+    --hero-paper-shadow: color-mix(in srgb, var(--surface) 77%, var(--brand-base));
+    --hero-device: color-mix(in srgb, var(--surface) 78%, var(--brand-base));
+    --hero-device-edge: color-mix(in srgb, var(--surface) 57%, var(--brand-base));
+    --hero-device-outline: color-mix(in srgb, var(--accent-strong) 52%, var(--hero-device));
+    --hero-shirt: color-mix(in srgb, #83b1a9 76%, var(--surface));
+    --hero-shirt-detail: #3e706b;
+    --hero-memo: color-mix(in srgb, #9acca5 34%, var(--surface));
+    --hero-memo-ink: color-mix(in srgb, #36816f 66%, var(--text));
+    --hero-memo-warm: color-mix(in srgb, #e6b483 32%, var(--surface));
+    --hero-warm-ink: color-mix(in srgb, #b56f41 62%, var(--text));
+    --hero-sleeve-line: color-mix(in srgb, var(--brand-spine) 84%, #242238);
+
     position: relative;
     isolation: isolate;
-    width: min(var(--landing-width), calc(100% - 2 * var(--landing-gutter)));
-    min-height: clamp(540px, 72svh, 760px);
-    margin: 0 auto;
-    padding: clamp(38px, 6.4vw, 95px);
+    min-height: max(610px, 90svh);
     display: grid;
-    grid-template-columns: 1fr .96fr;
     align-items: center;
-    gap: clamp(1px, 1vw, 22px);
-    border: 1px solid var(--border);
-    border-radius: clamp(22px, 3.2vw, 44px);
+    padding: clamp(120px, 16svh, 170px) var(--landing-gutter) clamp(40px, 8svh, 84px);
     overflow: clip;
-    background: var(--landing-paper);
-    box-shadow: var(--landing-shadow);
+    border-bottom: 1px solid var(--border);
+    background:
+        radial-gradient(ellipse at 75% 47%, color-mix(in srgb, var(--accent-soft) 78%, transparent), transparent 64%),
+        var(--landing-paper);
 }
 
 .hero::before {
@@ -22,13 +31,22 @@
     inset: 0;
     z-index: -1;
     background: radial-gradient(var(--landing-grid) .85px, transparent 1px) 8px 7px / 15px 15px;
-    mask-image: linear-gradient(112deg, transparent 14%, #000 78%);
+    mask-image: radial-gradient(ellipse at 74% 48%, #000 12%, transparent 75%);
     pointer-events: none;
+}
+
+.inner {
+    width: min(100%, var(--landing-width));
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: clamp(12px, 2vw, 34px);
 }
 
 .copy { position: relative; z-index: 1; animation: heroIn .62s var(--landing-motion) both; }
 .copy h1 {
-    font: 600 clamp(2.65rem, 4.9vw, 5.4rem)/1.025 var(--font-display);
+    font: 600 clamp(2.65rem, 4.65vw, 5.15rem)/1.025 var(--font-display);
     letter-spacing: -.075em;
 }
 .copy h1 span {
@@ -57,22 +75,19 @@
 }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 27px; }
-.primary, .secondary {
+.secondary {
     min-height: 48px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 9px;
-    padding: 0 17px;
+    padding-inline: 3px;
     border-radius: var(--radius-control);
+    color: var(--accent-strong);
     font-weight: 750;
     font-size: .9rem;
     text-decoration: none;
-    transition: background .22s ease, color .22s ease, transform .25s var(--landing-motion);
 }
-.primary { color: var(--text-on-accent); background: var(--action); }
-.primary:hover { background: var(--action-hover); transform: translateY(-2px); }
-.secondary { padding-inline: 3px; color: var(--accent-strong); }
 .secondary svg { width: 17px; height: 17px; transition: transform .24s ease; }
 .secondary:hover svg { transform: translateY(4px); }
 
@@ -80,98 +95,82 @@
     position: relative;
     isolation: isolate;
     width: 114%;
-    margin-left: -7%;
-    aspect-ratio: 560 / 490;
+    margin-left: -5%;
+    aspect-ratio: 640 / 510;
     touch-action: pan-y pinch-zoom;
 }
 .blob {
     position: absolute;
     z-index: -1;
-    inset: 14% 14% 13%;
+    inset: 11% 9% 13%;
     border-radius: 51% 49% 60% 40% / 42% 52% 48% 58%;
     background:
-        radial-gradient(ellipse at 34% 26%, color-mix(in srgb, var(--surface) 92%, var(--brand-base)), transparent 52%),
-        linear-gradient(146deg, var(--accent-soft), color-mix(in srgb, var(--surface) 58%, var(--brand-base)));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), var(--landing-shadow);
+        radial-gradient(ellipse at 34% 26%, color-mix(in srgb, var(--surface) 83%, var(--brand-base)), transparent 65%),
+        linear-gradient(146deg, var(--accent-soft), color-mix(in srgb, var(--surface) 66%, var(--brand-base)));
+    box-shadow: inset 0 0 0 1px var(--hero-line);
     transform: translate(var(--follow-x, 0px), var(--follow-y, 0px)) rotate(var(--follow-tilt, 0deg));
     animation: blobMorph 10s ease-in-out infinite alternate;
 }
-.orbit {
+.scene {
+    display: block;
     width: 100%;
     height: 100%;
-    transform: translate(var(--follow-x, 0px), var(--follow-y, 0px)) rotate(var(--follow-tilt, 0deg));
+    transform: translate(calc(var(--follow-x, 0px) * .36), calc(var(--follow-y, 0px) * .36));
 }
-.orbitLines { color: var(--accent); stroke: currentColor; opacity: .45; }
-.ribbon { transform-origin: center; animation: ribbonBreathe 7s ease-in-out infinite; }
-.ribbonLight { stop-color: color-mix(in srgb, var(--brand-base) 66%, var(--text-on-accent)); }
-.ribbonCenter { stop-color: var(--brand-top); }
-.ribbonDepth { stop-color: var(--brand-spine); }
-.satellite { animation: drift 4.9s ease-in-out infinite; }
-.satelliteSmall { animation: drift 6s -2s ease-in-out infinite; }
+.board { animation: boardFloat 6s ease-in-out infinite; }
+.boardNote { transform-origin: 332px 156px; animation: noteSettle 6s ease-in-out infinite; }
+.sparkles { animation: sparkle 5s ease-in-out infinite; }
+.pencil { transform-origin: 228px 373px; animation: jot 7s ease-in-out infinite; }
+.steam { animation: steam 4s ease-in-out infinite; }
+.leftEye, .rightEye { transform-box: fill-box; transform-origin: center; animation: blink 6s linear infinite; }
+.rightEye { animation-delay: -2.4s; }
 
-.note {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 9px 12px 9px 9px;
-    border: 1px solid var(--accent-border);
-    border-radius: 13px;
-    white-space: nowrap;
-    background: color-mix(in srgb, var(--surface) 94%, var(--accent-soft));
-    box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--accent-strong) 65%, transparent);
-    animation: noteFloat 5s ease-in-out infinite;
-}
-.noteTop { top: 12%; right: 0; --note-angle: 6deg; }
-.noteBottom { bottom: 10%; left: 0; --note-angle: -6deg; animation-delay: -2s; }
-.noteIcon {
-    display: grid;
-    place-items: center;
-    width: 37px;
-    height: 37px;
-    border-radius: 9px;
-    color: var(--accent-strong);
-    background: var(--accent-soft);
-}
-.noteIcon svg { width: 19px; height: 19px; }
-.note strong { display: block; font-size: .79rem; font-weight: 800; }
-.note small { display: block; margin-top: 3px; font-size: .69rem; color: var(--text-secondary); }
-.visual[data-offscreen='true'] :is(.blob, .ribbon, .satellite, .satelliteSmall, .note) {
+.visual[data-offscreen='true'] :is(.blob, .board, .boardNote, .sparkles, .pencil, .steam, .leftEye, .rightEye) {
     animation-play-state: paused;
 }
 
 @keyframes heroIn { from { opacity: 0; transform: translateY(14px); } }
 @keyframes underlineIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes blobMorph { to { border-radius: 64% 36% 44% 56% / 54% 45% 55% 46%; } }
-@keyframes ribbonBreathe { 50% { transform: translateY(-9px) rotate(-3deg); } }
-@keyframes drift { 50% { transform: translate(4px, -12px); } }
-@keyframes noteFloat {
-    0%, 100% { transform: translate(calc(var(--follow-x, 0px) * -.35), calc(var(--follow-y, 0px) * -.35)) rotate(var(--note-angle)); }
-    50% { transform: translate(calc(var(--follow-x, 0px) * -.35), calc(var(--follow-y, 0px) * -.35 - 8px)) rotate(var(--note-angle)); }
+@keyframes boardFloat { 50% { transform: translateY(-8px); } }
+@keyframes noteSettle { 45%, 70% { transform: rotate(-5deg); } }
+@keyframes sparkle { 0%, 100% { opacity: .5; } 50% { opacity: .95; } }
+@keyframes jot {
+    24%, 42%, 65% { transform: rotate(0); }
+    31%, 49% { transform: rotate(-8deg); }
+    37%, 56% { transform: rotate(5deg); }
 }
+@keyframes steam {
+    0% { transform: translateY(3px); opacity: 0; }
+    42% { opacity: .72; }
+    100% { transform: translateY(-8px); opacity: 0; }
+}
+@keyframes blink { 0%, 45%, 51%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.14); } }
 
-@media (max-width: 920px) {
-    .hero { min-height: 490px; padding: clamp(26px, 5vw, 65px); }
+@media (max-width: 960px) {
+    .hero { min-height: max(510px, 85svh); padding-block: 110px 46px; }
     .copy h1 { font-size: clamp(2.32rem, 5.1vw, 4.5rem); }
-    .visual { width: 108%; margin-left: -4%; }
+    .visual { width: 107%; margin-left: -3%; }
 }
 @media (max-width: 700px) {
-    .hero { grid-template-columns: 1fr; gap: 6px; min-height: 0; padding: 36px clamp(18px, 5vw, 38px) 14px; }
-    .copy h1 { font-size: clamp(2.63rem, 9vw, 4.3rem); max-width: 13ch; }
+    .hero {
+        min-height: 91svh;
+        padding: clamp(104px, 14svh, 130px) max(18px, var(--landing-gutter)) 24px;
+        background:
+            radial-gradient(ellipse at 62% 75%, color-mix(in srgb, var(--accent-soft) 84%, transparent), transparent 68%),
+            var(--landing-paper);
+    }
+    .hero::before { mask-image: radial-gradient(ellipse at 70% 69%, #000 14%, transparent 75%); }
+    .inner { grid-template-columns: 1fr; gap: clamp(8px, 2svh, 24px); }
+    .copy h1 { font-size: clamp(2.6rem, 9.7vw, 4.3rem); max-width: 14ch; }
     .copy p { margin-top: 22px; }
-    .actions { margin-top: 17px; }
+    .actions { margin-top: 18px; }
     .desktopBreak { display: none; }
-    .visual { width: min(100%, 480px); margin: 0 auto; }
-    .note { gap: 6px; padding: 6px 8px 6px 6px; }
-    .noteIcon { width: 28px; height: 28px; }
-    .noteIcon svg { width: 15px; height: 15px; }
-    .note strong { font-size: .69rem; }
-    .note small { font-size: .62rem; }
-    .noteTop { top: 10%; }
-    .noteBottom { bottom: 9%; }
+    .visual { width: min(106%, 505px); justify-self: center; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .copy, .copy h1 span::after, .blob, .ribbon, .satellite, .satelliteSmall, .note { animation: none; }
-    .note { transform: rotate(var(--note-angle)); }
-    .primary, .secondary svg { transition: none; }
+    .copy, .copy h1 span::after,
+    .blob, .board, .boardNote, .sparkles, .pencil, .steam, .leftEye, .rightEye { animation: none; }
+    .steam { opacity: .45; }
+    .secondary svg { transition: none; }
 }

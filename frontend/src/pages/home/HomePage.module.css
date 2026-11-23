@@ -7,11 +7,16 @@
     --landing-shadow: 0 20px 62px -37px color-mix(in srgb, var(--accent-strong) 40%, transparent);
     --landing-motion: cubic-bezier(.22, .72, .2, 1);
 
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 100dvh;
     color: var(--text);
     background: var(--page-background, var(--surface));
     font-family: var(--font-body);
 }
+
+.navbar, .main { grid-area: 1 / 1; }
+.navbar { align-self: start; }
 
 .main section[id] { scroll-margin-top: 100px; }
 

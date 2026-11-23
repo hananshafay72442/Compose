@@ -10,7 +10,7 @@ export default function HomePage() {
     return (
         <div className={styles.page}>
             <a className={styles.skipLink} href="#main">Skip to content</a>
-            <Navbar />
+            <Navbar className={styles.navbar} />
             <main id="main" className={styles.main} tabIndex={-1}>
                 <Hero />
                 <FeatureRail />

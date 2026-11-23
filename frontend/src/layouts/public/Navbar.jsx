@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx'
 import styles from './Navbar.module.css'
 
-export default function Navbar() {
+export default function Navbar({ className = '' }) {
     const navRef = useRef(null);
     const menuButtonRef = useRef(null);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -76,7 +76,7 @@ export default function Navbar() {
     }
 
     return (
-        <nav className={styles.navbar} aria-label="Main navigation" ref={navRef}
+        <nav className={`${styles.navbar} ${className}`} aria-label="Main navigation" ref={navRef}
             onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
             <Link className={styles.logo} to="/" aria-label="Compose home" onClick={closeMenu}>
                 <ComposeLogo

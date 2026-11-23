@@ -116,22 +116,7 @@
     align-items: start;
     padding: 0 clamp(0px, 3vw, 35px) clamp(64px, 8vw, 110px);
 }
-.startLink {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 18px;
-    min-height: 46px;
-    padding: 0 15px;
-    border-radius: var(--radius-control);
-    color: var(--text-on-accent);
-    background: var(--action);
-    font-weight: 750;
-    font-size: .88rem;
-    text-decoration: none;
-    transition: background .2s ease;
-}
-.startLink:hover { background: var(--action-hover); }
+.startLink { margin-top: 18px; }
 .steps { border-top: 1px solid var(--border); }
 .step { border-bottom: 1px solid var(--border); }
 .step h3 { margin: 0; }
@@ -198,5 +183,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .previewContent { animation: none; }
-    .tabs button, .startLink, .stepPanel, .stepIcon, .stepIcon::after { transition: none; }
+    .tabs button, .stepPanel, .stepIcon, .stepIcon::after { transition: none; }
 }

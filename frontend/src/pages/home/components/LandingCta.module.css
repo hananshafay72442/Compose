@@ -1,0 +1,45 @@
+.link {
+    --cta-origin: var(--cta-x, 50%) var(--cta-y, 50%);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 17px;
+    border-radius: var(--radius-control);
+    background: var(--action);
+    color: var(--text-on-accent);
+    font-size: .9rem;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.link::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(circle at var(--cta-origin),
+        var(--action-hover-deep),
+        color-mix(in srgb, var(--action-hover-deep) 32%, var(--action)) 86%);
+    clip-path: circle(0% at var(--cta-origin));
+    transition: clip-path .62s cubic-bezier(.32, .15, .27, 1);
+}
+
+.link:focus-visible { --cta-origin: 50% 50%; }
+.link:is(:active, :focus-visible, [data-pressed])::before { clip-path: circle(145% at var(--cta-origin)); }
+
+@media (hover: hover) {
+    .link:hover::before { clip-path: circle(145% at var(--cta-origin)); }
+}
+
+@media (hover: none) {
+    .link[data-pressed]::before { transition-duration: .18s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .link::before { transition: none; }
+}
