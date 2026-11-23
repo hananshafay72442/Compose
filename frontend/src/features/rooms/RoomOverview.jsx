@@ -82,7 +82,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
             <header className={styles.intro}>
                 <div className={styles.introTop}>
                     <div className={styles.overviewIdentity}>
-                        <h1>Overview</h1>
+                        <h1>{room.roomName}</h1>
                         <button type="button" className={styles.roomCode} title="Copy room code"
                             aria-label={`Copy room code ${roomToken}`} onClick={() => copyText(roomToken, "Room code")}>{roomToken}</button>
                         <button type="button" className={styles.inviteButton}
@@ -100,7 +100,8 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
                         {groupError && <p className={styles.groupError} role="alert">{groupError}</p>}
                     </form>}
                 </div>
-                <p className={styles.description}>{room.description || "Your room at a glance"}</p>
+                <h2 className={styles.overviewHeading}>Overview</h2>
+                {room.description && <p className={styles.description}>{room.description}</p>}
                 {room.settings?.allowJoining === false && <p className={styles.joiningNote}>New members cannot join right now.</p>}
                 {copyFeedback && <div className={styles.copyFeedback}>
                     <p role="status">{copyFeedback.message}</p>
