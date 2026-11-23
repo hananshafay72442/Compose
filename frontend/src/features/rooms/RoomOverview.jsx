@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../api";
 import Announcement from "../announcements/Announcement";
+import DeadlinesPanel from "../deadlines/DeadlinesPanel";
 import { useAccount } from "../account/AccountContext";
 import styles from "./RoomOverview.module.css";
 
@@ -10,12 +11,11 @@ function format(value, options, zone) {
     return new Intl.DateTimeFormat(undefined, { ...options, ...(zone ? { timeZone: zone } : {}) }).format(date);
 }
 
-// Optional deadlines: [{ id, roomId, title, dueAt, status }].
-// Supply real task data from your Tasks module when it is connected.
-export default function RoomOverview({ room, onOpenEvents, deadlines = [], onOpenDeadline }) {
+export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines }) {
     const { settings } = useAccount();
     const zone = settings?.timezone;
     const [events, setEvents] = useState([]);
+    const [canCreateEvent, setCanCreateEvent] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const roomToken = room.token;
@@ -28,7 +28,11 @@ export default function RoomOverview({ room, onOpenEvents, deadlines = [], onOpe
                 const response = await apiRequest(`/events?${params}`);
                 const data = await response.json();
                 if (!Array.isArray(data.events)) throw new Error("Could not read events.");
-                if (active) { setEvents(data.events); setError(""); }
+                if (active) {
+                    setEvents(data.events);
+                    setCanCreateEvent(Boolean(data.rooms?.some(item => item.token === roomToken && item.canCreate)));
+                    setError("");
+                }
             } catch (err) {
                 if (active) setError(err.message || "Could not load events.");
             } finally {
@@ -38,14 +42,6 @@ export default function RoomOverview({ room, onOpenEvents, deadlines = [], onOpe
         loadEvents();
         return () => { active = false; };
     }, [roomToken]);
-
-    const upcomingDeadlines = deadlines
-        .filter(item => item.dueAt && Number.isFinite(Date.parse(item.dueAt))
-            && (item.roomId === undefined || item.roomId === room.id)
-            && !item.completed && item.status !== "completed")
-        .slice()
-        .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
-        .slice(0, 5);
 
     return (
         <div className={styles.overview}>
@@ -61,9 +57,13 @@ export default function RoomOverview({ room, onOpenEvents, deadlines = [], onOpe
                     <section aria-labelledby={`upcoming-events-${room.id}`}>
                         <header className={styles.sectionHeading}>
                             <h2 id={`upcoming-events-${room.id}`}>Upcoming events</h2>
-                            <button type="button" className={styles.linkButton} onClick={onOpenEvents}>
-                                View all <span aria-hidden="true">→</span>
-                            </button>
+                            <div className={styles.actionGroup}>
+                                <button type="button" className={styles.addButton} disabled={loading || !canCreateEvent}
+                                    onClick={() => onOpenEvents(true)}>+ Event</button>
+                                <button type="button" className={styles.linkButton} onClick={() => onOpenEvents()}>
+                                    View all <span aria-hidden="true">→</span>
+                                </button>
+                            </div>
                         </header>
 
                         {error && <p className={styles.error} role="alert">{error}</p>}
@@ -76,7 +76,7 @@ export default function RoomOverview({ room, onOpenEvents, deadlines = [], onOpe
                             <ul className={styles.eventList}>
                                 {events.map(event => (
                                     <li key={event.id}>
-                                        <button type="button" className={styles.eventRow} onClick={onOpenEvents}>
+                                        <button type="button" className={styles.eventRow} onClick={() => onOpenEvents()}>
                                             <span className={styles.dateTile} aria-hidden="true">
                                                 <strong>{format(event.startsAt, { day: "numeric" }, zone)}</strong>
                                                 <span>{format(event.startsAt, { month: "short" }, zone)}</span>
@@ -95,29 +95,7 @@ export default function RoomOverview({ room, onOpenEvents, deadlines = [], onOpe
                         )}
                     </section>
 
-                    <section aria-labelledby={`deadlines-${room.id}`}>
-                        <header className={styles.sectionHeading}>
-                            <h2 id={`deadlines-${room.id}`}>Deadlines</h2>
-                        </header>
-                        {upcomingDeadlines.length === 0 ? (
-                            <p className={styles.empty}>No deadlines added.</p>
-                        ) : (
-                            <ul className={styles.deadlineList}>
-                                {upcomingDeadlines.map(item => (
-                                    <li key={item.id} className={styles.deadlineRow}>
-                                        <span className={styles.deadlineCircle} aria-hidden="true" />
-                                        {onOpenDeadline ? (
-                                            <button type="button" className={styles.deadlineTitle}
-                                                onClick={() => onOpenDeadline(item)}>{item.title}</button>
-                                        ) : <strong className={styles.deadlineTitle}>{item.title}</strong>}
-                                        <time dateTime={item.dueAt}>
-                                            {format(item.dueAt, { day: "numeric", month: "short" }, zone)}
-                                        </time>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </section>
+                    <DeadlinesPanel key={room.id} roomId={room.id} compact onViewAll={onOpenDeadlines} />
                 </aside>
             </div>
         </div>

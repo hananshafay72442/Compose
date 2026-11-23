@@ -9,3 +9,4 @@ from .events import RoomEvent, EventReminderPreference
 from .notifications import UserSettings, EventNotification, PushSubscription, PushDelivery
 
 from .announcements import Announcements
+from .deadlines import RoomDeadline

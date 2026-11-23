@@ -49,4 +49,7 @@ def create_app(config_class=None):
     from .announcements.routes import announcement_bp
     app.register_blueprint(announcement_bp)
 
+    from .deadlines import deadlines_bp
+    app.register_blueprint(deadlines_bp)
+
     return app

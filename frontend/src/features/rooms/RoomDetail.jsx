@@ -9,6 +9,7 @@ import Skeleton from '../../components/Skeleton';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
+import RoomDeadlines from "../deadlines/DeadlinesPanel";
 
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const RoomEvents = lazy(() => import('../events/EventsPanel'));
@@ -23,6 +24,7 @@ function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
     const [selectedId, setSelectedId] = useState(null);
     const [area, setArea] = useState(null);
+    const [createEvent, setCreateEvent] = useState(false);
     const [error, setError] = useState(null);
     const [groupName, setGroupName] = useState('');
     const [creating, setCreating] = useState(false);
@@ -116,7 +118,8 @@ function RoomWorkspace({ token }) {
                     <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
                     {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Insight Board</span></button>}
                     <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
-                    <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => setArea('events')}><span aria-hidden="true">◷</span><span>Events</span></button>
+                    <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => { setCreateEvent(false); setArea('events'); }}><span aria-hidden="true">◷</span><span>Events</span></button>
+                    <button type="button" className={visibleArea === 'deadlines' ? styles.selected : ''} aria-current={visibleArea === 'deadlines' ? 'page' : undefined} onClick={() => setArea('deadlines')}><span aria-hidden="true">☑</span><span>Deadlines</span></button>
                 </nav>
                 <div className={styles.groupHeading}><strong>Conversations</strong><span>{workspace.groups.length}</span></div>
                 <nav aria-label="Choose a group">
@@ -137,10 +140,11 @@ function RoomWorkspace({ token }) {
             </aside>
             <div className={styles.content}>
                 <Suspense fallback={<Skeleton kind="workspace" />}>
-                    {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={() => setArea('events')} />
+                    {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} />
                         : visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                         : visibleArea === 'board' ? <RoomWhiteboard room={room} />
-                        : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents roomToken={token} /></div>
+                        : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
+                        : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
                         : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                         : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
                         : <p className={styles.loading}>Create a group in room details to start a conversation.</p>}

@@ -1,0 +1,143 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from flask_migrate import downgrade, upgrade
+from sqlalchemy import func, inspect, select
+
+import test_messaging as fixtures
+from app.extensions import db
+from app.models import RoomDeadline
+from app.models.events import RoomEvent
+
+
+class DeadlinesTest(unittest.TestCase):
+    tearDown = fixtures.MessagingTest.tearDown
+    sign_in = fixtures.MessagingTest.sign_in
+    headers = fixtures.MessagingTest.headers
+    write = fixtures.MessagingTest.write
+    settings = fixtures.MessagingTest.settings
+
+    def setUp(self):
+        fixtures.MessagingTest.setUp(self)
+        self.url = f'/api/rooms/{self.room_id}/deadlines'
+        self.due = (datetime.now(timezone.utc) + timedelta(days=2)).replace(microsecond=0)
+
+    def create(self, **extra):
+        return self.write(self.url, {'title': 'Submit report', 'description': 'Final PDF',
+                                    'dueAt': self.due.isoformat(), **extra})
+
+    def test_independent_storage_and_persistence(self):
+        event = self.write('/api/events', {'roomToken': self.token, 'title': 'Meeting',
+            'startsAt': self.due.isoformat(), 'durationMinutes': 30})
+        self.assertEqual(event.status_code, 201)
+        created = self.create()
+        self.assertEqual(created.status_code, 201, created.json)
+        self.assertTrue(created.json['canEdit'])
+        self.assertFalse(created.json['completed'])
+        db.session.remove()
+        self.assertEqual(self.client.get(self.url).json['deadlines'][0]['id'], created.json['id'])
+        self.assertEqual([row['title'] for row in self.client.get('/api/events').json['events']], ['Meeting'])
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(RoomDeadline)), 1)
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(RoomEvent)), 1)
+        self.write(f'{self.url}/{created.json["id"]}', method='DELETE')
+        self.assertEqual(len(self.client.get('/api/events').json['events']), 1)
+
+    def test_create_edit_complete_reopen_delete(self):
+        row = self.create().json
+        path = f'{self.url}/{row["id"]}'
+        updated = self.write(path, {'title': ' Revised report ', 'description': ' Updated '}, 'PATCH')
+        self.assertEqual(updated.json['title'], 'Revised report')
+        self.assertEqual(updated.json['description'], 'Updated')
+        self.assertEqual(updated.json['dueAt'], row['dueAt'])
+        done = self.write(path, {'completed': True}, 'PATCH')
+        self.assertTrue(done.json['completed'])
+        self.assertIsNotNone(done.json['completedAt'])
+        self.assertEqual(self.client.get(self.url).json['deadlines'], [])
+        self.assertEqual(self.client.get(self.url+'?completed=true').json['deadlines'][0]['id'], row['id'])
+        self.assertFalse(self.write(path, {'completed': False}, 'PATCH').json['completed'])
+        self.assertEqual(self.write(path, method='DELETE').status_code, 200)
+        self.assertEqual(self.client.get(self.url).json['deadlines'], [])
+
+    def test_membership_and_cross_room_isolation(self):
+        path = f'{self.url}/{self.create().json["id"]}'
+        self.sign_in(3)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.create().status_code, 404)
+        self.assertEqual(self.write(path, {'completed': True}, 'PATCH').status_code, 404)
+        self.assertEqual(self.write(path, method='DELETE').status_code, 404)
+        other = self.write('/api/room', {'roomName': 'Other room'}).json
+        other_id = self.client.get('/api/room/'+other['token']+'/workspace').json['room']['id']
+        other_path = f'/api/rooms/{other_id}/deadlines/{path.rsplit("/",1)[1]}'
+        self.assertEqual(self.write(other_path, {'title': 'Wrong room'}, 'PATCH').status_code, 404)
+        self.assertEqual(self.write(other_path, method='DELETE').status_code, 404)
+        self.sign_in(None)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.assertEqual(self.create().status_code, 401)
+
+    def test_only_creator_or_admin_can_mutate(self):
+        row = self.create().json
+        path = f'{self.url}/{row["id"]}'
+        self.sign_in(2)
+        self.assertFalse(self.client.get(self.url).json['deadlines'][0]['canEdit'])
+        for data in ({'title': 'Other title'}, {'completed': True}):
+            self.assertEqual(self.write(path, data, 'PATCH').status_code, 403)
+        self.assertEqual(self.write(path, method='DELETE').status_code, 403)
+        self.sign_in(4)
+        self.assertTrue(self.client.get(self.url).json['deadlines'][0]['canEdit'])
+        self.assertEqual(self.write(path, {'title': 'Admin correction'}, 'PATCH').status_code, 200)
+        self.sign_in(1)
+        self.assertEqual(self.write(path, method='DELETE').status_code, 200)
+
+    def test_event_creation_restrictions_do_not_merge_the_two_features(self):
+        self.settings(eventCreationMode='admins')
+        self.sign_in(2)
+        self.assertEqual(self.write('/api/events', {'roomToken': self.token, 'title': 'Meeting',
+            'startsAt': self.due.isoformat(), 'durationMinutes': 30}).status_code, 403)
+        self.assertEqual(self.create().status_code, 201)
+
+    def test_validation_timezone_and_protected_fields(self):
+        invalid = [{'title': ' '}, {'title': True}, {'title': 'x'*151}, {'description': []},
+                   {'description': 'x'*3001}, {'dueAt': 'bad'}, {'dueAt': None},
+                   {'dueAt': self.due.replace(tzinfo=None).isoformat()},
+                   {'dueAt': (self.due-timedelta(days=3)).isoformat()},
+                   {'dueAt': (self.due+timedelta(days=366*6)).isoformat()},
+                   {'completed': 'true'}, {'creator_id': 2}, {'roomId': 999}]
+        for extra in invalid:
+            self.assertEqual(self.create(**extra).status_code, 400, extra)
+        self.assertEqual(self.write(self.url, []).status_code, 400)
+        value = self.due.astimezone(timezone(timedelta(hours=5)))
+        row = self.create(dueAt=value.isoformat()).json
+        self.assertEqual(row['dueAt'], self.due.replace(tzinfo=None).isoformat()+'Z')
+        self.assertEqual(self.write(f'{self.url}/{row["id"]}', {}, 'PATCH').status_code, 400)
+        self.assertEqual(self.client.post(self.url, json={}).status_code, 400)  # CSRF still required.
+
+    def test_overdue_deadline_can_be_completed_or_edited(self):
+        row = self.create().json
+        record = db.session.get(RoomDeadline, row['id'])
+        record.due_at = datetime.now(timezone.utc).replace(tzinfo=None)-timedelta(days=1)
+        db.session.commit()
+        self.assertEqual(self.write(f'{self.url}/{row["id"]}', {'title':'Still due'}, 'PATCH').status_code, 200)
+        self.assertEqual(self.write(f'{self.url}/{row["id"]}', {'completed':True}, 'PATCH').status_code, 200)
+
+    def test_pagination_and_cache_privacy(self):
+        for i in range(4): self.create(title=f'Deadline {i}', dueAt=(self.due+timedelta(hours=i)).isoformat())
+        response = self.client.get(self.url+'?limit=2')
+        first = response.json
+        self.assertEqual(response.headers['Cache-Control'], 'private, no-store')
+        self.assertEqual(first['nextOffset'], 2)
+        second = self.client.get(self.url+'?limit=2&offset=2').json
+        self.assertIsNone(second['nextOffset'])
+        self.assertFalse({row['id'] for row in first['deadlines']} & {row['id'] for row in second['deadlines']})
+        for query in ('limit=0', 'limit=101', 'offset=-1', 'offset=bad', 'completed=bad'):
+            self.assertEqual(self.client.get(self.url+'?'+query).status_code, 400, query)
+
+    def test_migration_upgrade_and_downgrade_preserve_events(self):
+        self.write('/api/events', {'roomToken':self.token, 'title':'Retained meeting',
+            'startsAt':self.due.isoformat(), 'durationMinutes':30})
+        downgrade(directory=self.migrations, revision='5dcc74b79da3')
+        self.assertNotIn('room_deadlines', inspect(db.engine).get_table_names())
+        self.assertEqual(len(self.client.get('/api/events').json['events']), 1)
+        upgrade(directory=self.migrations)
+        self.assertIn('room_deadlines', inspect(db.engine).get_table_names())
+        self.assertEqual(self.client.get(self.url).json['deadlines'], [])
+        self.assertEqual(self.create().status_code, 201)

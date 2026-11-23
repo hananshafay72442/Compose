@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../../api';
+import { useAccount } from '../account/AccountContext';
+import { formatEventTime, localDateTime, timeZone } from '../events/eventTime';
+import styles from './Deadlines.module.css';
+
+export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
+    const { settings } = useAccount();
+    const [state, setState] = useState({ key: '', data: null });
+    const [completed, setCompleted] = useState(false);
+    const [error, setError] = useState('');
+    const [editor, setEditor] = useState(null);
+    const [values, setValues] = useState({ title: '', description: '', dueAt: '' });
+    const [busy, setBusy] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const revision = useRef(0);
+    const pending = useRef(false);
+    const limit = compact ? 3 : 50;
+    const root = `/rooms/${roomId}/deadlines`;
+    const key = `${root}:${completed}:${limit}`;
+    const data = state.key === key ? state.data : null;
+
+    const load = useCallback(async (offset = 0, append = false) => {
+        const version = ++revision.current;
+        try {
+            const result = await api(`${root}?completed=${completed}&limit=${limit}&offset=${offset}`);
+            if (version !== revision.current) return;
+            setState(previous => ({ key, data: append && previous.key === key && previous.data ? {
+                ...result, deadlines: [...previous.data.deadlines, ...result.deadlines],
+            } : result }));
+            setError('');
+        } catch (err) {
+            if (version === revision.current) setError(err.message || 'Could not load deadlines.');
+        }
+    }, [root, completed, limit, key]);
+
+    useEffect(() => {
+        load();
+        const refresh = () => { if (!document.hidden && !pending.current) load(); };
+        const timer = setInterval(refresh, 30000);
+        document.addEventListener('visibilitychange', refresh);
+        return () => {
+            revision.current += 1;
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', refresh);
+        };
+    }, [load]);
+
+    function openEditor(row = {}) {
+        setValues({ title: row.title || '', description: row.description || '',
+            dueAt: row.dueAt ? localDateTime(row.dueAt) : '' });
+        setEditor(row);
+        setError('');
+    }
+
+    function change(event) {
+        const { name, value } = event.target;
+        setValues(previous => ({ ...previous, [name]: value }));
+    }
+
+    async function mutate(path, method, body) {
+        if (pending.current) return false;
+        pending.current = true;
+        revision.current += 1;
+        setBusy(true);
+        setError('');
+        try {
+            await api(path, { method, body });
+            setEditor(null);
+            await load();
+            return true;
+        } catch (err) {
+            setError(err.message || 'Could not update the deadline.');
+            return false;
+        } finally {
+            pending.current = false;
+            setBusy(false);
+        }
+    }
+
+    async function submit(event) {
+        event.preventDefault();
+        const title = values.title.trim();
+        if (!title) { setError('A deadline title is required.'); return; }
+        const body = { title, description: values.description.trim() };
+        if (!editor.id || values.dueAt !== localDateTime(editor.dueAt)) {
+            const due = new Date(values.dueAt);
+            if (!Number.isFinite(due.getTime()) || due <= new Date()) {
+                setError('Choose a due date and time in the future.'); return;
+            }
+            body.dueAt = due.toISOString();
+        }
+        const isNew = !editor.id;
+        const saved = await mutate(editor.id ? `${root}/${editor.id}` : root, editor.id ? 'PATCH' : 'POST', body);
+        if (saved && isNew && completed) setCompleted(false);
+    }
+
+    async function remove(row) {
+        if (window.confirm(`Delete deadline “${row.title}”?`)) await mutate(`${root}/${row.id}`, 'DELETE');
+    }
+
+    async function more() {
+        setLoadingMore(true);
+        await load(data.nextOffset, true);
+        setLoadingMore(false);
+    }
+
+    return <section className={`${styles.panel} ${compact ? styles.compact : ''}`} aria-label="Room deadlines">
+        <div className={styles.heading}>
+            <div>
+                {compact ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
+                {!compact && <p>Track what needs to be finished, and when.</p>}
+            </div>
+            <div className={styles.headingActions}>
+                <button type="button" className={styles.addButton} disabled={!data?.canCreate || busy}
+                    onClick={() => openEditor()}>{compact ? '+ Deadline' : '+ New deadline'}</button>
+                {compact && onViewAll && <button type="button" className={styles.textButton}
+                    onClick={onViewAll}>View all <span aria-hidden="true">→</span></button>}
+            </div>
+        </div>
+
+        {!compact && <div className={styles.tabs} aria-label="Deadline status">
+            <button type="button" aria-pressed={!completed} disabled={busy || loadingMore}
+                onClick={() => { setEditor(null); setError(''); setCompleted(false); }}>Active</button>
+            <button type="button" aria-pressed={completed} disabled={busy || loadingMore}
+                onClick={() => { setEditor(null); setError(''); setCompleted(true); }}>Completed</button>
+        </div>}
+
+        {editor && <form className={styles.editor} onSubmit={submit}>
+            <div className={styles.formHeading}>
+                <h3>{editor.id ? 'Edit deadline' : 'New deadline'}</h3>
+                <button type="button" className={styles.textButton} disabled={busy} onClick={() => setEditor(null)}>Cancel</button>
+            </div>
+            <label>Deadline title<input name="title" value={values.title} onChange={change}
+                maxLength={150} required autoFocus disabled={busy} placeholder="e.g. Submit project report" /></label>
+            <label>Details<textarea name="description" rows={3} value={values.description}
+                onChange={change} maxLength={3000} disabled={busy} placeholder="Optional instructions" /></label>
+            <label>Due date and time<input name="dueAt" type="datetime-local" value={values.dueAt}
+                onChange={change} required disabled={busy} />
+                <small>Entered in {timeZone()}.</small>
+            </label>
+            <button type="submit" className={styles.saveButton} disabled={busy}>
+                {busy ? 'Saving…' : editor.id ? 'Save deadline' : 'Create deadline'}
+            </button>
+        </form>}
+
+        {error && <p role="alert" className={styles.error}>{error}{!editor && <button
+            type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button>}</p>}
+        {!data && !error && <p className={styles.empty} role="status">Loading deadlines…</p>}
+        {data && data.deadlines.length === 0 && <p className={styles.empty}>
+            {completed ? 'No completed deadlines yet.' : 'No active deadlines. Add a due date for your room.'}
+        </p>}
+
+        <div className={styles.list}>
+            {data?.deadlines.map(row => {
+                const overdue = !row.completed && Date.parse(row.dueAt) < Date.now();
+                return <details key={row.id} className={styles.card}>
+                    <summary>
+                        <span className={styles.marker} aria-hidden="true">{row.completed ? '✓' : ''}</span>
+                        <strong>{row.title}</strong>
+                        <span className={`${styles.when} ${overdue ? styles.overdue : ''}`}>
+                            {overdue && <span>Overdue · </span>}
+                            <time dateTime={row.dueAt}>{formatEventTime(row.dueAt, settings?.timezone)}</time>
+                        </span>
+                    </summary>
+                    <div className={styles.details}>
+                        {row.description && <p>{row.description}</p>}
+                        {row.canEdit && <div className={styles.cardActions}>
+                            <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
+                            <button type="button" disabled={busy} onClick={() => mutate(`${root}/${row.id}`, 'PATCH', { completed: !row.completed })}>
+                                {row.completed ? 'Reopen deadline' : 'Mark complete'}
+                            </button>
+                            <button type="button" className={styles.deleteButton} disabled={busy} onClick={() => remove(row)}>Delete deadline</button>
+                        </div>}
+                    </div>
+                </details>;
+            })}
+        </div>
+        {!compact && data?.nextOffset != null && <button type="button" className={styles.textButton}
+            disabled={loadingMore || busy} onClick={more}>{loadingMore ? 'Loading…' : 'Load more deadlines'}</button>}
+    </section>;
+}

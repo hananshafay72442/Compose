@@ -8,13 +8,13 @@ import { useEvents } from './useEvents';
 import { REMINDERS, formatEventTime } from './eventTime';
 import styles from './Events.module.css';
 
-export default function EventsPanel({ roomToken = '' }) {
+export default function EventsPanel({ roomToken = '', startCreating = false }) {
     const { user, settings } = useAccount();
     const [past, setPast] = useState(false);
     const [search] = useSearchParams();
     const focus = search.get('event') || '';
     const { data, error, update, retry, path, beginMutation } = useEvents(roomToken, past, 50, focus);
-    const [editor, setEditor] = useState(null);
+    const [editor, setEditor] = useState(() => startCreating ? {} : null);
     const [actionError, setActionError] = useState('');
     const [loadingMore, setLoadingMore] = useState(false);
     const canCreate = data?.rooms.some(room => room.canCreate && (!roomToken || room.token === roomToken));
