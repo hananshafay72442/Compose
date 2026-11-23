@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../../api";
 import styles from "./Announcement.module.css";
+import Modal from "../../components/Modal";
 
 function displayDate(value) {
     if (!value) return "";
@@ -113,34 +114,44 @@ export default function Announcement({ roomId }) {
             <header className={styles.heading}>
                 <h2 id={`announcements-heading-${roomId}`}>Announcements</h2>
                 <button type="button" className={styles.button}
-                    onClick={() => setShowForm(previous => !previous)}
-                    aria-expanded={showForm} aria-controls={`announcement-form-${roomId}`}
+                    onClick={() => { setError(""); setShowForm(true); }}
+                    aria-haspopup="dialog" aria-expanded={showForm} aria-controls={`announcement-dialog-${roomId}`}
                     disabled={!roomId || loading || saving}>
-                    {showForm ? "Cancel" : <><span aria-hidden="true">＋</span> New announcement</>}
+                    <span aria-hidden="true">＋</span> New announcement
                 </button>
             </header>
 
             {showForm && (
-                <form id={`announcement-form-${roomId}`} className={styles.form} onSubmit={handleSubmit}>
-                    <div className={styles.field}>
-                        <label htmlFor={`announcement-title-${roomId}`}>Title</label>
-                        <input id={`announcement-title-${roomId}`} name="title" type="text"
-                            placeholder="What’s the update?" value={values.title}
-                            onChange={handleChange} maxLength={150} disabled={saving} required autoFocus />
+                <Modal id={`announcement-dialog-${roomId}`} title="New announcement" busy={saving}
+                    onClose={() => { setShowForm(false); setError(""); }}>
+                    <div className={styles.panel}>
+                        <form id={`announcement-form-${roomId}`} className={`${styles.form} ${styles.popupForm}`} onSubmit={handleSubmit}>
+                            <div className={styles.field}>
+                                <label htmlFor={`announcement-title-${roomId}`}>Title</label>
+                                <input id={`announcement-title-${roomId}`} name="title" type="text"
+                                    placeholder="What’s the update?" value={values.title}
+                                    onChange={handleChange} maxLength={150} disabled={saving} required />
+                            </div>
+                            <div className={styles.field}>
+                                <label htmlFor={`announcement-body-${roomId}`}>Announcement</label>
+                                <textarea id={`announcement-body-${roomId}`} name="announcement"
+                                    placeholder="Write the details here…" rows={4} value={values.announcement}
+                                    onChange={handleChange} maxLength={10000} disabled={saving} required />
+                            </div>
+                            {error && <p className={styles.error} role="alert">{error}</p>}
+                            <div className={styles.formActions}>
+                                <button type="button" className={styles.cancelButton} disabled={saving}
+                                    onClick={() => { setShowForm(false); setError(""); }}>Cancel</button>
+                                <button className={styles.button} type="submit" disabled={saving}>
+                                    {saving ? "Posting…" : "Post announcement"}
+                                </button>
+                            </div>
+                        </form>
                     </div>
-                    <div className={styles.field}>
-                        <label htmlFor={`announcement-body-${roomId}`}>Announcement</label>
-                        <textarea id={`announcement-body-${roomId}`} name="announcement"
-                            placeholder="Write the details here…" rows={4} value={values.announcement}
-                            onChange={handleChange} maxLength={10000} disabled={saving} required />
-                    </div>
-                    <button className={styles.button} type="submit" disabled={saving}>
-                        {saving ? "Posting…" : "Post announcement"}
-                    </button>
-                </form>
+                </Modal>
             )}
 
-            {error && <p className={styles.error} role="alert">{error}</p>}
+            {error && !showForm && <p className={styles.error} role="alert">{error}</p>}
             {loading && <p className={styles.empty} role="status">Loading announcements…</p>}
             {!loading && !error && announcements.length === 0 && (
                 <p className={styles.empty}>No announcements yet. Share the first update with your room.</p>

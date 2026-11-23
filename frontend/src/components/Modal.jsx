@@ -1,0 +1,44 @@
+import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import styles from './Modal.module.css';
+
+export default function Modal({ id, title, onClose, busy = false, children }) {
+    const dialog = useRef(null);
+    const startedOutside = useRef(false);
+    const headingId = useId();
+
+    useEffect(() => {
+        const element = dialog.current;
+        const opener = document.activeElement;
+        const previousOverflow = document.body.style.overflow;
+        element.showModal();
+        element.querySelector('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')?.focus();
+        document.body.style.overflow = 'hidden';
+        return () => {
+            element.close();
+            document.body.style.overflow = previousOverflow;
+            if (opener?.isConnected) opener.focus();
+        };
+    }, []);
+
+    function outside(event) {
+        if (event.target !== dialog.current) return false;
+        const bounds = dialog.current.getBoundingClientRect();
+        return event.clientX < bounds.left || event.clientX > bounds.right
+            || event.clientY < bounds.top || event.clientY > bounds.bottom;
+    }
+
+    return createPortal(
+        <dialog ref={dialog} id={id} className={styles.dialog} aria-modal="true" aria-labelledby={headingId}
+            onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+            onPointerDown={event => { startedOutside.current = outside(event); }}
+            onClick={event => { if (!busy && startedOutside.current && outside(event)) onClose(); }}>
+            <div className={styles.heading}>
+                <h2 id={headingId}>{title}</h2>
+                <button type="button" className={styles.closeButton} aria-label="Close popup" disabled={busy} onClick={onClose}>×</button>
+            </div>
+            {children}
+        </dialog>,
+        document.body
+    );
+}

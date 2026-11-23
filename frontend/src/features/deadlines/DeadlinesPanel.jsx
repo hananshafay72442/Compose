@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { useAccount } from '../account/AccountContext';
 import { formatEventTime, localDateTime, timeZone } from '../events/eventTime';
 import styles from './Deadlines.module.css';
+import Modal from '../../components/Modal';
 
 export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
     const { settings } = useAccount();
@@ -66,8 +67,8 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
         setError('');
         try {
             await api(path, { method, body });
-            setEditor(null);
             await load();
+            setEditor(null);
             return true;
         } catch (err) {
             setError(err.message || 'Could not update the deadline.');
@@ -113,6 +114,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
             </div>
             <div className={styles.headingActions}>
                 <button type="button" className={styles.addButton} disabled={!data?.canCreate || busy}
+                    aria-haspopup="dialog" aria-expanded={Boolean(editor)} aria-controls={`deadline-dialog-${roomId}`}
                     onClick={() => openEditor()}>{compact ? '+ Deadline' : '+ New deadline'}</button>
                 {compact && onViewAll && <button type="button" className={styles.textButton}
                     onClick={onViewAll}>View all <span aria-hidden="true">→</span></button>}
@@ -126,26 +128,32 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
                 onClick={() => { setEditor(null); setError(''); setCompleted(true); }}>Completed</button>
         </div>}
 
-        {editor && <form className={styles.editor} onSubmit={submit}>
-            <div className={styles.formHeading}>
-                <h3>{editor.id ? 'Edit deadline' : 'New deadline'}</h3>
-                <button type="button" className={styles.textButton} disabled={busy} onClick={() => setEditor(null)}>Cancel</button>
+        {editor && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
+            busy={busy} onClose={() => { setEditor(null); setError(''); }}>
+            <div className={`${styles.panel} ${styles.popupPanel}`}>
+                <form className={`${styles.editor} ${styles.popupForm}`} onSubmit={submit}>
+                    <label>Deadline title<input name="title" value={values.title} onChange={change}
+                        maxLength={150} required disabled={busy} placeholder="e.g. Submit project report" /></label>
+                    <label>Details<textarea name="description" rows={3} value={values.description}
+                        onChange={change} maxLength={3000} disabled={busy} placeholder="Optional instructions" /></label>
+                    <label>Due date and time<input name="dueAt" type="datetime-local" value={values.dueAt}
+                        onChange={change} required disabled={busy} />
+                        <small>Entered in {timeZone()}.</small>
+                    </label>
+                    {error && <p role="alert" className={styles.error}>{error}</p>}
+                    <div className={styles.formActions}>
+                        <button type="button" className={styles.cancelButton} disabled={busy}
+                            onClick={() => { setEditor(null); setError(''); }}>Cancel</button>
+                        <button type="submit" className={styles.saveButton} disabled={busy}>
+                            {busy ? 'Saving…' : editor.id ? 'Save deadline' : 'Create deadline'}
+                        </button>
+                    </div>
+                </form>
             </div>
-            <label>Deadline title<input name="title" value={values.title} onChange={change}
-                maxLength={150} required autoFocus disabled={busy} placeholder="e.g. Submit project report" /></label>
-            <label>Details<textarea name="description" rows={3} value={values.description}
-                onChange={change} maxLength={3000} disabled={busy} placeholder="Optional instructions" /></label>
-            <label>Due date and time<input name="dueAt" type="datetime-local" value={values.dueAt}
-                onChange={change} required disabled={busy} />
-                <small>Entered in {timeZone()}.</small>
-            </label>
-            <button type="submit" className={styles.saveButton} disabled={busy}>
-                {busy ? 'Saving…' : editor.id ? 'Save deadline' : 'Create deadline'}
-            </button>
-        </form>}
+        </Modal>}
 
-        {error && <p role="alert" className={styles.error}>{error}{!editor && <button
-            type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button>}</p>}
+        {error && !editor && <p role="alert" className={styles.error}>{error} <button
+            type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
         {!data && !error && <p className={styles.empty} role="status">Loading deadlines…</p>}
         {data && data.deadlines.length === 0 && <p className={styles.empty}>
             {completed ? 'No completed deadlines yet.' : 'No active deadlines. Add a due date for your room.'}

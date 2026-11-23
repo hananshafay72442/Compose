@@ -42,3 +42,9 @@
 .error { padding:12px 14px; color:var(--error); background:var(--error-surface); border-radius:var(--radius-field); font-size:12px; line-height:1.7; margin-bottom:16px; }
 .error button { margin-left:12px; }
 @media(max-width:600px) { .editor input,.editor textarea { font-size:16px; } .heading h1 { font-size:28px; } }
+
+.popupPanel { max-width:none; margin:0; padding:0; }
+.popupForm { margin:0; padding:0; border:0; background:transparent; }
+.formActions { display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap; }
+.panel .cancelButton { padding:10px 13px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--text-label); font:inherit; font-size:12px; cursor:pointer; }
+.cancelButton:hover:not(:disabled) { background:var(--surface-soft); }
