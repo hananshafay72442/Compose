@@ -193,29 +193,54 @@
     }
 }
 
-.roomIdentity { min-width:0; padding:0 8px 20px; }
-.roomIdentity .back { margin:0 0 16px; }
-.roomIdentity h1 { margin:0; font-family:var(--font-display); font-size:20px; line-height:1.35; letter-spacing:-.5px; overflow-wrap:anywhere; }
-.roomIdentity > p { margin-top:6px; color:var(--text-muted); font-size:11px; line-height:1.6; }
-.roomControls { display:flex; align-items:center; gap:10px; margin-top:16px; }
-.roomControls .outline { min-height:40px; padding:8px 12px; }
-/* The inbox must escape the independently scrolling room sidebar. */
+/* Room tools stay above the content; the sidebar is reserved for conversations. */
+.groups { padding:12px; overflow:hidden; min-height:0; }
+.sidebarTop { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; margin-bottom:20px; }
+.sidebarTop .back { margin:0; white-space:nowrap; }
+.roomControls { display:flex; align-items:center; gap:4px; }
+.settingsButton { display:grid; place-items:center; flex:none; width:34px; height:34px; padding:0; border:0; border-radius:var(--radius-control); background:transparent; color:var(--text-secondary); }
+.settingsButton:hover,.settingsButton[aria-pressed="true"] { background:var(--accent-selection); color:var(--accent-selected); }
+.groups .groupHeading { flex:none; padding:0 6px; margin-bottom:10px; font-size:12px; }
+.groupSearch { flex:none; width:100%; min-width:0; height:34px; margin-bottom:10px; padding:7px 10px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--text); font-size:12px !important; }
+.groupSearch::placeholder { color:var(--text-muted); }
+.groups .conversationList { flex:1; min-height:0; overflow:auto; gap:3px; scrollbar-width:thin; }
+.groups .conversationList button { flex:none; min-height:36px; padding:7px 10px; gap:9px; font-size:12px; }
+.groups .conversationList button > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.groups .conversationList button > span:first-child { font-size:17px; }
+.noGroups { padding:8px; color:var(--text-muted); font-size:12px; line-height:1.6; }
+.roomMain { display:flex; flex-direction:column; min-width:0; min-height:0; height:100%; overflow:hidden; }
+.roomMain > .content { flex:1; height:auto; min-height:0; }
+.roomTabs { display:flex; align-items:center; gap:6px; flex:none; min-height:56px; padding:8px 18px; overflow-x:auto; scrollbar-width:thin; background:var(--surface); border-bottom:1px solid var(--border); }
+.roomTabs button { display:flex; align-items:center; justify-content:center; gap:7px; flex:none; min-height:36px; padding:8px 13px; border:0; border-radius:var(--radius-control); background:transparent; color:var(--text-secondary); font-size:12px; white-space:nowrap; }
+.roomTabs button > span:first-child { font-size:17px; }
+.roomTabs button:hover { background:var(--room-group-hover); }
+.roomTabs button.selected { background:var(--accent-selection); color:var(--accent-selected); font-weight:700; }
+/* The inbox escapes the independently scrolling sidebar. */
 .roomControls :global(section[aria-label="Notification inbox"]) {
     position:fixed;
-    top:140px;
+    top:60px;
     left:12px;
     right:auto;
     width:min(360px,calc(100vw - 24px));
-    max-height:calc(100dvh - 152px);
+    max-height:calc(100dvh - 72px);
     overflow:auto;
     z-index:100;
 }
+@media(max-width:1000px) and (min-width:761px) {
+    .shell { grid-template-columns:200px minmax(0,1fr); }
+    .roomTabs { padding:8px 12px; gap:3px; }
+    .roomTabs button { padding:8px 10px; }
+}
 @media(max-width:760px) {
-    .roomIdentity { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; padding:4px 4px 12px; }
-    .roomIdentity .back { grid-column:1; margin:0 0 4px; font-size:11px; }
-    .roomIdentity h1 { grid-column:1; font-size:17px; }
-    .roomIdentity > p { grid-column:1; margin:0; font-size:10px; }
-    .roomControls { grid-column:2; grid-row:1 / 4; margin:0; gap:6px; }
-    .roomControls .outline { font-size:11px !important; padding:8px 10px; }
-    .roomControls :global(section[aria-label="Notification inbox"]) { top:80px; max-height:calc(100dvh - 92px); }
+    .groups { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 12px; padding:8px 12px; max-height:none; }
+    .sidebarTop { grid-column:1 / -1; min-height:34px; margin:0; }
+    .groups .groupHeading { display:flex; margin:0; padding:0; }
+    .groupSearch { height:30px; margin:0; font-size:11px !important; }
+    .groups .conversationList { grid-column:1 / -1; flex-direction:row; overflow-x:auto; min-height:36px; }
+    .groups .conversationList button { min-height:34px; max-width:180px; font-size:11px; }
+    .noGroups { padding:6px 0; font-size:11px; }
+    .roomMain { flex:1; height:auto; }
+    .roomTabs { min-height:48px; padding:6px 10px; gap:2px; }
+    .roomTabs button { min-height:34px; padding:7px 9px; font-size:11px; }
+    .roomTabs button > span:first-child { display:none; }
 }
