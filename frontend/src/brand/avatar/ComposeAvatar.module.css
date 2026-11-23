@@ -18,10 +18,13 @@
     transition: transform 350ms ease, opacity 160ms ease;
 }
 
-/* These groups move independently of the visor, so he stays alive in both states. */
+/* Each origin sits on the center of its matching socket in the SVG. */
 .body { transform-origin: 180px 600px; }
-.rightArm { transform-origin: 90px 210px; }
-.leftArm { transform-origin: 270px 210px; }
+.rightArm { transform-origin: 109px 167px; }
+.leftArm { transform-origin: 251px 167px; }
+.rightForearm { transform-origin: 82px 255px; }
+.leftForearm { transform-origin: 278px 255px; }
+.rightHand { transform-origin: 70px 349px; }
 
 .avatar[data-animated='true'] .body { animation: idleSway 6.5s ease-in-out infinite; }
 .avatar[data-animated='true'] .rightArm { animation: armDrift 5s ease-in-out infinite; }
@@ -77,14 +80,27 @@
     48%, 66% { transform: rotate(-2deg); }
 }
 
+.avatar[data-animated='true'][data-companion-motion='true'] {
+    --gesture-duration: 8.6s;
+    --servo-easing: cubic-bezier(.38, .06, .38, 1);
+}
 .avatar[data-animated='true'][data-companion-motion='true'] .body {
-    animation: companionSway 5.4s ease-in-out infinite;
+    animation: companionBalance var(--gesture-duration) ease-in-out infinite;
 }
 .avatar[data-animated='true'][data-companion-motion='true'] .rightArm {
-    animation: companionArmDrift 4.8s ease-in-out infinite;
+    animation: saluteShoulder var(--gesture-duration) var(--servo-easing) infinite;
+}
+.avatar[data-animated='true'][data-companion-motion='true'] .rightForearm {
+    animation: saluteElbow var(--gesture-duration) var(--servo-easing) infinite;
+}
+.avatar[data-animated='true'][data-companion-motion='true'] .rightHand {
+    animation: saluteWrist var(--gesture-duration) ease-in-out infinite;
 }
 .avatar[data-animated='true'][data-companion-motion='true'] .leftArm {
-    animation: companionArmDrift 5.9s ease-in-out -2.3s infinite reverse;
+    animation: counterbalance var(--gesture-duration) ease-in-out infinite;
+}
+.avatar[data-animated='true'][data-companion-motion='true'] .leftForearm {
+    animation: elbowReset var(--gesture-duration) ease-in-out infinite;
 }
 .avatar[data-animated='true'][data-companion-motion='true'] .head {
     animation: companionNod 5.8s ease-in-out infinite;
@@ -93,13 +109,35 @@
     animation: companionGlance 5.8s ease-in-out infinite;
 }
 
-@keyframes companionSway {
-    0%, 100% { transform: rotate(-1.8deg); }
-    46%, 60% { transform: rotate(1.7deg); }
+@keyframes companionBalance {
+    0%, 9%, 78%, 100% { transform: rotate(0); }
+    24%, 55% { transform: rotate(1.1deg); }
+    67% { transform: rotate(-.55deg); }
 }
-@keyframes companionArmDrift {
-    0%, 100% { transform: rotate(-3deg); }
-    46%, 58% { transform: rotate(3deg); }
+@keyframes saluteShoulder {
+    0%, 9%, 72%, 100% { transform: rotate(0); }
+    17% { transform: rotate(20deg); }
+    25%, 53% { transform: rotate(27deg); }
+    61% { transform: rotate(20deg); }
+}
+@keyframes saluteElbow {
+    0%, 10%, 71%, 100% { transform: rotate(0); }
+    17% { transform: rotate(72deg); }
+    25%, 53% { transform: rotate(124deg); }
+    62% { transform: rotate(61deg); }
+}
+@keyframes saluteWrist {
+    0%, 17%, 62%, 100% { transform: rotate(0); }
+    25%, 40%, 53% { transform: rotate(-13deg); }
+    32%, 47% { transform: rotate(17deg); }
+}
+@keyframes counterbalance {
+    0%, 9%, 72%, 100% { transform: rotate(0); }
+    24%, 53% { transform: rotate(-5deg); }
+}
+@keyframes elbowReset {
+    0%, 70%, 92%, 100% { transform: rotate(0); }
+    78%, 83% { transform: rotate(-11deg); }
 }
 /* The nod layers onto the head pose, so the visor can react at any point in the cycle. */
 @keyframes companionNod {
@@ -127,7 +165,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .body, .rightArm, .leftArm, .head, .eyes, .upperLid, .lowerLid, .closedEyes { animation: none !important; transition: none; }
+    .body, .rightArm, .leftArm, .rightForearm, .leftForearm, .rightHand,
+    .head, .eyes, .upperLid, .lowerLid, .closedEyes { animation: none !important; transition: none; }
 }
 
 .body, .legs, .rightArm, .leftArm { opacity: 1; }

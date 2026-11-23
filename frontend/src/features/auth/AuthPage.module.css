@@ -115,7 +115,8 @@
 }
 .companion[data-password-visible='true'] .avatarStage::before { opacity: .54; }
 .avatarStage > svg {
-    --companion-lift: -12px;
+    --companion-lift: -4px;
+    max-width: 59%;
     animation: companionFloat 5.4s ease-in-out infinite;
 }
 
@@ -166,7 +167,7 @@
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(var(--companion-lift)); }
 }
-@keyframes platformShadow { 50% { transform: scale(.92); opacity: .7; } }
+@keyframes platformShadow { 50% { transform: scale(.97); opacity: .85; } }
 
 @media (max-width: 720px) {
     .page { padding-block: 18px 24px; }
@@ -174,7 +175,7 @@
     .card { grid-template-columns: minmax(0, 1fr); }
     .companion,
     .registerCard .companion {
-        --companion-size: 200px;
+        --companion-size: clamp(148px, 46vw, 194px);
         height: 124px;
         padding: 0;
         border-right: 0;
@@ -184,7 +185,7 @@
     .avatarStage { align-self: start; padding-top: 10px; }
     .avatarStage::before { top: 7px; width: 170px; }
     .avatarStage::after { display: none; }
-    .avatarStage > svg { --companion-lift: -5px; }
+    .avatarStage > svg { --companion-lift: -3px; max-width: none; }
     .formPanel { padding: 26px clamp(18px, 5vw, 34px); }
     .formPanel h1 { font-size: clamp(28px, 7.7vw, 38px); }
     .switchPage { margin-top: 20px; padding-top: 16px; }

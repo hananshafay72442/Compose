@@ -7,6 +7,7 @@ import styles from './ComposeAvatar.module.css';
  * label: set to an empty string when the avatar is purely decorative.
  * showPassword: true closes his eyes; false looks toward the form.
  * Leave it null for the normal idle animation.
+ * companionMotion: adds a greeting using the articulated arm joints.
  */
 export default function ComposeAvatar({
   size = 240,
@@ -51,7 +52,7 @@ export default function ComposeAvatar({
       {showShadow && <ellipse className={styles.shadow} cx="180" cy="606" rx="102" ry="7" fill="#25262d" opacity=".08"/>}
       <g className={styles.body} stroke="#25262d" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
         {/* Neck and flexible waist. */}
-        <path d="M158 115H202V148Q180 158 158 148Z" fill={`url(#${id}-joint)`}/>
+        <path d="M158 109H202V148Q180 158 158 148Z" fill={`url(#${id}-joint)`}/>
         <path d="M153 133Q180 142 207 133V147Q180 159 153 147Z" fill="#fff"/>
         <path d="M132 247H228L225 301Q180 319 135 301Z" fill={`url(#${id}-joint)`}/>
         <path d="M133 264Q180 274 227 264M135 285Q180 295 225 285" stroke="#17181e"/>
@@ -82,52 +83,59 @@ export default function ComposeAvatar({
           <path d="M191 590Q233 595 272 590L273 604H191Z" fill="#292a32"/>
           <path d="M99 598H157M203 598H261" stroke="#54545e" strokeWidth="1"/>
         </g>
-        {/* His right arm (viewer left), including the two forearm marks. */}
+        {/* Fixed shoulder sockets overlap the torso and stay centered on the arm pivots. */}
+        <circle cx="109" cy="167" r="16" fill={`url(#${id}-joint)`}/>
+        <circle cx="251" cy="167" r="16" fill={`url(#${id}-joint)`}/>
+        {/* Shoulder, elbow and wrist groups carry all the parts attached to each joint. */}
         <g className={styles.rightArm}>
-          <path d="M81 194L112 204L101 251L69 245Z" fill={`url(#${id}-joint)`}/>
+          <path d="M101 163L118 171L105 223L101 251L69 245L81 194Z" fill={`url(#${id}-joint)`}/>
           <path d="M83 207L77 236M93 209L86 240" stroke="#51515b" strokeWidth="3"/>
           <circle cx="82" cy="255" r="20" fill="#292a32"/>
-          <path d="M70 241L85 239L95 248L93 262L81 271L69 263Z" fill={`url(#${id}-white)`}/>
-          <path d="M68 268Q80 263 96 275L98 317L89 342L53 335L55 298Z" fill={`url(#${id}-white)`}/>
-          <path d="M66 292L60 305M74 290L67 306" stroke="#292a32" strokeWidth="3"/>
-          <path d="M54 329L91 334L89 344L52 339Z" fill={`url(#${id}-armor)`}/>
-          <path d="M59 340L84 344L80 356L57 353Z" fill="#292a32"/>
-          {/* Five-digit hand, with palm shell over articulated fingers. */}
-          <g fill="#393a43">
-            <path d="M55 373L60 375L62 393L68 401L64 405L56 395Z"/>
-            <path d="M64 376L70 376L73 396L80 404L76 409L67 400Z"/>
-            <path d="M73 377L79 375L84 393L91 399L87 405L78 398Z"/>
-            <path d="M81 371L87 368L94 385L99 390L96 396L87 390Z"/>
-            <path d="M86 355L96 358L102 370L98 377L93 373L91 366L85 365Z"/>
+          <g className={styles.rightForearm}>
+            <path d="M68 268Q80 263 96 275L98 317L89 342L53 335L55 298Z" fill={`url(#${id}-white)`}/>
+            <path d="M66 292L60 305M74 290L67 306" stroke="#292a32" strokeWidth="3"/>
+            <circle cx="70" cy="349" r="12" fill="#292a32"/>
+            <path d="M54 329L91 334L89 344L52 339Z" fill={`url(#${id}-armor)`}/>
+            <g className={styles.rightHand}>
+              <g fill="#393a43">
+                <path d="M55 373L60 375L62 393L68 401L64 405L56 395Z"/>
+                <path d="M64 376L70 376L73 396L80 404L76 409L67 400Z"/>
+                <path d="M73 377L79 375L84 393L91 399L87 405L78 398Z"/>
+                <path d="M81 371L87 368L94 385L99 390L96 396L87 390Z"/>
+                <path d="M86 355L96 358L102 370L98 377L93 373L91 366L85 365Z"/>
+              </g>
+              <path d="M57 351L81 350L89 360L85 378L59 381L51 370Z" fill={`url(#${id}-white)`}/>
+              <path d="M59 358H69V370H59Z" fill={`url(#${id}-armor)`} strokeWidth="1.5"/>
+              <path d="M58 389L63 387M69 392L74 390M80 390L85 387M89 382L94 380" stroke="#b9bac3" strokeWidth="1.5"/>
+            </g>
           </g>
-          <path d="M57 351L81 350L89 360L85 378L59 381L51 370Z" fill={`url(#${id}-white)`}/>
-          <path d="M59 358H69V370H59Z" fill={`url(#${id}-armor)`} strokeWidth="1.5"/>
-          <path d="M58 389L63 387M69 392L74 390M80 390L85 387M89 382L94 380" stroke="#b9bac3" strokeWidth="1.5"/>
+          <path d="M70 241L85 239L95 248L93 262L81 271L69 263Z" fill={`url(#${id}-white)`}/>
+          <path d="M112 149Q78 142 66 177L62 197L105 211L121 183Z" fill={`url(#${id}-armor)`}/>
+          <path d="M65 190Q88 193 109 202L104 209L64 197Z" fill={`url(#${id}-white)`} strokeWidth="1.2"/>
         </g>
-        {/* His left arm (viewer right). Mirrored mechanics; no duplicate forearm markings. */}
         <g className={styles.leftArm}>
-          <path d="M248 204L279 194L291 245L259 251Z" fill={`url(#${id}-joint)`}/>
+          <path d="M259 163L242 171L255 223L259 251L291 245L279 194Z" fill={`url(#${id}-joint)`}/>
           <path d="M277 207L283 236M267 209L274 240" stroke="#51515b" strokeWidth="3"/>
           <circle cx="278" cy="255" r="20" fill="#292a32"/>
-          <path d="M275 239L290 241L291 263L279 271L267 262L265 248Z" fill={`url(#${id}-white)`}/>
-          <path d="M264 275Q280 263 292 268L305 298L307 335L271 342L262 317Z" fill={`url(#${id}-white)`}/>
-          <path d="M269 334L306 329L308 339L271 344Z" fill={`url(#${id}-armor)`}/>
-          <path d="M276 344L301 340L303 353L280 356Z" fill="#292a32"/>
-          <g fill="#393a43">
-            <path d="M305 373L300 375L298 393L292 401L296 405L304 395Z"/>
-            <path d="M296 376L290 376L287 396L280 404L284 409L293 400Z"/>
-            <path d="M287 377L281 375L276 393L269 399L273 405L282 398Z"/>
-            <path d="M279 371L273 368L266 385L261 390L264 396L273 390Z"/>
-            <path d="M274 355L264 358L258 370L262 377L267 373L269 366L275 365Z"/>
+          <g className={styles.leftForearm}>
+            <path d="M264 275Q280 263 292 268L305 298L307 335L271 342L262 317Z" fill={`url(#${id}-white)`}/>
+            <circle cx="290" cy="349" r="12" fill="#292a32"/>
+            <path d="M269 334L306 329L308 339L271 344Z" fill={`url(#${id}-armor)`}/>
+            <g fill="#393a43">
+              <path d="M305 373L300 375L298 393L292 401L296 405L304 395Z"/>
+              <path d="M296 376L290 376L287 396L280 404L284 409L293 400Z"/>
+              <path d="M287 377L281 375L276 393L269 399L273 405L282 398Z"/>
+              <path d="M279 371L273 368L266 385L261 390L264 396L273 390Z"/>
+              <path d="M274 355L264 358L258 370L262 377L267 373L269 366L275 365Z"/>
+            </g>
+            <path d="M279 350L303 351L309 370L301 381L275 378L271 360Z" fill={`url(#${id}-white)`}/>
+            <path d="M302 389L297 387M291 392L286 390M280 390L275 387M271 382L266 380" stroke="#b9bac3" strokeWidth="1.5"/>
           </g>
-          <path d="M279 350L303 351L309 370L301 381L275 378L271 360Z" fill={`url(#${id}-white)`}/>
-          <path d="M302 389L297 387M291 392L286 390M280 390L275 387M271 382L266 380" stroke="#b9bac3" strokeWidth="1.5"/>
+          <path d="M275 239L290 241L291 263L279 271L267 262L265 248Z" fill={`url(#${id}-white)`}/>
+          <path d="M248 149Q282 142 294 177L298 197L255 211L239 183Z" fill={`url(#${id}-armor)`}/>
+          <path d="M295 190Q272 193 251 202L256 209L296 197Z" fill={`url(#${id}-white)`} strokeWidth="1.2"/>
         </g>
-        {/* Shoulder caps and torso. */}
-        <path d="M112 149Q78 142 66 177L62 197L105 211L121 183Z" fill={`url(#${id}-armor)`}/>
-        <path d="M248 149Q282 142 294 177L298 197L255 211L239 183Z" fill={`url(#${id}-armor)`}/>
-        <path d="M63 192Q85 193 108 204L105 213Q80 203 61 202Z" fill={`url(#${id}-white)`}/>
-        <path d="M252 204Q275 193 297 192L299 202Q280 203 255 213Z" fill={`url(#${id}-white)`}/>
+        {/* The torso covers the inner edge of both shoulder sockets. */}
         <path d="M115 147L151 141Q180 155 209 141L245 147L239 215L223 259Q180 270 137 259L121 215Z" fill={`url(#${id}-white)`}/>
         <path d="M122 156L129 211L142 250M237 156L230 211" stroke="#d5d6de" strokeWidth="2"/>
         <path d="M209 142L240 147Q226 194 197 217L141 258L128 235L177 196Q200 175 209 142Z" fill={`url(#${id}-armor)`}/>
