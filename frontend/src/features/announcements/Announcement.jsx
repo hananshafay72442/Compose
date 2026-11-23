@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../../api";
 import styles from "./Announcement.module.css";
 import Modal from "../../components/Modal";
+import Skeleton from "../../components/Skeleton";
 
 function displayDate(value) {
     if (!value) return "";
@@ -152,7 +153,7 @@ export default function Announcement({ roomId }) {
             )}
 
             {error && !showForm && <p className={styles.error} role="alert">{error}</p>}
-            {loading && <p className={styles.empty} role="status">Loading announcements…</p>}
+            {loading && <Skeleton kind="announcement-list" />}
             {!loading && !error && announcements.length === 0 && (
                 <p className={styles.empty}>No announcements yet. Share the first update with your room.</p>
             )}

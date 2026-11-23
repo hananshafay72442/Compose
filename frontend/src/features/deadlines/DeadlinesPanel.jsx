@@ -4,6 +4,7 @@ import { useAccount } from '../account/AccountContext';
 import { formatEventTime, localDateTime, timeZone } from '../events/eventTime';
 import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
+import Skeleton from '../../components/Skeleton';
 
 export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
     const { settings } = useAccount();
@@ -154,7 +155,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
 
         {error && !editor && <p role="alert" className={styles.error}>{error} <button
             type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
-        {!data && !error && <p className={styles.empty} role="status">Loading deadlines…</p>}
+        {!data && !error && <Skeleton kind="deadline-rows" count={compact ? 2 : 3} />}
         {data && data.deadlines.length === 0 && <p className={styles.empty}>
             {completed ? 'No completed deadlines yet.' : 'No active deadlines. Add a due date for your room.'}
         </p>}

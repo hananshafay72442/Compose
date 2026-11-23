@@ -9,6 +9,7 @@ import Skeleton from '../../components/Skeleton';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
+import RoomSkeleton from "./RoomSkeleton";
 import RoomDeadlines from "../deadlines/DeadlinesPanel";
 
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
@@ -91,9 +92,9 @@ function RoomWorkspace({ token }) {
     }
 
     return <section className={styles.workspace}>
-        {!workspace && <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>}
+        {!workspace && error && <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>}
         {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
-        {!workspace ? !error && <Skeleton kind="workspace" /> : <div className={styles.shell}>
+        {!workspace ? !error && <RoomSkeleton backLink={<Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>} /> : <div className={styles.shell}>
             <aside className={styles.groups} aria-label="Room navigation">
                 <div className={styles.roomIdentity}>
                     <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>

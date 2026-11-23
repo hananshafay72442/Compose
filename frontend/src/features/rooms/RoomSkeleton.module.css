@@ -1,0 +1,21 @@
+.frame { width:100%; min-height:0; }
+.sidebar { overflow:hidden; }
+.back { min-height:17px; margin-bottom:16px; }
+.identity .back a { margin:0; }
+.name { min-width:0; }
+.meta { display:flex; align-items:center; height:18px; margin-top:6px; }
+.navigation { display:grid; gap:5px; }
+.navItem { display:flex; align-items:center; gap:10px; padding:12px; min-height:50px; border-radius:var(--radius-control); }
+.toolsNavigation .navItem:first-child { background:var(--accent-selection); }
+.content { overflow:hidden; }
+@media(max-width:760px) {
+    .frame { display:flex; flex-direction:column; }
+    .sidebar { max-height:40dvh; }
+    .identity { --room-skeleton-name-height:23px; }
+    .identity .back,.identity .name,.identity .meta { grid-column:1; }
+    .identity .back { margin:0 0 4px; }
+    .identity .meta { margin:0; height:16px; }
+    .navigation { display:flex; overflow:hidden; gap:4px; }
+    .navItem { flex:none; padding:7px 10px; min-height:40px; }
+    .content { flex:1; min-height:0; }
+}

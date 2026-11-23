@@ -4,6 +4,7 @@ import Announcement from "../announcements/Announcement";
 import DeadlinesPanel from "../deadlines/DeadlinesPanel";
 import { useAccount } from "../account/AccountContext";
 import styles from "./RoomOverview.module.css";
+import Skeleton from "../../components/Skeleton";
 
 function format(value, options, zone) {
     const date = new Date(value);
@@ -129,7 +130,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
                         </header>
 
                         {error && <p className={styles.error} role="alert">{error}</p>}
-                        {loading && <p className={styles.empty} role="status">Loading events…</p>}
+                        {loading && <Skeleton kind="event-rows" />}
                         {!loading && !error && events.length === 0 && (
                             <p className={styles.empty}>No upcoming events.</p>
                         )}
