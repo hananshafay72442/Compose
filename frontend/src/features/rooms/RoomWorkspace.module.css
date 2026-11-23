@@ -1,3 +1,20 @@
+.overview {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.overviewEvents {
+    padding: 0 24px 24px;
+    min-width: 0;
+}
+
+@media (max-width: 600px) {
+    .overviewEvents {
+        padding: 0 16px 16px;
+    }
+}
+
 .workspace { color: var(--text); font-family: var(--font-body); max-width: 1440px; margin: auto; }
 .heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 24px; }
 .back { display: inline-block; color: var(--accent); font-size: 12px; text-decoration: none; margin-bottom: 14px; }
@@ -88,20 +105,90 @@
 .roomDetails > p { padding-top:12px; overflow-wrap:anywhere; }
 .roomTip { color:var(--text-subtle); font-size:10px; line-height:1.8; padding:24px 8px 0; margin-top:auto; }
 @media(max-width:760px) {
-    .heading { flex-direction:row; align-items:center; flex-wrap:wrap; padding:12px; margin:0; gap:10px; }
-    .heading .back { font-size:11px; }
-    .heading .outline { padding:8px 10px; font-size:10px !important; }
-    .title h1 { font-size:17px; }
-    .title > span { display:none; }
-    .shell { display:flex; flex-direction:column; border-radius:0; border-left:0; border-right:0; }
-    .groups { flex:none; padding:8px; max-height:180px; display:block; border-right:0; }
-    .groups nav { display:flex; flex-direction:row; overflow-x:auto; gap:4px; }
-    .groups nav button { padding:7px 10px; font-size:11px; white-space:nowrap; }
-    .groups .groupHeading { display:none; }
-    .roomDetails { margin:4px 0 0; padding:4px 8px; }
-    .roomTip { display:none; }
-    .content { flex:1; min-height:0; }
-    .content :global(.compose-whiteboard) { min-height:0; }
-    .invite { display:grid; grid-template-columns:1fr; }
-    .invite > .outline { grid-row:auto; grid-column:auto; }
+    .heading {
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 12px;
+        margin: 0;
+        gap: 10px;
+    }
+
+    .heading .back {
+        font-size: 11px;
+    }
+
+    .heading .outline {
+        padding: 8px 10px;
+        font-size: 10px !important;
+    }
+
+    .title h1 {
+        font-size: 17px;
+    }
+
+    .title>span {
+        display: none;
+    }
+
+    .shell {
+        display: flex;
+        flex-direction: column;
+        border-radius: 0;
+        border-left: 0;
+        border-right: 0;
+    }
+
+    .groups {
+        flex: none;
+        padding: 8px;
+        max-height: 180px;
+        display: block;
+        border-right: 0;
+    }
+
+    .groups nav {
+        display: flex;
+        flex-direction: row;
+        overflow-x: auto;
+        gap: 4px;
+    }
+
+    .groups nav button {
+        padding: 7px 10px;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    .groups .groupHeading {
+        display: none;
+    }
+
+    .roomDetails {
+        margin: 4px 0 0;
+        padding: 4px 8px;
+    }
+
+    .roomTip {
+        display: none;
+    }
+
+    .content {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .content :global(.compose-whiteboard) {
+        min-height: 0;
+    }
+
+    .invite {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .invite>.outline {
+        grid-row: auto;
+        grid-column: auto;
+    }
 }
