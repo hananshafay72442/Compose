@@ -8,7 +8,7 @@
 }
 .intro { margin-bottom: 34px; }
 .intro h1 { margin: 0; min-width:0; max-width:100%; overflow-wrap:anywhere; font-family: var(--font-display); font-size: clamp(28px, 3vw, 38px); font-weight: 600; letter-spacing: -1.2px; line-height: 1.2; }
-.overviewHeading { margin:16px 0 0; font-family:var(--font-display); font-size:20px; font-weight:500; letter-spacing:-.3px; line-height:1.4; color:var(--text-secondary); }
+.overviewHeading { margin:12px 0 0; font-family:var(--font-display); font-size:14px; font-weight:500; line-height:1.4; color:var(--text-muted); }
 .description { margin-top: 10px; color: var(--text-muted); font-size: 14px; line-height: 1.7; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: clamp(22px, 3vw, 36px); }
 .side { display: grid; gap: 30px; min-width: 0; }

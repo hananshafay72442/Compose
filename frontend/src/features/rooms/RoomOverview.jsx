@@ -19,6 +19,8 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const roomToken = room.token;
+    const description = room.description?.trim();
+    const showDescription = description && description.toLowerCase() !== room.roomName.trim().toLowerCase();
     const [groupName, setGroupName] = useState("");
     const [creatingGroup, setCreatingGroup] = useState(false);
     const [groupError, setGroupError] = useState("");
@@ -101,7 +103,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
                     </form>}
                 </div>
                 <h2 className={styles.overviewHeading}>Overview</h2>
-                {room.description && <p className={styles.description}>{room.description}</p>}
+                {showDescription && <p className={styles.description}>{description}</p>}
                 {room.settings?.allowJoining === false && <p className={styles.joiningNote}>New members cannot join right now.</p>}
                 {copyFeedback && <div className={styles.copyFeedback}>
                     <p role="status">{copyFeedback.message}</p>
