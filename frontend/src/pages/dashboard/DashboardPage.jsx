@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import { SkeletonBar } from '../../components/Skeleton';
@@ -12,9 +12,83 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     const selectedIndex = items.findIndex(item => item.id === selectedId);
     const index = selectedIndex < 0 ? 0 : selectedIndex;
     const item = items[index];
+    const gestureArea = useRef(null);
+    const pointer = useRef(null);
+    const suppressClick = useRef(false);
+    const wheelGesture = useRef({ total: 0, lastAt: 0, direction: 0, locked: false });
 
-    function browse(direction) {
-        setSelectedId(items[(index + direction + items.length) % items.length].id);
+    const browse = useCallback(direction => {
+        if (items.length < 2) return;
+        setSelectedId(currentId => {
+            const currentIndex = items.findIndex(row => row.id === currentId);
+            const start = currentIndex < 0 ? 0 : currentIndex;
+            return items[(start + direction + items.length) % items.length].id;
+        });
+    }, [items]);
+
+    useEffect(() => {
+        const element = gestureArea.current;
+        if (!element || loading || items.length < 2) return;
+        function onWheel(event) {
+            if (event.ctrlKey || pointer.current) return;
+            const horizontal = event.deltaX || (event.shiftKey ? event.deltaY : 0);
+            if (!horizontal || (!event.shiftKey && Math.abs(horizontal) <= Math.abs(event.deltaY))) return;
+            // Keep horizontal trackpad gestures here without blocking vertical scrolling or pinch zoom.
+            if (event.cancelable) event.preventDefault();
+            const now = performance.now();
+            const direction = Math.sign(horizontal);
+            const gesture = wheelGesture.current;
+            if (now - gesture.lastAt > 200 || direction !== gesture.direction) {
+                gesture.total = 0;
+                gesture.locked = false;
+            }
+            gesture.lastAt = now;
+            gesture.direction = direction;
+            const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientWidth || 240 : 1;
+            gesture.total += horizontal * scale;
+            if (!gesture.locked && Math.abs(gesture.total) >= 45) {
+                gesture.locked = true;
+                browse(direction);
+            }
+        }
+        element.addEventListener('wheel', onWheel, { passive: false });
+        return () => { element.removeEventListener('wheel', onWheel); pointer.current = null; };
+    }, [browse, items.length, loading]);
+
+    function startDrag(event) {
+        suppressClick.current = false;
+        pointer.current = null;
+        if (items.length < 2 || event.button !== 0 || event.isPrimary === false ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.target.closest('button')) return;
+        pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null };
+    }
+
+    function moveDrag(event) {
+        const gesture = pointer.current;
+        if (!gesture || gesture.id !== event.pointerId) return;
+        const x = Math.abs(event.clientX - gesture.x);
+        const y = Math.abs(event.clientY - gesture.y);
+        if (!gesture.axis && Math.max(x, y) >= 8) {
+            gesture.axis = x > y * 1.2 ? 'x' : 'y';
+            if (gesture.axis === 'x') event.currentTarget.setPointerCapture?.(event.pointerId);
+        }
+        if (gesture.axis === 'x') suppressClick.current = true;
+    }
+
+    function finishDrag(event) {
+        const gesture = pointer.current;
+        if (!gesture || gesture.id !== event.pointerId) return;
+        pointer.current = null;
+        const distance = event.clientX - gesture.x;
+        if (gesture.axis === 'x' && Math.abs(distance) >= 48) browse(distance > 0 ? 1 : -1);
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    function preventDragClick(event) {
+        if (!suppressClick.current || event.detail === 0) return;
+        suppressClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
     }
 
     const when = item && (kind === 'announcements' ? item.createdAt : kind === 'events' ? item.startsAt : item.dueAt);
@@ -29,7 +103,12 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             <SkeletonBar width="75%" height={15} />
             <SkeletonBar width="40%" height={11} />
             <SkeletonBar width="60%" height={11} />
-        </div> : !item ? <p className={styles.empty}>{empty}</p> : <div className={styles.previewRow}>
+        </div> : !item ? <p className={styles.empty}>{empty}</p> : <div
+            ref={gestureArea} className={`${styles.previewRow} ${items.length > 1 ? styles.swipeable : ''}`}
+            onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
+            onPointerLeave={() => { if (pointer.current?.axis !== 'x') pointer.current = null; }}
+            onPointerCancel={() => { pointer.current = null; }} onLostPointerCapture={() => { pointer.current = null; }}
+            onClickCapture={preventDragClick} onDragStart={event => { if (items.length > 1) event.preventDefault(); }}>
             {items.length > 1 && <button type="button" className={styles.browseButton} aria-label={`Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
             </button>}
@@ -103,24 +182,24 @@ export default function DashboardPage() {
 
         <div className={styles.emptyState}>
             <img src={roomsIllustration} alt="" />
-            <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
-            <div className={styles.actions}>
-                <Link className={styles.newButton} to="/dashboard/rooms/new" aria-label="Create room">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="3" y="3" width="18" height="18" rx="4" />
-                        <path d="M12 7v10M7 12h10" />
-                    </svg>
-                    New
-                </Link>
-                <Link className={styles.joinButton} to="/dashboard/rooms/join" aria-label="Join room">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
-                    </svg>
-                    Join
-                </Link>
+            <div className={styles.roomIntro}>
+                <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
+                <div className={styles.actions}>
+                    <Link className={styles.newButton} to="/dashboard/rooms/new" aria-label="Create room">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3" y="3" width="18" height="18" rx="4" />
+                            <path d="M12 7v10M7 12h10" />
+                        </svg>
+                        New
+                    </Link>
+                    <Link className={styles.joinButton} to="/dashboard/rooms/join" aria-label="Join room">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
+                        </svg>
+                        Join
+                    </Link>
+                </div>
             </div>
         </div>
     </section>;
 }
-
-
