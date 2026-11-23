@@ -32,6 +32,10 @@ textarea {
     pointer-events: none;
 }
 
+:root.palette-rippling::view-transition {
+    --ripple-duration: 680ms;
+}
+
 :root.theme-rippling::view-transition-group(root),
 :root.theme-rippling::view-transition-old(root) {
     animation: none;
@@ -77,8 +81,8 @@ textarea {
     z-index: 1;
     background: radial-gradient(circle at var(--theme-ripple-origin),
         transparent max(0px, calc(var(--palette-wave-radius) - 28px)),
-        color-mix(in srgb, var(--accent) 7%, transparent) max(0px, calc(var(--palette-wave-radius) - 16px)),
-        color-mix(in srgb, var(--accent) 23%, transparent) max(0px, calc(var(--palette-wave-radius) - 2px)),
+        color-mix(in srgb, var(--accent) 5%, transparent) max(0px, calc(var(--palette-wave-radius) - 16px)),
+        color-mix(in srgb, var(--accent) 15%, transparent) max(0px, calc(var(--palette-wave-radius) - 2px)),
         transparent calc(var(--palette-wave-radius) + 5px)
     );
     animation:
