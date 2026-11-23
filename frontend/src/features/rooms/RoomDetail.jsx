@@ -27,6 +27,7 @@ function RoomWorkspace({ token }) {
     const [area, setArea] = useState(null);
     const [createEvent, setCreateEvent] = useState(false);
     const [groupSearch, setGroupSearch] = useState('');
+    const [chatExpanded, setChatExpanded] = useState(false);
     const [error, setError] = useState(null);
     const lifetime = useRef(null);
     const inFlight = useRef(null);
@@ -81,6 +82,18 @@ function RoomWorkspace({ token }) {
     const activeArea = area || 'overview';
     const visibleArea = activeArea === 'board' && !room?.settings.whiteboardEnabled ? 'overview' : activeArea;
     const filteredGroups = workspace?.groups.filter(item => item.name.toLowerCase().includes(groupSearch.trim().toLowerCase())) || [];
+    const expandedChat = visibleArea === 'chat' && chatExpanded;
+
+    useEffect(() => {
+        if (!expandedChat) return;
+        function restoreLayout(event) {
+            if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
+                setChatExpanded(false);
+            }
+        }
+        document.addEventListener('keydown', restoreLayout);
+        return () => document.removeEventListener('keydown', restoreLayout);
+    }, [expandedChat]);
 
     async function createGroup(name) {
         const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name } })).json();
@@ -97,7 +110,7 @@ function RoomWorkspace({ token }) {
     return <section className={styles.workspace}>
         {!workspace && error && <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>}
         {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
-        {!workspace ? !error && <RoomSkeleton backLink={<Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>} /> : <div className={styles.shell}>
+        {!workspace ? !error && <RoomSkeleton backLink={<Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>} /> : <div className={`${styles.shell} ${expandedChat ? styles.chatExpanded : ''}`}>
             <aside className={styles.groups} aria-label="Room navigation">
                 <div className={styles.sidebarTop}>
                     <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
@@ -133,7 +146,7 @@ function RoomWorkspace({ token }) {
                             : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
                             : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
                             : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
-                            : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} />
+                            : group ? <RoomMessaging room={room} group={group} onWorkspaceChange={refresh} expanded={expandedChat} onToggleExpanded={() => setChatExpanded(previous => !previous)} />
                             : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}
                     </Suspense>
                 </div>
