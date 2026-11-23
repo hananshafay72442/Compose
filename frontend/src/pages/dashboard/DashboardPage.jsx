@@ -7,6 +7,17 @@ import { formatEventTime } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
 import roomsIllustration from '../../assets/images/empty-state-art.svg';
 
+function positionRipple(event) {
+    const button = event.currentTarget;
+    const rect = button.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+    const y = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+    const radius = Math.hypot(Math.max(x, rect.width - x), Math.max(y, rect.height - y));
+    button.style.setProperty('--ripple-x', `${x}px`);
+    button.style.setProperty('--ripple-y', `${y}px`);
+    button.style.setProperty('--ripple-size', `${radius * 2}px`);
+}
+
 function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zone }) {
     const [selectedId, setSelectedId] = useState(null);
     const selectedIndex = items.findIndex(item => item.id === selectedId);
@@ -109,7 +120,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             onPointerLeave={() => { if (pointer.current?.axis !== 'x') pointer.current = null; }}
             onPointerCancel={() => { pointer.current = null; }} onLostPointerCapture={() => { pointer.current = null; }}
             onClickCapture={preventDragClick} onDragStart={event => { if (items.length > 1) event.preventDefault(); }}>
-            {items.length > 1 && <button type="button" className={styles.browseButton} aria-label={`Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
+            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
             </button>}
             <div className={styles.previewContent} aria-live="polite" aria-atomic="true">
@@ -126,7 +137,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
                     </time>
                 </Link>
             </div>
-            {items.length > 1 && <button type="button" className={styles.browseButton} aria-label={`Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
+            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5" /></svg>
             </button>}
         </div>}
@@ -185,21 +196,22 @@ export default function DashboardPage() {
             <div className={styles.roomIntro}>
                 <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
                 <div className={styles.actions}>
-                    <Link className={styles.newButton} to="/dashboard/rooms/new" aria-label="Create room">
+                    <Link className={`${styles.newButton} ${styles.rippleButton}`} to="/dashboard/rooms/new" aria-label="Create room" onPointerEnter={positionRipple} onPointerDown={positionRipple}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <rect x="3" y="3" width="18" height="18" rx="4" />
                             <path d="M12 7v10M7 12h10" />
                         </svg>
-                        New
+                        <span className={styles.buttonLabel}>New</span>
                     </Link>
-                    <Link className={styles.joinButton} to="/dashboard/rooms/join" aria-label="Join room">
+                    <Link className={`${styles.joinButton} ${styles.rippleButton}`} to="/dashboard/rooms/join" aria-label="Join room" onPointerEnter={positionRipple} onPointerDown={positionRipple}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
                         </svg>
-                        Join
+                        <span className={styles.buttonLabel}>Join</span>
                     </Link>
                 </div>
             </div>
         </div>
     </section>;
 }
+
