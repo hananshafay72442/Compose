@@ -1,6 +1,7 @@
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
 import { useRoomMessages } from './hooks/useRoomMessages';
+import { useAccount } from '../account/AccountContext';
 import './messaging.css';
 
 export default function RoomMessaging({ room, group, onWorkspaceChange }) {
@@ -8,6 +9,7 @@ export default function RoomMessaging({ room, group, onWorkspaceChange }) {
 }
 
 function RoomChat({ room, group }) {
+  const account = useAccount();
   const chat = useRoomMessages(room.id, group.id, room.userId);
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = [room.settings.messagingMode, group.messagingMode];
@@ -28,7 +30,8 @@ function RoomChat({ room, group }) {
       {chat.hasMore && <button type="button" className="rm-text-button rm-history" disabled={chat.loadingOlder}
         onClick={chat.loadOlder}>{chat.loadingOlder ? 'Loading…' : 'Load earlier messages'}</button>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
-        error={chat.error} userId={room.userId} role={room.role} onRetry={chat.sendMessage}
+        error={chat.error} userId={room.userId} role={room.role} currentUserName={account?.user?.name}
+        onRetry={chat.sendMessage}
         canRetry={canSend} onDelete={chat.deleteMessage} onDownload={chat.downloadFile} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
       <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
@@ -36,5 +39,6 @@ function RoomChat({ room, group }) {
     </section>
   );
 }
+
 
 

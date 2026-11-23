@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 import MessageItem from "./MessageItem";
+import MessageAvatar from "./MessageAvatar";
 import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, role, onRetry, canRetry, onDelete, onDownload,
+  messages, pending, loading, error, userId, role, currentUserName, onRetry, canRetry, onDelete, onDownload,
 }) {
   const list = useRef(null);
   const newestId = messages.at(-1)?.id;
@@ -41,23 +42,27 @@ export default function MessageList({
       )}
       <ol className="rm-message-list">
         {messages.map((message) => (
-          <MessageItem key={message.id} {...{ message, userId, role, onDelete, onDownload }} />
+          <MessageItem key={message.id} {...{ message, userId, role, currentUserName, onDelete, onDownload }} />
         ))}
         {pending.map(({ clientId, body, state, error: sendError }) => (
           <li className="rm-message rm-message--mine" key={clientId}>
-            <div className="rm-message-meta">
-              <strong>You</strong>
-              <span>{state === "sending" ? "Sending…" : "Send failed"}</span>
-              {state === "failed" && canRetry && (
-                <button type="button" className="rm-text-button"
-                  onClick={() => onRetry(body, clientId)}>Retry</button>
-              )}
+            <MessageAvatar name={currentUserName} />
+            <div className="rm-message-content">
+              <div className="rm-message-meta">
+                <strong>You</strong>
+                <span>{state === "sending" ? "Sending…" : "Send failed"}</span>
+                {state === "failed" && canRetry && (
+                  <button type="button" className="rm-text-button"
+                    onClick={() => onRetry(body, clientId)}>Retry</button>
+                )}
+              </div>
+              <div className="rm-bubble"><p>{body}</p></div>
+              {sendError && <small className="rm-send-error">{sendError}</small>}
             </div>
-            <div className="rm-bubble"><p>{body}</p></div>
-            {sendError && <small className="rm-send-error">{sendError}</small>}
           </li>
         ))}
       </ol>
     </div>
   );
 }
+
