@@ -60,6 +60,9 @@ class Config:
     SESSION_COOKIE_SECURE = os.getenv("RENDER") == "true"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    PUBLIC_APP_URL = (os.getenv("PUBLIC_APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173").rstrip("/")
+    BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
+    VERIFICATION_FROM_EMAIL = os.getenv("VERIFICATION_FROM_EMAIL", "")
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
     GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
     GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI") or (

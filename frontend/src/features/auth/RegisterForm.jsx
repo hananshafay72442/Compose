@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './AuthForm.module.css';
 
-export default function RegisterForm({ showPassword, onShowPasswordChange, onRegister, isSubmitting, error }) {
+export default function RegisterForm({ showPassword, onShowPasswordChange, onRegister, isSubmitting, error, verifiedEmail = false }) {
     const [passwordsDiffer, setPasswordsDiffer] = useState(false);
     const [confirmTouched, setConfirmTouched] = useState(false);
     const errorRef = useRef(null);
@@ -23,7 +23,7 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
         const fields = new FormData(event.currentTarget);
         onRegister?.({
             name: fields.get('name').trim(),
-            email: fields.get('email').trim(),
+            email: fields.get('email')?.trim() || '',
             password: fields.get('password'),
             confirm_password: fields.get('confirm_password'),
         });
@@ -38,12 +38,12 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
                     <input id="register-name" name="name" type="text" placeholder="Your full name"
                         autoComplete="name" maxLength={100} required />
                 </div>
-                <div className={styles.field}>
+                {!verifiedEmail && <div className={styles.field}>
                     <label htmlFor="register-email">Email address</label>
                     <input id="register-email" name="email" type="email" placeholder="you@example.com"
                         autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email"
                         maxLength={254} required />
-                </div>
+                </div>}
                 <div className={styles.field}>
                     <label htmlFor="register-password">Create a password</label>
                     <div className={styles.passwordField}>

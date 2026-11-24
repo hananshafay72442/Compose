@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from ..extensions import db
 from ..models import User
+from ..models.messaging import utc_now
 
 password_hasher = PasswordHasher()
 
@@ -26,7 +27,7 @@ class EmailAlreadyRegisteredError(Exception):
 class InvalidCredentialsError(Exception):
     pass
 
-def register_user(name, email, password):
+def register_user(name, email, password, verification=None):
     name = name.strip()
     email = email.strip().lower()
 
@@ -43,10 +44,13 @@ def register_user(name, email, password):
         name=name,
         email=email,
         password_hash=hash_password(password),
+        email_verified_at=utc_now() if verification is not None else None,
     )
 
     try:
         db.session.add(user)
+        if verification is not None:
+            db.session.delete(verification)
         db.session.commit()
     except IntegrityError as error:
         db.session.rollback()

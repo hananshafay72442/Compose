@@ -1,5 +1,6 @@
 from flask import jsonify, request, session
 from flask_wtf.csrf import generate_csrf
+from .email_verification import pending_verification, verification_enabled
 from .forms import RegistrationForm, LoginForm
 from .services import register_user, authenticate_user, EmailAlreadyRegisteredError, InvalidCredentialsError
 
@@ -33,6 +34,12 @@ def register():
 
     payload["name"] = payload.get("name", "").strip()
     payload["email"] = payload.get("email", "").strip().lower()
+    verification = None
+    if verification_enabled() or "verification_token" in payload:
+        verification = pending_verification(payload.get("verification_token"))
+        if verification is None:
+            return {"error": "This verification link has expired or already been used. Request a new one."}, 400
+        payload["email"] = verification.email
 
     form = RegistrationForm(data=payload)
 
@@ -44,6 +51,7 @@ def register():
             name=form.name.data,
             email=form.email.data,
             password=form.password.data,
+            verification=verification,
         )
     except EmailAlreadyRegisteredError as error:
         return {"errors": str(error)}, 409

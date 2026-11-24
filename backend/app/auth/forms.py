@@ -6,19 +6,20 @@ from wtforms.validators import (
     EqualTo
 )
 
-class RegistrationForm(Form):
-    name = StringField(
-        validators=[
-            DataRequired(),
-            Length(min=1, max=100),
-        ]
-    )
-    
+class VerificationEmailForm(Form):
     email = StringField(
         validators=[
             DataRequired(),
             Email(),
             Length(max=254),
+        ]
+    )
+
+class RegistrationForm(VerificationEmailForm):
+    name = StringField(
+        validators=[
+            DataRequired(),
+            Length(min=1, max=100),
         ]
     )
 

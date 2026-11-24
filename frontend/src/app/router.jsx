@@ -18,6 +18,7 @@ export const router = createBrowserRouter([
     { path: '/', Component: HomePage },
     { path: '/login', Component: LoginPage },
     { path: '/register', Component: RegisterPage },
+    { path: '/verify-email', Component: RegisterPage },
 
     {
         path: '/dashboard',

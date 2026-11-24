@@ -52,6 +52,14 @@ export function register(fields) {
     return submit('/registration', fields);
 }
 
+export function verificationStatus(signal) {
+    return request('/registration/verification', { cache: 'no-store', signal });
+}
+
+export function requestVerification(email, next) {
+    return submit('/registration/verification', { email, next });
+}
+
 export async function getUser() {
     const response = await fetch('/api/auth/me', {
         credentials: 'same-origin',

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import RegisterForm from '../../features/auth/RegisterForm';
 import { GoogleSignIn } from '../../features/auth/GoogleAuth';
-import { register } from '../../features/auth/authApi';
+import { register, requestVerification, verificationStatus } from '../../features/auth/authApi';
+import formStyles from '../../features/auth/AuthForm.module.css';
 import styles from '../../features/auth/AuthPage.module.css';
 
 export default function RegisterPage() {
@@ -13,6 +14,40 @@ export default function RegisterPage() {
     const [error, setError] = useState('');
     const navigate = useNavigate();
     const location = useLocation();
+    const finishing = location.pathname === '/verify-email';
+    const link = new URLSearchParams(location.hash.slice(1));
+    const verificationToken = finishing ? link.get('token') : null;
+    const next = finishing ? link.get('next') : new URLSearchParams(location.search).get('next');
+    const nextQuery = next ? '?' + new URLSearchParams({ next }) : '';
+    const [verificationRequired, setVerificationRequired] = useState(null);
+    const [mailSent, setMailSent] = useState(false);
+
+    useEffect(() => {
+        if (finishing) return;
+        const controller = new AbortController();
+        verificationStatus(controller.signal)
+            .then(data => setVerificationRequired(data.required === true))
+            .catch(err => {
+                if (!controller.signal.aborted) setError(err.message);
+            });
+        return () => controller.abort();
+    }, [finishing]);
+
+    async function handleVerificationRequest(event) {
+        event.preventDefault();
+        const email = new FormData(event.currentTarget).get('email').trim();
+        if (isSubmitting) return;
+        setError('');
+        setIsSubmitting(true);
+        try {
+            await requestVerification(email, next);
+            setMailSent(true);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
 
     async function handleRegister(fields) {
         if (isSubmitting) return;
@@ -20,10 +55,14 @@ export default function RegisterPage() {
         setIsSubmitting(true);
 
         try {
-            await register(fields);
-            navigate('/login' + location.search, {
+            const payload = finishing ? { ...fields, verification_token: verificationToken } : fields;
+            const result = await register(payload);
+            navigate('/login' + nextQuery, {
                 replace: true,
-                state: { message: 'Account created. You can now sign in.', email: fields.email.trim() },
+                state: {
+                    message: finishing ? 'Email verified. You can now sign in.' : 'Account created. You can now sign in.',
+                    email: result.user.email,
+                },
             });
         } catch (error) {
             setError(error.message);
@@ -45,22 +84,54 @@ export default function RegisterPage() {
                 <AuthCompanion showPassword={showPassword} />
 
                 <section className={styles.formPanel} aria-labelledby="register-heading">
-                    <h1 id="register-heading">Create your account.</h1>
-                    <p className={styles.description}>A shared space for you and your team.</p>
-
-                    <GoogleSignIn />
-
-                    <RegisterForm
-                        showPassword={showPassword}
-                        onShowPasswordChange={setShowPassword}
-                        onRegister={handleRegister}
-                        isSubmitting={isSubmitting}
-                        error={error}
-                    />
-
-                    <p className={styles.switchPage}>
-                        Already have an account? <Link to={"/login" + location.search}>Sign in</Link>
+                    <h1 id="register-heading">{finishing ? 'Finish creating your account.' : 'Create your account.'}</h1>
+                    <p className={styles.description}>
+                        {finishing ? 'Choose a password to complete email verification.' : 'A shared space for you and your team.'}
                     </p>
+
+                    {!finishing && <GoogleSignIn />}
+
+                    {finishing && !verificationToken ? (
+                        <p className={formStyles.error} role="alert">This verification link is incomplete.</p>
+                    ) : finishing || verificationRequired === false ? (
+                        <RegisterForm
+                            verifiedEmail={finishing}
+                            showPassword={showPassword}
+                            onShowPasswordChange={setShowPassword}
+                            onRegister={handleRegister}
+                            isSubmitting={isSubmitting}
+                            error={error}
+                        />
+                    ) : verificationRequired ? (
+                        <form className={formStyles.form} onSubmit={handleVerificationRequest} aria-busy={isSubmitting}>
+                            {mailSent && <p className={formStyles.success} role="status">
+                                Check your inbox and spam folder. If you need another link, wait a minute and resend it.
+                            </p>}
+                            {error && <p className={formStyles.error} role="alert">{error}</p>}
+                            <div className={formStyles.field}>
+                                <label htmlFor="verify-address">Email address</label>
+                                <input id="verify-address" name="email" type="email" autoComplete="email"
+                                    placeholder="you@example.com" maxLength={254} required disabled={isSubmitting} />
+                            </div>
+                            <button className={formStyles.submitButton} type="submit" disabled={isSubmitting}>
+                                {isSubmitting ? 'Sending…' : mailSent ? 'Resend verification link' : 'Send verification link'}
+                                <span className={formStyles.buttonIcon} data-loading={isSubmitting} aria-hidden="true">→</span>
+                            </button>
+                        </form>
+                    ) : error ? (
+                        <p className={formStyles.error} role="alert">{error} Reload to try again.</p>
+                    ) : <p role="status">Loading signup options…</p>}
+
+                    {finishing && (
+                        <p className={styles.switchPage}>
+                            <Link to={'/register' + nextQuery}>Request a new verification link</Link>
+                        </p>
+                    )}
+                    {!finishing && (
+                        <p className={styles.switchPage}>
+                            Already have an account? <Link to={'/login' + nextQuery}>Sign in</Link>
+                        </p>
+                    )}
                 </section>
             </main>
         </div>
