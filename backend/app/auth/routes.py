@@ -2,7 +2,7 @@ from flask import jsonify, request, session
 from flask_wtf.csrf import generate_csrf
 from .email_verification import pending_verification, verification_enabled
 from .forms import RegistrationForm, LoginForm
-from .services import register_user, authenticate_user, EmailAlreadyRegisteredError, InvalidCredentialsError
+from .services import register_user, authenticate_user, start_user_session, EmailAlreadyRegisteredError, InvalidCredentialsError
 
 from ..extensions import db
 from ..models import User
@@ -95,8 +95,7 @@ def login():
     except InvalidCredentialsError as error:
         return {"error": str(error)}, 401
 
-    session.clear()
-    session["user_id"] = user.id
+    start_user_session(user.id)
 
     response = jsonify({
         "message": "Logged in.",

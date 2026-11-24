@@ -2,16 +2,19 @@ from flask import Blueprint, session, request
 from sqlalchemy import select, func
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from ..extensions import db
+from ..auth.services import recently_authenticated
 from ..models import User, RoomMember
 from ..models.notifications import UserSettings
 from ..rooms.permissions import RoomAccessError
+from .deletion import delete_account, disconnect_account
 
 account_bp = Blueprint('account', __name__, url_prefix='/api/account')
 REMINDER_MINUTES = {15, 30, 60, 120, 1440, 10080}
 
 
-def current_user():
-    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+def current_user(*, lock=False):
+    user_id = session.get('user_id')
+    user = db.session.get(User, user_id, with_for_update=lock) if user_id else None
     if user is None:
         raise RoomAccessError('Please sign in again.', 401)
     return user
@@ -43,6 +46,7 @@ def settings_data(user_id):
 def profile_data(user):
     return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio,
             'googleLinked': user.google_sub is not None,
+            'recentlyAuthenticated': recently_authenticated(),
             'roomCount': db.session.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.user_id == user.id))}
 
 
@@ -76,6 +80,21 @@ def profile():
     user.name, user.bio = name.strip(), bio.strip()
     db.session.commit()
     return {'user': profile_data(user)}
+
+
+@account_bp.delete('')
+def remove_account():
+    user = current_user(lock=True)
+    if not recently_authenticated():
+        raise RoomAccessError('Sign in again to delete your account.', 403)
+    if payload().get('confirmation') != 'DELETE':
+        raise RoomAccessError('Type DELETE to confirm account deletion.')
+
+    user_id = user.id
+    delete_account(user)
+    session.clear()
+    disconnect_account(user_id)
+    return {'deleted': True}
 
 
 @account_bp.patch('/settings')

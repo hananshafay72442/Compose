@@ -68,7 +68,8 @@ def post_join():
     form = JoinRoomForm(data=payload)
     if not form.validate():
         return form_error(form)
-    room = db.session.scalar(select(Room).where(Room.token == form.token.data))
+    # Serialize joining with owner succession when the current owner deletes their account.
+    room = db.session.scalar(select(Room).where(Room.token == form.token.data).with_for_update())
     if room is None:
         return {"error": "Room not found. Check the token and try again."}, 404
     if not room.allow_joining and db.session.get(RoomMember, (room.id, g.user.id)) is None:

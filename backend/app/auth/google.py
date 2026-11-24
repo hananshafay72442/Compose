@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from . import auth_bp
+from .services import start_user_session
 from ..extensions import db
 from ..models import User
 
@@ -200,6 +201,5 @@ def google_callback():
         return finish("failed", destination, linking)
     if linking:
         return finish("linked", destination, linking)
-    session.clear()
-    session["user_id"] = user.id
+    start_user_session(user.id)
     return private(redirect(destination))

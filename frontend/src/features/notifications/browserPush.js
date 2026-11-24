@@ -22,7 +22,7 @@ export async function disableBrowserPush() {
         await subscription.unsubscribe();
     }
 }
-export async function signOut() {
+export async function signOut(destination = '/login') {
     let subscription;
     try {
         const registration = await navigator.serviceWorker?.getRegistration();
@@ -30,5 +30,5 @@ export async function signOut() {
     } catch { /* Browser storage failures must not prevent signing out. */ }
     await api('/auth/logout', { method: 'POST', body: { endpoint: subscription?.endpoint } });
     try { await subscription?.unsubscribe(); } catch { /* The server already removed this browser's subscription. */ }
-    window.location.assign('/login');
+    window.location.assign(destination);
 }

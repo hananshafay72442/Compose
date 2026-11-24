@@ -126,6 +126,7 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertIsNotNone(user.email_verified_at)
         self.assertIsNone(user.password_hash)
         self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user.id)
+        self.assertTrue(self.client.get("/api/account").json["user"]["recentlyAuthenticated"])
         self.assertEqual(self.exchanges[0]["redirect_uri"], CALLBACK)
         self.assertTrue(self.exchanges[0]["code_verifier"])
         user_id = user.id

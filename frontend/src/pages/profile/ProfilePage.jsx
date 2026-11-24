@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { api } from '../../api';
 import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
 import { signOut } from '../../features/notifications/browserPush';
+import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
 
@@ -35,5 +38,88 @@ function ProfileForm({ user, saveProfile }) {
         </form>
         <GoogleLink linked={user.googleLinked} className={styles.card} />
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
+        <DeleteAccount user={user} />
     </>;
+}
+
+function DeleteAccount({ user }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <section className={styles.card}>
+            <div>
+                <h2>Delete account</h2>
+                <p className={styles.hint}>Permanently remove your Compose account.</p>
+            </div>
+            <button type="button" className={styles.dangerOutline} onClick={() => setOpen(true)}>
+                Delete account
+            </button>
+            {open && <DeleteAccountDialog user={user} onClose={() => setOpen(false)} />}
+        </section>
+    );
+}
+
+function DeleteAccountDialog({ user, onClose }) {
+    const navigate = useNavigate();
+    const [confirmation, setConfirmation] = useState('');
+    const [needsSignIn, setNeedsSignIn] = useState(!user.recentlyAuthenticated);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || needsSignIn || confirmation !== 'DELETE') return;
+        setBusy(true);
+        setError('');
+        try {
+            await api('/account', { method: 'DELETE', body: { confirmation } });
+            navigate('/login', { replace: true, state: { message: 'Your account was deleted.' } });
+        } catch (err) {
+            if (err.status === 403) setNeedsSignIn(true);
+            else setError(err.message || 'Could not delete your account.');
+            setBusy(false);
+        }
+    }
+
+    async function signInAgain() {
+        setBusy(true);
+        setError('');
+        try {
+            await signOut('/login?next=/dashboard/profile');
+        } catch (err) {
+            setError(err.message || 'Could not sign out.');
+            setBusy(false);
+        }
+    }
+
+    return (
+        <Modal title="Delete your account?" onClose={onClose} busy={busy}>
+            <form className={styles.deleteForm} onSubmit={submit}>
+                <p>Your profile, sign-in details, preferences, and room memberships for <strong>{user.email}</strong> will be permanently deleted.</p>
+                <p>Shared room content will stay under “Deleted account.” Rooms you own pass to another member if one is available. Rooms you own alone will close to new joins.</p>
+                {needsSignIn ? (
+                    <p>Sign in again, then return here to confirm deletion.</p>
+                ) : (
+                    <label className={styles.field}>
+                        Type DELETE to confirm
+                        <input value={confirmation} onChange={event => setConfirmation(event.target.value)}
+                            autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} />
+                    </label>
+                )}
+                {error && <p className={styles.error} role="alert">{error}</p>}
+                <div className={styles.actions}>
+                    <button type="button" className={styles.quiet} onClick={onClose} disabled={busy}>Cancel</button>
+                    {needsSignIn ? (
+                        <button type="button" className={styles.primary} onClick={signInAgain} disabled={busy}>
+                            {busy ? 'Signing out…' : 'Sign in again'}
+                        </button>
+                    ) : (
+                        <button type="submit" className={styles.danger} disabled={busy || confirmation !== 'DELETE'}>
+                            {busy ? 'Deleting…' : 'Permanently delete account'}
+                        </button>
+                    )}
+                </div>
+            </form>
+        </Modal>
+    );
 }
