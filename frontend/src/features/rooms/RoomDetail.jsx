@@ -103,7 +103,16 @@ function RoomWorkspace({ token }) {
 
     const roomTools = room && <nav className={visibleArea === 'chat' ? styles.sidebarTools : styles.roomTabs} aria-label="Room tools">
         <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
-        <button type="button" className={visibleArea === 'visual-board' ? styles.selected : ''} aria-current={visibleArea === 'visual-board' ? 'page' : undefined} onClick={() => setArea('visual-board')}><span aria-hidden="true">📌</span><span>Visual Board</span></button>
+        <button type="button" className={visibleArea === 'visual-board' ? styles.selected : ''}
+            aria-current={visibleArea === 'visual-board' ? 'page' : undefined} onClick={() => setArea('visual-board')}>
+            <span aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" focusable="false" style={{ verticalAlign: 'middle' }}>
+                    <path d="M9 4h6v5l2.5 3v2h-11v-2L9 9V4Zm3 10v6" transform="rotate(42 12 12)" />
+                </svg>
+            </span>
+            <span>Visual Board</span>
+        </button>
         {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Whiteboard</span></button>}
         <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
         <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => { setCreateEvent(false); setArea('events'); }}><span aria-hidden="true">◷</span><span>Events</span></button>
