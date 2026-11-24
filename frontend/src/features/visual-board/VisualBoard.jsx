@@ -209,7 +209,7 @@ export default function VisualBoard({ room, members, revision }) {
         setEditor({ position: nextPinPosition(viewport.current, pins, view) });
     }
 
-    return <section className={styles.panel} aria-labelledby="visual-board-heading"
+    return <section className={styles.panel} aria-labelledby="visual-board-heading" data-felt-panel
         style={{ '--felt-x': `${view.x}px`, '--felt-y': `${view.y}px` }}>
         <div className={styles.controls}>
             <header className={styles.heading}>
