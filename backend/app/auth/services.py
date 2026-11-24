@@ -14,6 +14,7 @@ RECENT_SIGN_IN_SECONDS = 600
 
 def start_user_session(user_id):
     session.clear()
+    session.permanent = True
     session["user_id"] = user_id
     session["authenticated_at"] = int(time())
 

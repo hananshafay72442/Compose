@@ -1,9 +1,15 @@
+from datetime import timedelta
+
 from flask import Flask
 from .extensions import db, csrf, migrate, socketio
 
 
 def create_app(config_class=None):
     app = Flask(__name__)
+    app.config.update(
+        PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+        SESSION_REFRESH_EACH_REQUEST=True,
+    )
 
     if config_class is None:
         from .config import Config

@@ -121,6 +121,7 @@ class GoogleAuthTest(unittest.TestCase):
         authorization = self.start(destination)
         response = self.callback(authorization)
         self.assertEqual(response.location, destination)
+        self.assertIsNotNone(self.client.get_cookie(self.app.config["SESSION_COOKIE_NAME"]).expires)
         user = db.session.scalar(select(User))
         self.assertEqual(user.email, "member@gmail.com")
         self.assertIsNotNone(user.email_verified_at)

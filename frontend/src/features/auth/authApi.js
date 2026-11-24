@@ -60,9 +60,11 @@ export function requestVerification(email, next) {
     return submit('/registration/verification', { email, next });
 }
 
-export async function getUser() {
+export async function getUser(signal) {
     const response = await fetch('/api/auth/me', {
         credentials: 'same-origin',
+        cache: 'no-store',
+        signal,
     });
 
     if (response.status === 401) {

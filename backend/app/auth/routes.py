@@ -121,13 +121,17 @@ def get_current_user():
     )
 
     if user is None:
-        session.pop("user_id", None)
+        if user_id is not None:
+            session.clear()
 
         response = jsonify({
             "error": "Authentication required!"
         })
         response.status_code = 401
     else:
+        # Upgrade sessions created before persistent sign-in was enabled.
+        if not session.permanent:
+            session.permanent = True
         response = jsonify({
             "user": {
                 "id": user.id,
