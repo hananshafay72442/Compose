@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { api } from '../../api';
 import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
 import { kinds, lanes, pinTitle } from './boardOptions';
 import useBoardData from './useBoardData';
+import useBoardSize from './useBoardSize';
 import styles from './VisualBoard.module.css';
 
 const filters = [
@@ -92,6 +93,9 @@ function PinCard({ pin, room, members, busy, dragging, onDrag, onDrop, onOpen, o
 export default function VisualBoard({ room, members, revision }) {
     const path = `/rooms/${room.id}/visual-board`;
     const { result, error: loadError, refresh } = useBoardData(path, revision);
+    const board = useRef(null);
+    const size = useBoardSize(room.id, board);
+    const surfaceId = useId();
     const [filter, setFilter] = useState('all');
     const [editor, setEditor] = useState(null);
     const [openId, setOpenId] = useState(null);
@@ -136,15 +140,24 @@ export default function VisualBoard({ room, members, revision }) {
             </div>
             <button type="button" className={styles.primary} onClick={() => setEditor({})}>+ Pin something</button>
         </header>
-        <div className={styles.filters} role="group" aria-label="Filter pins">
-            {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
-                onClick={() => setFilter(value)}>{label}</button>)}
+        <div className={styles.toolbar}>
+            <div className={styles.filters} role="group" aria-label="Filter pins">
+                {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
+                    onClick={() => setFilter(value)}>{label}</button>)}
+            </div>
+            <div className={styles.sizeButtons} role="group" aria-label="Board size">
+                <button type="button" aria-disabled={size.height === null} onClick={size.fit}>Fit to window</button>
+                <button type="button" onClick={size.grow} disabled={size.height === size.maximum}>Add space</button>
+            </div>
         </div>
         {(loadError || actionError) && <p role="alert" className={styles.error}>
             {loadError || actionError}
             {loadError && <> <button type="button" onClick={refresh}>Retry</button></>}
         </p>}
-        <div className={styles.board} data-dragging={dragging !== null || undefined}>
+        <div id={surfaceId} ref={board} className={styles.board}
+            data-custom-size={size.height !== null || undefined}
+            style={size.height === null ? undefined : { '--board-height': `${size.height}px` }}
+            data-dragging={dragging !== null || undefined}>
             {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
             {result && !visible.length && <p className={styles.boardStatus}>
                 {pins.length ? 'No pins match this filter.' : 'Start by pinning an idea, a checklist, or a room update.'}
@@ -189,6 +202,11 @@ export default function VisualBoard({ room, members, revision }) {
             </div>
             {!!visible.length && filter === 'all' && <p className={styles.hint}>Drag a pushpin to arrange · Open a card to discuss</p>}
         </div>
+        <div className={styles.resizeGrip} role="slider" tabIndex={0} aria-label="Board height"
+            aria-controls={surfaceId} aria-orientation="vertical" aria-valuemin={0}
+            aria-valuemax={size.maximum} aria-valuenow={size.height ?? 0}
+            aria-valuetext={size.height === null ? 'Fit to window' : `${size.height} pixels minimum`}
+            title="Drag to resize the board" {...size.handle} />
         {editor && <PinEditor pin={editor.pin} path={path} members={members} onClose={() => setEditor(null)}
             onSaved={() => { setEditor(null); setFilter('all'); refresh(); }} />}
         {opened && <PinDiscussion key={opened.id} pin={opened} room={room} members={members} revision={revision}

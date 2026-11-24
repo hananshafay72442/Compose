@@ -1,5 +1,7 @@
 .panel {
     container: visual-board / inline-size;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     min-height: 100%;
     padding: clamp(16px, 2.3vw, 34px);
@@ -46,14 +48,22 @@
 .primary:hover:not(:disabled) { background: var(--action-hover-deep, var(--accent)); }
 .primary:disabled { opacity: .6; cursor: default; }
 
-.filters {
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 13px;
+}
+
+.filters, .sizeButtons {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-    margin: 0 0 13px;
 }
 
-.filters button {
+.filters button, .sizeButtons button {
     padding: 7px 11px;
     border: 1px solid transparent;
     border-radius: 8px;
@@ -64,6 +74,9 @@
     cursor: pointer;
 }
 
+.sizeButtons button { border-color: var(--border); }
+.sizeButtons button:is(:disabled, [aria-disabled='true']) { opacity: .55; cursor: default; }
+.sizeButtons button:hover:not(:disabled, [aria-disabled='true']),
 .filters button:hover,
 .filters button[aria-pressed='true'] {
     background: var(--accent-soft);
@@ -71,7 +84,10 @@
 }
 
 .board {
-    min-height: min(540px, 64vh);
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-height: var(--board-height, min(390px, 64vh));
     padding: clamp(13px, 2vw, 27px);
     border: 5px solid #c3b5a3;
     border-radius: 16px;
@@ -80,8 +96,36 @@
     box-shadow: inset 0 2px 12px #092719ae, 0 4px 10px #2a302b26;
 }
 
+.board[data-custom-size='true'] { flex-grow: 0; }
+
+.resizeGrip {
+    display: grid;
+    flex: none;
+    place-items: center;
+    align-self: center;
+    width: 84px;
+    height: 24px;
+    margin-bottom: -12px;
+    border-radius: 6px;
+    color: var(--text-secondary);
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+}
+
+.resizeGrip::before {
+    content: '';
+    width: 34px;
+    height: 7px;
+    border-block: 1px solid currentColor;
+}
+
+.resizeGrip:hover,
+.resizeGrip:focus-visible { color: var(--accent); background: var(--accent-soft); }
+
 .columns {
     display: grid;
+    flex: 1;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(12px, 2.6vw, 32px);
 }
@@ -363,7 +407,7 @@
 .commentList :global(.rm-mention) { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
 
 @container visual-board (max-width: 660px) {
-    .columns { grid-template-columns: 1fr; gap: 12px; }
+    .columns { grid-template-columns: 1fr; align-content: start; gap: 12px; }
     .lane { min-height: 60px; padding-inline: 7px; }
     .pin { min-height: 120px; }
     .lane h2 { margin-left: 0; }
