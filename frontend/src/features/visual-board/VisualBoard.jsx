@@ -45,7 +45,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
             menu.current.querySelector('summary').focus();
         }}>
         {pin.canEdit ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
-            title="Drag to move, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            title="Grab the pin head, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             aria-disabled={busy} {...moveHandlers} /> : <span className={styles.pushpin} aria-hidden="true" />}
         {pin.canEdit && <details ref={menu} className={styles.actions}
             onBlur={event => {
@@ -64,7 +64,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
             </div>
         </details>}
         {!heading && <span className={styles.kind}>{kinds[pin.kind]}</span>}
-        {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy"
+        {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy" draggable={false}
             onError={event => { event.currentTarget.hidden = true; }} />}
         <h3>{heading ? title : <button type="button" onClick={onOpen}>{title}</button>}</h3>
         {pin.unavailable && <p>The original room item is no longer available.</p>}
@@ -145,7 +145,8 @@ export default function VisualBoard({ room, members, revision }) {
     function moveHandlers(pin, position) {
         return {
             onPointerDown(event) {
-                if (event.button !== 0 || busy || gesture.current) return;
+                if (event.button !== 0 || event.isPrimary === false || event.target !== event.currentTarget
+                    || busy || gesture.current) return;
                 event.preventDefault();
                 event.currentTarget.setPointerCapture(event.pointerId);
                 const start = point(event);
@@ -190,7 +191,8 @@ export default function VisualBoard({ room, members, revision }) {
         setEditor({ position: nextPinPosition(viewport.current, pins, view) });
     }
 
-    return <section className={styles.panel} aria-labelledby="visual-board-heading">
+    return <section className={styles.panel} aria-labelledby="visual-board-heading"
+        style={{ '--felt-x': `${view.x}px`, '--felt-y': `${view.y}px` }}>
         <div className={styles.controls}>
             <header className={styles.heading}>
                 <h1 id="visual-board-heading">Visual Board</h1>
@@ -237,7 +239,7 @@ export default function VisualBoard({ room, members, revision }) {
             {result && !visible.length && <p className={styles.boardStatus}>
                 {pins.length ? 'No pins match this filter.' : 'Pin a note, a heading, or a room update to get started.'}
             </p>}
-            <p id="visual-board-controls" className={styles.hint}>Drag the felt to pan. Drag a pushpin to move it.</p>
+            <p id="visual-board-controls" className={styles.hint}>Drag the felt to pan. Grab a pin head to move its card.</p>
         </div>
         {editor && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {

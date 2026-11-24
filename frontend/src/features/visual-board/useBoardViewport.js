@@ -84,22 +84,36 @@ export default function useBoardViewport(viewport) {
         setPanning(false);
     }
 
+    function positionFeltShade(event, bounds) {
+        const { style } = event.currentTarget;
+        style.setProperty('--felt-shadow-x', `${event.clientX - bounds.left}px`);
+        style.setProperty('--felt-shadow-y', `${event.clientY - bounds.top}px`);
+    }
+
     const arrows = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
     return {
         view, panning, zoomBy, fitAll, showPosition,
         handlers: {
             onPointerDown(event) {
-                if (event.button !== 0 || !event.target.hasAttribute('data-pan-surface') || pan.current) return;
+                if (event.button !== 0 || event.isPrimary === false
+                    || !event.target.hasAttribute('data-pan-surface') || pan.current) return;
+                const bounds = event.currentTarget.getBoundingClientRect();
                 event.currentTarget.setPointerCapture(event.pointerId);
-                pan.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                pan.current = { id: event.pointerId, x: event.clientX, y: event.clientY, bounds };
+                positionFeltShade(event, bounds);
                 setPanning(true);
             },
             onPointerMove(event) {
                 const previous = pan.current;
                 if (previous?.id !== event.pointerId) return;
+                if (event.pointerType === 'mouse' && !(event.buttons & 1)) {
+                    endPan(event);
+                    return;
+                }
                 const x = event.clientX - previous.x;
                 const y = event.clientY - previous.y;
-                pan.current = { id: previous.id, x: event.clientX, y: event.clientY };
+                pan.current = { ...previous, x: event.clientX, y: event.clientY };
+                positionFeltShade(event, previous.bounds);
                 setView(current => ({ ...current, x: current.x + x, y: current.y + y }));
             },
             onPointerUp: endPan,
