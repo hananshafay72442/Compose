@@ -102,7 +102,10 @@ def verification_status():
 
 @auth_bp.post("/registration/verification")
 def request_verification():
-    if not all(current_app.config.get(key) for key in (*GMAIL_CONFIG, "PUBLIC_APP_URL")):
+    missing = [key for key in (*GMAIL_CONFIG, "PUBLIC_APP_URL") if not current_app.config.get(key)]
+    if missing:
+        if verification_enabled():
+            current_app.logger.warning("Email verification is missing settings: %s", ", ".join(missing))
         return {"error": "Email verification is unavailable."}, 503
 
     payload = request.get_json(silent=True)
