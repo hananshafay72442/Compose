@@ -1,5 +1,8 @@
 import unittest
+from base64 import urlsafe_b64decode
 from datetime import timedelta
+from email import policy
+from email.parser import BytesParser
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -17,6 +20,14 @@ SIGNUP = "/api/auth/registration"
 VERIFY = f"{SIGNUP}/verification"
 PASSWORD = "a-long-enough-password"
 EMAIL = "member@example.com"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+GMAIL_ENV = {
+    "GMAIL_CLIENT_ID": "test-sender-client",
+    "GMAIL_CLIENT_SECRET": "test-sender-secret",
+    "GMAIL_REFRESH_TOKEN": "test-refresh-token",
+    "GMAIL_SENDER_EMAIL": "compose@example.com",
+}
 
 
 class EmailVerificationTest(unittest.TestCase):
@@ -25,20 +36,27 @@ class EmailVerificationTest(unittest.TestCase):
             TESTING = True
             SECRET_KEY = "test-signup-key"
             SQLALCHEMY_DATABASE_URI = "sqlite://"
-            BREVO_API_KEY = "test-key"
-            VERIFICATION_FROM_EMAIL = "compose@example.com"
             PUBLIC_APP_URL = "https://compose.example.com"
 
         self.app = create_app(Config)
+        self.app.config.update(GMAIL_ENV)
         context = self.app.app_context()
         context.push()
         self.addCleanup(context.pop)
         db.create_all()
         self.addCleanup(db.drop_all)
         self.client = self.app.test_client()
-        send = patch("app.auth.email_verification.requests.post", return_value=SimpleNamespace(status_code=201))
+        self.token_status = 200
+        self.send_status = 200
+        send = patch("app.auth.email_verification.requests.post", side_effect=self.google_response)
         self.send = send.start()
         self.addCleanup(send.stop)
+
+    def google_response(self, url, **kwargs):
+        if url == GOOGLE_TOKEN_URL:
+            return SimpleNamespace(status_code=self.token_status, json=lambda: {"access_token": "google-access-token"})
+        self.assertEqual(url, GMAIL_SEND_URL)
+        return SimpleNamespace(status_code=self.send_status)
 
     def post(self, url, body):
         g.pop("csrf_token", None)
@@ -51,18 +69,33 @@ class EmailVerificationTest(unittest.TestCase):
             "password": PASSWORD, "confirm_password": PASSWORD, **fields,
         })
 
+    def verification_message(self):
+        raw = self.send.call_args.kwargs["json"]["raw"]
+        return BytesParser(policy=policy.default).parsebytes(urlsafe_b64decode(raw))
+
     def verification_link(self):
-        content = self.send.call_args.kwargs["json"]["textContent"]
-        return urlsplit(content.split("\n")[2])
+        return urlsplit(self.verification_message().get_content().splitlines()[2])
 
     def test_verifies_before_creating_account_and_consumes_link(self):
         self.assertEqual(self.client.get(VERIFY).json, {"required": True})
         self.assertEqual(self.signup().status_code, 400)
         self.assertEqual(self.post(VERIFY, {"email": "Member@example.com", "next": "/dashboard/rooms/123456"}).status_code, 202)
         self.assertIsNone(db.session.scalar(select(User)))
-        call = self.send.call_args
-        self.assertEqual(call.args[0], "https://api.brevo.com/v3/smtp/email")
-        self.assertEqual(call.kwargs["json"]["to"], [{"email": EMAIL}])
+        refresh, delivery = self.send.call_args_list
+        self.assertEqual(refresh.args[0], GOOGLE_TOKEN_URL)
+        self.assertEqual(refresh.kwargs["data"], {
+            "client_id": GMAIL_ENV["GMAIL_CLIENT_ID"],
+            "client_secret": GMAIL_ENV["GMAIL_CLIENT_SECRET"],
+            "refresh_token": GMAIL_ENV["GMAIL_REFRESH_TOKEN"],
+            "grant_type": "refresh_token",
+        })
+        self.assertEqual(delivery.args[0], GMAIL_SEND_URL)
+        self.assertEqual(delivery.kwargs["headers"], {"Authorization": "Bearer google-access-token"})
+        self.assertFalse(refresh.kwargs["allow_redirects"])
+        self.assertFalse(delivery.kwargs["allow_redirects"])
+        message = self.verification_message()
+        self.assertEqual(message["To"], EMAIL)
+        self.assertEqual(message["From"], "Compose <compose@example.com>")
         url = self.verification_link()
         self.assertEqual((url.scheme, url.netloc, url.path, url.query), ("https", "compose.example.com", "/verify-email", ""))
         params = parse_qs(url.fragment)
@@ -95,26 +128,33 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
         self.client = self.app.test_client()
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
-        self.send.assert_called_once()
+        self.assertEqual(self.send.call_count, 2)
 
     def test_failed_delivery_can_be_retried(self):
-        self.send.return_value.status_code = 400
+        self.send_status = 403
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
         self.assertIsNone(db.session.get(EmailVerification, EMAIL))
-        self.send.return_value.status_code = 201
+        self.send_status = 200
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
 
+    def test_expired_sender_token_stops_before_gmail_send(self):
+        self.token_status = 400
+        self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
+        self.assertIsNone(db.session.get(EmailVerification, EMAIL))
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[0], GOOGLE_TOKEN_URL)
+
     def test_existing_accounts_keep_working_and_cannot_be_replaced(self):
-        self.app.config.update(BREVO_API_KEY="", VERIFICATION_FROM_EMAIL="")
+        self.app.config.update(dict.fromkeys(GMAIL_ENV, ""))
         self.assertEqual(self.client.get(VERIFY).json, {"required": False})
         self.assertEqual(self.signup().status_code, 201)
-        self.app.config.update(BREVO_API_KEY="test-key", VERIFICATION_FROM_EMAIL="compose@example.com")
+        self.app.config.update(GMAIL_ENV)
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
         self.send.assert_not_called()
         self.assertEqual(self.post("/api/auth/login", {"email": EMAIL, "password": PASSWORD}).status_code, 200)
 
     def test_incomplete_configuration_cannot_skip_verification(self):
-        self.app.config["VERIFICATION_FROM_EMAIL"] = ""
+        self.app.config["GMAIL_REFRESH_TOKEN"] = ""
         self.assertEqual(self.client.get(VERIFY).json, {"required": True})
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
         self.assertEqual(self.signup().status_code, 400)

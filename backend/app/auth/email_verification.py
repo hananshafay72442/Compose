@@ -1,4 +1,7 @@
+from base64 import urlsafe_b64encode
 from datetime import timedelta
+from email.message import EmailMessage
+from email.policy import SMTP
 from hashlib import sha256
 from secrets import token_urlsafe
 from time import time
@@ -20,34 +23,58 @@ from ..models.messaging import utc_now
 LINK_LIFETIME = timedelta(minutes=30)
 RESEND_DELAY = timedelta(minutes=1)
 MAX_EMAILS_PER_MINUTE = 10
+GMAIL_CONFIG = ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER_EMAIL")
 
 
 def verification_enabled():
-    return bool(current_app.config.get("BREVO_API_KEY") or current_app.config.get("VERIFICATION_FROM_EMAIL"))
+    return any(current_app.config.get(key) for key in GMAIL_CONFIG)
 
 
 def send_link(to_email, url):
+    config = current_app.config
+    message = EmailMessage(policy=SMTP)
+    message["From"] = f'Compose <{config["GMAIL_SENDER_EMAIL"]}>'
+    message["To"] = to_email
+    message["Subject"] = "Verify your email for Compose"
+    message.set_content(
+        f"Open this link to verify your email and finish creating your Compose account:\n\n{url}"
+        "\n\nThis link expires in 30 minutes. If you didn't request it, you can ignore this email."
+    )
+    raw_message = urlsafe_b64encode(message.as_bytes()).decode("ascii")
+
     try:
-        response = requests.post(
-            "https://api.brevo.com/v3/smtp/email",
-            headers={"api-key": current_app.config["BREVO_API_KEY"]},
-            json={
-                "sender": {"name": "Compose", "email": current_app.config["VERIFICATION_FROM_EMAIL"]},
-                "to": [{"email": to_email}],
-                "subject": "Verify your email for Compose",
-                "textContent": (
-                    f"Open this link to verify your email and finish creating your Compose account:\n\n{url}"
-                    "\n\nThis link expires in 30 minutes. If you didn't request it, you can ignore this email."
-                ),
+        token_response = requests.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "grant_type": "refresh_token",
+                "client_id": config["GMAIL_CLIENT_ID"],
+                "client_secret": config["GMAIL_CLIENT_SECRET"],
+                "refresh_token": config["GMAIL_REFRESH_TOKEN"],
             },
+            timeout=(3, 7),
+            allow_redirects=False,
+        )
+        if token_response.status_code != 200:
+            current_app.logger.warning("Gmail sender authorization failed (HTTP %d).", token_response.status_code)
+            return False
+        token = token_response.json()
+        access_token = token.get("access_token") if isinstance(token, dict) else None
+        if not isinstance(access_token, str) or not access_token:
+            current_app.logger.warning("Google did not return a Gmail access token.")
+            return False
+
+        response = requests.post(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            headers={"Authorization": f"Bearer {access_token}"},
+            json={"raw": raw_message},
             timeout=(3, 7),
             allow_redirects=False,
         )
     except requests.RequestException:
         current_app.logger.warning("Verification email request failed.")
         return False
-    if response.status_code != 201:
-        current_app.logger.warning("Brevo rejected a verification email (HTTP %d).", response.status_code)
+    if response.status_code != 200:
+        current_app.logger.warning("Gmail rejected a verification email (HTTP %d).", response.status_code)
         return False
     return True
 
@@ -75,7 +102,7 @@ def verification_status():
 
 @auth_bp.post("/registration/verification")
 def request_verification():
-    if not all(current_app.config.get(key) for key in ("BREVO_API_KEY", "VERIFICATION_FROM_EMAIL", "PUBLIC_APP_URL")):
+    if not all(current_app.config.get(key) for key in (*GMAIL_CONFIG, "PUBLIC_APP_URL")):
         return {"error": "Email verification is unavailable."}, 503
 
     payload = request.get_json(silent=True)
