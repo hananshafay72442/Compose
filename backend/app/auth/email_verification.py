@@ -24,10 +24,39 @@ LINK_LIFETIME = timedelta(minutes=30)
 RESEND_DELAY = timedelta(minutes=1)
 MAX_EMAILS_PER_MINUTE = 10
 GMAIL_CONFIG = ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER_EMAIL")
+GMAIL_ERROR_REASONS = {
+    "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+    "SERVICE_DISABLED",
+    "accessNotConfigured",
+    "accountDisabled",
+    "dailyLimitExceeded",
+    "domainPolicy",
+    "insufficientPermissions",
+    "rateLimitExceeded",
+    "userRateLimitExceeded",
+}
 
 
 def verification_enabled():
     return any(current_app.config.get(key) for key in GMAIL_CONFIG)
+
+
+def gmail_error_reason(response):
+    try:
+        data = response.json()
+    except ValueError:
+        return "unknown"
+    error = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(error, dict):
+        return "unknown"
+    for field in ("details", "errors"):
+        entries = error.get(field)
+        if isinstance(entries, list):
+            for entry in entries:
+                reason = entry.get("reason") if isinstance(entry, dict) else None
+                if isinstance(reason, str) and reason in GMAIL_ERROR_REASONS:
+                    return reason
+    return "unknown"
 
 
 def send_link(to_email, url):
@@ -74,7 +103,11 @@ def send_link(to_email, url):
         current_app.logger.warning("Verification email request failed.")
         return False
     if response.status_code != 200:
-        current_app.logger.warning("Gmail rejected a verification email (HTTP %d).", response.status_code)
+        current_app.logger.warning(
+            "Gmail rejected a verification email (HTTP %d, reason: %s).",
+            response.status_code,
+            gmail_error_reason(response),
+        )
         return False
     return True
 

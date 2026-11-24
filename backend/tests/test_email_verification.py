@@ -48,6 +48,7 @@ class EmailVerificationTest(unittest.TestCase):
         self.client = self.app.test_client()
         self.token_status = 200
         self.send_status = 200
+        self.send_body = {}
         send = patch("app.auth.email_verification.requests.post", side_effect=self.google_response)
         self.send = send.start()
         self.addCleanup(send.stop)
@@ -56,7 +57,7 @@ class EmailVerificationTest(unittest.TestCase):
         if url == GOOGLE_TOKEN_URL:
             return SimpleNamespace(status_code=self.token_status, json=lambda: {"access_token": "google-access-token"})
         self.assertEqual(url, GMAIL_SEND_URL)
-        return SimpleNamespace(status_code=self.send_status)
+        return SimpleNamespace(status_code=self.send_status, json=lambda: self.send_body)
 
     def post(self, url, body):
         g.pop("csrf_token", None)
@@ -132,7 +133,15 @@ class EmailVerificationTest(unittest.TestCase):
 
     def test_failed_delivery_can_be_retried(self):
         self.send_status = 403
-        self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
+        self.send_body = {"error": {
+            "message": "provider diagnostic containing private values",
+            "details": [{"reason": "SERVICE_DISABLED", "metadata": {"project": "private-project"}}],
+            "errors": [{"reason": "accessNotConfigured"}],
+        }}
+        with self.assertLogs(self.app.logger, level="WARNING") as logs:
+            self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
+        self.assertIn("HTTP 403, reason: SERVICE_DISABLED", logs.output[0])
+        self.assertNotIn("private", logs.output[0])
         self.assertIsNone(db.session.get(EmailVerification, EMAIL))
         self.send_status = 200
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
