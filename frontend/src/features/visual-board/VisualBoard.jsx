@@ -30,6 +30,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
     const canCheck = pin.canEdit || assignees.some(member => member.id === room.userId);
     const title = pinTitle(pin);
     const heading = pin.kind === 'heading';
+    const { onKeyDown: moveWithKeyboard, ...dragHandlers } = moveHandlers;
 
     function action(callback) {
         menu.current.open = false;
@@ -37,8 +38,9 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
     }
 
     return <article className={styles.pin} data-pin-id={pin.id} data-kind={pin.kind}
-        data-color={pin.color} data-moving={moving || undefined}
+        data-color={pin.color} data-moving={moving || undefined} data-movable={pin.canEdit && !busy || undefined}
         style={{ left: position.x, top: position.y }}
+        {...(pin.canEdit ? dragHandlers : {})}
         onContextMenu={event => {
             if (!pin.canEdit) return;
             event.preventDefault();
@@ -46,9 +48,9 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
             menu.current.querySelector('summary').focus();
         }}>
         {pin.canEdit ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
-            title="Grab the pin head, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-            aria-disabled={busy} {...moveHandlers} /> : <span className={styles.pushpin} aria-hidden="true" />}
-        {pin.canEdit && <details ref={menu} className={styles.actions}
+            title="Drag the pin or paper, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            aria-disabled={busy} onKeyDown={moveWithKeyboard} /> : <span className={styles.pushpin} aria-hidden="true" />}
+        {pin.canEdit && <details ref={menu} className={styles.actions} data-pin-control
             onBlur={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
             }}
@@ -72,7 +74,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
         {pin.date && <time dateTime={pin.date}>{formatDate.format(new Date(pin.date))}</time>}
         {pin.detail && <p>{pin.detail}</p>}
         {pin.body && <p className={styles.excerpt}>{pin.body}</p>}
-        {pin.tasks && <ul className={styles.checklist} data-board-scroll>
+        {pin.tasks && <ul className={styles.checklist} data-board-scroll data-pin-control>
             {pin.tasks.map(task => <li key={task.id}>
                 <label>
                     <input type="checkbox" checked={task.checked} disabled={!canCheck || busy}
@@ -85,7 +87,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
             {assignees.length ? <span title={assignees.map(member => member.name).join(', ')}>
                 {assignees.map(member => member.name).join(', ')}
             </span> : <span>{pin.creatorName ? `Pinned by ${pin.creatorName}` : ''}</span>}
-            <button type="button" className={styles.commentsButton} onClick={onOpen}
+            <button type="button" className={styles.commentsButton} data-pin-control onClick={onOpen}
                 aria-label={`Comments on ${title} (${pin.commentCount})`}>
                 <span className={styles.commentIcon} aria-hidden="true" />{pin.commentCount}
             </button>
@@ -102,6 +104,7 @@ export default function VisualBoard({ room, members, revision }) {
     const camera = useBoardViewport(viewport);
     const initialized = useRef(false);
     const gesture = useRef(null);
+    const draggedPin = useRef(null);
     const [filter, setFilter] = useState('all');
     const [editor, setEditor] = useState(null);
     const [openId, setOpenId] = useState(null);
@@ -144,22 +147,30 @@ export default function VisualBoard({ room, members, revision }) {
     }
 
     function moveHandlers(pin, position) {
+        function cancel(event) {
+            const active = gesture.current;
+            if (active?.id !== event.pointerId || active.pinId !== pin.id) return;
+            gesture.current = null;
+            setMovement(null);
+        }
+
         return {
             onPointerDown(event) {
-                if (event.button !== 0 || event.isPrimary === false || event.target !== event.currentTarget
-                    || busy || gesture.current) return;
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
+                if (event.button !== 0 || event.isPrimary === false || gesture.current) return;
+                draggedPin.current = null;
+                if (busy || event.target.closest('[data-pin-control]')) return;
+                // Capture on the actual hit target so a short press still clicks the title.
+                event.target.setPointerCapture(event.pointerId);
                 const start = point(event);
                 gesture.current = {
-                    id: event.pointerId, position, start,
+                    id: event.pointerId, pinId: pin.id, position, start,
                     clientX: event.clientX, clientY: event.clientY, next: null,
                 };
             },
             onPointerMove(event) {
                 const active = gesture.current;
-                if (active?.id !== event.pointerId) return;
-                if (!active.next && Math.hypot(event.clientX - active.clientX, event.clientY - active.clientY) < 3) return;
+                if (active?.id !== event.pointerId || active.pinId !== pin.id) return;
+                if (!active.next && Math.hypot(event.clientX - active.clientX, event.clientY - active.clientY) < 5) return;
                 const current = point(event);
                 active.next = clampPosition(active.position.x + current.x - active.start.x,
                     active.position.y + current.y - active.start.y);
@@ -167,15 +178,21 @@ export default function VisualBoard({ room, members, revision }) {
             },
             async onPointerUp(event) {
                 const active = gesture.current;
-                if (active?.id !== event.pointerId) return;
+                if (active?.id !== event.pointerId || active.pinId !== pin.id) return;
                 gesture.current = null;
-                if (active.next) await change(pin, 'PATCH', active.next);
+                if (active.next) {
+                    draggedPin.current = pin.id;
+                    await change(pin, 'PATCH', active.next);
+                }
                 setMovement(null);
             },
-            onLostPointerCapture(event) {
-                if (gesture.current?.id !== event.pointerId) return;
-                gesture.current = null;
-                setMovement(null);
+            onPointerCancel: cancel,
+            onLostPointerCapture: cancel,
+            onClickCapture(event) {
+                if (draggedPin.current !== pin.id || event.detail === 0) return;
+                draggedPin.current = null;
+                event.preventDefault();
+                event.stopPropagation();
             },
             onKeyDown(event) {
                 const delta = moves[event.key];
@@ -240,7 +257,7 @@ export default function VisualBoard({ room, members, revision }) {
             {result && !visible.length && <p className={styles.boardStatus}>
                 {pins.length ? 'No pins match this filter.' : 'Pin a note, a heading, or a room update to get started.'}
             </p>}
-            <p id="visual-board-controls" className={styles.hint}>Drag to pan · Right-drag to brush the felt · Grab a pin head to move its card</p>
+            <p id="visual-board-controls" className={styles.hint}>Drag the felt to pan · Right-drag to brush · Drag a pin or its paper to move it</p>
         </div>
         {editor && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {

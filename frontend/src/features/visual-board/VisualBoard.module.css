@@ -177,7 +177,15 @@
 .pin[data-color='yellow'] { --paper: #ffefa7; }
 .pin[data-color='mint'] { --paper: #d5efd9; }
 .pin:focus-within { z-index: 1; }
-.pin[data-moving='true'] { z-index: 2; }
+.pin[data-movable='true'] {
+    cursor: grab;
+    user-select: none;
+}
+.pin[data-movable='true'] > :not([data-pin-control]) { touch-action: none; }
+.pin[data-movable='true'] h3 button { cursor: grab; }
+.pin[data-moving='true'] { z-index: 2; cursor: grabbing; }
+.pin[data-moving='true'] h3 button, .pin[data-moving='true'] button.pushpin { cursor: grabbing; }
+.pin [data-pin-control] { user-select: auto; }
 .pin[data-kind='heading'] { min-height: 0; padding-block: 15px 11px; text-align: center; }
 .pin[data-kind='heading'] h3 { margin: 0; }
 
