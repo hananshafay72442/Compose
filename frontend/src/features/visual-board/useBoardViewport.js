@@ -10,6 +10,16 @@ function scaleView(current, zoom, x, y) {
     return { x: x - (x - current.x) * scale, y: y - (y - current.y) * scale, zoom };
 }
 
+function viewArea(element) {
+    const { clientWidth, clientHeight } = element;
+    const topOverlay = element.parentElement.querySelector('[data-board-overlay="top"]');
+    const bottomOverlay = element.parentElement.querySelector('[data-board-overlay="bottom"]');
+    const margin = Math.min(24, clientWidth / 6);
+    const top = Math.min(topOverlay ? topOverlay.offsetTop + topOverlay.offsetHeight + 12 : 24, clientHeight / 3);
+    const bottom = Math.max(bottomOverlay ? bottomOverlay.offsetTop - 12 : clientHeight - 24, clientHeight * 2 / 3);
+    return { left: margin, top, width: clientWidth - 2 * margin, height: bottom - top };
+}
+
 export default function useBoardViewport(viewport) {
     const [view, setView] = useState(initialView);
     const [panning, setPanning] = useState(false);
@@ -20,7 +30,8 @@ export default function useBoardViewport(viewport) {
     }, []);
 
     function zoomBy(factor) {
-        zoomAt(factor, viewport.current.clientWidth / 2, viewport.current.clientHeight / 2);
+        const area = viewArea(viewport.current);
+        zoomAt(factor, area.left + area.width / 2, area.top + area.height / 2);
     }
 
     const fitAll = useCallback(element => {
@@ -36,11 +47,11 @@ export default function useBoardViewport(viewport) {
         const bottom = Math.max(...pins.map(pin => pin.offsetTop + pin.offsetHeight));
         const width = right - left || cardWidth;
         const height = bottom - top || 156;
-        const zoom = Math.min(1, Math.max(1, element.clientWidth - 48) / width,
-            Math.max(1, element.clientHeight - 48) / height);
+        const area = viewArea(element);
+        const zoom = Math.min(1, Math.max(1, area.width) / width, Math.max(1, area.height) / height);
         setView({
-            x: (element.clientWidth - width * zoom) / 2 - left * zoom,
-            y: (element.clientHeight - height * zoom) / 2 - top * zoom,
+            x: area.left + (area.width - width * zoom) / 2 - left * zoom,
+            y: area.top + (area.height - height * zoom) / 2 - top * zoom,
             zoom,
         });
     }, []);
@@ -48,10 +59,11 @@ export default function useBoardViewport(viewport) {
     function showPosition({ x, y }) {
         const element = viewport.current;
         if (!element) return;
+        const area = viewArea(element);
         setView(current => ({
             ...current,
-            x: element.clientWidth / 2 - (x + cardWidth / 2) * current.zoom,
-            y: Math.max(24, element.clientHeight / 2 - 80 * current.zoom) - y * current.zoom,
+            x: area.left + area.width / 2 - (x + cardWidth / 2) * current.zoom,
+            y: area.top + Math.max(0, area.height / 2 - 80 * current.zoom) - y * current.zoom,
         }));
     }
 
@@ -119,12 +131,15 @@ export default function useBoardViewport(viewport) {
             },
             onFocusCapture(event) {
                 if (event.target === event.currentTarget || !event.target.matches(':focus-visible')) return;
-                const area = event.currentTarget.getBoundingClientRect();
+                const viewportBounds = event.currentTarget.getBoundingClientRect();
+                const area = viewArea(event.currentTarget);
+                const left = viewportBounds.left + area.left;
+                const top = viewportBounds.top + area.top;
                 const target = event.target.getBoundingClientRect();
-                if (target.left >= area.left && target.right <= area.right
-                    && target.top >= area.top && target.bottom <= area.bottom) return;
-                const x = (area.left + area.right - target.left - target.right) / 2;
-                const y = (area.top + area.bottom - target.top - target.bottom) / 2;
+                if (target.left >= left && target.right <= left + area.width
+                    && target.top >= top && target.bottom <= top + area.height) return;
+                const x = left + (area.width - target.left - target.right) / 2;
+                const y = top + (area.height - target.top - target.bottom) / 2;
                 setView(current => ({ ...current, x: current.x + x, y: current.y + y }));
             },
         },

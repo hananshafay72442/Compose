@@ -209,24 +209,19 @@ export default function VisualBoard({ room, members, revision }) {
         setEditor({ position: nextPinPosition(viewport.current, pins, view) });
     }
 
-    return <section className={styles.panel} aria-labelledby="visual-board-heading" data-felt-panel
+    return <section className={styles.panel} aria-label="Visual Board" data-felt-panel
         style={{ '--felt-x': `${view.x}px`, '--felt-y': `${view.y}px` }}>
-        <div className={styles.controls}>
-            <header className={styles.heading}>
-                <h1 id="visual-board-heading">Visual Board</h1>
-                <button type="button" className={styles.primary} disabled={!result} onClick={newPin}>+ Pin something</button>
-            </header>
-            <div className={styles.toolbar}>
+        <div className={styles.topOverlay} data-board-overlay="top">
+            <div className={styles.controlRow}>
                 <div className={styles.filters} role="group" aria-label="Filter pins">
                     {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
                         onClick={() => setFilter(value)}>{label}</button>)}
                 </div>
-                <div className={styles.viewControls} role="group" aria-label="Canvas zoom">
-                    <button type="button" aria-label="Zoom out" onClick={() => camera.zoomBy(1 / 1.25)}>−</button>
-                    <output aria-label="Zoom level">{view.zoom < 0.01 ? '<1' : Math.round(view.zoom * 100)}%</output>
-                    <button type="button" aria-label="Zoom in" onClick={() => camera.zoomBy(1.25)}>+</button>
-                    <button type="button" onClick={() => fitAll(viewport.current)}>Fit All</button>
-                </div>
+                <select className={styles.compactFilter} aria-label="Filter pins" value={filter}
+                    onChange={event => setFilter(event.target.value)}>
+                    {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+                <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={!result} onClick={newPin}>+ Pin something</button>
             </div>
             {(loadError || actionError) && <p role="alert" className={styles.error}>
                 {loadError || actionError}
@@ -257,7 +252,26 @@ export default function VisualBoard({ room, members, revision }) {
             {result && !visible.length && <p className={styles.boardStatus}>
                 {pins.length ? 'No pins match this filter.' : 'Pin a note, a heading, or a room update to get started.'}
             </p>}
-            <p id="visual-board-controls" className={styles.hint}>Drag the felt to pan · Right-drag to brush · Drag a pin or its paper to move it</p>
+        </div>
+        <div className={styles.bottomOverlay} data-board-overlay="bottom">
+            <details className={styles.help} onKeyDown={event => {
+                if (event.key === 'Escape') event.currentTarget.open = false;
+            }} onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}>
+                <summary aria-label="Board controls" title="Board controls">?</summary>
+                <div className={styles.guide} id="visual-board-controls">
+                    <p>Drag the felt or use the arrow keys to pan.</p>
+                    <p>Right-drag to brush the felt.</p>
+                    <p>Drag a pin or its paper to move the card.</p>
+                </div>
+            </details>
+            <div className={styles.viewControls} role="group" aria-label="Canvas zoom">
+                <button type="button" aria-label="Zoom out" onClick={() => camera.zoomBy(1 / 1.25)}>−</button>
+                <output aria-label="Zoom level">{view.zoom < 0.01 ? '<1' : Math.round(view.zoom * 100)}%</output>
+                <button type="button" aria-label="Zoom in" onClick={() => camera.zoomBy(1.25)}>+</button>
+                <button type="button" onClick={() => fitAll(viewport.current)}>Fit All</button>
+            </div>
         </div>
         {editor && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {
