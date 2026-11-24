@@ -8,9 +8,10 @@ import SupportIcon from '../../components/icons/SupportIcon.jsx';
 import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
 import ProfileIcon from '../../components/icons/ProfileIcon.jsx';
 
-export default function Sidebar({ user, className = '' }) {
+export default function Sidebar({ user, className = '', children }) {
     return (
         <aside className={`${styles.sidebar} ${className}`}>
+            {children}
             <nav className={styles.navigation} aria-label="Dashboard navigation">
                 <NavLink to="/dashboard" end className={styles.link}>
                     <DashboardIcon />

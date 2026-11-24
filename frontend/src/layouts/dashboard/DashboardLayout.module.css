@@ -1,116 +1,207 @@
 .layout {
+    --sidebar-width: 240px;
+    --sidebar-offset: 0px;
+    --sidebar-duration: 290ms;
+    --sidebar-easing: cubic-bezier(.24, .76, .24, 1);
+    --sidebar-control-inset: 16px;
+
     position: relative;
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    min-height: 100dvh;
-}
-.sidebar {
-    transition: transform 250ms ease-out;
-}
-.collapsed {
-    grid-template-columns: 0 minmax(0, 1fr);
-}
-
-.main {
-    min-width: 0;
-    padding: 64px 32px 32px;
-}
-
-.layout {
-    position: relative;
-    display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-offset) minmax(0, 1fr);
     min-height: 100dvh;
     overflow-x: clip;
-    transition: grid-template-columns 250ms ease-out;
+    transition: grid-template-columns var(--sidebar-duration) var(--sidebar-easing);
 }
 
-.collapsed {
-    grid-template-columns: 0 minmax(0, 1fr);
+.layout[data-sidebar-expanded='true'] { --sidebar-offset: var(--sidebar-width); }
+
+.main {
+    grid-area: 1 / 2;
+    min-width: 0;
+    padding: 68px 32px 32px;
 }
 
-.sidebar {
-    width: 240px;
-
-    transition:
-        transform 450ms ease-out,
-        visibility 0s linear;
+.sidebarSlot {
+    grid-area: 1 / 1;
+    min-width: 0;
+    overflow: clip;
 }
 
-.active {
-    transform: translateX(0);
-    visibility: visible;
-}
-
-.disabled {
+.desktopSidebar {
+    width: var(--sidebar-width);
+    height: 100%;
+    padding-top: 68px;
     transform: translateX(-100%);
-    visibility: hidden;
+    transition: transform var(--sidebar-duration) var(--sidebar-easing);
+}
 
-    transition-delay: 0s, 450ms;
+.layout[data-sidebar-expanded='true'] .desktopSidebar { transform: translateX(0); }
+
+.sidebarControls, .drawerHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px;
 }
 
 .sidebarControls {
-    display: flex;
-    gap: 130px;
     position: absolute;
-    top: 36px;
-    left: 22px;
-    padding: 2px 4px 1px 4px;
-    z-index: 2;
-    transition: gap 150ms ease;
-    overflow: hidden;
-}
-
-.sidebarControls button {
-    border: none;
-    color: var(--sidebar-toggle-icon);
-    cursor: pointer;
-}
-
-:global(:root[data-theme="dark"]) .sidebarControls button {
-    background: transparent;
-}
-
-.collapsed .sidebarControls {
-    gap: 10px;
-    top: 26px;
-    border: 1px solid var(--sidebar-toggle-border);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-}
-.collapsed .sidebarControls:hover {
-    border: 1px solid var(--sidebar-toggle-border-hover);
+    top: 14px;
+    left: var(--sidebar-control-inset);
+    z-index: 3;
+    width: 102px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
     box-shadow: var(--sidebar-toggle-shadow);
-}
-@media (max-width: 760px) {
-    .main { padding: 64px 16px 24px; }
+    transition: width var(--sidebar-duration) var(--sidebar-easing),
+        background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
+.layout[data-sidebar-expanded='true'] .sidebarControls {
+    width: calc(var(--sidebar-width) - 2 * var(--sidebar-control-inset));
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+}
+
+.control {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 160ms ease, background-color 160ms ease, transform 140ms ease;
+}
+
+.control:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+}
+
+@media (hover: hover) {
+    .control:hover { color: var(--accent-strong); background: var(--sidebar-hover); }
+}
+.control:active { transform: scale(.93); }
+.control > svg { display: block; }
+
+.notifications { position: absolute; top: 20px; right: 32px; z-index: 10; }
+
+.main.dashboardHome {
+    padding-top: 80px;
+    transition: padding-top var(--sidebar-duration) var(--sidebar-easing);
+}
+
+.layout[data-sidebar-expanded='true'] .main.dashboardHome { padding-top: 32px; }
+
+/* The room itself occupies the viewport when its workspace is open. */
 .focused {
-    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: 100dvh;
     min-height: 0;
     transition: none;
 }
-.focused .main { display:grid; grid-template-rows:minmax(0,1fr); padding:0; min-height:0; overflow:hidden; }
-.focused .sidebar { display:none; }
 
-.notifications { position:absolute; top:20px; right:32px; z-index:10; }
-@media(max-width:760px) { .notifications {right:16px;top:16px;} }
-
-.main.dashboardHome { padding:32px; }
-/* Leave room for the sidebar toggle when the sidebar is collapsed. */
-.collapsed .main.dashboardHome { padding-top:72px; }
-@media(max-width:760px) {
-    .main.dashboardHome { padding:24px 16px; }
-    .collapsed .main.dashboardHome { padding-top:64px; }
+.focused .main {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
 }
 
-/* Fit the dashboard to a desktop viewport; narrow or very short windows keep normal flow. */
-@media(min-width:761px) and (min-height:500px) {
-    .layout.dashboardViewport { height:100dvh; min-height:0; grid-template-rows:minmax(0,1fr); overflow:hidden; }
-    .dashboardViewport .sidebar { height:100%; min-height:0; overflow:auto; }
-    .main.dashboardHome { display:flex; flex-direction:column; box-sizing:border-box; height:100%; min-height:0; padding:24px 32px; overflow:hidden; }
-    .collapsed .main.dashboardHome { padding-top:72px; }
+/* Keep the desktop dashboard within a viewport with room for its content. */
+@media (min-width: 761px) and (min-height: 500px) {
+    .layout.dashboardViewport {
+        height: 100dvh;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+        overflow: hidden;
+    }
+
+    .dashboardViewport .desktopSidebar { min-height: 0; overflow-y: auto; }
+    .main.dashboardHome {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .layout[data-sidebar-expanded='true'] .main.dashboardHome { padding-top: 24px; }
+}
+
+@media (max-width: 760px) {
+    .layout { grid-template-columns: 0 minmax(0, 1fr); transition: none; }
+
+    .main, .main.dashboardHome { padding: 76px 16px 24px; }
+    .mobileControls { top: 12px; }
+    .notifications { top: 16px; right: 16px; }
+
+    :global(html):has(.mobileControls) { scrollbar-gutter: stable; }
+    :global(html):has(.drawer[open]) { overflow: hidden; }
+}
+
+.drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    margin: 0;
+    width: min(304px, calc(100% - 44px));
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: var(--sidebar-surface);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    transition: transform var(--sidebar-duration) var(--sidebar-easing);
+    transition:
+        transform var(--sidebar-duration) var(--sidebar-easing),
+        display var(--sidebar-duration) allow-discrete,
+        overlay var(--sidebar-duration) allow-discrete;
+}
+
+.drawer[open] { transform: translateX(0); }
+.drawer::backdrop {
+    background: rgb(12 15 24 / 42%);
+    opacity: 0;
+    transition: opacity var(--sidebar-duration) ease;
+    transition: opacity var(--sidebar-duration) ease, display var(--sidebar-duration) allow-discrete,
+        overlay var(--sidebar-duration) allow-discrete;
+}
+.drawer[open]::backdrop { opacity: 1; }
+
+@starting-style {
+    .drawer[open] { transform: translateX(-100%); }
+    .drawer[open]::backdrop { opacity: 0; }
+}
+
+.drawer .mobileSidebar {
+    min-height: 100%;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-right: 0;
+}
+
+.drawerHeading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 14px 15px 10px;
+    background: var(--sidebar-surface);
+}
+
+.drawerHeading .control:last-child { background: var(--sidebar-hover); }
+
+@media (prefers-reduced-motion: reduce) {
+    .layout, .desktopSidebar, .sidebarControls, .control,
+    .main.dashboardHome, .drawer, .drawer::backdrop { transition: none; }
+    .control:active { transform: none; }
 }
