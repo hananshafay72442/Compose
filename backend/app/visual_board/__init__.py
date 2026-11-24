@@ -14,8 +14,9 @@ from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 visual_board_bp = Blueprint('visual_board', __name__, url_prefix='/api/rooms/<int:room_id>/visual-board')
 LANES = ('ideas', 'progress', 'updates')
 COLORS = ('lavender', 'paper', 'yellow', 'mint')
-KINDS = ('note', 'checklist', 'link', *SOURCES)
+KINDS = ('note', 'heading', 'checklist', 'link', *SOURCES)
 MAX_PINS = 120
+MAX_COORDINATE = 100_000
 
 
 @visual_board_bp.errorhandler(RoomAccessError)
@@ -78,11 +79,20 @@ def choices(value, options, message):
     return value
 
 
+def coordinates(data):
+    x, y = data.get('x'), data.get('y')
+    if any(type(value) is not int or abs(value) > MAX_COORDINATE for value in (x, y)):
+        raise RoomAccessError('Choose a valid position on the board.')
+    return x, y
+
+
 def content_for(room, kind, data, previous=None):
     if kind in SOURCES:
         return {}
-    content = {'title': text_field(data.get('title'), 'a title', 150, required=True),
-               'body': text_field(data.get('body', ''), 'details', 2000)}
+    content = {'title': text_field(data.get('title'), 'a title', 150, required=True)}
+    if kind == 'heading':
+        return content
+    content['body'] = text_field(data.get('body', ''), 'details', 2000)
     if kind == 'link':
         url = text_field(data.get('url'), 'a link', 1000, required=True)
         try:
@@ -138,6 +148,7 @@ def pin_data(pin, member, role, sources, comment_counts):
     return {
         **(source or pin.content),
         'id': pin.id, 'kind': pin.kind, 'lane': pin.lane, 'color': pin.color,
+        'position': pin.position, 'x': pin.canvas_x, 'y': pin.canvas_y,
         'sourceId': pin.source_id, 'creatorName': pin.creator.name if pin.creator else None,
         'unavailable': pin.kind in SOURCES and source is None,
         'canEdit': can_edit(pin, member, role), 'commentCount': comment_counts.get(pin.id, 0),
@@ -170,8 +181,9 @@ def add_pin(room_id):
     room, member, _ = member_access(room_id, write=True)
     data = payload()
     kind = choices(data.get('kind'), KINDS, 'Choose a valid pin type.')
-    lane = choices(data.get('lane'), LANES, 'Choose a section.')
+    lane = choices(data.get('lane', 'ideas'), LANES, 'Choose a section.')
     color = choices(data.get('color'), COLORS, 'Choose a paper color.')
+    x, y = coordinates(data) if 'x' in data or 'y' in data else (None, None)
     pins = db.session.scalars(ordered_pins(room_id).with_for_update()).all()
     if len(pins) >= MAX_PINS:
         raise RoomAccessError('This board is full. Unpin an item before adding another.', 409)
@@ -184,6 +196,7 @@ def add_pin(room_id):
             raise RoomAccessError('That item is already pinned.', 409)
     position = max((pin.position for pin in pins if pin.lane == lane), default=-1) + 1
     pin = VisualPin(room_id=room_id, creator_id=member.user_id, kind=kind, lane=lane, color=color,
+                    canvas_x=x, canvas_y=y,
                     source_id=source_id, position=position, content=content_for(room, kind, data))
     db.session.add(pin)
     changed(room_id)
@@ -217,6 +230,8 @@ def edit_pin(room_id, pin_id):
         pin.content = content_for(room, pin.kind, data['content'], pin.content)
     if 'color' in data:
         pin.color = choices(data['color'], COLORS, 'Choose a paper color.')
+    if 'x' in data or 'y' in data:
+        pin.canvas_x, pin.canvas_y = coordinates(data)
     if lane != pin.lane or 'beforeId' in data:
         before_id = data.get('beforeId')
         if before_id is not None and not integer_id(before_id):

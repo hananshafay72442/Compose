@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
-import { colors, kinds, lanes, pinTitle, sourceKinds } from './boardOptions';
+import { colors, kinds, pinTitle, sourceKinds } from './boardOptions';
 import styles from './VisualBoard.module.css';
 
-export default function PinEditor({ pin, path, members, onClose, onSaved }) {
+export default function PinEditor({ pin, position, path, members, onClose, onSaved }) {
     const [kind, setKind] = useState(pin?.kind || 'note');
     const [sources, setSources] = useState(null);
     const [sourceError, setSourceError] = useState('');
@@ -31,18 +31,18 @@ export default function PinEditor({ pin, path, members, onClose, onSaved }) {
             content.tasks = tasks.map(({ id, text }) => ({ id, text }));
             content.assigneeIds = fields.getAll('assignee').map(Number);
         }
-        const placement = { lane: fields.get('lane'), color: fields.get('color') };
+        const color = fields.get('color');
         setBusy(true);
         setError('');
         try {
             if (pin) {
                 await api(`${path}/${pin.id}`, {
-                    method: 'PATCH', body: isSource ? placement : { ...placement, content },
+                    method: 'PATCH', body: isSource ? { color } : { color, content },
                 });
             } else {
                 await api(path, {
                     method: 'POST',
-                    body: { kind, ...placement, ...content, sourceId: isSource ? Number(fields.get('source')) : null },
+                    body: { kind, color, ...position, ...content, sourceId: isSource ? Number(fields.get('source')) : null },
                 });
             }
             onSaved();
@@ -74,7 +74,7 @@ export default function PinEditor({ pin, path, members, onClose, onSaved }) {
                     {kind === 'file' && <small>Choose a file shared in a room conversation, or use the Link pin type.</small>}
                 </label> : <>
                     <label>Title<input name="title" defaultValue={pin?.title} maxLength={150} required /></label>
-                    <label>Details<textarea name="body" defaultValue={pin?.body} rows={3} maxLength={2000} /></label>
+                    {kind !== 'heading' && <label>Details<textarea name="body" defaultValue={pin?.body} rows={3} maxLength={2000} /></label>}
                     {kind === 'link' && <label>URL<input name="url" type="url" defaultValue={pin?.url} maxLength={1000} required /></label>}
                 </>}
                 {kind === 'checklist' && <div className={styles.tasksEditor}>
@@ -95,14 +95,9 @@ export default function PinEditor({ pin, path, members, onClose, onSaved }) {
                         </div>
                     </details>
                 </div>}
-                <div className={styles.options}>
-                    <label>Section<select name="lane" defaultValue={pin?.lane || 'ideas'}>
-                        {lanes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select></label>
-                    <label>Paper color<select name="color" defaultValue={pin?.color || 'lavender'}>
-                        {colors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select></label>
-                </div>
+                <label>Paper color<select name="color" defaultValue={pin?.color || (kind === 'heading' ? 'paper' : 'lavender')}>
+                    {colors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select></label>
             </fieldset>
             {error && <p role="alert" className={styles.error}>{error}</p>}
             <button type="submit" className={styles.primary} disabled={busy || (!pin && isSource && !sources?.length)}>

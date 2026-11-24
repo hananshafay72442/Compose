@@ -1,8 +1,3 @@
-export const lanes = [
-    ['ideas', 'Ideas'],
-    ['progress', 'In progress'],
-    ['updates', 'Team updates'],
-];
 export const colors = [
     ['lavender', 'Lavender'],
     ['paper', 'White'],
@@ -11,6 +6,7 @@ export const colors = [
 ];
 export const kinds = {
     note: 'Sticky note',
+    heading: 'Heading',
     checklist: 'Checklist',
     link: 'Link',
     file: 'Shared file',

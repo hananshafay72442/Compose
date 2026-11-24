@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
-import { kinds, lanes, pinTitle } from './boardOptions';
+import { kinds, pinTitle } from './boardOptions';
+import { clampPosition, nextPinPosition, pinPosition } from './boardLayout';
 import useBoardData from './useBoardData';
-import useBoardSize from './useBoardSize';
+import useBoardViewport from './useBoardViewport';
 import styles from './VisualBoard.module.css';
 
 const filters = [
@@ -22,27 +23,30 @@ const matchesFilter = (pin, filter) => {
 };
 const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-function PinCard({ pin, room, members, busy, dragging, onDrag, onDrop, onOpen, onEdit, onRemove, onCheck, actions }) {
+function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onOpen, onEdit, onRemove, onCheck }) {
     const menu = useRef(null);
     const assignees = (pin.assigneeIds || []).map(id => members.find(member => member.id === id)).filter(Boolean);
     const canCheck = pin.canEdit || assignees.some(member => member.id === room.userId);
     const title = pinTitle(pin);
+    const heading = pin.kind === 'heading';
 
     function action(callback) {
         menu.current.open = false;
         callback();
     }
 
-    return <article className={styles.pin} data-color={pin.color} data-dragging={dragging || undefined}
+    return <article className={styles.pin} data-pin-id={pin.id} data-kind={pin.kind}
+        data-color={pin.color} data-moving={moving || undefined}
+        style={{ left: position.x, top: position.y }}
         onContextMenu={event => {
             if (!pin.canEdit) return;
             event.preventDefault();
             menu.current.open = true;
             menu.current.querySelector('summary').focus();
-        }}
-        onDragOver={event => { if (onDrop) event.preventDefault(); }} onDrop={onDrop}>
-        <span className={styles.pushpin} aria-hidden="true" draggable={!!onDrag}
-            onDragStart={onDrag?.start} onDragEnd={onDrag?.end} />
+        }}>
+        {pin.canEdit ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
+            title="Drag to move, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            aria-disabled={busy} {...moveHandlers} /> : <span className={styles.pushpin} aria-hidden="true" />}
         {pin.canEdit && <details ref={menu} className={styles.actions}
             onBlur={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -56,20 +60,18 @@ function PinCard({ pin, room, members, busy, dragging, onDrag, onDrop, onOpen, o
             <summary aria-label={`Actions for ${title}`} title="Pin actions">···</summary>
             <div>
                 <button type="button" disabled={busy} onClick={() => action(onEdit)}>Edit pin</button>
-                {actions.map(([label, move]) => <button key={label} type="button" disabled={busy}
-                    onClick={() => action(move)}>{label}</button>)}
                 <button type="button" disabled={busy} onClick={() => action(onRemove)}>Unpin</button>
             </div>
         </details>}
-        <span className={styles.kind}>{kinds[pin.kind]}</span>
+        {!heading && <span className={styles.kind}>{kinds[pin.kind]}</span>}
         {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy"
             onError={event => { event.currentTarget.hidden = true; }} />}
-        <h3><button type="button" onClick={onOpen}>{title}</button></h3>
+        <h3>{heading ? title : <button type="button" onClick={onOpen}>{title}</button>}</h3>
         {pin.unavailable && <p>The original room item is no longer available.</p>}
         {pin.date && <time dateTime={pin.date}>{formatDate.format(new Date(pin.date))}</time>}
         {pin.detail && <p>{pin.detail}</p>}
         {pin.body && <p className={styles.excerpt}>{pin.body}</p>}
-        {pin.tasks && <ul className={styles.checklist}>
+        {pin.tasks && <ul className={styles.checklist} data-board-scroll>
             {pin.tasks.map(task => <li key={task.id}>
                 <label>
                     <input type="checkbox" checked={task.checked} disabled={!canCheck || busy}
@@ -78,7 +80,7 @@ function PinCard({ pin, room, members, busy, dragging, onDrag, onDrop, onOpen, o
                 </label>
             </li>)}
         </ul>}
-        <footer className={styles.pinFooter}>
+        {!heading && <footer className={styles.pinFooter}>
             {assignees.length ? <span title={assignees.map(member => member.name).join(', ')}>
                 {assignees.map(member => member.name).join(', ')}
             </span> : <span>{pin.creatorName ? `Pinned by ${pin.creatorName}` : ''}</span>}
@@ -86,25 +88,38 @@ function PinCard({ pin, room, members, busy, dragging, onDrag, onDrop, onOpen, o
                 aria-label={`Comments on ${title} (${pin.commentCount})`}>
                 <span className={styles.commentIcon} aria-hidden="true" />{pin.commentCount}
             </button>
-        </footer>
+        </footer>}
     </article>;
 }
+
+const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export default function VisualBoard({ room, members, revision }) {
     const path = `/rooms/${room.id}/visual-board`;
     const { result, error: loadError, refresh } = useBoardData(path, revision);
-    const board = useRef(null);
-    const size = useBoardSize(room.id, board);
-    const surfaceId = useId();
+    const viewport = useRef(null);
+    const camera = useBoardViewport(viewport);
+    const initialized = useRef(false);
+    const gesture = useRef(null);
     const [filter, setFilter] = useState('all');
     const [editor, setEditor] = useState(null);
     const [openId, setOpenId] = useState(null);
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState('');
-    const [dragging, setDragging] = useState(null);
+    const [movement, setMovement] = useState(null);
     const pins = result?.pins || [];
     const opened = pins.find(pin => pin.id === openId);
     const visible = pins.filter(pin => matchesFilter(pin, filter));
+    const { fitAll, view } = camera;
+
+    useEffect(() => {
+        if (!result || initialized.current) return;
+        const frame = requestAnimationFrame(() => {
+            initialized.current = true;
+            fitAll(viewport.current);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [result, fitAll]);
 
     async function change(pin, method, body, suffix = '') {
         setBusy(true);
@@ -119,96 +134,120 @@ export default function VisualBoard({ room, members, revision }) {
         }
     }
 
-    function move(id, lane, beforeId = null) {
-        const pin = pins.find(item => item.id === id);
-        if (!busy && pin?.canEdit && id !== beforeId) change(pin, 'PATCH', { lane, beforeId });
+    function point(event) {
+        const bounds = viewport.current.getBoundingClientRect();
+        return {
+            x: (event.clientX - bounds.left - view.x) / view.zoom,
+            y: (event.clientY - bounds.top - view.y) / view.zoom,
+        };
     }
 
-    function drop(event, lane, beforeId) {
-        if (dragging === null) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setDragging(null);
-        move(dragging, lane, beforeId);
+    function moveHandlers(pin, position) {
+        return {
+            onPointerDown(event) {
+                if (event.button !== 0 || busy || gesture.current) return;
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                const start = point(event);
+                gesture.current = {
+                    id: event.pointerId, position, start,
+                    clientX: event.clientX, clientY: event.clientY, next: null,
+                };
+            },
+            onPointerMove(event) {
+                const active = gesture.current;
+                if (active?.id !== event.pointerId) return;
+                if (!active.next && Math.hypot(event.clientX - active.clientX, event.clientY - active.clientY) < 3) return;
+                const current = point(event);
+                active.next = clampPosition(active.position.x + current.x - active.start.x,
+                    active.position.y + current.y - active.start.y);
+                setMovement({ ...active.next, id: pin.id });
+            },
+            async onPointerUp(event) {
+                const active = gesture.current;
+                if (active?.id !== event.pointerId) return;
+                gesture.current = null;
+                if (active.next) await change(pin, 'PATCH', active.next);
+                setMovement(null);
+            },
+            onLostPointerCapture(event) {
+                if (gesture.current?.id !== event.pointerId) return;
+                gesture.current = null;
+                setMovement(null);
+            },
+            onKeyDown(event) {
+                const delta = moves[event.key];
+                if (!delta || busy || gesture.current) return;
+                event.preventDefault();
+                const step = event.shiftKey ? 100 : 20;
+                const next = clampPosition(position.x + delta[0] * step, position.y + delta[1] * step);
+                change(pin, 'PATCH', next);
+            },
+        };
+    }
+
+    function newPin() {
+        setEditor({ position: nextPinPosition(viewport.current, pins, view) });
     }
 
     return <section className={styles.panel} aria-labelledby="visual-board-heading">
-        <header className={styles.heading}>
-            <div>
+        <div className={styles.controls}>
+            <header className={styles.heading}>
                 <h1 id="visual-board-heading">Visual Board</h1>
-                <p>Ideas, plans, and updates in one place.</p>
+                <button type="button" className={styles.primary} disabled={!result} onClick={newPin}>+ Pin something</button>
+            </header>
+            <div className={styles.toolbar}>
+                <div className={styles.filters} role="group" aria-label="Filter pins">
+                    {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
+                        onClick={() => setFilter(value)}>{label}</button>)}
+                </div>
+                <div className={styles.viewControls} role="group" aria-label="Canvas zoom">
+                    <button type="button" aria-label="Zoom out" onClick={() => camera.zoomBy(1 / 1.25)}>−</button>
+                    <output aria-label="Zoom level">{view.zoom < 0.01 ? '<1' : Math.round(view.zoom * 100)}%</output>
+                    <button type="button" aria-label="Zoom in" onClick={() => camera.zoomBy(1.25)}>+</button>
+                    <button type="button" onClick={() => fitAll(viewport.current)}>Fit All</button>
+                </div>
             </div>
-            <button type="button" className={styles.primary} onClick={() => setEditor({})}>+ Pin something</button>
-        </header>
-        <div className={styles.toolbar}>
-            <div className={styles.filters} role="group" aria-label="Filter pins">
-                {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
-                    onClick={() => setFilter(value)}>{label}</button>)}
-            </div>
-            <div className={styles.sizeButtons} role="group" aria-label="Board size">
-                <button type="button" aria-disabled={size.height === null} onClick={size.fit}>Fit to window</button>
-                <button type="button" onClick={size.grow} disabled={size.height === size.maximum}>Add space</button>
-            </div>
-        </div>
-        {(loadError || actionError) && <p role="alert" className={styles.error}>
-            {loadError || actionError}
-            {loadError && <> <button type="button" onClick={refresh}>Retry</button></>}
-        </p>}
-        <div id={surfaceId} ref={board} className={styles.board}
-            data-custom-size={size.height !== null || undefined}
-            style={size.height === null ? undefined : { '--board-height': `${size.height}px` }}
-            data-dragging={dragging !== null || undefined}>
-            {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
-            {result && !visible.length && <p className={styles.boardStatus}>
-                {pins.length ? 'No pins match this filter.' : 'Start by pinning an idea, a checklist, or a room update.'}
+            {(loadError || actionError) && <p role="alert" className={styles.error}>
+                {loadError || actionError}
+                {loadError && <> <button type="button" onClick={refresh}>Retry</button></>}
             </p>}
-            <div className={styles.columns}>
-                {lanes.map(([lane, label]) => {
-                    const cards = visible.filter(pin => pin.lane === lane);
-                    return <section key={lane} className={styles.lane} aria-label={label}
-                        onDragOver={event => { if (dragging !== null) event.preventDefault(); }}
-                        onDrop={event => drop(event, lane)}>
-                        <h2>{label}</h2>
-                        <div className={styles.cards}>
-                            {cards.map((pin, index) => {
-                                const allowMove = pin.canEdit && filter === 'all' && !busy;
-                                const actions = [];
-                                if (allowMove && index > 0) actions.push(['Move up', () => move(pin.id, lane, cards[index - 1].id)]);
-                                if (allowMove && index < cards.length - 1) actions.push(['Move down', () => move(pin.id, lane, cards[index + 2]?.id)]);
-                                return <PinCard key={pin.id} pin={pin} room={room} members={members} busy={busy}
-                                    dragging={pin.id === dragging} actions={actions}
-                                    onDrag={allowMove ? {
-                                        start: event => {
-                                            event.dataTransfer.effectAllowed = 'move';
-                                            event.dataTransfer.setData('text/plain', String(pin.id));
-                                            setDragging(pin.id);
-                                        },
-                                        end: () => setDragging(null),
-                                    } : null}
-                                    onDrop={dragging !== null ? event => drop(event, lane, pin.id) : null}
-                                    onOpen={() => setOpenId(pin.id)}
-                                    onEdit={() => setEditor({ pin })}
-                                    onRemove={() => {
-                                        const prompt = pin.commentCount
-                                            ? 'Unpin this card and remove its comments?'
-                                            : 'Unpin this card?';
-                                        if (window.confirm(prompt)) change(pin, 'DELETE');
-                                    }}
-                                    onCheck={(id, checked) => change(pin, 'PUT', { checked }, `/tasks/${id}`)} />;
-                            })}
-                        </div>
-                    </section>;
+        </div>
+        <div ref={viewport} className={styles.canvas} role="region" aria-label="Visual Board canvas" tabIndex={0}
+            aria-describedby="visual-board-controls" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            data-panning={camera.panning || undefined} {...camera.handlers}>
+            <div className={styles.panSurface} data-pan-surface aria-hidden="true" />
+            <div className={styles.world} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+                {visible.map(pin => {
+                    const isMoving = movement?.id === pin.id;
+                    const position = isMoving ? movement : pinPosition(pin);
+                    return <PinCard key={pin.id} pin={pin} position={position} room={room} members={members}
+                        busy={busy} moving={isMoving} moveHandlers={moveHandlers(pin, position)}
+                        onOpen={() => setOpenId(pin.id)} onEdit={() => setEditor({ pin })}
+                        onRemove={() => {
+                            const prompt = pin.commentCount
+                                ? 'Unpin this card and remove its comments?'
+                                : 'Unpin this card?';
+                            if (window.confirm(prompt)) change(pin, 'DELETE');
+                        }}
+                        onCheck={(id, checked) => change(pin, 'PUT', { checked }, `/tasks/${id}`)} />;
                 })}
             </div>
-            {!!visible.length && filter === 'all' && <p className={styles.hint}>Drag a pushpin to arrange · Open a card to discuss</p>}
+            {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
+            {result && !visible.length && <p className={styles.boardStatus}>
+                {pins.length ? 'No pins match this filter.' : 'Pin a note, a heading, or a room update to get started.'}
+            </p>}
+            <p id="visual-board-controls" className={styles.hint}>Drag the felt to pan. Drag a pushpin to move it.</p>
         </div>
-        <div className={styles.resizeGrip} role="slider" tabIndex={0} aria-label="Board height"
-            aria-controls={surfaceId} aria-orientation="vertical" aria-valuemin={0}
-            aria-valuemax={size.maximum} aria-valuenow={size.height ?? 0}
-            aria-valuetext={size.height === null ? 'Fit to window' : `${size.height} pixels minimum`}
-            title="Drag to resize the board" {...size.handle} />
-        {editor && <PinEditor pin={editor.pin} path={path} members={members} onClose={() => setEditor(null)}
-            onSaved={() => { setEditor(null); setFilter('all'); refresh(); }} />}
+        {editor && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
+            onClose={() => setEditor(null)} onSaved={() => {
+                if (editor.position) {
+                    setFilter('all');
+                    camera.showPosition(editor.position);
+                }
+                setEditor(null);
+                refresh();
+            }} />}
         {opened && <PinDiscussion key={opened.id} pin={opened} room={room} members={members} revision={revision}
             path={path} onClose={() => setOpenId(null)} onChanged={refresh} />}
     </section>;

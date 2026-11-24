@@ -15,6 +15,8 @@ class VisualPin(db.Model):
     lane: Mapped[str] = mapped_column(String(16))
     color: Mapped[str] = mapped_column(String(16))
     position: Mapped[int] = mapped_column()
+    canvas_x: Mapped[int | None] = mapped_column()
+    canvas_y: Mapped[int | None] = mapped_column()
     source_id: Mapped[int | None] = mapped_column()
     content: Mapped[dict] = mapped_column(JSON)
     creator: Mapped['User | None'] = relationship()

@@ -45,6 +45,33 @@ class VisualBoardTest(unittest.TestCase):
         self.assertTrue(any(event['name'] == 'room:changed' and event['args'][0]['area'] == 'visual-board'
                             for event in socket.get_received()))
 
+    def test_canvas_positions_and_headings_persist_with_pin_permissions(self):
+        heading = self.write(self.board, {
+            'kind': 'heading', 'title': 'Launch', 'color': 'paper', 'x': -120, 'y': 35,
+        })
+        self.assertEqual(heading.status_code, 201)
+        path = f'{self.board}/{heading.json["id"]}'
+        self.assertEqual(self.write(path, {'x': 220, 'y': -80}, 'PATCH').status_code, 200)
+        for invalid in ({'x': True, 'y': 1}, {'x': 8}, {'x': 100001, 'y': 0}):
+            self.assertEqual(self.write(path, invalid, 'PATCH').status_code, 400)
+        self.sign_in(2)
+        self.assertEqual(self.write(path, {'x': 8, 'y': 8}, 'PATCH').status_code, 403)
+        db.session.remove()
+        pinned = self.pins()[0]
+        self.assertEqual((pinned['kind'], pinned['title'], pinned['x'], pinned['y']),
+                         ('heading', 'Launch', 220, -80))
+
+    def test_canvas_migration_preserves_legacy_pin_order_and_comments(self):
+        first = self.pin(lane='updates', title='First').json['id']
+        second = self.pin(lane='updates', title='Second').json['id']
+        self.assertEqual(self.write(f'{self.board}/{first}/comments', {'body': 'Keep this'}).status_code, 201)
+        downgrade(directory=self.migrations, revision='61ae0531d885')
+        upgrade(directory=self.migrations)
+        pins = self.pins()
+        self.assertEqual([(pin['id'], pin['lane'], pin['position'], pin['x'], pin['y']) for pin in pins],
+                         [(first, 'updates', 0, None, None), (second, 'updates', 1, None, None)])
+        self.assertEqual(self.client.get(f'{self.board}/{first}/comments').json['comments'][0]['body'], 'Keep this')
+
     def test_source_pins_use_current_room_data_and_do_not_delete_it(self):
         room = f'/api/rooms/{self.room_id}'
         due = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
