@@ -26,6 +26,12 @@ const logos = {
   },
 };
 
+// Sample the Scatter artwork so the idle trail uses the original particle positions.
+const idleParticles = (cobaltScatter.match(/<circle class="cp-particle tone-[012]"[^>]*\/>/g) || [])
+  .filter((_, index) => index % 4 === 0)
+  .map(particle => particle.replace('class="cp-particle ', 'class="cp-idle-particle '))
+  .join('');
+
 export default function ComposeLogo({
   palette = 'cobalt',
   motion = 'fold',
@@ -35,7 +41,10 @@ export default function ComposeLogo({
   const colorOptions = palette === 'theme' || palette === 'green'
     ? logos.violet
     : logos[palette] || logos.cobalt;
-  const logoSvg = colorOptions[motion] || colorOptions.fold;
+  const logoSvg = (colorOptions[motion] || colorOptions.fold).replace(
+    '</svg>',
+    `<g class="cp-idle-particles" aria-hidden="true">${idleParticles}</g></svg>`,
+  );
 
   return (
     <span

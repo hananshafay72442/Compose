@@ -25,3 +25,61 @@
 :root[data-theme="dark"] .compose-logo {
   --compose-ink: var(--logo-ink);
 }
+
+.compose-logo > .cp-logo[data-palette="cobalt"] {
+  --idle-top: #245BE2;
+  --idle-spine: #153683;
+  --idle-base: #6597FF;
+}
+
+.compose-logo > .cp-logo[data-palette="violet"] {
+  --idle-top: #6452EB;
+  --idle-spine: #332782;
+  --idle-base: #9182F5;
+}
+
+.compose-logo .cp-idle-particles {
+  pointer-events: none;
+}
+
+.compose-logo .cp-idle-particle {
+  fill: var(--compose-top, var(--idle-top));
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.compose-logo .cp-idle-particle.tone-1 {
+  fill: var(--compose-spine, var(--idle-spine));
+}
+
+.compose-logo .cp-idle-particle.tone-2 {
+  fill: var(--compose-base, var(--idle-base));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo .cp-faces {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: compose-idle-mark 3s ease-out 3s infinite;
+  }
+
+  .compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) .cp-idle-particle {
+    animation: compose-idle-drift 3s cubic-bezier(.18, .68, .35, 1) infinite;
+    animation-delay: calc(3s + var(--dt) * .65);
+  }
+}
+
+@keyframes compose-idle-mark {
+  0%, 37.33%, 100% { transform: none; }
+  10.83% { transform: scale(.92) rotate(-6deg); }
+  20.53% { transform: scale(1.06) rotate(4deg); }
+  29.87% { transform: scale(.99); }
+}
+
+@keyframes compose-idle-drift {
+  0% { opacity: 0; transform: translate(0, 0) scale(.5); }
+  5.72% { opacity: .85; }
+  15.6% { opacity: .6; transform: translate(calc(var(--dx) * 1.25), calc(var(--dy) * 1.2)) scale(.9); }
+  26%, 100% { opacity: 0; transform: translate(calc(var(--dx) * 1.5), calc(var(--dy) * 1.5)) scale(.25); }
+}
