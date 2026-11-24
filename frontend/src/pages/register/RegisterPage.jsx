@@ -105,7 +105,7 @@ export default function RegisterPage() {
                     ) : verificationRequired ? (
                         <form className={formStyles.form} onSubmit={handleVerificationRequest} aria-busy={isSubmitting}>
                             {mailSent && <p className={formStyles.success} role="status">
-                                Check your inbox and spam folder. If you need another link, wait a minute and resend it.
+                                Check your inbox and spam folder for an email from Compose. Open the link to finish creating your account. You can resend the link after a minute.
                             </p>}
                             {error && <p className={formStyles.error} role="alert">{error}</p>}
                             <div className={formStyles.field}>

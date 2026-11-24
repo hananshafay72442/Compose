@@ -3,6 +3,7 @@ from base64 import urlsafe_b64decode
 from datetime import timedelta
 from email import policy
 from email.parser import BytesParser
+from html import escape
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -75,7 +76,7 @@ class EmailVerificationTest(unittest.TestCase):
         return BytesParser(policy=policy.default).parsebytes(urlsafe_b64decode(raw))
 
     def verification_link(self):
-        return urlsplit(self.verification_message().get_content().splitlines()[2])
+        return urlsplit(self.verification_message().get_body(preferencelist=("plain",)).get_content().splitlines()[2])
 
     def test_verifies_before_creating_account_and_consumes_link(self):
         self.assertEqual(self.client.get(VERIFY).json, {"required": True})
@@ -99,6 +100,11 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(message["From"], "Compose <compose@example.com>")
         url = self.verification_link()
         self.assertEqual((url.scheme, url.netloc, url.path, url.query), ("https", "compose.example.com", "/verify-email", ""))
+        self.assertEqual(message.get_content_type(), "multipart/alternative")
+        html = message.get_body(preferencelist=("html",)).get_content()
+        self.assertIn(f'href="{escape(url.geturl(), quote=True)}"', html)
+        self.assertIn("Verify email address", html)
+        self.assertIn("expires in 30 minutes", html)
         params = parse_qs(url.fragment)
         token = params["token"][0]
         self.assertEqual(params["next"], ["/dashboard/rooms/123456"])

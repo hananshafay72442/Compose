@@ -8,7 +8,7 @@ from time import time
 from urllib.parse import urlencode
 
 import requests
-from flask import current_app, jsonify, request, session
+from flask import current_app, jsonify, render_template, request, session
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -61,13 +61,18 @@ def gmail_error_reason(response):
 
 def send_link(to_email, url):
     config = current_app.config
+    expires_in_minutes = LINK_LIFETIME // timedelta(minutes=1)
     message = EmailMessage(policy=SMTP)
     message["From"] = f'Compose <{config["GMAIL_SENDER_EMAIL"]}>'
     message["To"] = to_email
     message["Subject"] = "Verify your email for Compose"
     message.set_content(
         f"Open this link to verify your email and finish creating your Compose account:\n\n{url}"
-        "\n\nThis link expires in 30 minutes. If you didn't request it, you can ignore this email."
+        f"\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, you can ignore this email."
+    )
+    message.add_alternative(
+        render_template("auth/verification_email.html", verification_url=url, expires_in_minutes=expires_in_minutes),
+        subtype="html",
     )
     raw_message = urlsafe_b64encode(message.as_bytes()).decode("ascii")
 

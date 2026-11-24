@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verify your email for Compose</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f2f5fc;color:#292432;font-family:Arial,Helvetica,sans-serif;">
+    <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;">
+        Open your verification link to finish creating your Compose account.
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f2f5fc;">
+        <tr>
+            <td align="center" style="padding:32px 16px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;border:1px solid #dbe4f6;border-radius:20px;background-color:#ffffff;">
+                    <tr>
+                        <td style="padding:24px 28px;background-color:#eaf1ff;border-radius:19px 19px 0 0;">
+                            <table role="presentation" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td aria-hidden="true" width="36" height="36" align="center" style="background-color:#2458c7;border-radius:10px;color:#ffffff;font-size:23px;line-height:36px;">&#9993;</td>
+                                    <td style="padding-left:12px;color:#1d4089;font-size:21px;line-height:26px;font-weight:bold;">Compose</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:32px 28px;">
+                            <h1 style="margin:0 0 12px;color:#292432;font-size:30px;line-height:36px;font-weight:bold;">Verify your email</h1>
+                            <p style="margin:0 0 24px;color:#4f4a5d;font-size:16px;line-height:25px;">
+                                Open the link to finish creating your Compose account. You’ll enter your name and choose a password on the next screen.
+                            </p>
+                            <table role="presentation" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td bgcolor="#2458c7" style="border-radius:10px;">
+                                        <a href="{{ verification_url }}" style="display:inline-block;border:1px solid #2458c7;border-radius:10px;background-color:#2458c7;padding:13px 22px;color:#ffffff;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;">Verify email address</a>
+                                    </td>
+                                </tr>
+                            </table>
+                            <p style="margin:20px 0 0;color:#555064;font-size:13px;line-height:20px;">This one-time link expires in {{ expires_in_minutes }} minutes.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:18px 28px;border-radius:0 0 19px 19px;background-color:#f7f9fe;color:#555064;font-size:13px;line-height:20px;">
+                            If you didn’t request a Compose account, you can ignore this email.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
