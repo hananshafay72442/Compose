@@ -14,14 +14,18 @@ import RoomDetail from '../features/rooms/RoomDetail';
 import RoomError from '../features/rooms/RoomError';
 import { EventsPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 
-async function redirectSignedIn({ request }) {
+function loadPublicUser({ request }) {
     // Keep public pages available if the session check is temporarily unavailable.
-    const user = await getUser(request.signal).catch(() => null);
+    return getUser(request.signal).catch(() => null);
+}
+
+async function redirectSignedIn(args) {
+    const user = await loadPublicUser(args);
     return user ? redirect('/dashboard') : null;
 }
 
 export const router = createBrowserRouter([
-    { path: '/', Component: HomePage, loader: redirectSignedIn },
+    { path: '/', Component: HomePage, loader: loadPublicUser },
     { path: '/login', Component: LoginPage, loader: redirectSignedIn },
     { path: '/register', Component: RegisterPage, loader: redirectSignedIn },
     { path: '/verify-email', Component: RegisterPage },
@@ -41,7 +45,7 @@ export const router = createBrowserRouter([
 
             return user;
         },
-        
+
         children: [
             { index: true, Component: DashboardPage },
             {

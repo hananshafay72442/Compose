@@ -1,5 +1,5 @@
 .section {
-    margin-block: clamp(58px, 8vw, 116px) 0;
+    margin-block: var(--landing-case-gap, clamp(58px, 8vw, 116px)) 0;
 }
 .section::after { content: ''; display: block; height: var(--rail-travel, 0px); }
 .scene { min-width: 0; }

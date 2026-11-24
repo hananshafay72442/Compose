@@ -1,17 +1,32 @@
 import { Link } from 'react-router';
-import { useRef, useState } from 'react';
-import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx'
-import styles from './Navbar.module.css'
+import { useEffect, useRef, useState } from 'react';
+import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx';
+import { signOut } from '../../features/notifications/browserPush';
+import styles from './Navbar.module.css';
 
-export default function Navbar({ className = '' }) {
+export default function Navbar({ className = '', user }) {
     const navRef = useRef(null);
     const menuButtonRef = useRef(null);
+    const accountRef = useRef(null);
+    const accountButtonRef = useRef(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [accountOpen, setAccountOpen] = useState(false);
+    const [leaving, setLeaving] = useState(false);
+    const [signOutError, setSignOutError] = useState('');
     const magneticProps = {
         className: styles.magneticLink,
         onPointerMove: handleTextMove,
         onPointerLeave: resetTextPosition,
     };
+
+    useEffect(() => {
+        if (!accountOpen) return;
+        function dismiss(event) {
+            if (!accountRef.current?.contains(event.target)) setAccountOpen(false);
+        }
+        document.addEventListener('pointerdown', dismiss);
+        return () => document.removeEventListener('pointerdown', dismiss);
+    }, [accountOpen]);
 
     function handlePointerMove(event) {
         if(event.pointerType !== "mouse") return;
@@ -66,17 +81,33 @@ export default function Navbar({ className = '' }) {
 
     function closeMenu() {
         setMenuOpen(false);
+        setAccountOpen(false);
     }
 
     function handleKeyDown(event) {
-        if (event.key === 'Escape' && menuOpen && menuButtonRef.current?.getClientRects().length) {
+        if (event.key !== 'Escape') return;
+        if (accountOpen) {
+            setAccountOpen(false);
+            accountButtonRef.current?.focus();
+        } else if (menuOpen && menuButtonRef.current?.getClientRects().length) {
             closeMenu();
             menuButtonRef.current.focus();
         }
     }
 
+    async function handleSignOut() {
+        setLeaving(true);
+        setSignOutError('');
+        try {
+            await signOut('/');
+        } catch (error) {
+            setSignOutError(error.message);
+            setLeaving(false);
+        }
+    }
+
     return (
-        <nav className={`${styles.navbar} ${className}`} aria-label="Main navigation" ref={navRef}
+        <nav className={`${styles.navbar} ${className}`} aria-label="Main navigation" ref={navRef} data-signed-in={Boolean(user)}
             onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
             <Link className={styles.logo} to="/" aria-label="Compose home" onClick={closeMenu}>
                 <ComposeLogo
@@ -91,11 +122,12 @@ export default function Navbar({ className = '' }) {
                 type="button"
                 className={styles.menuButton}
                 ref={menuButtonRef}
+                aria-label={menuOpen ? 'Close' : 'Menu'}
                 aria-controls="public-navigation"
                 aria-expanded={menuOpen}
-                onClick={() => setMenuOpen(open => !open)}
+                onClick={() => { setAccountOpen(false); setMenuOpen(open => !open); }}
             >
-                {menuOpen ? 'Close' : 'Menu'}
+                <span>{menuOpen ? 'Close' : 'Menu'}</span>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 6h16M4 12h16M4 18h16'}
                         stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -126,7 +158,7 @@ export default function Navbar({ className = '' }) {
                     </li>
                 </ul>
 
-                <div className={styles.authLinks}>
+                {!user && <div className={styles.authLinks}>
                     <Link {...magneticProps} to="/login" onClick={closeMenu}>
                         <span>Sign In</span>
                     </Link>
@@ -143,8 +175,24 @@ export default function Navbar({ className = '' }) {
                             />
                         </svg>
                     </Link>
-                </div>
+                </div>}
             </div>
+            {user && <div className={styles.account} ref={accountRef}>
+                <button type="button" ref={accountButtonRef} className={styles.accountButton} title={user.name}
+                    aria-expanded={accountOpen} aria-controls="landing-account"
+                    onClick={() => { setMenuOpen(false); setAccountOpen(open => !open); }}>
+                    <span className={styles.accountAvatar} aria-hidden="true">{Array.from(user.name.trim())[0]?.toLocaleUpperCase()}</span>
+                    <span className={styles.accountName}>{user.name}</span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d="m7 10 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                </button>
+                <div className={styles.accountPanel} id="landing-account" hidden={!accountOpen}>
+                    <Link to="/dashboard/profile" onClick={closeMenu}>Your profile</Link>
+                    <button type="button" onClick={handleSignOut} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button>
+                    {signOutError && <p role="alert">{signOutError}</p>}
+                </div>
+            </div>}
         </nav>
     );
 }

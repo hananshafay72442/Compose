@@ -1,6 +1,6 @@
 .roomSection, .startSection {
     width: min(var(--landing-width), calc(100% - 2 * var(--landing-gutter)));
-    margin: clamp(68px, 10vw, 142px) auto 0;
+    margin: var(--landing-case-gap, clamp(68px, 10vw, 142px)) auto 0;
 }
 .roomSection {
     display: grid;

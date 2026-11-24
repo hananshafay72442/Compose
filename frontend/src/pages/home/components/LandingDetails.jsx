@@ -88,7 +88,7 @@ const steps = [
     { title: 'Start working together', text: 'Open a group conversation, add a deadline, or pin your first reference to the Visual Board.' },
 ];
 
-export function GettingStarted() {
+export function GettingStarted({ signedIn }) {
     const id = useId();
     const [opened, setOpened] = useState(0);
 
@@ -97,7 +97,9 @@ export function GettingStarted() {
             <div className={styles.startLead}>
                 <h2 id="start-title">Start with<br /> a room.</h2>
                 <p>Set up a place for the next thing your team is working on.</p>
-                <LandingCta to="/register" className={styles.startLink}>Create an account</LandingCta>
+                <LandingCta to={signedIn ? '/dashboard/rooms/new' : '/register'} className={styles.startLink}>
+                    {signedIn ? 'Create a room' : 'Create an account'}
+                </LandingCta>
             </div>
             <div className={styles.steps}>
                 {steps.map((step, index) => {

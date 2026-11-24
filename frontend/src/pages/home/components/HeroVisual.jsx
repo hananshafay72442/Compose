@@ -1,13 +1,20 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import styles from './Hero.module.css';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
+
+const heroTools = [
+    { key: 'board', title: 'Visual Board', detail: 'Pin references and decisions where the team can see them.' },
+    { key: 'video', title: 'Video Workbench', detail: 'Leave feedback at the exact moment in a shared video.' },
+    { key: 'discussion', title: 'Group conversations', detail: 'Keep questions and next steps with the project.' },
+];
 
 export default function HeroVisual() {
     const visual = useRef(null);
     const blob = useRef(null);
     const scene = useRef(null);
     const id = useId();
+    const [active, setActive] = useState(null);
 
     useEffect(() => {
         const layer = visual.current;
@@ -96,9 +103,10 @@ export default function HeroVisual() {
     }, []);
 
     return (
-        <div className={styles.visual} ref={visual} aria-hidden="true">
-            <div className={styles.blob} ref={blob} />
-            <svg className={styles.scene} ref={scene} viewBox="0 0 640 510" fill="none">
+        <div className={styles.visual} ref={visual} data-active-tool={active}
+            onKeyDown={event => { if (event.key === 'Escape') setActive(null); }}>
+            <div className={styles.blob} ref={blob} aria-hidden="true" />
+            <svg className={styles.scene} ref={scene} viewBox="0 0 640 510" fill="none" aria-hidden="true">
                 <defs>
                     <linearGradient id={`${id}-desk`} x1="96" y1="383" x2="549" y2="453" gradientUnits="userSpaceOnUse">
                         <stop stopColor="var(--surface)" />
@@ -134,7 +142,7 @@ export default function HeroVisual() {
                     <circle cx="253" cy="81" r="2" fill="var(--accent)" />
                     <circle cx="261" cy="81" r="2" fill="var(--accent)" opacity=".55" />
                     <circle cx="269" cy="81" r="2" fill="var(--accent)" opacity=".3" />
-                    <path d="M291 124c26-4 20 36 45 31s13-37 39-35" stroke="var(--accent)"
+                    <path className={styles.boardPath} d="M291 124c26-4 20 36 45 31s13-37 39-35" stroke="var(--accent)"
                         strokeWidth="1.3" strokeDasharray="2 4" strokeLinecap="round" opacity=".62" />
                     <g transform="rotate(-7 274 125)">
                         <rect x="255" y="106" width="39" height="37" rx="5" fill="var(--accent-soft)" />
@@ -204,7 +212,7 @@ export default function HeroVisual() {
                     fill="var(--hero-paper-shadow)" stroke="var(--hero-line)" strokeLinejoin="round" />
                 <path d="M195 384c29-9 58-4 76 0 15-8 32-8 52-7l-19 28c-15 0-23 1-34 4-20-5-49-7-88-4Z"
                     fill="var(--surface)" stroke="var(--hero-line)" strokeLinejoin="round" />
-                <path d="m270 385-3 22m-71-7c16-3 33-2 49 0m-44-5c10-2 21-1 31 0m46 3c7-3 16-4 25-4m-23-3c7-2 14-3 22-3"
+                <path className={styles.notebookLines} d="m270 385-3 22m-71-7c16-3 33-2 49 0m-44-5c10-2 21-1 31 0m46 3c7-3 16-4 25-4m-23-3c7-2 14-3 22-3"
                     stroke="var(--hero-line)" strokeLinecap="round" />
 
                 <path d="M136 281c-16 5-26 21-25 36l5 31c3 16 15 32 30 35l75 11 7-22-60-16-4-53"
@@ -248,12 +256,26 @@ export default function HeroVisual() {
                         strokeWidth="1.55" strokeLinecap="round" />
                     {/* The same folded C as the navbar, scaled to fit the lid. */}
                     <g transform="translate(352 335) rotate(-2) scale(.28)">
-                        <path d="M10 30 31 9Q33 7 36 7H69Q73 7 76 10L91 24Q92 25 91 26L78 39Q77 40 76 39L65 28H44L29 44Z" fill="var(--brand-top)" />
-                        <path d="M8 33 27 47V57L8 76Q7 75 7 72V37Q7 35 8 33Z" fill="var(--hero-device-mark)" />
-                        <path d="M10 79 29 60 44 74H65L77 62Q78 61 79 62L92 75Q93 76 92 77L76 92Q73 95 69 95H36Q33 95 30 92Z" fill="var(--brand-base)" />
+                        <g className={styles.laptopMark}>
+                            <path d="M10 30 31 9Q33 7 36 7H69Q73 7 76 10L91 24Q92 25 91 26L78 39Q77 40 76 39L65 28H44L29 44Z" fill="var(--brand-top)" />
+                            <path d="M8 33 27 47V57L8 76Q7 75 7 72V37Q7 35 8 33Z" fill="var(--hero-device-mark)" />
+                            <path d="M10 79 29 60 44 74H65L77 62Q78 61 79 62L92 75Q93 76 92 77L76 92Q73 95 69 95H36Q33 95 30 92Z" fill="var(--brand-base)" />
+                        </g>
                     </g>
                 </g>
             </svg>
+            {heroTools.map(({ key, title, detail }) => (
+                <div className={styles.hotspot} key={key} data-tool={key} data-open={active === key}>
+                    <button type="button" aria-label={title} aria-expanded={active === key} aria-controls={`${id}-${key}`}
+                        onClick={() => setActive(current => current === key ? null : key)}>
+                        <span aria-hidden="true">+</span>
+                    </button>
+                    <div className={styles.hotspotInfo} id={`${id}-${key}`} hidden={active !== key}>
+                        <strong>{title}</strong>
+                        <p>{detail}</p>
+                    </div>
+                </div>
+            ))}
         </div>
     );
 }
