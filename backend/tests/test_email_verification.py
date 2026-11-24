@@ -1,6 +1,6 @@
 import unittest
 from base64 import urlsafe_b64decode
-from datetime import timedelta
+from datetime import timedelta, timezone
 from email import policy
 from email.parser import BytesParser
 from html import escape
@@ -38,6 +38,7 @@ class EmailVerificationTest(unittest.TestCase):
             SECRET_KEY = "test-signup-key"
             SQLALCHEMY_DATABASE_URI = "sqlite://"
             PUBLIC_APP_URL = "https://compose.example.com"
+            VERIFICATION_IMAGE_ORIGIN = "https://images.compose.example.com"
 
         self.app = create_app(Config)
         self.app.config.update(GMAIL_ENV)
@@ -109,12 +110,15 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(list(message.iter_attachments()), [])
         anonymous = self.app.test_client()
         for filename in ("wordmark.png", "envelope.png"):
-            asset_path = f"/static/email/{filename}"
-            self.assertIn(f'src="https://compose.example.com{asset_path}"', html)
+            asset_path = f"/api/auth/verification-email-images/{filename}"
+            self.assertIn(f'src="https://images.compose.example.com{asset_path}"', html)
             with anonymous.get(asset_path) as graphic:
                 self.assertEqual(graphic.status_code, 200)
                 self.assertEqual(graphic.mimetype, "image/png")
+                self.assertTrue(graphic.cache_control.public)
+                self.assertIsNone(graphic.headers.get("Set-Cookie"))
                 self.assertTrue(graphic.data.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertEqual(anonymous.get("/api/auth/verification-email-images/unknown.png").status_code, 404)
         params = parse_qs(url.fragment)
         token = params["token"][0]
         self.assertEqual(params["next"], ["/dashboard/rooms/123456"])
@@ -127,6 +131,11 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertIsNotNone(user.email_verified_at)
         self.assertIsNone(db.session.get(EmailVerification, EMAIL))
         self.assertEqual(self.signup(verification_token=token).status_code, 400)
+        self.send.reset_mock()
+        duplicate = self.post(VERIFY, {"email": "Member@example.com"})
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertIsNone(db.session.get(EmailVerification, EMAIL))
+        self.send.assert_not_called()
         self.assertEqual(self.post("/api/auth/login", {"email": EMAIL, "password": PASSWORD}).status_code, 200)
 
     def test_expired_links_and_unauthorized_requests_are_rejected(self):
@@ -174,7 +183,11 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(self.client.get(VERIFY).json, {"required": False})
         self.assertEqual(self.signup().status_code, 201)
         self.app.config.update(GMAIL_ENV)
-        self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
+        with self.client.session_transaction() as session:
+            session["verification_requested_at"] = int(utc_now().replace(tzinfo=timezone.utc).timestamp())
+        duplicate = self.post(VERIFY, {"email": EMAIL})
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(duplicate.json["error"], "An account with this email already exists. Sign in instead.")
         self.send.assert_not_called()
         self.assertEqual(self.post("/api/auth/login", {"email": EMAIL, "password": PASSWORD}).status_code, 200)
 

@@ -43,6 +43,7 @@ export default function RegisterPage() {
             await requestVerification(email, next);
             setMailSent(true);
         } catch (err) {
+            setMailSent(false);
             setError(err.message);
         } finally {
             setIsSubmitting(false);

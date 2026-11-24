@@ -3,12 +3,13 @@ from datetime import timedelta
 from email.message import EmailMessage
 from email.policy import SMTP
 from hashlib import sha256
+from pathlib import Path
 from secrets import token_urlsafe
 from time import time
 from urllib.parse import urlencode
 
 import requests
-from flask import current_app, jsonify, render_template, request, session, url_for
+from flask import current_app, jsonify, render_template, request, send_from_directory, session, url_for
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -59,6 +60,11 @@ def gmail_error_reason(response):
     return "unknown"
 
 
+@auth_bp.get("/verification-email-images/<any(wordmark.png,envelope.png):filename>")
+def verification_email_image(filename):
+    return send_from_directory(Path(current_app.static_folder) / "email", filename, max_age=86400)
+
+
 def send_link(to_email, url):
     config = current_app.config
     expires_in_minutes = LINK_LIFETIME // timedelta(minutes=1)
@@ -70,13 +76,13 @@ def send_link(to_email, url):
         f"Open this link to verify your email and finish creating your Compose account:\n\n{url}"
         f"\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, you can ignore this email."
     )
-    origin = config["PUBLIC_APP_URL"]
+    image_origin = config.get("VERIFICATION_IMAGE_ORIGIN") or config["PUBLIC_APP_URL"]
     html = render_template(
         "auth/verification_email.html",
         verification_url=url,
         expires_in_minutes=expires_in_minutes,
-        wordmark_url=origin + url_for("static", filename="email/wordmark.png"),
-        envelope_url=origin + url_for("static", filename="email/envelope.png"),
+        wordmark_url=image_origin + url_for(".verification_email_image", filename="wordmark.png"),
+        envelope_url=image_origin + url_for(".verification_email_image", filename="envelope.png"),
     )
     message.add_alternative(html, subtype="html")
     raw_message = urlsafe_b64encode(message.as_bytes()).decode("ascii")
@@ -159,6 +165,9 @@ def request_verification():
         return {"errors": form.errors}, 400
     email = form.email.data
 
+    if db.session.scalar(select(User.id).where(User.email == email)) is not None:
+        return {"error": "An account with this email already exists. Sign in instead."}, 409
+
     response = {"message": "If the address can be registered, check your inbox for a verification link."}
     now = utc_now()
     cutoff = now - RESEND_DELAY
@@ -168,8 +177,6 @@ def request_verification():
         return response, 202
     session["verification_requested_at"] = timestamp
 
-    if db.session.scalar(select(User.id).where(User.email == email)):
-        return response, 202
     if db.session.scalar(select(func.count()).select_from(EmailVerification).where(
         EmailVerification.sent_at > cutoff
     )) >= MAX_EMAILS_PER_MINUTE:
