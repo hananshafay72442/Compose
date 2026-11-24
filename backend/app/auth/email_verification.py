@@ -81,6 +81,7 @@ def send_link(to_email, url):
         "auth/verification_email.html",
         verification_url=url,
         expires_in_minutes=expires_in_minutes,
+        wordmark_url=image_origin + url_for(".verification_email_image", filename="wordmark.png"),
         envelope_url=image_origin + url_for(".verification_email_image", filename="envelope.png"),
     )
     message.add_alternative(html, subtype="html")

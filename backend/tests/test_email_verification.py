@@ -106,14 +106,12 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertIn(f'href="{escape(url.geturl(), quote=True)}"', html)
         self.assertIn("Verify email address", html)
         self.assertIn("expires in 30 minutes", html)
-        self.assertRegex(html, r"<strong[^>]*><span[^>]*>C</span>ompose</strong>")
-        self.assertNotIn("wordmark.png", html)
-        self.assertIn('src="https://images.compose.example.com/api/auth/verification-email-images/envelope.png"', html)
         self.assertEqual([part.get_content_type() for part in message.iter_parts()], ["text/plain", "text/html"])
         self.assertEqual(list(message.iter_attachments()), [])
         anonymous = self.app.test_client()
         for filename in ("wordmark.png", "envelope.png"):
             asset_path = f"/api/auth/verification-email-images/{filename}"
+            self.assertIn(f'src="https://images.compose.example.com{asset_path}"', html)
             with anonymous.get(asset_path) as graphic:
                 self.assertEqual(graphic.status_code, 200)
                 self.assertEqual(graphic.mimetype, "image/png")
