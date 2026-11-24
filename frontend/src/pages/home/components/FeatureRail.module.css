@@ -35,10 +35,15 @@
 .controls button[aria-disabled='true'] { opacity: .53; }
 .controls button svg { width: 17px; height: 17px; }
 .viewport {
+    --edge-fade: clamp(14px, 1.6vw, 30px);
+    --fade-start: calc(var(--edge-fade) * min(1, 20 * var(--rail-progress, 0)));
+    --fade-end: calc(var(--edge-fade) * min(1, 20 * (1 - var(--rail-progress, 0))));
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     scroll-snap-type: x mandatory;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)), transparent);
 }
 .viewport::-webkit-scrollbar { display: none; }
 .viewport:focus-visible { outline-offset: -3px; }
