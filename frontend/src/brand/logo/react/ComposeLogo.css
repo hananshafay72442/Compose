@@ -64,14 +64,21 @@
   fill: var(--compose-base, var(--idle-base));
 }
 
+.compose-logo > .cp-logo,
+.cp-dashboard-icon {
+  --idle-duration: 6.5s;
+  --idle-start-delay: 3s;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   :is(.compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo, .cp-dashboard-icon) .cp-faces {
-    animation: compose-idle-mark 3s linear 3s infinite;
+    animation: compose-idle-mark var(--idle-duration) linear var(--idle-start-delay) infinite;
   }
 
   :is(.compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo, .cp-dashboard-icon) .cp-idle-particle {
-    animation: compose-idle-drift 3s ease-in-out infinite;
-    animation-delay: calc(3s + 210ms + var(--rise-delay));
+    animation: compose-idle-drift var(--idle-duration) ease-in-out infinite;
+    /* Match the mark's dissolve from 7% to 35% of the cycle. */
+    animation-delay: calc(var(--idle-start-delay) + var(--idle-duration) * (.07 + .28 * var(--rise-position)));
   }
 }
 
