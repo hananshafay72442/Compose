@@ -105,18 +105,16 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertIn(f'href="{escape(url.geturl(), quote=True)}"', html)
         self.assertIn("Verify email address", html)
         self.assertIn("expires in 30 minutes", html)
-        images = list(message.iter_attachments())
-        related = message.get_payload()[-1]
-        self.assertEqual(related.get_content_type(), "multipart/related")
-        self.assertEqual(images, [])
-        graphics = list(related.iter_attachments())
-        self.assertEqual(len(graphics), 2)
-        for graphic in graphics:
-            self.assertEqual(graphic.get_content_type(), "image/png")
-            self.assertEqual(graphic.get_content_disposition(), "inline")
-            self.assertTrue(graphic.get_payload(decode=True).startswith(b"\x89PNG\r\n\x1a\n"))
-            cid = graphic["Content-ID"][1:-1]
-            self.assertIn(f'src="cid:{cid}"', html)
+        self.assertEqual([part.get_content_type() for part in message.iter_parts()], ["text/plain", "text/html"])
+        self.assertEqual(list(message.iter_attachments()), [])
+        anonymous = self.app.test_client()
+        for filename in ("wordmark.png", "envelope.png"):
+            asset_path = f"/static/email/{filename}"
+            self.assertIn(f'src="https://compose.example.com{asset_path}"', html)
+            with anonymous.get(asset_path) as graphic:
+                self.assertEqual(graphic.status_code, 200)
+                self.assertEqual(graphic.mimetype, "image/png")
+                self.assertTrue(graphic.data.startswith(b"\x89PNG\r\n\x1a\n"))
         params = parse_qs(url.fragment)
         token = params["token"][0]
         self.assertEqual(params["next"], ["/dashboard/rooms/123456"])

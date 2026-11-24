@@ -2,15 +2,13 @@ from base64 import urlsafe_b64encode
 from datetime import timedelta
 from email.message import EmailMessage
 from email.policy import SMTP
-from email.utils import make_msgid
 from hashlib import sha256
-from pathlib import Path
 from secrets import token_urlsafe
 from time import time
 from urllib.parse import urlencode
 
 import requests
-from flask import current_app, jsonify, render_template, request, session
+from flask import current_app, jsonify, render_template, request, session, url_for
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -23,7 +21,6 @@ from ..models.email_verification import EmailVerification
 from ..models.messaging import utc_now
 
 LINK_LIFETIME = timedelta(minutes=30)
-EMAIL_ASSETS = Path(__file__).with_name("email_assets")
 RESEND_DELAY = timedelta(minutes=1)
 MAX_EMAILS_PER_MINUTE = 10
 GMAIL_CONFIG = ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER_EMAIL")
@@ -73,19 +70,15 @@ def send_link(to_email, url):
         f"Open this link to verify your email and finish creating your Compose account:\n\n{url}"
         f"\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, you can ignore this email."
     )
-    wordmark_cid = make_msgid(domain="compose.invalid")
-    envelope_cid = make_msgid(domain="compose.invalid")
+    origin = config["PUBLIC_APP_URL"]
     html = render_template(
         "auth/verification_email.html",
         verification_url=url,
         expires_in_minutes=expires_in_minutes,
-        wordmark_cid=wordmark_cid[1:-1],
-        envelope_cid=envelope_cid[1:-1],
+        wordmark_url=origin + url_for("static", filename="email/wordmark.png"),
+        envelope_url=origin + url_for("static", filename="email/envelope.png"),
     )
     message.add_alternative(html, subtype="html")
-    html_part = message.get_payload()[-1]
-    for name, cid in (("wordmark", wordmark_cid), ("envelope", envelope_cid)):
-        html_part.add_related((EMAIL_ASSETS / f"{name}.png").read_bytes(), "image", "png", cid=cid)
     raw_message = urlsafe_b64encode(message.as_bytes()).decode("ascii")
 
     try:
