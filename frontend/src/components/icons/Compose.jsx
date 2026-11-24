@@ -11,7 +11,7 @@ export default function ComposeIcon() {
                 <path fill="var(--brand-spine, #332782)" d="m2.5 6 2 2v1l-2 2Z"/>
                 <path fill="var(--brand-base, #9182f5)" d="m3 12 2-2 2 1h3l1-1 2 2-2 2H6Z"/>
             </g>
-            <g className="cp-idle-particles" transform="translate(1.6 1) scale(.123)" aria-hidden="true"
+            <g className="cp-idle-particles" transform="translate(1.6 .64) scale(.123 .136)" aria-hidden="true"
                 dangerouslySetInnerHTML={{ __html: idleParticles }} />
         </svg>
     );

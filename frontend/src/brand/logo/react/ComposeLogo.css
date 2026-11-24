@@ -66,33 +66,34 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :is(.compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo, .cp-dashboard-icon) .cp-faces {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: compose-idle-mark 3s ease-in-out 3s infinite;
+    animation: compose-idle-mark 3s linear 3s infinite;
   }
 
   :is(.compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo, .cp-dashboard-icon) .cp-idle-particle {
-    animation: compose-idle-drift 3s ease-out infinite;
-    animation-delay: calc(3s + var(--dt) * .85);
+    animation: compose-idle-drift 3s ease-in-out infinite;
+    animation-delay: calc(3s + 210ms + var(--rise-delay));
   }
 }
 
 @keyframes compose-idle-mark {
-  0%, 76%, 100% { transform: none; opacity: 1; }
-  8% { transform: scale(.97); opacity: 1; }
-  26%, 48% { transform: scale(.86) rotate(-5deg); opacity: 0; }
-  69% { transform: scale(1.025); opacity: 1; }
+  0%, 7%, 72%, 100% { clip-path: inset(0%) fill-box; }
+  35% { clip-path: inset(0% 0% 100%) fill-box; }
+  44% { clip-path: inset(100% 0% 0%) fill-box; }
 }
 
 @keyframes compose-idle-drift {
-  0% { opacity: 0; transform: translate(0, 0) scale(.65); }
-  14% { opacity: .88; }
-  35% {
-    opacity: .68;
-    transform: translate(calc(var(--dx) * 1.35), calc(var(--dy) * 1.25)) scale(1.04);
+  0% { opacity: 0; transform: translate(0, 0) scale(.74); }
+  4% { opacity: .92; }
+  18% {
+    opacity: .78;
+    transform: translate(calc(var(--dx) * 1.5), calc(var(--dy) * 1.65)) scale(1.04);
   }
-  65%, 100% {
+  32% {
+    opacity: .86;
+    transform: translate(calc(var(--dx) * .3), calc(var(--dy) * .42)) scale(.83);
+  }
+  37%, 100% {
     opacity: 0;
-    transform: translate(calc(var(--dx) * 1.85), calc(var(--dy) * 1.65)) scale(.28);
+    transform: translate(0, 0) scale(.55);
   }
 }
