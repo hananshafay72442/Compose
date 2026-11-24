@@ -9,7 +9,7 @@
 .activityLink:hover { background:var(--surface-tinted); }
 .activityLink:hover h3 { color:var(--accent); }
 .itemHeading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
-.itemHeading h3 { margin:0; font-size:13px; font-weight:600; line-height:1.5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.itemTitle { margin:0; font-size:13px; font-weight:600; line-height:1.5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .roomName { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--accent); font-size:11px; }
 .excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; margin:0; color:var(--text-secondary); font-size:12px; line-height:1.6; overflow-wrap:anywhere; white-space:pre-wrap; }
 .when { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted); font-size:11px; line-height:1.6; }
@@ -35,6 +35,21 @@
 
 .previewRow { display:flex; flex:1; align-items:center; gap:6px; min-height:88px; min-width:0; }
 .previewContent { flex:1; min-width:0; }
+.swipeable .previewContent { overflow:hidden; }
+.swipeable .activityLink:focus-visible { outline-offset:-2px; }
+.slideTrack { position:relative; transform:translateX(var(--drag-offset,0px)); }
+.slideTrack[data-settling] { animation:settleSlide 200ms cubic-bezier(.2,.75,.3,1) both; }
+.slideNeighbor { position:absolute; top:50%; width:100%; transform:translateY(-50%); pointer-events:none; }
+.slideLeft { right:100%; }
+.slideRight { left:100%; }
+@keyframes settleSlide {
+    from { transform:translateX(var(--settle-from)); }
+    to { transform:translateX(0); }
+}
+@media(prefers-reduced-motion:reduce) {
+    .slideTrack { transform:none; }
+    .slideTrack[data-settling] { animation:settleSlide 1ms step-end both; }
+}
 .browseButton { display:grid; place-items:center; flex:none; width:26px; height:28px; padding:0; border:0; border-radius:50%; background:var(--carousel-control); color:var(--carousel-control-text); cursor:pointer; --ripple-fill:var(--carousel-control-hover); }
 .browseButton svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .previewCount { align-self:flex-end; margin-top:4px; color:var(--text-muted); font-size:10px; line-height:1.4; }

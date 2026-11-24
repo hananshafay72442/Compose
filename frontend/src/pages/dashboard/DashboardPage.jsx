@@ -19,18 +19,40 @@ function positionRipple(event) {
     button.style.setProperty('--ripple-size', `${radius * 2}px`);
 }
 
+function ActivitySummary({ item, kind, zone, decorative = false }) {
+    const Title = decorative ? 'span' : 'h3';
+    const when = kind === 'announcements' ? item.createdAt : kind === 'events' ? item.startsAt : item.dueAt;
+
+    return <>
+        <div className={styles.itemHeading}>
+            <Title className={styles.itemTitle} title={decorative ? undefined : item.title}>{item.title}</Title>
+            {kind === 'deadlines' && item.overdue && <span className={styles.overdue}>Overdue</span>}
+        </div>
+        <span className={styles.roomName} title={decorative ? undefined : item.roomName}>{item.roomName}</span>
+        {kind === 'announcements' && <p className={styles.excerpt}>{item.announcement}</p>}
+        <time className={styles.when} dateTime={when}>
+            {kind === 'deadlines' ? 'Due ' : ''}{formatEventTime(when, zone)}
+            {kind === 'events' ? ` · ${item.durationMinutes} min` : ''}
+        </time>
+    </>;
+}
+
 function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zone }) {
     const [selectedId, setSelectedId] = useState(null);
+    const [dragOffset, setDragOffset] = useState(0);
+    const [settleFrom, setSettleFrom] = useState(null);
     const selectedIndex = items.findIndex(item => item.id === selectedId);
     const index = selectedIndex < 0 ? 0 : selectedIndex;
     const item = items[index];
     const gestureArea = useRef(null);
+    const viewport = useRef(null);
     const pointer = useRef(null);
     const suppressClick = useRef(false);
     const wheelGesture = useRef({ total: 0, lastAt: 0, direction: 0, locked: false });
 
     const browse = useCallback(direction => {
         if (items.length < 2) return;
+        setSettleFrom(null);
         setSelectedId(currentId => {
             const currentIndex = items.findIndex(row => row.id === currentId);
             const start = currentIndex < 0 ? 0 : currentIndex;
@@ -64,36 +86,62 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             }
         }
         element.addEventListener('wheel', onWheel, { passive: false });
-        return () => { element.removeEventListener('wheel', onWheel); pointer.current = null; };
+        return () => element.removeEventListener('wheel', onWheel);
     }, [browse, items.length, loading]);
 
     function startDrag(event) {
+        if (pointer.current || event.isPrimary === false) return;
         suppressClick.current = false;
-        pointer.current = null;
-        if (items.length < 2 || event.button !== 0 || event.isPrimary === false ||
+        if (items.length < 2 || event.button !== 0 ||
             event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.target.closest('button')) return;
-        pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null };
+        setSettleFrom(null);
+        pointer.current = {
+            id: event.pointerId, x: event.clientX, y: event.clientY, axis: null,
+            width: viewport.current.clientWidth || 240, offset: 0,
+        };
     }
 
     function moveDrag(event) {
         const gesture = pointer.current;
         if (!gesture || gesture.id !== event.pointerId) return;
-        const x = Math.abs(event.clientX - gesture.x);
+        const offset = event.clientX - gesture.x;
+        const x = Math.abs(offset);
         const y = Math.abs(event.clientY - gesture.y);
         if (!gesture.axis && Math.max(x, y) >= 8) {
             gesture.axis = x > y * 1.2 ? 'x' : 'y';
             if (gesture.axis === 'x') event.currentTarget.setPointerCapture?.(event.pointerId);
         }
-        if (gesture.axis === 'x') suppressClick.current = true;
+        if (gesture.axis === 'x') {
+            suppressClick.current = true;
+            gesture.offset = Math.max(-gesture.width, Math.min(gesture.width, offset));
+            setDragOffset(gesture.offset);
+        }
     }
 
     function finishDrag(event) {
         const gesture = pointer.current;
         if (!gesture || gesture.id !== event.pointerId) return;
         pointer.current = null;
-        const distance = event.clientX - gesture.x;
-        if (gesture.axis === 'x' && Math.abs(distance) >= 48) browse(distance > 0 ? 1 : -1);
+        const distance = gesture.offset;
+        if (gesture.axis === 'x') {
+            setDragOffset(0);
+            if (Math.abs(distance) >= Math.min(48, gesture.width * 0.35)) {
+                const direction = Math.sign(distance);
+                browse(direction);
+                setSettleFrom(`calc(${-direction * 100}% + ${distance}px)`);
+            } else {
+                setSettleFrom(`${distance}px`);
+            }
+        }
         if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    function cancelDrag(event) {
+        const gesture = pointer.current;
+        if (!gesture || gesture.id !== event.pointerId) return;
+        pointer.current = null;
+        setDragOffset(0);
+        if (gesture.axis === 'x') setSettleFrom(`${gesture.offset}px`);
     }
 
     function preventDragClick(event) {
@@ -103,8 +151,8 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
         event.stopPropagation();
     }
 
-    const when = item && (kind === 'announcements' ? item.createdAt : kind === 'events' ? item.startsAt : item.dueAt);
     const target = item && (kind === 'events' ? `/dashboard/events?event=${item.id}` : `/dashboard/rooms/${encodeURIComponent(item.roomToken)}`);
+    const moving = items.length > 1 && (dragOffset !== 0 || settleFrom !== null);
 
     return <section className={styles.activitySection} aria-label={title}>
         <header className={styles.sectionHeading}>
@@ -119,24 +167,26 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             ref={gestureArea} className={`${styles.previewRow} ${items.length > 1 ? styles.swipeable : ''}`}
             onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
             onPointerLeave={() => { if (pointer.current?.axis !== 'x') pointer.current = null; }}
-            onPointerCancel={() => { pointer.current = null; }} onLostPointerCapture={() => { pointer.current = null; }}
+            onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
             onClickCapture={preventDragClick} onDragStart={event => { if (items.length > 1) event.preventDefault(); }}>
             {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
             </button>}
-            <div className={styles.previewContent} aria-live="polite" aria-atomic="true">
-                <Link className={styles.activityLink} to={target}>
-                    <div className={styles.itemHeading}>
-                        <h3 title={item.title}>{item.title}</h3>
-                        {kind === 'deadlines' && item.overdue && <span className={styles.overdue}>Overdue</span>}
+            <div ref={viewport} className={styles.previewContent}>
+                <div className={styles.slideTrack}
+                    data-settling={moving && settleFrom !== null ? '' : undefined}
+                    style={{ '--drag-offset': moving ? `${dragOffset}px` : undefined, '--settle-from': settleFrom ?? undefined }}
+                    onAnimationEnd={() => setSettleFrom(null)}>
+                    {moving && <div className={`${styles.activityLink} ${styles.slideNeighbor} ${styles.slideLeft}`} aria-hidden="true">
+                        <ActivitySummary item={items[(index + 1) % items.length]} kind={kind} zone={zone} decorative />
+                    </div>}
+                    <div aria-live="polite" aria-atomic="true">
+                        <Link className={styles.activityLink} to={target}><ActivitySummary item={item} kind={kind} zone={zone} /></Link>
                     </div>
-                    <span className={styles.roomName} title={item.roomName}>{item.roomName}</span>
-                    {kind === 'announcements' && <p className={styles.excerpt}>{item.announcement}</p>}
-                    <time className={styles.when} dateTime={when}>
-                        {kind === 'deadlines' ? 'Due ' : ''}{formatEventTime(when, zone)}
-                        {kind === 'events' ? ` · ${item.durationMinutes} min` : ''}
-                    </time>
-                </Link>
+                    {moving && <div className={`${styles.activityLink} ${styles.slideNeighbor} ${styles.slideRight}`} aria-hidden="true">
+                        <ActivitySummary item={items[(index - 1 + items.length) % items.length]} kind={kind} zone={zone} decorative />
+                    </div>}
+                </div>
             </div>
             {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5" /></svg>
@@ -172,7 +222,6 @@ export default function DashboardPage() {
                 if (!controller.signal.aborted) setLoading(false);
             }
         }
-        setLoading(true);
         load();
         const refresh = () => { if (!document.hidden) load(); };
         const timer = setInterval(refresh, 30000);
@@ -181,7 +230,7 @@ export default function DashboardPage() {
     }, [attempt]);
 
     return <section className={styles.dashboard} aria-label="Dashboard">
-        {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
+        {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>Retry</button></p>}
 
         {(data || loading) && <div className={styles.activityGrid}>
             <ActivitySection title="Announcements" subtitle="Latest room updates" kind="announcements"
