@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
+import FeltSurface from './FeltSurface';
 import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
 import { kinds, pinTitle } from './boardOptions';
@@ -218,7 +219,7 @@ export default function VisualBoard({ room, members, revision }) {
         <div ref={viewport} className={styles.canvas} role="region" aria-label="Visual Board canvas" tabIndex={0}
             aria-describedby="visual-board-controls" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             data-panning={camera.panning || undefined} {...camera.handlers}>
-            <div className={styles.panSurface} data-pan-surface aria-hidden="true" />
+            <FeltSurface view={view} />
             <div className={styles.world} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
                 {visible.map(pin => {
                     const isMoving = movement?.id === pin.id;
@@ -239,7 +240,7 @@ export default function VisualBoard({ room, members, revision }) {
             {result && !visible.length && <p className={styles.boardStatus}>
                 {pins.length ? 'No pins match this filter.' : 'Pin a note, a heading, or a room update to get started.'}
             </p>}
-            <p id="visual-board-controls" className={styles.hint}>Drag the felt to pan. Grab a pin head to move its card.</p>
+            <p id="visual-board-controls" className={styles.hint}>Drag to pan · Right-drag to brush the felt · Grab a pin head to move its card</p>
         </div>
         {editor && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {

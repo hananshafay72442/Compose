@@ -135,22 +135,18 @@
 
 .canvas[data-panning='true'] .panSurface { cursor: grabbing; }
 
-.panSurface::before {
-    content: '';
+.feltBrush {
     position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
-    background: radial-gradient(ellipse 420px 340px at var(--felt-shadow-x, 50%) var(--felt-shadow-y, 50%),
-        #040f0ab3, #071b124a 42%, transparent 78%);
-    opacity: 0;
-    transition: opacity 180ms ease-out;
+    opacity: .47;
+    mix-blend-mode: multiply;
+    filter: blur(2px);
 }
 
-.canvas[data-panning='true'] .panSurface::before { opacity: 1; }
-
-@media (prefers-reduced-motion: reduce) {
-    .panSurface::before { display: none; }
-}
+.panSurface[data-brushing='true'] { cursor: grabbing; }
 
 .world {
     position: absolute;
