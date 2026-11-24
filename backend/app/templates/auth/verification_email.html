@@ -4,44 +4,65 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Verify your email for Compose</title>
+    <style>
+        @media screen and (max-width: 480px) {
+            .outer { padding: 20px 12px !important; }
+            .inset { padding-left: 22px !important; padding-right: 22px !important; }
+            .hero-title { font-size: 32px !important; line-height: 34px !important; }
+            .hero-art { width: 34% !important; }
+        }
+    </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f2f5fc;color:#292432;font-family:Arial,Helvetica,sans-serif;">
+<body style="margin:0;padding:0;background-color:#eef2fa;color:#18243b;font-family:Arial,Helvetica,sans-serif;">
     <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;">
         Open your verification link to finish creating your Compose account.
     </div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f2f5fc;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#eef2fa">
         <tr>
-            <td align="center" style="padding:32px 16px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;border:1px solid #dbe4f6;border-radius:20px;background-color:#ffffff;">
+            <td class="outer" align="center" style="padding:40px 16px;">
+                <table role="presentation" width="100%" align="center" cellspacing="0" cellpadding="0" bgcolor="#ffffff"
+                    style="width:100%;max-width:592px;margin:0 auto;border:1px solid #dbe4f4;border-radius:26px;background-color:#ffffff;">
                     <tr>
-                        <td style="padding:24px 28px;background-color:#eaf1ff;border-radius:19px 19px 0 0;">
-                            <table role="presentation" cellspacing="0" cellpadding="0">
+                        <td class="inset" style="padding:22px 35px 23px;">
+                            <img src="cid:{{ wordmark_cid }}" width="143" height="32" alt="Compose"
+                                style="display:block;width:143px;height:32px;color:#18243b;font-size:22px;font-weight:bold;border:0;">
+                        </td>
+                    </tr>
+                    <tr>
+                        <td bgcolor="#e6efff" style="background-color:#e6efff;background-image:linear-gradient(105deg,#edf4ff,#deeaff);">
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;">
                                 <tr>
-                                    <td aria-hidden="true" width="36" height="36" align="center" style="background-color:#2458c7;border-radius:10px;color:#ffffff;font-size:23px;line-height:36px;">&#9993;</td>
-                                    <td style="padding-left:12px;color:#1d4089;font-size:21px;line-height:26px;font-weight:bold;">Compose</td>
+                                    <td class="inset" valign="middle" style="padding:40px 0 40px 35px;">
+                                        <h1 class="hero-title" style="margin:0;color:#162a50;font-size:46px;line-height:47px;letter-spacing:-2px;font-weight:700;">
+                                            Verify your<br>email address
+                                        </h1>
+                                    </td>
+                                    <td class="hero-art" width="41%" valign="middle" align="right" style="width:41%;padding:0 5px 0 0;">
+                                        <img src="cid:{{ envelope_cid }}" width="244" alt="" role="presentation"
+                                            style="display:block;width:244px;max-width:100%;height:auto;border:0;">
+                                    </td>
                                 </tr>
                             </table>
                         </td>
                     </tr>
                     <tr>
-                        <td style="padding:32px 28px;">
-                            <h1 style="margin:0 0 12px;color:#292432;font-size:30px;line-height:36px;font-weight:bold;">Verify your email</h1>
-                            <p style="margin:0 0 24px;color:#4f4a5d;font-size:16px;line-height:25px;">
-                                Open the link to finish creating your Compose account. You’ll enter your name and choose a password on the next screen.
+                        <td class="inset" style="padding:29px 35px 27px;">
+                            <p style="margin:0 0 22px;max-width:430px;color:#3c4b65;font-size:15px;line-height:25px;">
+                                Confirm your email to finish creating your Compose account. On the next screen, you’ll enter your name and choose a password.
                             </p>
                             <table role="presentation" cellspacing="0" cellpadding="0">
                                 <tr>
                                     <td bgcolor="#2458c7" style="border-radius:10px;">
-                                        <a href="{{ verification_url }}" style="display:inline-block;border:1px solid #2458c7;border-radius:10px;background-color:#2458c7;padding:13px 22px;color:#ffffff;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;">Verify email address</a>
+                                        <a href="{{ verification_url }}" style="display:inline-block;border:1px solid #2458c7;border-radius:10px;background-color:#2458c7;padding:13px 18px 13px 20px;color:#ffffff;font-size:14px;line-height:20px;font-weight:bold;text-decoration:none;">Verify email address<span aria-hidden="true" style="padding-left:16px;font-size:17px;">&#8594;</span></a>
                                     </td>
                                 </tr>
                             </table>
-                            <p style="margin:20px 0 0;color:#555064;font-size:13px;line-height:20px;">This one-time link expires in {{ expires_in_minutes }} minutes.</p>
+                            <p style="margin:15px 0 0;color:#54637d;font-size:12px;line-height:20px;"><span aria-hidden="true" style="padding-right:6px;">&#9719;</span>This one-time link expires in {{ expires_in_minutes }} minutes.</p>
                         </td>
                     </tr>
                     <tr>
-                        <td style="padding:18px 28px;border-radius:0 0 19px 19px;background-color:#f7f9fe;color:#555064;font-size:13px;line-height:20px;">
-                            If you didn’t request a Compose account, you can ignore this email.
+                        <td class="inset" bgcolor="#f8faff" style="padding:17px 35px 18px;border-top:1px solid #e9eef7;border-radius:0 0 25px 25px;background-color:#f8faff;color:#54637d;font-size:12px;line-height:20px;">
+                            If you didn’t request a Compose account, you can safely ignore this email.
                         </td>
                     </tr>
                 </table>
