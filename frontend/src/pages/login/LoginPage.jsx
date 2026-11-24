@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import LoginForm from '../../features/auth/LoginForm';
+import { GoogleSignIn } from '../../features/auth/GoogleAuth';
 import { login } from '../../features/auth/authApi';
 import styles from '../../features/auth/AuthPage.module.css';
 
@@ -44,6 +45,8 @@ export default function LoginPage() {
                 <section className={styles.formPanel} aria-labelledby="login-heading">
                     <h1 id="login-heading">Welcome back.</h1>
                     <p className={styles.description}>Sign in to your Compose workspace.</p>
+
+                    <GoogleSignIn />
 
                     <LoginForm
                         showPassword={showPassword}

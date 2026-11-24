@@ -19,6 +19,8 @@ def create_app(config_class=None):
     from . import models
 
     from .auth import auth_bp
+    from .auth.google import oauth
+    oauth.init_app(app)
     app.register_blueprint(auth_bp)
 
     from .rooms import rooms_bp

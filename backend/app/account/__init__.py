@@ -42,6 +42,7 @@ def settings_data(user_id):
 
 def profile_data(user):
     return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio,
+            'googleLinked': user.google_sub is not None,
             'roomCount': db.session.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.user_id == user.id))}
 
 

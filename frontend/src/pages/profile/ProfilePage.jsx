@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
 import { signOut } from '../../features/notifications/browserPush';
 import Skeleton from '../../components/Skeleton';
@@ -32,6 +33,7 @@ function ProfileForm({ user, saveProfile }) {
             {error && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.actions}><button className={styles.primary} type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save profile'}</button>{status && <p className={styles.status} role="status">{status}</p>}</div>
         </form>
+        <GoogleLink linked={user.googleLinked} className={styles.card} />
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
     </>;
 }

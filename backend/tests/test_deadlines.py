@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from flask_migrate import downgrade, upgrade
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, inspect, select, text
 
 import test_messaging as fixtures
 from app.extensions import db
@@ -136,8 +136,9 @@ class DeadlinesTest(unittest.TestCase):
             'startsAt':self.due.isoformat(), 'durationMinutes':30})
         downgrade(directory=self.migrations, revision='5dcc74b79da3')
         self.assertNotIn('room_deadlines', inspect(db.engine).get_table_names())
-        self.assertEqual(len(self.client.get('/api/events').json['events']), 1)
+        self.assertEqual(db.session.scalar(text('SELECT title FROM room_events')), 'Retained meeting')
         upgrade(directory=self.migrations)
+        self.assertEqual(len(self.client.get('/api/events').json['events']), 1)
         self.assertIn('room_deadlines', inspect(db.engine).get_table_names())
         self.assertEqual(self.client.get(self.url).json['deadlines'], [])
         self.assertEqual(self.create().status_code, 201)

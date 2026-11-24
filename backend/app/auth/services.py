@@ -11,6 +11,8 @@ def hash_password(password):
     return password_hasher.hash(password)
 
 def verify_password(password_hash, password):
+    if password_hash is None:
+        return False
     try:
         password_hasher.verify(password_hash, password)
     except VerifyMismatchError:

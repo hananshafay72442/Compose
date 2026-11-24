@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import RegisterForm from '../../features/auth/RegisterForm';
+import { GoogleSignIn } from '../../features/auth/GoogleAuth';
 import { register } from '../../features/auth/authApi';
 import styles from '../../features/auth/AuthPage.module.css';
 
@@ -46,6 +47,8 @@ export default function RegisterPage() {
                 <section className={styles.formPanel} aria-labelledby="register-heading">
                     <h1 id="register-heading">Create your account.</h1>
                     <p className={styles.description}>A shared space for you and your team.</p>
+
+                    <GoogleSignIn />
 
                     <RegisterForm
                         showPassword={showPassword}

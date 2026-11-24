@@ -1,0 +1,29 @@
+.signIn {
+    margin-block: 16px;
+    display: grid;
+    gap: 10px;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid #747775;
+    border-radius: var(--radius-control);
+    background: #fff;
+    color: #1f1f1f;
+    font: 500 14px/1.4 Roboto, Arial, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.button:hover { background: #f8fafd; }
+.button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.button:disabled { opacity: .65; cursor: wait; }
+.button svg { flex: none; }
+.link { display: grid; justify-items: start; gap: 10px; }
+.link > p { font-size: 14px; }
+.error { color: var(--error); font-size: 13px; line-height: 1.5; }

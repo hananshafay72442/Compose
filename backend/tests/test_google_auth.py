@@ -1,0 +1,198 @@
+import json
+import time
+import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+
+from joserfc import jwt
+from joserfc.jwk import RSAKey
+from requests import Response
+from sqlalchemy import select
+
+from app import create_app
+from app.extensions import db
+from app.models import Room, RoomMember, User
+
+ISSUER = "https://accounts.google.com"
+DISCOVERY = f"{ISSUER}/.well-known/openid-configuration"
+AUTHORIZATION = f"{ISSUER}/o/oauth2/v2/auth"
+TOKEN = "https://oauth2.googleapis.com/token"
+KEYS = "https://www.googleapis.com/oauth2/v3/certs"
+CALLBACK = "https://compose.example.com/api/auth/google/callback"
+GOOGLE_PATH = "/api/auth/google"
+
+
+class GoogleAuthTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.key = RSAKey.generate_key(parameters={"kid": "test-key"})
+
+    def setUp(self):
+        class Config:
+            TESTING = True
+            SECRET_KEY = "test-session-key"
+            SQLALCHEMY_DATABASE_URI = "sqlite://"
+            GOOGLE_CLIENT_ID = "test-client"
+            GOOGLE_CLIENT_SECRET = "test-secret"
+            GOOGLE_REDIRECT_URI = CALLBACK
+
+        self.app = create_app(Config)
+        context = self.app.app_context()
+        context.push()
+        self.addCleanup(context.pop)
+        db.create_all()
+        self.addCleanup(db.drop_all)
+        self.client = self.app.test_client()
+        self.exchanges = []
+        self.addCleanup(patch.stopall)
+        patch("requests.sessions.Session.request", side_effect=self.google_response).start()
+
+    def google_response(self, method, url, **kwargs):
+        if url == DISCOVERY and method == "GET":
+            body = {
+                "issuer": ISSUER,
+                "authorization_endpoint": AUTHORIZATION,
+                "token_endpoint": TOKEN,
+                "jwks_uri": KEYS,
+                "id_token_signing_alg_values_supported": ["RS256"],
+                "token_endpoint_auth_methods_supported": ["client_secret_basic"],
+            }
+        elif url == KEYS and method == "GET":
+            body = {"keys": [self.key.as_dict()]}
+        elif url == TOKEN and method == "POST":
+            self.exchanges.append(kwargs["data"])
+            body = {"access_token": "fake-access-token", "token_type": "Bearer", "id_token": self.id_token}
+        else:
+            self.fail(f"Unexpected provider request {method} {url}")
+        response = Response()
+        response.status_code = 200
+        response._content = json.dumps(body).encode()
+        return response
+
+    def start(self, next_path=None):
+        response = self.client.get(f"{GOOGLE_PATH}/start", query_string={"next": next_path} if next_path else {})
+        self.assertEqual(response.status_code, 302)
+        return self.read_authorization(response.location)
+
+    def read_authorization(self, url):
+        target = urlsplit(url)
+        self.assertEqual(f"{target.scheme}://{target.netloc}{target.path}", AUTHORIZATION)
+        params = {name: values[0] for name, values in parse_qs(target.query).items()}
+        self.assertEqual(params["redirect_uri"], CALLBACK)
+        self.assertEqual(set(params["scope"].split()), {"openid", "profile", "email"})
+        self.assertEqual(params["code_challenge_method"], "S256")
+        for key in ("code_challenge", "state", "nonce"):
+            self.assertTrue(params[key])
+        return params
+
+    def callback(self, authorization, **overrides):
+        now = int(time.time())
+        claims = {
+            "iss": ISSUER,
+            "aud": "test-client",
+            "sub": "google-123",
+            "email": "member@gmail.com",
+            "email_verified": True,
+            "name": "New Member",
+            "iat": now,
+            "exp": now + 120,
+            "nonce": authorization["nonce"],
+        }
+        self.id_token = jwt.encode({"alg": "RS256", "kid": "test-key"}, claims | overrides, self.key)
+        return self.client.get(
+            f"{GOOGLE_PATH}/callback", query_string={"state": authorization["state"], "code": "test-code"},
+        )
+
+    def signed_in(self, user_id):
+        with self.client.session_transaction() as session:
+            session.clear()
+            if user_id is not None:
+                session["user_id"] = user_id
+
+    def link(self):
+        token = self.client.get("/api/auth/csrf").json["csrf_token"]
+        response = self.client.post(f"{GOOGLE_PATH}/link", headers={"X-CSRFToken": token})
+        self.assertEqual(response.status_code, 200, response.json)
+        return self.read_authorization(response.json["url"])
+
+    def test_uses_normal_compose_session_and_reuses_google_identity(self):
+        self.assertEqual(self.client.get(f"{GOOGLE_PATH}/status").json, {"enabled": True})
+        destination = "/dashboard/rooms/123456?view=overview"
+        authorization = self.start(destination)
+        response = self.callback(authorization)
+        self.assertEqual(response.location, destination)
+        user = db.session.scalar(select(User))
+        self.assertEqual(user.email, "member@gmail.com")
+        self.assertIsNotNone(user.email_verified_at)
+        self.assertIsNone(user.password_hash)
+        self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user.id)
+        self.assertEqual(self.exchanges[0]["redirect_uri"], CALLBACK)
+        self.assertTrue(self.exchanges[0]["code_verifier"])
+        user_id = user.id
+
+        self.signed_in(None)
+        response = self.callback(self.start("//other.example"), email="updated@gmail.com")
+        self.assertEqual(response.location, "/dashboard")
+        self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user_id)
+
+    def test_google_only_account_rejects_password_login(self):
+        self.callback(self.start())
+        self.signed_in(None)
+        csrf = self.client.get("/api/auth/csrf").json["csrf_token"]
+        response = self.client.post("/api/auth/login", headers={"X-CSRFToken": csrf},
+                                    json={"email": "member@gmail.com", "password": "not-the-password"})
+        self.assertEqual(response.status_code, 401)
+
+    def test_matching_email_requires_authenticated_linking_and_keeps_memberships(self):
+        user = User(name="Existing Member", email="member@gmail.com", password_hash="original-hash")
+        db.session.add(user)
+        db.session.flush()
+        room = Room(token="123456", room_name="Existing room", owner_id=user.id)
+        db.session.add(room)
+        db.session.flush()
+        db.session.add(RoomMember(room_id=room.id, user_id=user.id))
+        db.session.commit()
+        self.assertEqual(self.callback(self.start()).location, "/login?google=existing")
+        self.assertIsNone(user.google_sub)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+        self.signed_in(user.id)
+        self.assertEqual(self.client.post(f"{GOOGLE_PATH}/link").status_code, 400)
+        self.assertEqual(self.callback(self.link(), email="other@gmail.com").location,
+                         "/dashboard/profile?google=different")
+        self.assertEqual(self.callback(self.link()).location, "/dashboard/profile?google=linked")
+        db.session.refresh(user)
+        self.assertEqual(user.google_sub, "google-123")
+        self.assertEqual(user.password_hash, "original-hash")
+        self.assertIsNotNone(db.session.get(RoomMember, (room.id, user.id)))
+        self.assertTrue(self.client.get("/api/account").json["user"]["googleLinked"])
+        user_id = user.id
+        self.signed_in(None)
+        self.assertEqual(self.callback(self.start()).location, "/dashboard")
+        self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user_id)
+
+    def test_unmatched_expired_and_replayed_state_cannot_exchange_code(self):
+        authorization = self.start()
+        response = self.client.get(f"{GOOGLE_PATH}/callback", query_string={"state": "wrong", "code": "test-code"})
+        self.assertEqual(response.location, "/login?google=expired")
+        self.assertEqual(self.exchanges, [])
+        with self.client.session_transaction() as session:
+            session["google_flow"] = {**session["google_flow"], "started_at": int(time.time()) - 601}
+        self.assertEqual(self.callback(authorization).location, "/login?google=expired")
+        self.assertEqual(self.exchanges, [])
+        authorization = self.start()
+        self.assertEqual(self.callback(authorization).location, "/dashboard")
+        self.assertEqual(self.callback(authorization).location, "/login?google=expired")
+        self.assertEqual(len(self.exchanges), 1)
+
+    def test_rejects_wrong_nonce_wrong_audience_and_untrusted_email(self):
+        for invalid_claims in ({"nonce": "wrong"}, {"aud": "other-client"}, {"iss": "https://other.example"}):
+            self.assertEqual(self.callback(self.start(), **invalid_claims).location, "/login?google=failed")
+        for invalid_email in ({"email_verified": False}, {"email": "member@example.com"}):
+            self.assertEqual(self.callback(self.start(), **invalid_email).location, "/login?google=unverified")
+        self.assertIsNone(db.session.scalar(select(User)))
+
+    def test_credentials_are_optional(self):
+        self.app.config["GOOGLE_CLIENT_SECRET"] = ""
+        self.assertEqual(self.client.get(f"{GOOGLE_PATH}/status").json, {"enabled": False})
+        self.assertEqual(self.client.get(f"{GOOGLE_PATH}/start").location, "/login?google=unavailable")

@@ -60,6 +60,12 @@ class Config:
     SESSION_COOKIE_SECURE = os.getenv("RENDER") == "true"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI") or (
+        (os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173").rstrip("/")
+        + "/api/auth/google/callback"
+    )
     VAPID_PUBLIC_KEY = os.getenv('VAPID_PUBLIC_KEY', '')
     VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '')
     VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', '')
