@@ -6,6 +6,7 @@
     --landing-grid: color-mix(in srgb, var(--accent) 17%, transparent);
     --landing-shadow: 0 20px 62px -37px color-mix(in srgb, var(--accent-strong) 40%, transparent);
     --landing-motion: cubic-bezier(.22, .72, .2, 1);
+    --landing-section-gap: clamp(66px, 9vw, 136px);
 
     display: grid;
     grid-template-columns: minmax(0, 1fr);

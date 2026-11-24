@@ -1,11 +1,12 @@
 .roomSection, .startSection {
     width: min(var(--landing-width), calc(100% - 2 * var(--landing-gutter)));
-    margin: var(--landing-case-gap, clamp(68px, 10vw, 142px)) auto 0;
+    margin-inline: auto;
 }
 .roomSection {
     display: grid;
     grid-template-columns: .9fr 1.12fr;
     align-items: center;
+    margin-top: var(--landing-section-gap);
     gap: clamp(22px, 6vw, 92px);
     padding: clamp(22px, 6vw, 80px);
     border: 1px solid var(--border);
@@ -114,7 +115,7 @@
     grid-template-columns: .95fr 1.15fr;
     gap: clamp(22px, 6vw, 92px);
     align-items: start;
-    padding: 0 clamp(0px, 3vw, 35px) clamp(64px, 8vw, 110px);
+    padding: var(--landing-section-gap) clamp(0px, 2.5vw, 30px);
 }
 .startLink { margin-top: 18px; }
 .steps { border-top: 1px solid var(--border); }
