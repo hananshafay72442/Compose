@@ -9,11 +9,13 @@ def channel(room_id, group_id):
     return f"messaging:room:{room_id}:group:{group_id}"
 
 
-def changed(room_id, group_id):
+def changed(room_id, group_id, *, notify_workspace=True):
     # Sockets carry invalidation signals only. Fetching message bodies and files
     # always checks the current HTTP session, membership and permissions again.
     socketio.emit("msg:changed", {"roomId": room_id, "groupId": group_id},
                   to=channel(room_id, group_id))
+    if notify_workspace:
+        socketio.emit("room:changed", {"area": "messaging"}, to=f"workspace:{room_id}")
 
 
 def room_changed(room_id):
@@ -22,7 +24,7 @@ def room_changed(room_id):
     from ..extensions import db
     from ..models import RoomGroup
     for group_id in db.session.scalars(select(RoomGroup.id).where(RoomGroup.room_id == room_id)):
-        changed(room_id, group_id)
+        changed(room_id, group_id, notify_workspace=False)
 
 
 def revoke_room_access(room_id, user_id):

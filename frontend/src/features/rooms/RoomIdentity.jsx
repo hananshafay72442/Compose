@@ -1,0 +1,30 @@
+import styles from './RoomWorkspace.module.css';
+
+const paths = {
+    back: 'M20 12H4m6 6-6-6 6-6',
+    room: 'M3 7h7l2 2h9v10H3z',
+    chat: 'M6 18H4l1-4a8 8 0 1 1 3 3.6L4 20l1-4M9 10h7m-7 4h4',
+    people: 'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8',
+    search: 'm21 21-5-5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
+    add: 'M12 5v14M5 12h14',
+    settings: 'M4 7h3m4 0h9M4 17h9m4 0h3M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    overview: 'M4 4h7v7H4zm9 0h7v4h-7zm0 6h7v10h-7zM4 13h7v7H4z',
+    pin: 'm15 4 5 5-3 1-2 4v3l-3 1-6-6 1-3h3l4-2ZM9 15l-5 5',
+    board: 'M5 5h14v10H5zm7 10v5m-3 0h6',
+    video: 'M4 6h16v12H4zm6 3 5 3-5 3Z',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 4v4m8-4v4',
+    deadlines: 'M9 5H5v15h14V5h-4m-6 0a3 3 0 0 1 6 0v2H9Zm0 8 2 2 4-4',
+};
+export function RoomIcon({ name, size = 20 }) {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+export function RoomMark({ name, id = 0, icon }) {
+    const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase();
+    return <span className={styles.roomMark} data-tone={id % 4} aria-hidden="true">
+        {icon ? <RoomIcon name={icon} /> : initials}
+    </span>;
+}
+export function MemberCount({ count }) {
+    return <>{count} {count === 1 ? 'member' : 'members'}</>;
+}

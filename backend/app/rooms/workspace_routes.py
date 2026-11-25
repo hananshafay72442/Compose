@@ -1,5 +1,5 @@
 from flask import request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import rooms_bp
@@ -10,6 +10,7 @@ from .moderation_services import MEBIBYTE, reason_text, record_action
 from ..extensions import db
 from ..messaging.events import changed, room_changed
 from ..models import RoomGroup, RoomMember, User
+from ..models.messaging import MessageAttachment, RoomMessage
 
 
 @rooms_bp.errorhandler(MessagingError)
@@ -19,6 +20,26 @@ def workspace_error(error):
 
 def group_data(group):
     return {"id": group.id, "name": group.name, "messagingMode": group.messaging_mode}
+
+
+def conversation_previews(room_id):
+    latest = select(func.max(RoomMessage.id)).where(
+        RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None),
+        RoomMessage.review_status == "published",
+    ).group_by(RoomMessage.group_id)
+    rows = db.session.execute(select(
+        RoomMessage, User.name, MessageAttachment.original_name
+    ).join(User, User.id == RoomMessage.sender_id).outerjoin(
+        MessageAttachment, MessageAttachment.message_id == RoomMessage.id
+    ).where(RoomMessage.id.in_(latest)))
+    return {
+        message.group_id: {
+            "id": message.id, "senderId": message.sender_id, "senderName": sender,
+            "text": " ".join((message.body or attachment or "").split())[:140],
+            "createdAt": message.created_at.isoformat() + "Z",
+        }
+        for message, sender, attachment in rows
+    }
 
 
 def payload():
@@ -45,11 +66,12 @@ def workspace(token):
     room, member, role = require_room(token=token)
     groups = db.session.scalars(select(RoomGroup).where(
         RoomGroup.room_id == room.id).order_by(RoomGroup.id)).all()
+    previews = conversation_previews(room.id)
     members = db.session.execute(select(User, RoomMember).join(
         RoomMember, RoomMember.user_id == User.id).where(
         RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
     return {"room": room_data(room, member.user_id, workspace=True),
-            "groups": [group_data(group) for group in groups],
+            "groups": [{**group_data(group), "lastMessage": previews.get(group.id)} for group in groups],
             "members": [{"id": user.id, "name": user.name,
                          "role": "owner" if room.owner_id == user.id else row.role,
                          "canMessage": row.can_message} for user, row in members]}

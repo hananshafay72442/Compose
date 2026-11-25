@@ -1,18 +1,3 @@
-.frame { width:100%; min-height:0; }
-.sidebar { overflow:hidden; }
-.back { min-height:17px; }
-.back a { margin:0; }
-.search { flex:none; height:34px; margin-bottom:10px; }
-.navigation { display:grid; gap:3px; }
-.navItem { display:flex; align-items:center; gap:9px; padding:7px 10px; min-height:36px; border-radius:var(--radius-control); }
-.tabItem { display:flex; align-items:center; justify-content:center; min-height:36px; padding:8px 13px; border-radius:var(--radius-control); }
-.toolsNavigation .tabItem:first-child { background:var(--accent-selection); }
-.content { overflow:hidden; }
-@media(max-width:760px) {
-    .frame { display:flex; flex-direction:column; }
-    .search { height:30px; margin:0; }
-    .navigation { grid-column:1 / -1; display:flex; overflow:hidden; gap:3px; }
-    .navItem { flex:none; padding:7px 10px; min-height:34px; }
-    .tabItem { min-height:34px; padding:7px 9px; }
-    .content { flex:1; min-height:0; }
-}
+.navItem { display: flex; align-items: center; gap: 9px; padding: 7px; }
+.tabItem { display: flex; align-items: center; }
+.content { overflow: hidden; }

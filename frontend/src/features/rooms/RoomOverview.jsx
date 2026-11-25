@@ -12,7 +12,7 @@ function format(value, options, zone) {
     return new Intl.DateTimeFormat(undefined, { ...options, ...(zone ? { timeZone: zone } : {}) }).format(date);
 }
 
-export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCreateGroup }) {
+export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onOpenConversations, onNewGroup }) {
     const { settings } = useAccount();
     const zone = settings?.timezone;
     const [events, setEvents] = useState([]);
@@ -22,11 +22,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
     const roomToken = room.token;
     const description = room.description?.trim();
     const showDescription = description && description.toLowerCase() !== room.roomName.trim().toLowerCase();
-    const [groupName, setGroupName] = useState("");
-    const [creatingGroup, setCreatingGroup] = useState(false);
-    const [groupError, setGroupError] = useState("");
     const [copyFeedback, setCopyFeedback] = useState(null);
-    const canCreateGroup = Boolean(!room.archived && onCreateGroup && (room.role === "owner" || room.role === "admin" || room.settings?.membersCanCreateGroups));
     const inviteUrl = window.location.origin + "/dashboard/rooms/join?token=" + encodeURIComponent(roomToken);
 
     useEffect(() => {
@@ -61,25 +57,6 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
         }
     }
 
-    async function createGroup(event) {
-        event.preventDefault();
-        if (creatingGroup) return;
-        const name = groupName.trim();
-        if (!name || name.length > 60) {
-            setGroupError("Group names must be between 1 and 60 characters."); return;
-        }
-        setCreatingGroup(true);
-        setGroupError("");
-        try {
-            await onCreateGroup(name);
-            setGroupName("");
-        } catch (err) {
-            setGroupError(err.message || "Could not create the group.");
-        } finally {
-            setCreatingGroup(false);
-        }
-    }
-
     return (
         <div className={styles.overview}>
             <header className={styles.intro}>
@@ -91,20 +68,10 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
                         <button type="button" className={styles.inviteButton}
                             onClick={() => copyText(inviteUrl, "Invite link")}>Copy invite link</button>
                     </div>
-                    {canCreateGroup && <form className={styles.newGroup} onSubmit={createGroup} aria-label="Create a new group">
-                        <div className={styles.groupFields}>
-                            <label htmlFor={`new-group-${room.id}`}>New group</label>
-                            <input id={`new-group-${room.id}`} name="groupName" placeholder="e.g. Design" required maxLength={60}
-                                value={groupName} disabled={creatingGroup} onChange={event => setGroupName(event.target.value)} />
-                            <button type="submit" aria-label="Create group" disabled={creatingGroup || !groupName.trim()}>
-                                <span aria-hidden="true">{creatingGroup ? "…" : "+"}</span>
-                            </button>
-                        </div>
-                        {groupError && <p className={styles.groupError} role="alert">{groupError}</p>}
-                    </form>}
+                    {onNewGroup && <button type="button" className={styles.inviteButton} onClick={onNewGroup}>New group</button>}
                 </div>
-                <h2 className={styles.overviewHeading}>Overview</h2>
                 {showDescription && <p className={styles.description}>{description}</p>}
+                {onOpenConversations && <button type="button" className={styles.conversationsButton} onClick={onOpenConversations}>Open conversations</button>}
                 {room.settings?.allowJoining === false && <p className={styles.joiningNote}>New members cannot join right now.</p>}
                 {copyFeedback && <div className={styles.copyFeedback}>
                     <p role="status">{copyFeedback.message}</p>

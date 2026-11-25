@@ -45,21 +45,28 @@
 .roomCode:hover { background:var(--accent-selection); }
 .overview .inviteButton { padding:9px 12px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--accent); font:inherit; font-size:12px; cursor:pointer; }
 .inviteButton:hover { background:var(--accent-hover); }
-.newGroup { min-width:0; max-width:100%; margin-left:auto; }
-.groupFields { display:flex; align-items:center; gap:7px; }
-.groupFields label { color:var(--text-label); font-size:12px; white-space:nowrap; }
-.groupFields input { min-width:0; width:140px; padding:9px 11px; border:1px solid var(--border-field); border-radius:var(--radius-field); background:var(--surface); color:var(--text); font:inherit; font-size:12px; }
-.groupFields button { flex:none; display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:var(--radius-sm); background:var(--action); color:var(--text-on-accent); font:inherit; font-size:22px; cursor:pointer; }
-.groupFields button:hover:not(:disabled) { background:var(--action-hover); }
-.groupFields button:disabled { opacity:.55; cursor:default; }
-.groupError { margin:8px 0 0; color:var(--error); font-size:12px; line-height:1.6; }
 .joiningNote { margin-top:8px; color:var(--text-muted); font-size:12px; line-height:1.7; }
 .copyFeedback { display:grid; gap:8px; margin-top:10px; }
 .copyFeedback p { margin:0; color:var(--accent); font-size:12px; line-height:1.7; }
 .manualCopy { width:min(100%,520px); min-width:0; padding:9px 11px; border:1px solid var(--border-field); border-radius:var(--radius-field); background:var(--surface-soft); color:var(--text); font:inherit; font-size:12px; }
 @media(max-width:700px) {
-    .newGroup { width:100%; margin-left:0; }
-    .groupFields input { flex:1; width:auto; font-size:16px; }
     .manualCopy { font-size:16px; }
 }
 
+
+.overview { max-width: 1360px; margin-inline: auto; padding: var(--room-space); }
+.intro {
+    padding: clamp(13px, 2.4vw, 28px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-dialog);
+    background: linear-gradient(135deg, var(--accent-soft), var(--surface-soft) 74%);
+}
+.overviewIdentity { gap: 8px; }
+.overviewIdentity h1 { flex-basis: 100%; }
+.overview .conversationsButton {
+    min-height: 44px; margin-top: 13px; padding: 8px 13px; border: 0; border-radius: var(--radius-control);
+    background: var(--action); color: var(--text-on-accent); font: 700 .84rem/1.25 var(--font-body); cursor: pointer;
+}
+.overview .conversationsButton:hover { background: var(--action-hover); }
+.overview .roomCode, .overview .inviteButton { min-height: 42px; }
+@media (min-width: 801px) { .overview .conversationsButton { display: none; } }

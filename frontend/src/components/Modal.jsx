@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './Modal.module.css';
 
-export default function Modal({ id, title, onClose, busy = false, children }) {
+export default function Modal({ id, title, onClose, busy = false, focusField = true, children }) {
     const dialog = useRef(null);
     const startedOutside = useRef(false);
     const headingId = useId();
@@ -12,7 +12,6 @@ export default function Modal({ id, title, onClose, busy = false, children }) {
         const opener = document.activeElement;
         const previousOverflow = document.body.style.overflow;
         element.showModal();
-        element.querySelector('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')?.focus();
         document.body.style.overflow = 'hidden';
         return () => {
             element.close();
@@ -20,6 +19,10 @@ export default function Modal({ id, title, onClose, busy = false, children }) {
             if (opener?.isConnected) opener.focus();
         };
     }, []);
+
+    useEffect(() => {
+        if (focusField) dialog.current.querySelector('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')?.focus();
+    }, [focusField]);
 
     function outside(event) {
         if (event.target !== dialog.current) return false;

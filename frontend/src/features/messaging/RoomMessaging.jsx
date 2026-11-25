@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { Link } from 'react-router';
+import { MemberCount, RoomIcon, RoomMark } from '../rooms/RoomIdentity';
+import { useCallback, useId, useState } from 'react';
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
 import MessageContextMenu from './components/MessageContextMenu';
@@ -7,13 +9,14 @@ import { useAccount } from '../account/AccountContext';
 import ReasonDialog from '../rooms/ReasonDialog';
 import './messaging.css';
 
-export default function RoomMessaging({ room, group, members = [], onWorkspaceChange }) {
-  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} onWorkspaceChange={onWorkspaceChange} />;
+export default function RoomMessaging({ room, group, members = [], onWorkspaceChange, onGroupInfo, backTo }) {
+  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} backTo={backTo} />;
 }
 
-function RoomChat({ room, group, members }) {
+function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo }) {
+  const memberCountId = useId();
   const account = useAccount();
-  const chat = useRoomMessages(room.id, group.id, room.userId);
+  const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange);
   const [replyTo, setReplyTo] = useState(null);
   const [menu, setMenu] = useState(null);
   const [decision, setDecision] = useState(null);
@@ -37,9 +40,14 @@ function RoomChat({ room, group, members }) {
   return (
     <section className="room-messaging" aria-label={`${group.name} messages`}>
       <header className="rm-header">
-        <span className="rm-room-icon" aria-hidden="true">#</span>
-        <div><h2>{group.name}</h2><p>Messages and shared files</p></div>
-        <span className="rm-status" role="status">{chat.error ? 'Updates interrupted' : chat.status === 'live' ? 'Live' : chat.status === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</span>
+        <Link to={backTo} className="rm-back" aria-label="Back to conversations" preventScrollReset><RoomIcon name="back" /></Link>
+        <h2 className="rm-chat-heading"><button type="button" className="rm-group-info" onClick={onGroupInfo}
+          aria-haspopup="dialog" aria-label={`Group info for ${group.name}`} aria-describedby={memberCountId}>
+          <RoomMark name={group.name} id={group.id} />
+          <span><strong>{group.name}</strong><small id={memberCountId}><MemberCount count={members.length} /></small></span>
+        </button></h2>
+        <span className={`rm-status${chat.status === 'live' && !chat.error ? ' rm-status--connected' : ''}`} role="status">{chat.error ? 'Updates interrupted' : chat.status === 'live' ? 'Live'
+          : chat.status === 'connecting' ? 'Connecting…' : 'Checking for messages'}</span>
       </header>
       {chat.error && <p className="rm-error" role="alert">{chat.error}</p>}
       {chat.actionError && <p className="rm-error" role="alert">{chat.actionError}</p>}
@@ -47,7 +55,7 @@ function RoomChat({ room, group, members }) {
       {chat.hasMore && <button type="button" className="rm-text-button rm-history" disabled={chat.loadingOlder}
         onClick={chat.loadOlder}>{chat.loadingOlder ? 'Loading…' : 'Load earlier messages'}</button>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
-        error={chat.error} userId={room.userId} role={room.role} currentUserName={account?.user?.name}
+        error={chat.error} userId={room.userId} currentUserName={account?.user?.name}
         onRetry={chat.sendMessage}
         canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
@@ -66,7 +74,3 @@ function RoomChat({ room, group, members }) {
     </section>
   );
 }
-
-
-
-

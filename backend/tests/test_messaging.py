@@ -86,6 +86,34 @@ class MessagingTest(unittest.TestCase):
         self.sign_in(4)
         self.assertEqual(self.client.get(self.root).json['messages'][0]['id'], first.json['id'])
 
+    def test_workspace_conversation_previews_follow_visible_history(self):
+        second_group = self.write(self.base + '/groups', {'name': 'Planning'}).json['id']
+        second_root = f'/api/rooms/{self.room_id}/groups/{second_group}/messages'
+        first = self.send('First\nupdate').json
+        self.send('A separate conversation', root=second_root)
+        newest = self.upload().json
+
+        def previews():
+            data = self.client.get(self.base + '/workspace').json
+            return {group['id']: group['lastMessage'] for group in data['groups']}
+
+        self.sign_in(2)
+        self.assertEqual(previews()[self.group_id]['text'], 'notes.txt')
+        self.assertEqual(previews()[second_group]['text'], 'A separate conversation')
+
+        self.sign_in(1)
+        self.assertEqual(self.settings(requireUploadApproval=True).status_code, 200)
+        self.sign_in(2)
+        pending = self.upload(name='pending.txt')
+        self.assertEqual(pending.status_code, 202)
+        self.assertEqual(previews()[self.group_id]['id'], newest['id'])
+        self.sign_in(1)
+        self.assertEqual(self.write(f'{self.root}/{newest["id"]}', method='DELETE').status_code, 200)
+        self.assertEqual(previews()[self.group_id]['id'], first['id'])
+        self.assertEqual(previews()[self.group_id]['text'], 'First update')
+        self.sign_in(3)
+        self.assertEqual(self.client.get(self.base + '/workspace').status_code, 404)
+
     def test_nonmembers_and_logged_out_users(self):
         self.sign_in(3)
         for result in (self.client.get(self.root), self.send(), self.upload(), self.client.get(self.base + '/workspace')):

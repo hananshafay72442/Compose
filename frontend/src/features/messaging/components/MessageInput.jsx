@@ -92,7 +92,10 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
             setBody(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(false);
           }} onSelect={event => setCaret(event.target.selectionStart)} onKeyDown={keyDown} />
       </div>
-      <button type="submit" className="rm-send-button" disabled={disabled || !trimmed}>Send</button>
+      <button type="submit" className="rm-send-button" disabled={disabled || !trimmed} aria-label="Send" title="Send">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h8" /></svg>
+      </button>
     </div>
     <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · File sharing is disabled'}</small>
   </form>;

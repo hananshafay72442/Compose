@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import Modal from '../../components/Modal';
+import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
+import styles from './RoomWorkspace.module.css';
+
+function matches(name, query) {
+    return name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+}
+
+function Search({ label, value, onChange }) {
+    return <label className={styles.search}><RoomIcon name="search" size={17} />
+        <input type="search" aria-label={label} placeholder={label} value={value}
+            onChange={event => onChange(event.target.value)} />
+    </label>;
+}
+
+function formatActivity(value) {
+    const date = new Date(value);
+    const today = new Date();
+    return date.toLocaleString(undefined, date.toDateString() === today.toDateString()
+        ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
+}
+
+export default function RoomConversations({ groups, selected, count, userId, groupUrl, onNew }) {
+    const [search, setSearch] = useState('');
+    const visible = groups.filter(group => matches(group.name, search))
+        .sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
+    return <aside className={styles.groups} aria-label="Conversations">
+        <div className={styles.groupHeading}>
+            <h2>Conversations <span aria-label={`${groups.length} groups`}>{groups.length}</span></h2>
+            {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
+                title="New group"><RoomIcon name="add" /></button>}
+        </div>
+        <Search label="Search groups" value={search} onChange={setSearch} />
+        <nav className={styles.conversationList} aria-label="Choose a group">
+            {visible.map(group => {
+                const last = group.lastMessage;
+                const preview = last ? `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}` : 'No messages yet';
+                return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset
+                    aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
+                    <RoomMark name={group.name} id={group.id} />
+                    <span className={styles.groupText}>
+                        <span className={styles.groupName}><strong>{group.name}</strong>
+                            {last && <time dateTime={last.createdAt}>{formatActivity(last.createdAt)}</time>}</span>
+                        <span className={styles.groupPreview}>{preview}</span>
+                        <span className={styles.groupMembers}><RoomIcon name="people" size={14} /><MemberCount count={count} /></span>
+                    </span>
+                </Link>;
+            })}
+            {visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
+        </nav>
+    </aside>;
+}
+
+export function RoomPeople({ room, group, members, onClose, onManage }) {
+    const [query, setQuery] = useState('');
+    const list = members.filter(member => matches(member.name, query));
+    const modes = [room.settings.messagingMode, group?.messagingMode];
+    const messaging = room.archived ? 'This conversation is read-only.' : modes.includes('disabled') ? 'Messaging is paused.' : modes.includes('admins') ? 'Only room admins can post.' : 'Members with messaging access can post.';
+    return <Modal title={group ? 'Group info' : 'Room members'} onClose={onClose} focusField={false}>
+        <div className={styles.peopleSummary}>
+            <RoomMark name={group?.name ?? room.roomName} id={group?.id} icon={group ? undefined : 'room'} />
+            <div><strong>{group?.name ?? room.roomName}</strong><p><MemberCount count={members.length} /></p></div>
+        </div>
+        {group && <p className={styles.peopleHint}>All room members can read this conversation. {messaging}</p>}
+        {members.length > 5 && <Search label="Search members" value={query} onChange={setQuery} />}
+        <ul className={styles.peopleList}>
+            {list.map(member => <li key={member.id}>
+                <RoomMark name={member.name} id={member.id} />
+                <span>{member.name}{member.id === room.userId && <small> (you)</small>}</span>
+                {member.role !== 'member' && <span className={styles.roleBadge}>{member.role}</span>}
+            </li>)}
+        </ul>
+        {list.length === 0 && <p className={styles.peopleHint}>No members match your search.</p>}
+        {onManage && <button type="button" className={styles.outline} onClick={onManage}>
+            {group ? 'Manage group' : 'Room settings'}
+        </button>}
+    </Modal>;
+}
+
+export function NewGroup({ onCreate, onClose }) {
+    const [name, setName] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || !name.trim()) return;
+        setBusy(true);
+        setError('');
+        try { await onCreate(name.trim()); }
+        catch (err) { setError(err.message); setBusy(false); }
+    }
+    return <Modal title="New group" busy={busy} onClose={onClose}>
+        <form className={styles.dialogForm} onSubmit={submit}>
+            <p>Everyone in this room can read the group.</p>
+            <label className={styles.field}>Group name
+                <input required maxLength={60} placeholder="e.g. Design review" value={name}
+                    disabled={busy} onChange={event => setName(event.target.value)} />
+            </label>
+            {error && <p className={styles.error} role="alert">{error}</p>}
+            <button type="submit" className={styles.primary} disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create group'}</button>
+        </form>
+    </Modal>;
+}

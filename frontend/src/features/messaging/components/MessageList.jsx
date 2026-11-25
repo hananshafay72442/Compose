@@ -15,6 +15,14 @@ export default function MessageList({
   const nearBottom = useRef(true);
   useLayoutEffect(() => {
     const element = list.current;
+    const observer = new ResizeObserver(() => {
+      if (nearBottom.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const element = list.current;
     const old = previous.current;
     const prepended = old.oldestId && oldestId < old.oldestId;
     if (prepended) element.scrollTop += element.scrollHeight - old.height;
@@ -37,7 +45,7 @@ export default function MessageList({
                 <path d="M8 9h8M8 12.5h5" />
               </svg>
               <strong>No messages yet</strong>
-              <p>Say hello or share a file with the room.</p>
+              <p>Start the conversation with a message.</p>
             </>
           )}
         </div>
@@ -67,5 +75,3 @@ export default function MessageList({
     </div>
   );
 }
-
-

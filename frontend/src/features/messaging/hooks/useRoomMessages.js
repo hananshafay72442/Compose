@@ -18,7 +18,7 @@ function getOutbox(key) {
   return outboxes.get(key);
 }
 
-export function useRoomMessages(roomId, groupId, userId) {
+export function useRoomMessages(roomId, groupId, userId, onActivity) {
   const api = useMemo(() => messagingApi(roomId, groupId), [roomId, groupId]);
   const [status, setStatus] = useState('connecting');
   const [messages, setMessages] = useState([]);
@@ -131,6 +131,7 @@ export function useRoomMessages(roomId, groupId, userId) {
     setPending(items => [...items.filter(item => item.clientId !== clientId), { clientId, body, context, state: 'sending' }]);
     try {
       const message = await api.send(body, clientId, context);
+      onActivity?.();
       if (active.current) addMessage(message);
       setPending(items => items.map(item => item.clientId === clientId ? { ...item, state: 'sent', message, acknowledgedAt: performance.now() } : item));
     } catch (err) {
@@ -143,6 +144,7 @@ export function useRoomMessages(roomId, groupId, userId) {
     setActionError('');
     try {
       await api.remove(id, reason);
+      onActivity?.();
       const deletedQuote = reply => ({ ...reply, deleted: true, body: null, attachmentName: null });
       setPending(items => items.filter(item => item.message?.id !== id).map(item => {
         let updated = item;
@@ -166,6 +168,7 @@ export function useRoomMessages(roomId, groupId, userId) {
     setActionNotice('');
     try {
       const message = await api.upload(file, caption, context);
+      if (message.status !== 'pending') onActivity?.();
       if (!active.current) return;
       if (message.status === 'pending') {
         setActionNotice('File submitted for review. You can check its status in Room settings → My submissions.');

@@ -21,11 +21,7 @@ function OverviewPlaceholder() {
                     <SkeletonBar width={76} height={34} />
                     <SkeletonBar width={120} height={37} />
                 </div>
-                <div className={overview.newGroup}>
-                    <div className={overview.groupFields}><SkeletonBar width={62} height={12} /><SkeletonBar width={140} height={36} /><SkeletonBar width={36} height={36} /></div>
-                </div>
             </div>
-            <h2 className={overview.overviewHeading}>Overview</h2>
         </div>
         <div className={overview.columns}>
             <section><SectionHeading title="Announcements" announcement /><Skeleton kind="announcement-list" /></section>
@@ -38,20 +34,17 @@ function OverviewPlaceholder() {
 }
 
 export default function RoomSkeleton({ backLink }) {
-    return <div className={`${layout.shell} ${styles.frame}`} role="status" aria-label="Loading room" aria-busy="true">
-        <div className={`${layout.groups} ${styles.sidebar}`}>
-            <div className={layout.sidebarTop}>
-                <div className={styles.back}>{backLink || <SkeletonBar width={65} height={16} />}</div>
-                <div className={layout.roomControls} aria-hidden="true"><SkeletonBar width={34} height={34} /><SkeletonBar width={40} height={40} /></div>
-            </div>
-            <div className={layout.groupHeading} aria-hidden="true"><SkeletonBar width={95} height={14} /><SkeletonBar width={12} height={11} /></div>
-            <div className={styles.search} aria-hidden="true"><SkeletonBar width="100%" height="100%" /></div>
-            <div className={styles.navigation} aria-hidden="true">
-                {[70, 100].map(width => <div key={width} className={styles.navItem}><SkeletonBar width={19} height={19} /><SkeletonBar width={width} height={13} /></div>)}
-            </div>
+    return <div className={layout.shell} role="status" aria-label="Loading room" aria-busy="true">
+        <div className={layout.workspaceHeader}>{backLink}<SkeletonBar width={145} height={25} /></div>
+        <div className={layout.groups} aria-hidden="true">
+            <SkeletonBar width={112} height={20} />
+            <SkeletonBar width="100%" height={42} />
+            {[1, 2, 3].map(row => <div key={row} className={styles.navItem}>
+                <SkeletonBar width={33} height={33} /><SkeletonBar width={100} height={13} />
+            </div>)}
         </div>
         <div className={layout.roomMain}>
-            <div className={`${layout.roomTabs} ${styles.toolsNavigation}`} aria-hidden="true">
+            <div className={layout.roomTabs} aria-hidden="true">
                 {[60, 82, 78, 116, 42, 60].map((width, index) => <div key={index} className={styles.tabItem}><SkeletonBar width={width} height={13} /></div>)}
             </div>
             <div className={`${layout.content} ${styles.content}`}><OverviewPlaceholder /></div>

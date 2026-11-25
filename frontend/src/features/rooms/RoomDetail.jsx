@@ -1,11 +1,14 @@
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import RoomConversations, { NewGroup, RoomPeople } from './RoomConversations';
+import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
 import { RoomMessaging } from '../messaging';
 import { roomRequest } from './workspaceApi';
 import { roomSocket } from './roomSocket';
 import RoomSettings from './RoomSettings';
 import RoomDataError from './RoomDataError';
 import LazyPanel from '../../components/LazyPanel';
+import Modal from '../../components/Modal';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
@@ -17,6 +20,21 @@ const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const RoomEvents = lazy(() => import('../events/EventsPanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 
+const tools = [
+    ['overview', 'Overview', 'overview'],
+    ['visual-board', 'Visual Board', 'pin'],
+    ['board', 'Whiteboard', 'board'],
+    ['videos', 'Video Workbench', 'video'],
+    ['events', 'Events', 'calendar'],
+    ['deadlines', 'Deadlines', 'deadlines'],
+];
+
+function BackToRooms() {
+    return <Link to="/dashboard/rooms" className={styles.iconButton} aria-label="All rooms" title="All rooms">
+        <RoomIcon name="back" />
+    </Link>;
+}
+
 export default function RoomDetail() {
     const { token } = useParams();
     return <RoomWorkspace key={token} token={token} />;
@@ -24,11 +42,12 @@ export default function RoomDetail() {
 
 function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
-    const [selectedId, setSelectedId] = useState(null);
-    const [area, setArea] = useState(null);
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const [dialog, setDialog] = useState(null);
+    const workspaceRef = useRef(null);
+    const content = useRef(null);
     const [pinRevision, setPinRevision] = useState(0);
-    const [createEvent, setCreateEvent] = useState(false);
-    const [groupSearch, setGroupSearch] = useState('');
     const [error, setError] = useState(null);
     const lifetime = useRef(null);
     const inFlight = useRef(null);
@@ -76,93 +95,160 @@ function RoomWorkspace({ token }) {
             setPinRevision(previous => previous + 1);
         }));
         socket.on('events:changed', () => setPinRevision(previous => previous + 1));
+        let activityTimer;
         socket.on('room:changed', event => {
+            if (event.area === 'messaging') {
+                if (!activityTimer) activityTimer = setTimeout(async () => {
+                    await inFlight.current?.catch(() => {});
+                    if (activityTimer && !document.hidden) refresh().catch(() => {});
+                    activityTimer = null;
+                }, 250);
+                return;
+            }
             if (event.area !== 'video') setPinRevision(previous => previous + 1);
             if (event.area !== 'video' && event.area !== 'visual-board') refresh().catch(() => {});
         });
         socket.connect();
-        return () => { socket.removeAllListeners(); socket.disconnect(); };
+        return () => { clearTimeout(activityTimer); activityTimer = null; socket.removeAllListeners(); socket.disconnect(); };
     }, [roomId, token, refresh]);
 
-    const group = workspace?.groups.find(item => item.id === selectedId) || workspace?.groups[0];
-    const activeArea = area || 'overview';
-    const visibleArea = activeArea === 'board' && !room?.settings.whiteboardEnabled ? 'overview' : activeArea;
-    const filteredGroups = workspace?.groups.filter(item => item.name.toLowerCase().includes(groupSearch.trim().toLowerCase())) || [];
+    const group = workspace?.groups.find(item => String(item.id) === params.get('group'));
+    const requested = params.get('view');
+    const view = requested === 'chat' ? (group ? 'chat' : 'groups')
+        : requested === 'board' && !room?.settings.whiteboardEnabled ? 'overview'
+            : requested === 'groups' || requested === 'settings' || tools.some(([id]) => id === requested) ? requested : 'overview';
+    const admin = room?.role === 'owner' || room?.role === 'admin';
+    const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
+    const createEvent = params.get('create') === '1';
+    const availableTools = tools.filter(([id]) => id !== 'board' || room?.settings.whiteboardEnabled);
+    const activeTool = availableTools.find(([id]) => id !== 'overview' && id === view);
+
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        const element = workspaceRef.current;
+        if (!viewport) return;
+        function resize() {
+            if (viewport.scale === 1) element.style.setProperty('--room-visible-height', `${viewport.height}px`);
+            else element.style.removeProperty('--room-visible-height');
+        }
+        resize();
+        viewport.addEventListener('resize', resize);
+        return () => viewport.removeEventListener('resize', resize);
+    }, []);
+
+    useEffect(() => {
+        if (content.current) content.current.scrollTop = 0;
+    }, [view, group?.id]);
+
+    function roomUrl(next, id, create = false) {
+        const search = new URLSearchParams(params);
+        if (next === 'overview') search.delete('view');
+        else search.set('view', next);
+        if (id) search.set('group', id);
+        else search.delete('group');
+        if (create) search.set('create', '1');
+        else search.delete('create');
+        return { search: search.toString() };
+    }
+
+    function openView(next, id, create) {
+        navigate(roomUrl(next, id, create), { preventScrollReset: true });
+    }
+
+    const refreshActivity = useCallback(async () => {
+        const signal = lifetime.current?.signal;
+        await inFlight.current?.catch(() => {});
+        if (!signal?.aborted) refresh().catch(() => {});
+    }, [refresh]);
 
     async function createGroup(name) {
         const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name } })).json();
-        // A refresh failure must not turn a saved group into a failed creation.
-        await refresh().catch(() => {});
-        setWorkspace(current => current ? { ...current,
-            groups: current.groups.some(item => item.id === created.id) ? current.groups : [...current.groups, created],
-        } : current);
-        setSelectedId(created.id);
-        setGroupSearch('');
-        setArea('chat');
+        await inFlight.current?.catch(() => {});
+        setWorkspace(current => current && !current.groups.some(item => item.id === created.id)
+            ? { ...current, groups: [...current.groups, created] } : current);
+        setDialog(null);
+        openView('chat', created.id);
+        refresh().catch(() => {});
     }
 
-    const roomTools = room && <nav className={visibleArea === 'chat' ? styles.sidebarTools : styles.roomTabs} aria-label="Room tools">
-        <button type="button" className={visibleArea === 'overview' ? styles.selected : ''} aria-current={visibleArea === 'overview' ? 'page' : undefined} onClick={() => setArea('overview')}><span aria-hidden="true">⌂</span><span>Overview</span></button>
-        <button type="button" className={visibleArea === 'visual-board' ? styles.selected : ''}
-            aria-current={visibleArea === 'visual-board' ? 'page' : undefined} onClick={() => setArea('visual-board')}>
-            <span aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" focusable="false" style={{ verticalAlign: 'middle' }}>
-                    <path d="M9 4h6v5l2.5 3v2h-11v-2L9 9V4Zm3 10v6" transform="rotate(42 12 12)" />
-                </svg>
-            </span>
-            <span>Visual Board</span>
-        </button>
-        {room.settings.whiteboardEnabled && <button type="button" className={visibleArea === 'board' ? styles.selected : ''} aria-current={visibleArea === 'board' ? 'page' : undefined} onClick={() => setArea('board')}><span aria-hidden="true">✎</span><span>Whiteboard</span></button>}
-        <button type="button" className={visibleArea === 'videos' ? styles.selected : ''} aria-current={visibleArea === 'videos' ? 'page' : undefined} onClick={() => setArea('videos')}><span aria-hidden="true">▷</span><span>Video workbench</span></button>
-        <button type="button" className={visibleArea === 'events' ? styles.selected : ''} aria-current={visibleArea === 'events' ? 'page' : undefined} onClick={() => { setCreateEvent(false); setArea('events'); }}><span aria-hidden="true">◷</span><span>Events</span></button>
-        <button type="button" className={visibleArea === 'deadlines' ? styles.selected : ''} aria-current={visibleArea === 'deadlines' ? 'page' : undefined} onClick={() => setArea('deadlines')}><span aria-hidden="true">☑</span><span>Deadlines</span></button>
-    </nav>;
-
-    return <section className={styles.workspace}>
-        {!workspace && error && <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>}
-        {error && <RoomDataError error={error} retry={() => refresh().catch(() => {})} />}
-        {!workspace ? !error && <RoomSkeleton backLink={<Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>} /> : <div className={styles.shell}>
-            <aside className={styles.groups} aria-label="Room navigation">
-                <div className={styles.sidebarTop}>
-                    <Link to="/dashboard/rooms" className={styles.back}>← Rooms</Link>
-                    <div className={styles.roomControls}>
-                        <button type="button" className={styles.settingsButton} aria-label="Room settings" title="Room settings"
-                            aria-pressed={visibleArea === 'settings'}
-                            onClick={() => setArea(visibleArea === 'settings' ? null : 'settings')}>
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" fill="var(--surface-soft)" /><circle cx="15" cy="17" r="3" fill="var(--surface-soft)" /></svg>
-                        </button>
-                        <NotificationBell />
-                    </div>
+    return <section className={styles.workspace} ref={workspaceRef} data-view={view}>
+        {error && <div className={styles.errorBanner}>
+            {!workspace && <BackToRooms />}
+            <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
+        </div>}
+        {!workspace ? !error && <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell}>
+            <header className={styles.workspaceHeader}>
+                <BackToRooms />
+                <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" onClick={() => setDialog('members')}>
+                    <RoomMark name={room.roomName} icon="room" />
+                    <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
+                </button>
+                <div className={styles.roomControls}>
+                    <Link to={roomUrl(view === 'settings' ? 'overview' : 'settings', group?.id)}
+                        className={styles.iconButton} aria-label="Room settings" title="Room settings"
+                        aria-current={view === 'settings' ? 'page' : undefined} preventScrollReset><RoomIcon name="settings" /></Link>
+                    <NotificationBell />
                 </div>
-                <div className={styles.groupHeading}><strong>Conversations</strong><span>{workspace.groups.length}</span></div>
-                <input className={styles.groupSearch} type="search" aria-label="Search conversations" placeholder="Find a conversation…" value={groupSearch} onChange={event => setGroupSearch(event.target.value)} />
-                <nav className={styles.conversationList} aria-label="Choose a group">
-                    {filteredGroups.map(item => <button key={item.id} type="button" className={item.id === group?.id && visibleArea === 'chat' ? styles.selected : ''} aria-current={item.id === group?.id && visibleArea === 'chat' ? 'page' : undefined} onClick={() => { setSelectedId(item.id); setArea('chat'); }}><span aria-hidden="true">#</span><span>{item.name}</span></button>)}
-                    {filteredGroups.length === 0 && <p className={styles.noGroups}>{groupSearch.trim() ? 'No matching conversations.' : 'Create a group from Overview.'}</p>}
-                </nav>
-                {visibleArea === 'chat' && roomTools}
-            </aside>
+            </header>
+            <RoomConversations groups={workspace.groups} count={workspace.members.length} userId={room.userId}
+                selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)}
+                onNew={canCreate ? () => setDialog('new') : undefined} />
             <div className={styles.roomMain}>
-                {room.archived && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
-                {visibleArea !== 'chat' && roomTools}
-                <div className={styles.content}>
-                    <LazyPanel resetKey={visibleArea}>
-                        {visibleArea === 'overview' ? <RoomOverview key={roomId} room={room} onOpenEvents={(create = false) => { setCreateEvent(create); setArea('events'); }} onOpenDeadlines={() => setArea('deadlines')} onCreateGroup={createGroup} />
-                            : visibleArea === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
-                            : visibleArea === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
-                            : visibleArea === 'board' ? <RoomWhiteboard room={room} />
-                            : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
-                            : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} readOnly={room.archived} />
-                            : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
-                            : group ? <RoomMessaging room={room} group={group} members={workspace.members} onWorkspaceChange={refresh} />
-                            : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}
+                <nav className={styles.roomTabs} aria-label="Room tools">
+                    <Link to={roomUrl('groups')} className={styles.mobileGroups}
+                        aria-current={view === 'groups' ? 'page' : undefined} preventScrollReset>
+                        <RoomIcon name="chat" size={17} /> Conversations
+                    </Link>
+                    {availableTools.map(([id, name, icon]) =>
+                        <Link key={id} data-room-tool={id} to={roomUrl(id)} aria-current={view === id ? 'page' : undefined} preventScrollReset>
+                            <RoomIcon name={icon} size={17} />{name}
+                        </Link>)}
+                    <button type="button" className={styles.mobileTools} aria-haspopup="dialog"
+                        aria-label="Room tools"
+                        aria-current={activeTool ? 'page' : undefined} onClick={() => setDialog('tools')}>
+                        <RoomIcon name={activeTool?.[2] ?? 'settings'} size={17} />
+                        <span className={styles.toolName}>{activeTool?.[1] ?? 'Tools'}</span>
+                        <span className={styles.shortToolName}>Tools</span>
+                    </button>
+                </nav>
+                <div className={styles.content} ref={content}>
+                    {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
+                    <LazyPanel resetKey={view}>
+                        {view === 'overview' ? <RoomOverview key={roomId} room={room}
+                            onOpenEvents={(create = false) => openView('events', null, create)}
+                            onOpenDeadlines={() => openView('deadlines')}
+                            onOpenConversations={() => openView('groups')} onNewGroup={canCreate ? () => setDialog('new') : undefined} />
+                            : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                            : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
+                            : view === 'board' ? <RoomWhiteboard room={room} />
+                            : view === 'events' ? <div className={styles.events}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
+                            : view === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} readOnly={room.archived} />
+                            : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
+                            : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members}
+                                backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} onWorkspaceChange={refreshActivity} />
+                            : <div className={styles.conversationEmpty}>
+                                <RoomMark name="Conversations" icon="chat" />
+                                <h2>Choose a conversation</h2><p>Open a group to catch up or share an update.</p>
+                            </div>}
                     </LazyPanel>
                 </div>
             </div>
+            {dialog === 'tools' && <Modal title="Room tools" onClose={() => setDialog(null)}>
+                <nav className={styles.toolPicker} aria-label="Choose a room tool">
+                    {availableTools.filter(([id]) => id !== 'overview').map(([id, name, icon]) =>
+                        <Link key={id} to={roomUrl(id)} aria-current={view === id ? 'page' : undefined}
+                            preventScrollReset onClick={() => setDialog(null)}>
+                            <RoomMark name={name} icon={icon} />{name}
+                        </Link>)}
+                </nav>
+            </Modal>}
+            {dialog === 'new' && <NewGroup onCreate={createGroup} onClose={() => setDialog(null)} />}
+            {(dialog === 'members' || dialog === 'group') && <RoomPeople room={room}
+                group={dialog === 'group' ? group : undefined} members={workspace.members}
+                onClose={() => setDialog(null)} onManage={admin && (dialog !== 'group' || !room.archived) ? () => {
+                    openView('settings', dialog === 'group' ? group?.id : undefined);
+                    setDialog(null);
+                } : undefined} />}
         </div>}
     </section>;
 }
-
-
-

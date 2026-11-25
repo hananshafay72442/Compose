@@ -22,7 +22,7 @@ export default function MessageItem({ message, userId, currentUserName, onOpenMe
   }
   function pointerDown(event) {
     cancelHold(); suppressClick.current = false;
-    if (event.isPrimary === false || event.button > 0 || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+    if (event.target.closest('button') || event.isPrimary === false || event.button > 0 || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
     const anchor = event.currentTarget;
     start.current = { x: event.clientX, y: event.clientY };
     hold.current = setTimeout(() => {
@@ -47,6 +47,12 @@ export default function MessageItem({ message, userId, currentUserName, onOpenMe
         <strong>{mine ? 'You' : message.senderName}</strong>
         <time dateTime={message.createdAt} title={sent.toLocaleString()}>{timeFormat.format(sent)}</time>
         {mine && <span className="rm-sent">Sent</span>}
+        <button className="rm-message-actions" type="button" aria-label={`Message actions for ${mine ? 'your message' : message.senderName}`}
+          aria-haspopup="menu" onClick={event => {
+            const anchor = event.currentTarget;
+            const bounds = anchor.getBoundingClientRect();
+            onOpenMenu?.(message, anchor, bounds.right, bounds.bottom);
+          }}><span aria-hidden="true">⋯</span></button>
       </div>
       <div className="rm-bubble">
         <ReplyPreview reply={message.replyTo} />
