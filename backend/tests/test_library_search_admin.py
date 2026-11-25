@@ -1,6 +1,5 @@
 import io
 import json
-import time
 import unittest
 import test_messaging as fixtures
 
@@ -33,10 +32,14 @@ class LibrarySearchAdminTest(unittest.TestCase):
         self.assertTrue(self.write(self.base+'/resources/'+str(row['id'])+'/bookmark',{'bookmarked':True},'PUT').json['bookmarked'])
         self.assertTrue(self.client.get(self.base+'/activity').json['items'])
 
-    def test_platform_access_is_separate(self):
-        self.app.config['PLATFORM_ADMIN_USER_IDS']='3'
-        self.assertEqual(self.client.get('/api/platform-admin').status_code,403)
+    def test_moderation_is_room_scoped(self):
+        self.assertEqual(self.client.get(self.base+'/administration').status_code,200)
+        self.sign_in(4)
+        self.assertEqual(self.client.get(self.base+'/administration').status_code,200)
+        self.sign_in(2)
+        self.assertEqual(self.client.get(self.base+'/administration').status_code,403)
         self.sign_in(3)
-        self.assertEqual(self.client.get('/api/platform-admin').status_code,200)
+        self.assertEqual(self.client.get(self.base+'/administration').status_code,404)
         self.assertEqual(self.client.get(self.base+'/resources').status_code,404)
-        self.assertEqual(self.write('/api/platform-admin/rooms/'+str(self.room_id)+'/restore',{'reason':'Test'}).status_code,403)
+        routes = [rule.rule for rule in self.app.url_map.iter_rules()]
+        self.assertFalse(any(rule.startswith('/api/platform-admin') for rule in routes))

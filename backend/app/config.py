@@ -82,4 +82,3 @@ class Config:
     VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '')
     VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', '')
 
-    PLATFORM_ADMIN_USER_IDS = os.getenv('PLATFORM_ADMIN_USER_IDS', '')

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
@@ -11,11 +11,8 @@ import AccountNavigation from '../../features/account/AccountNavigation';
 
 export default function ProfilePage() {
     const account = useAccount();
-    const [platformAdmin, setPlatformAdmin] = useState(false);
-    useEffect(() => { const controller = new AbortController(); api('/platform-admin/status', {signal:controller.signal}).then(data=>{if(!controller.signal.aborted)setPlatformAdmin(data.enabled);}).catch(()=>{}); return ()=>controller.abort(); }, []);
     return <section className={styles.page}><header className={styles.heading}><h1>Your profile</h1><p>The name your teammates see across Compose.</p></header>
         <AccountNavigation />
-        {platformAdmin && <Link to="/dashboard/administration">Platform administration ↗</Link>}
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
         {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} reload={account.retry} />}
     </section>;
