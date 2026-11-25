@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { listRooms } from '../../features/rooms/roomApi';
 import Skeleton from '../../components/Skeleton';
 import RoomDataError from '../../features/rooms/RoomDataError';
-import RoomsIcon from '../../components/icons/RoomsIcon';
+import RoomPicture from '../../features/rooms/avatars/RoomPicture';
+import { roomType } from '../../features/rooms/avatars/roomPictures';
 import RoomIllustration from '../../components/RoomIllustration';
 import styles from './RoomPage.module.css';
 
@@ -55,8 +56,8 @@ export default function RoomPage() {
                     {rooms.map(room => (
                         <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}>
                             <div className={styles.cardTop}>
-                                <span className={styles.icon}><RoomsIcon /></span>
-                                <span className={styles.badge}>{room.preset === 'project' ? 'Project' : 'University'}</span>
+                                <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.icon} />
+                                <span className={styles.badge}>{roomType(room.preset).label}</span>
                             </div>
                             <h2>{room.roomName}</h2>
                             <p>{room.description || 'A shared space for your team.'}</p>

@@ -15,6 +15,7 @@ class Room(db.Model):
     room_name: Mapped[str] = mapped_column(String(60))
     description: Mapped[str] = mapped_column(String(200), default="")
     preset: Mapped[str] = mapped_column(String(16), default="university")
+    avatar: Mapped[str | None] = mapped_column(String(24))
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     messaging_mode: Mapped[str] = mapped_column(String(16), default="all")
     allow_uploads: Mapped[bool] = mapped_column(Boolean, default=True)

@@ -1,3 +1,4 @@
+import RoomPicture from './avatars/RoomPicture';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import RoomConversations, { NewGroup, RoomInvite, RoomPeople } from './RoomConversations';
@@ -154,23 +155,26 @@ function RoomWorkspace({ token }) {
     }, [roomId, token, refresh]);
 
     const requested = params.get('view');
-    const group = workspace?.groups.find(item => String(item.id) === params.get('group'));
     const legacyEntry = !requested || requested === 'overview';
     const legacyAnnouncement = legacyEntry && params.has('announcement');
+    const defaultConversation = legacyEntry && !legacyAnnouncement && room?.preset === 'general';
+    const group = workspace?.groups.find(item => String(item.id) === params.get('group'))
+        || (defaultConversation ? workspace?.groups[0] : undefined);
     const legacySchedule = requested === 'events' || requested === 'schedule';
     const availableTools = tools.filter(([id]) => id !== 'board' || room?.settings.whiteboardEnabled);
     const toolIsOpen = availableTools.some(([id]) => id === requested);
     const knownView = toolIsOpen || requested === 'settings' || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
-        : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : 'tools';
+        : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : defaultConversation && group ? 'chat' : 'tools';
 
     useEffect(() => {
         if (!workspace || !legacyEntry) return;
         const next = new URLSearchParams(params);
         next.set('view', view);
-        next.delete('group');
+        if (view === 'chat' && group) next.set('group', String(group.id));
+        else next.delete('group');
         navigate({ search: next.toString() }, { replace: true, preventScrollReset: true });
-    }, [workspace, legacyEntry, params, view, navigate]);
+    }, [workspace, legacyEntry, params, view, group, navigate]);
 
     const sidebarOpen = sidebar?.view === view ? sidebar.open : view === 'chat' || navigation.some(([id]) => id === view);
     const admin = room?.role === 'owner' || room?.role === 'admin';
@@ -241,7 +245,7 @@ function RoomWorkspace({ token }) {
                     <span>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</span>
                 </button>
                 <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" title="Room info" onClick={() => setDialog('members')}>
-                    <RoomMark name={room.roomName} icon="room" />
+                    <RoomPicture avatar={room.avatar} preset={room.preset} />
                     <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
                 </button>
                 <div className={styles.roomControls}>

@@ -1,3 +1,4 @@
+import RoomPicture from './avatars/RoomPicture';
 import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -63,7 +64,7 @@ export function RoomPeople({ room, group, members, onClose, onManage, groupSetti
     const messaging = room.archived ? 'This conversation is read-only.' : modes.includes('disabled') ? 'Messaging is paused.' : modes.includes('admins') ? 'Only room admins can post.' : 'Members with messaging access can post.';
     return <Modal title={group ? 'Group settings' : 'Room info'} onClose={onClose} focusField={false}>
         <div className={styles.peopleSummary}>
-            <RoomMark name={group?.name ?? room.roomName} id={group?.id} icon={group ? undefined : 'room'} />
+            {group ? <RoomMark name={group.name} id={group.id} /> : <RoomPicture avatar={room.avatar} preset={room.preset} />}
             <div><strong>{group?.name ?? room.roomName}</strong><p><MemberCount count={members.length} /></p></div>
         </div>
         {group && <div className={styles.groupDetails}>

@@ -1,3 +1,4 @@
+from .types import ROOM_PRESETS, validate_avatar
 from flask import request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -86,6 +87,12 @@ def settings(token):
     require_admin(role)
     data = payload()
     updates = {}
+    if 'avatar' in data:
+        updates['avatar'] = validate_avatar(data['avatar'])
+    if 'preset' in data:
+        if not isinstance(data['preset'], str) or data['preset'] not in dict(ROOM_PRESETS):
+            raise MessagingError('Choose a valid room type.')
+        updates['preset'] = data['preset']
     if "messagingMode" in data:
         updates["messaging_mode"] = mode(data["messagingMode"])
     for key, column in (("whiteboardMode", "whiteboard_mode"), ("videoSharingMode", "video_sharing_mode")):

@@ -1,3 +1,4 @@
+from .types import ROOM_PRESETS
 from wtforms import Form, SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Regexp
 
@@ -5,7 +6,7 @@ from wtforms.validators import DataRequired, Length, Regexp
 class CreateRoomForm(Form):
     roomName = StringField(validators=[DataRequired(), Length(max=60)])
     description = TextAreaField(validators=[Length(max=200)])
-    preset = SelectField(choices=[("university", "University"), ("project", "Project")])
+    preset = SelectField(choices=ROOM_PRESETS)
 
 
 class JoinRoomForm(Form):

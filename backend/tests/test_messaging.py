@@ -386,6 +386,40 @@ class MessagingTest(unittest.TestCase):
         self.assertEqual(legacy.messaging_mode, 'all')
         self.assertEqual(len(db.session.scalars(select(User)).all()), 4)
 
+    def test_room_types_pictures_and_legacy_defaults(self):
+        for preset in ('general', 'university', 'project', 'study', 'community'):
+            result = self.write('/api/room', {'roomName': preset, 'preset': preset})
+            self.assertEqual(result.status_code, 201, result.json)
+            self.assertEqual(result.json['preset'], preset)
+            self.assertIsNone(result.json['avatar'])
+            details = self.client.get('/api/room/' + result.json['token'] + '/workspace').json['room']
+            self.assertEqual(details['settings']['whiteboardEnabled'], preset == 'project')
+        result = self.write('/api/room', {'roomName': 'Picture room', 'preset': 'general', 'avatar': 'room-8'})
+        self.assertEqual(result.status_code, 201, result.json)
+        token = result.json['token']
+        self.assertEqual(result.json['avatar'], 'room-8')
+        row = next(room for room in self.client.get('/api/room').json['rooms'] if room['token'] == token)
+        self.assertEqual(row['avatar'], 'room-8')
+        path = '/api/room/' + token + '/settings'
+        self.sign_in(2)
+        self.write('/api/room/join', {'token': token})
+        self.assertEqual(self.write(path, {'avatar': 'room-2'}, 'PATCH').status_code, 403)
+        self.sign_in(1)
+        changed = self.write(path, {'avatar': 'room-4', 'preset': 'study'}, 'PATCH')
+        self.assertEqual(changed.status_code, 200, changed.json)
+        self.assertEqual(changed.json['preset'], 'study')
+        self.assertEqual(changed.json['avatar'], 'room-4')
+        reset = self.write(path, {'avatar': None}, 'PATCH')
+        self.assertIsNone(reset.json['avatar'])
+        for avatar in ('room-0', 'room-10', 'https://example.com/image.jpg', {}, True):
+            invalid = self.write(path, {'avatar': avatar, 'preset': 'general'}, 'PATCH')
+            self.assertEqual(invalid.status_code, 400, invalid.json)
+        self.assertEqual(self.client.get('/api/room/' + token + '/workspace').json['room']['preset'], 'study')
+        self.assertEqual(self.write('/api/room', {'roomName': 'Invalid', 'preset': 'invalid'}).status_code, 400)
+        legacy = self.write('/api/room', {'roomName': 'Legacy request'})
+        self.assertEqual(legacy.json['preset'], 'university')
+        self.assertIsNone(legacy.json['avatar'])
+
 
 if __name__ == '__main__':
     unittest.main()

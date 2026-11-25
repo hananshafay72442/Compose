@@ -1,3 +1,5 @@
+import RoomPicturePicker from './avatars/RoomPicturePicker';
+import { roomTypes, roomType } from './avatars/roomPictures';
 import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -52,6 +54,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
                 <p>Current code <strong>{room.inviteCode || room.token}</strong></p>
                 <button type="button" className={styles.outline} onClick={() => setRotate(true)}>Rotate invitation code</button>
             </div>}
+            {admin && !room.archived && <RoomAppearance room={room} onRefresh={onRefresh} />}
             {admin && !room.archived ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
                 <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
                 <p>Messaging: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
@@ -239,4 +242,33 @@ function MemberRow({ room, member, onRefresh }) {
             confirm={label} onSubmit={applyDecision} onClose={() => setDecision('')} />}
         {error && <p className={styles.error} role="alert">{error}</p>}
     </li>;
+}
+
+function RoomAppearance({ room, onRefresh }) {
+    const [preset, setPreset] = useState(room.preset);
+    const [avatar, setAvatar] = useState(room.avatar || null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [saved, setSaved] = useState(false);
+    async function save(event) {
+        event.preventDefault();
+        setBusy(true); setError(''); setSaved(false);
+        try {
+            await roomRequest(`/room/${room.token}/settings`, { method: 'PATCH', body: { preset, avatar } });
+            await onRefresh();
+            setSaved(true);
+        } catch (err) { setError(err.message); }
+        finally { setBusy(false); }
+    }
+    return <form className={styles.settingBlock} onSubmit={save}>
+        <h3>Room appearance</h3>
+        <label className={styles.field}>Room type<select value={preset} disabled={busy} onChange={event => { setPreset(event.target.value); setSaved(false); }}>
+            {roomTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+        </select></label>
+        <p>{roomType(preset).description}</p>
+        <RoomPicturePicker preset={preset} value={avatar} disabled={busy} onChange={value => { setAvatar(value); setSaved(false); }} />
+        {error && <p role="alert">{error}</p>}
+        {saved && <p role="status">Room appearance saved.</p>}
+        <button type="submit" className={styles.primary} disabled={busy}>{busy ? 'Saving…' : 'Save appearance'}</button>
+    </form>;
 }

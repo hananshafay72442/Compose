@@ -1,0 +1,12 @@
+.picture { display: inline-block; flex: none; width: 42px; height: 42px; border-radius: 12px; background-color: var(--surface-soft); background-repeat: no-repeat; overflow: hidden; }
+.picker { border: 0; padding: 0; margin: 0; min-width: 0; }
+.picker legend { font-size: 13px; font-weight: 650; margin-bottom: 12px; }
+.defaultChoice { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-control); font-size: 12px; cursor: pointer; }
+.defaultChoice input { width: 18px !important; height: 18px; flex: none; accent-color: var(--action); }
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
+.options label { display: grid; place-items: center; position: relative; min-height: 68px; border: 1px solid var(--border); border-radius: var(--radius-control); cursor: pointer; background: var(--surface); }
+.options .picture { width: 52px; height: 52px; border-radius: 9px; }
+.options input { position: absolute; opacity: 0; width: 1px !important; height: 1px; }
+.picker label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.picker label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.picker:disabled label { opacity: .6; cursor: default; }

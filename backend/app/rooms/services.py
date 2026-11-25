@@ -16,6 +16,7 @@ def room_data(room, user_id, *, workspace=False):
         "roomName": room.room_name,
         "description": room.description,
         "preset": room.preset,
+        "avatar": room.avatar,
         "memberCount": member_count,
         "isOwner": room.owner_id == user_id,
         "archived": room.archived_at is not None,
@@ -62,18 +63,19 @@ def list_rooms(user_id):
         "roomName": room.room_name,
         "description": room.description,
         "preset": room.preset,
+        "avatar": room.avatar,
         "memberCount": count,
         "isOwner": room.owner_id == user_id,
         "archived": room.archived_at is not None,
     } for room, count in rows]
 
 
-def create_room(user_id, room_name, description, preset):
+def create_room(user_id, room_name, description, preset, avatar=None):
     # A unique constraint handles simultaneous requests generating the same token.
     for _ in range(10):
         room = Room(
             token=str(secrets.randbelow(900000) + 100000),
-            room_name=room_name, description=description, preset=preset, owner_id=user_id,
+            room_name=room_name, description=description, preset=preset, avatar=avatar, owner_id=user_id,
             whiteboard_enabled=preset == "project",
         )
         db.session.add(room)

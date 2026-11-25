@@ -1,3 +1,5 @@
+import RoomPicturePicker from './avatars/RoomPicturePicker';
+import { roomTypes, roomType } from './avatars/roomPictures';
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { createRoom } from './roomApi'
@@ -21,7 +23,8 @@ export default function RoomCreate({
 	const [values, setValues] = useState({
 		roomName: '',
 		description: '',
-		preset: 'university',
+		preset: 'general',
+        avatar: null,
 	})
 	const [status, setStatus] = useState('idle') // idle | submitting
 	const [error, setError] = useState('')
@@ -102,10 +105,13 @@ export default function RoomCreate({
 							onChange={handleChange}
 							value={values.preset}
 						>
-							<option value="university">University</option>
-							<option value="project">Project</option>
+							{roomTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
 						</select>
 					</label>
+
+                    <p className={styles.roomMuted}>{roomType(values.preset).description}</p>
+                    <RoomPicturePicker value={values.avatar} preset={values.preset} disabled={status === 'submitting'}
+                        onChange={avatar => setValues(current => ({ ...current, avatar }))} />
 
 					{error && (
 						<p className={styles.roomAlert} role="alert">

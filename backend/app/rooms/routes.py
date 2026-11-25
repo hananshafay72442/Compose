@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from . import rooms_bp
 from .forms import CreateRoomForm
+from .types import validate_avatar
 from .moderation_services import access_request
 from .permissions import RoomAccessError
 from .services import create_room, join_room, list_rooms, room_data
@@ -57,7 +58,7 @@ def post_room():
     if not form.validate():
         return form_error(form)
     try:
-        room = create_room(g.user.id, form.roomName.data, form.description.data, form.preset.data)
+        room = create_room(g.user.id, form.roomName.data, form.description.data, form.preset.data, validate_avatar(request.get_json().get('avatar')))
     except RuntimeError as error:
         return {"error": str(error)}, 503
     return room_data(room, g.user.id), 201
