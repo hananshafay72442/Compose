@@ -30,7 +30,7 @@ const logos = {
 };
 
 export default function ComposeLogo({
-  palette = 'cobalt',
+  palette = 'theme',
   motion = 'fold',
   width = 140,
   label = 'Compose',

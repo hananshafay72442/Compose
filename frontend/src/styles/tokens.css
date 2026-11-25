@@ -22,7 +22,7 @@
     /* Shared card treatment */
     --card-padding: 28px;
     --card-padding-compact: 20px;
-    --card-shadow: 0 8px 24px rgb(143 112 215 / 16%), 0 2px 6px rgb(143 112 215 / 8%);
+    --card-shadow: 0 8px 24px var(--shadow-medium), 0 2px 6px var(--shadow-soft);
 
     /* Floating theme control */
     --theme-toggle-size: 48px;
@@ -81,7 +81,7 @@
     --navbar-text: #363636;
     --navbar-glow: rgba(155, 170, 245, 0.199);
     --navbar-glow-edge: rgba(155, 170, 245, 0.05);
-    --navbar-shadow: 0px 0px 10px 3px rgba(204, 192, 176, 0.486);
+    --navbar-shadow: 0 2px 12px var(--shadow-medium);
     --navbar-action: #8a3bd4;
     --navbar-action-ripple: #7b27ca;
     --footer-surface: rgb(37, 37, 37);
@@ -98,7 +98,7 @@
     --sidebar-toggle-border: rgb(209, 209, 209);
     --sidebar-toggle-border-hover: rgb(165, 165, 165);
     --sidebar-toggle-icon: #6f787b;
-    --sidebar-toggle-shadow: 0px 0px 4px rgba(56, 56, 56, 0.11);
+    --sidebar-toggle-shadow: 0 0 4px var(--shadow-soft);
     --carousel-control: #f0eef5;
     --carousel-control-hover: #e6e1f2;
     --carousel-control-text: #666172;
@@ -112,8 +112,8 @@
     --room-ghost-hover: #e6e1fa;
     --room-card-hover-border: #c9c0f6;
     --room-card-icon: #efebff;
-    --room-shadow: 0 12px 40px #33278206;
-    --card-hover-shadow: 0 6px 24px #33278208;
+    --room-shadow: 0 12px 40px var(--shadow-soft);
+    --card-hover-shadow: 0 6px 24px var(--shadow-medium);
 
     /* Authentication */
     --auth-page-surface: #faf9fc;
@@ -131,7 +131,7 @@
     --auth-stage-halo: #ffffff52;
     --auth-stage-grid: #7b5ca911;
     --auth-platform: #d9cfe965;
-    --auth-card-shadow: 0 18px 64px -38px #49345c38;
+    --auth-card-shadow: 0 18px 64px -38px var(--shadow-strong);
     --auth-hint: #81758d;
     --auth-placeholder: #9a92a3;
     --auth-field-hover: #c4b9d2;
@@ -148,8 +148,8 @@
     --auth-button: #514064;
     --auth-button-hover: #423251;
     --auth-button-disabled: #766482;
-    --auth-button-shadow: 0 3px 8px #44345414;
-    --auth-button-hover-shadow: 0 5px 14px #44345424;
+    --auth-button-shadow: 0 3px 8px var(--shadow-soft);
+    --auth-button-hover-shadow: 0 5px 14px var(--shadow-medium);
     --auth-spinner-track: #ffffff55;
 
     /* Events, notifications and loading */
@@ -160,12 +160,12 @@
     --event-empty-icon: #b6a7ed;
     --notification-unread: #f7f4ff;
     --notification-divider: #f0edf5;
-    --notification-shadow: #33278220;
+    --notification-shadow: var(--shadow-medium);
     --skeleton-base: #eeedf2;
     --skeleton-glint: #f8f7fa;
 
     /* Messaging */
-    --message-shadow: 0 9px 32px #12394c0d;
+    --message-shadow: 0 9px 32px var(--shadow-soft);
     --message-focus: #0788a2;
     --message-status-surface: #edf1f3;
     --message-status-text: #455b67;
@@ -194,12 +194,12 @@
     --board-swatch-border: #0002;
     --board-swatch-focus: #357768;
     --board-notice-surface: #fff3d8;
-    --board-panel-shadow: 0 6px 24px #3327820d;
+    --board-panel-shadow: 0 6px 24px var(--shadow-soft);
 
     /* Video Workbench */
     --workbench-surface-soft: #f8f6ff;
     --workbench-accent: #dcd4ff;
-    --workbench-glow: rgba(244, 197, 66, 0.16);
+    --workbench-glow: color-mix(in srgb, var(--accent) 12%, transparent);
     --workbench-focus-ring: rgba(244, 197, 66, 0.24);
     --workbench-live: #d84a3f;
     --workbench-success: #2f7d5b;
@@ -211,7 +211,7 @@
     --workbench-button: #252332;
     --workbench-button-hover: #111820;
     --workbench-button-quiet-hover: #f0ece2;
-    --workbench-button-shadow: rgba(31, 41, 51, 0.2);
+    --workbench-button-shadow: var(--shadow-medium);
     --workbench-info: #315d8a;
     --workbench-info-link: #24527d;
     --workbench-focus-outline: rgba(49, 93, 138, 0.45);
@@ -255,7 +255,7 @@
     color-scheme: dark;
     --theme-color-scheme: dark;
     --logo-ink: #f1eff7;
-    --card-shadow: 0 8px 24px rgb(129 103 190 / 12%), 0 2px 6px rgb(129 103 190 / 8%);
+    --card-shadow: 0 8px 24px var(--shadow-medium), 0 2px 6px var(--shadow-soft);
 
     /* Surfaces and text */
     --page-background: #16181d;
@@ -308,7 +308,7 @@
     --navbar-text: #efedf0;
     --navbar-glow: rgb(167 152 239 / 0.16);
     --navbar-glow-edge: rgb(167 152 239 / 0.04);
-    --navbar-shadow: 0 2px 12px #0004;
+    --navbar-shadow: 0 2px 12px var(--shadow-medium);
     --navbar-action: #8241ba;
     --navbar-action-ripple: #7034a4;
     --footer-surface: #111317;
@@ -325,7 +325,7 @@
     --sidebar-toggle-border: #535c6a;
     --sidebar-toggle-border-hover: #8994a6;
     --sidebar-toggle-icon: #a8b2bf;
-    --sidebar-toggle-shadow: 0 0 4px #0004;
+    --sidebar-toggle-shadow: 0 0 4px var(--shadow-soft);
     --carousel-control: #2d303b;
     --carousel-control-hover: #383d4a;
     --carousel-control-text: #d2d7e1;
@@ -339,8 +339,8 @@
     --room-ghost-hover: var(--accent-selection);
     --room-card-hover-border: #716593;
     --room-card-icon: var(--accent-soft);
-    --room-shadow: 0 12px 36px #0003;
-    --card-hover-shadow: 0 6px 24px #0004;
+    --room-shadow: 0 12px 36px var(--shadow-medium);
+    --card-hover-shadow: 0 6px 24px var(--shadow-medium);
 
     /* Authentication */
     --auth-page-surface: #191a20;
@@ -358,7 +358,7 @@
     --auth-stage-halo: #c5b3dc0b;
     --auth-stage-grid: #d4c4e211;
     --auth-platform: #12101b56;
-    --auth-card-shadow: 0 18px 64px -38px #0009;
+    --auth-card-shadow: 0 18px 64px -38px var(--shadow-strong);
     --auth-hint: #b8b0c5;
     --auth-placeholder: #aaa3b6;
     --auth-field-hover: #776b87;
@@ -375,8 +375,8 @@
     --auth-button: #68577c;
     --auth-button-hover: #76648a;
     --auth-button-disabled: #50495a;
-    --auth-button-shadow: 0 3px 8px #0003;
-    --auth-button-hover-shadow: 0 5px 14px #0004;
+    --auth-button-shadow: 0 3px 8px var(--shadow-soft);
+    --auth-button-hover-shadow: 0 5px 14px var(--shadow-medium);
 
     /* Events, notifications and loading */
     --event-highlight-border: #9281d0;
@@ -386,12 +386,12 @@
     --event-empty-icon: #b1a2df;
     --notification-unread: #292838;
     --notification-divider: var(--border-divider);
-    --notification-shadow: #0006;
+    --notification-shadow: var(--shadow-strong);
     --skeleton-base: #282c35;
     --skeleton-glint: #343945;
 
     /* Messaging */
-    --message-shadow: 0 9px 30px #0004;
+    --message-shadow: 0 9px 30px var(--shadow-medium);
     --message-focus: #91ccda;
     --message-status-surface: #29343e;
     --message-status-text: #c3d0db;
@@ -417,12 +417,12 @@
     --board-swatch-border: #ffffff40;
     --board-swatch-focus: #88d1bd;
     --board-notice-surface: var(--message-notice-surface);
-    --board-panel-shadow: 0 6px 22px #0005;
+    --board-panel-shadow: 0 6px 22px var(--shadow-medium);
 
     /* Video Workbench */
     --workbench-surface-soft: #292b36;
     --workbench-accent: #cfc1f4;
-    --workbench-glow: rgb(173 153 239 / 0.1);
+    --workbench-glow: color-mix(in srgb, var(--accent) 10%, transparent);
     --workbench-focus-ring: rgb(173 153 239 / 0.24);
     --workbench-live: #bf4242;
     --workbench-success: var(--success);
@@ -434,7 +434,7 @@
     --workbench-button: #51456b;
     --workbench-button-hover: #62537f;
     --workbench-button-quiet-hover: #363644;
-    --workbench-button-shadow: #0005;
+    --workbench-button-shadow: var(--shadow-medium);
     --workbench-info: #adcbe9;
     --workbench-info-link: #bbd9f1;
     --workbench-focus-outline: rgb(173 203 233 / 0.54);

@@ -41,7 +41,7 @@ export default function ComposeAvatar({
     >
       {label && <title id={titleId}>{label}</title>}
       <defs>
-        <linearGradient id={`${id}-white`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset=".65" stopColor="#fff"/><stop offset="1" stopColor="#e6e7ed"/></linearGradient>
+        <linearGradient id={`${id}-white`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--avatar-shell, #fff)"/><stop offset=".65" stopColor="var(--avatar-shell, #fff)"/><stop offset="1" stopColor="var(--avatar-shell-shade, #e6e7ed)"/></linearGradient>
         <linearGradient id={`${id}-armor`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--avatar-violet-light, var(--avatar-armor-light, #594765))"/><stop offset=".6" stopColor="var(--avatar-violet, var(--avatar-armor, #443454))"/><stop offset="1" stopColor="var(--avatar-violet-dark, var(--avatar-armor-shadow, #35283f))"/></linearGradient>
         <linearGradient id={`${id}-joint`} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#373841"/><stop offset="1" stopColor="#22232a"/></linearGradient>
         <clipPath id={`${id}-visor`}>
@@ -49,8 +49,8 @@ export default function ComposeAvatar({
         </clipPath>
       </defs>
       {/* Grounding shadow can be hidden independently. */}
-      {showShadow && <ellipse className={styles.shadow} cx="180" cy="606" rx="102" ry="7" fill="#25262d" opacity=".08"/>}
-      <g className={styles.body} stroke="#25262d" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+      {showShadow && <ellipse className={styles.shadow} cx="180" cy="606" rx="102" ry="7" fill="var(--brand-spine, #25262d)" opacity=".14"/>}
+      <g className={styles.body} stroke="var(--avatar-ink, #25262d)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
         {/* Neck and flexible waist. */}
         <path d="M158 109H202V148Q180 158 158 148Z" fill={`url(#${id}-joint)`}/>
         <path d="M153 133Q180 142 207 133V147Q180 159 153 147Z" fill="#fff"/>
@@ -137,19 +137,19 @@ export default function ComposeAvatar({
         </g>
         {/* The torso covers the inner edge of both shoulder sockets. */}
         <path d="M115 147L151 141Q180 155 209 141L245 147L239 215L223 259Q180 270 137 259L121 215Z" fill={`url(#${id}-white)`}/>
-        <path d="M122 156L129 211L142 250M237 156L230 211" stroke="#d5d6de" strokeWidth="2"/>
+        <path d="M122 156L129 211L142 250M237 156L230 211" stroke="var(--avatar-shell-edge, #d5d6de)" strokeWidth="2"/>
         <path d="M209 142L240 147Q226 194 197 217L141 258L128 235L177 196Q200 175 209 142Z" fill={`url(#${id}-armor)`}/>
-        <path d="M215 151Q204 181 184 200L138 238" stroke="#6c5a78" strokeWidth="1.2"/>
+        <path d="M215 151Q204 181 184 200L138 238" stroke="var(--avatar-detail, #6c5a78)" strokeWidth="1.2"/>
         <rect x="190" y="211" width="27" height="27" rx="3" fill={`url(#${id}-white)`}/>
         <path d="M135 302Q180 313 225 302L235 328L211 346H149L125 328Z" fill={`url(#${id}-armor)`}/>
-        <path d="M138 310Q180 321 222 310M148 337H210" stroke="#71627c" strokeWidth="1.2"/>
+        <path d="M138 310Q180 321 222 310M148 337H210" stroke="var(--avatar-detail, #71627c)" strokeWidth="1.2"/>
         {/* Head: a flat-topped shell with matching temples, visor and eyes. */}
         <g className={styles.head}>
           <path d="M111 39H249L267 57V105L249 123H111L93 105V57Z" fill={`url(#${id}-white)`}/>
-          <path d="M111 39L123 51H237L249 39M123 51L109 65M237 51L251 65" stroke="#c7c8d1" strokeWidth="1.3"/>
+          <path d="M111 39L123 51H237L249 39M123 51L109 65M237 51L251 65" stroke="var(--avatar-shell-edge, #c7c8d1)" strokeWidth="1.3"/>
           <path d="M95 61L111 57V108L95 102Z" fill={`url(#${id}-armor)`}/>
           <path d="M249 57L265 61V102L249 108Z" fill={`url(#${id}-armor)`}/>
-          <path d="M124 58H236L249 70V98L233 113H127L111 98V70Z" fill="#d6d7df" strokeWidth="1"/>
+          <path d="M124 58H236L249 70V98L233 113H127L111 98V70Z" fill="var(--avatar-shell-edge, #d6d7df)" strokeWidth="1"/>
           <path d="M127 63H233L243 73V94L229 106H131L117 94V73Z" fill="#25262d"/>
           <path d="M128 66H232L239 73" stroke="#50515c" strokeWidth="1.5"/>
           <g className={styles.eyes} fill="#fff" stroke="none">
@@ -158,8 +158,8 @@ export default function ComposeAvatar({
           </g>
           {/* The shutters close when the password is visible. */}
           <g clipPath={`url(#${id}-visor)`} aria-hidden="true">
-            <path className={styles.upperLid} d="M115 61H245V84H115Z" fill="#36333f" stroke="var(--avatar-lid-line, #61556f)" strokeWidth="1" />
-            <path className={styles.lowerLid} d="M115 84H245V108H115Z" fill="#2c2935" stroke="var(--avatar-lid-line, #61556f)" strokeWidth="1" />
+            <path className={styles.upperLid} d="M115 61H245V84H115Z" fill="var(--avatar-visor-upper, #36333f)" stroke="var(--avatar-lid-line, #61556f)" strokeWidth="1" />
+            <path className={styles.lowerLid} d="M115 84H245V108H115Z" fill="var(--avatar-visor-lower, #2c2935)" stroke="var(--avatar-lid-line, #61556f)" strokeWidth="1" />
             <path className={styles.closedEyes} d="M137 84H161M199 84H223" stroke="var(--avatar-closed-eye, #b5a4c9)" strokeWidth="2" />
           </g>
           <g stroke="#fff" strokeWidth="2" fill="none">

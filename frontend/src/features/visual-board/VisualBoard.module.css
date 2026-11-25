@@ -23,7 +23,7 @@
     outline-offset: 3px;
 }
 
-.panel .pin :is(button, summary):focus-visible { outline-color: #654785; }
+.panel .pin :is(button, summary):focus-visible { outline-color: var(--brand-top); }
 
 .topOverlay, .bottomOverlay {
     position: absolute;
@@ -284,8 +284,8 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 32% 26%, #f2e2ff, #ad7be0 49%, #644096 94%);
-    box-shadow: 2px 3px 3px #100f3666;
+    background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--brand-base) 30%, white), var(--brand-base) 49%, var(--brand-spine) 94%);
+    box-shadow: 2px 3px 3px color-mix(in srgb, var(--brand-spine) 40%, transparent);
 }
 
 .pushpin:after {
@@ -373,7 +373,7 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
 .checklist input, .assignees input {
     width: auto;
     margin: 2px 0;
-    accent-color: #6948aa;
+    accent-color: var(--brand-top);
 }
 
 .checklist input:checked + span { text-decoration: line-through; color: #5c5468; }
@@ -424,10 +424,10 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     max-height: 190px;
     overflow: auto;
     padding: 4px;
-    border: 1px solid #dcd4e7;
+    border: 1px solid color-mix(in srgb, var(--brand-base) 28%, white);
     border-radius: 7px;
-    background: #faf8fd;
-    box-shadow: 0 5px 18px #281d492c;
+    background: color-mix(in srgb, var(--brand-base) 5%, white);
+    box-shadow: 0 5px 18px var(--shadow-medium);
 }
 
 .actions button {
@@ -444,7 +444,7 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     cursor: pointer;
 }
 
-.actions button:hover { background: #eee5fa; }
+.actions button:hover { background: color-mix(in srgb, var(--brand-base) 19%, white); }
 
 .attachmentImage {
     max-width: 100%;
@@ -452,7 +452,7 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     margin: 4px 0 8px;
     border-radius: 4px;
     object-fit: contain;
-    background: #faf7fe;
+    background: color-mix(in srgb, var(--brand-base) 6%, white);
 }
 
 .boardStatus {

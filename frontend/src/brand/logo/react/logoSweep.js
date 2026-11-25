@@ -31,12 +31,12 @@ export function logoSweepMarkup(paths, id, viewBox, outlineWidth = 2.3) {
     <defs>
       <clipPath id="${id}-clip">${geometry}</clipPath>
       <linearGradient id="${id}-prism">
-        <stop stop-color="#6340ca"/><stop offset=".55" stop-color="#8a49ec"/><stop offset="1" stop-color="#3180d7"/>
+        <stop stop-color="var(--compose-spine, var(--idle-spine))"/><stop offset=".55" stop-color="var(--compose-base, var(--idle-base))"/><stop offset="1" stop-color="var(--compose-top, var(--idle-top))"/>
       </linearGradient>
       <linearGradient id="${id}-light">
         <stop offset=".4" stop-color="#fff" stop-opacity="0"/>
         <stop offset=".59" stop-color="#fff" stop-opacity=".95"/>
-        <stop offset=".73" stop-color="#bdaaff" stop-opacity=".65"/>
+        <stop offset=".73" stop-color="var(--compose-base, var(--idle-base))" stop-opacity=".65"/>
         <stop offset="1" stop-color="#fff" stop-opacity="0"/>
       </linearGradient>
     </defs>

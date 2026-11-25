@@ -10,19 +10,14 @@
     --brand-spine: #332782;
     --brand-base: #9182f5;
 
-    --avatar-armor-light: #594765;
-    --avatar-armor: #443454;
-    --avatar-armor-shadow: #35283f;
-    --avatar-detail: #a095aa;
-    --avatar-lid-line: #61556f;
-    --avatar-closed-eye: #b5a4c9;
+
+
+
+
+
 }
 
-:root[data-theme="dark"] {
-    --avatar-armor-light: #755f85;
-    --avatar-armor: #534465;
-    --avatar-armor-shadow: #40334f;
-}
+
 
 /* Map each palette's colors to the roles shared by the app and auth pages. */
 :root:is([data-palette="cobalt"], [data-palette="green"]) {
@@ -108,12 +103,11 @@
     --palette-stage: #e6eefb;
     --palette-video-accent: #c8dbff;
 
-    --avatar-armor-light: #4568a6;
-    --avatar-armor: #344e81;
-    --avatar-armor-shadow: #253756;
-    --avatar-detail: #9cafd0;
-    --avatar-lid-line: #566c93;
-    --avatar-closed-eye: #b9cdef;
+
+
+
+
+
 }
 
 :root[data-palette="green"] {
@@ -134,12 +128,11 @@
     --palette-stage: #e4f0e9;
     --palette-video-accent: #c6e8d5;
 
-    --avatar-armor-light: #3e705a;
-    --avatar-armor: #2e5444;
-    --avatar-armor-shadow: #203b32;
-    --avatar-detail: #9ab5a7;
-    --avatar-lid-line: #577b6b;
-    --avatar-closed-eye: #b4d6c5;
+
+
+
+
+
 }
 
 :root[data-theme="dark"][data-palette="cobalt"] {
@@ -157,9 +150,9 @@
     --palette-edge: #425474;
     --palette-stage: #2a3448;
     --palette-video-accent: #a6c2ff;
-    --avatar-armor-light: #577bb8;
-    --avatar-armor: #3f5b8e;
-    --avatar-armor-shadow: #2f456d;
+
+
+
 }
 
 :root[data-theme="dark"][data-palette="green"] {
@@ -178,7 +171,124 @@
     --palette-edge: #456052;
     --palette-stage: #2a3b34;
     --palette-video-accent: #99d8b6;
-    --avatar-armor-light: #52856e;
-    --avatar-armor: #3c6553;
-    --avatar-armor-shadow: #294b3e;
+
+
+
+}
+
+/* Palette-derived component roles. Keep elevation, artwork and interactive
+   states tied to the selected Compose palette, not the operating system. */
+:root:root {
+    --shadow-soft: color-mix(in srgb, var(--brand-spine) 8%, transparent);
+    --shadow-medium: color-mix(in srgb, var(--brand-top) 16%, transparent);
+    --shadow-strong: color-mix(in srgb, var(--brand-spine) 32%, transparent);
+    --primary-violet: var(--brand-base); /* legacy token, now palette-aware */
+    --logo-ink: var(--text);
+    --navbar-action: var(--action);
+    --navbar-action-ripple: var(--action-hover-deep);
+    --navbar-glow: color-mix(in srgb, var(--accent) 18%, transparent);
+    --navbar-glow-edge: color-mix(in srgb, var(--accent) 5%, transparent);
+    --sidebar-selected: var(--accent-selection);
+    --carousel-control: var(--accent-soft);
+    --carousel-control-hover: var(--accent-selection);
+    --carousel-control-text: var(--accent-strong);
+    --focus-ring-soft: var(--accent);
+    --room-nav-badge: var(--accent-soft);
+    --room-group-icon: var(--accent);
+    --room-group-hover: var(--accent-hover);
+    --room-code-surface: var(--accent-hover);
+    --room-ghost-surface: var(--accent-tint);
+    --room-ghost-hover: var(--accent-selection);
+    --room-card-hover-border: var(--accent-border);
+    --room-card-icon: var(--accent-soft);
+    --auth-accent: var(--accent-strong);
+    --auth-link-hover: var(--accent);
+    --auth-link-underline: var(--accent);
+    --auth-stage-start: var(--surface);
+    --auth-stage-end: var(--accent-soft);
+    --auth-stage-outline: var(--accent-border);
+    --auth-stage-disc: color-mix(in srgb, var(--surface) 55%, transparent);
+    --auth-stage-halo: color-mix(in srgb, var(--accent) 7%, transparent);
+    --auth-stage-grid: color-mix(in srgb, var(--accent) 10%, transparent);
+    --auth-platform: color-mix(in srgb, var(--brand-top) 16%, transparent);
+    --auth-field-hover: var(--accent-border);
+    --auth-field-focus: var(--accent);
+    --auth-field-ring: color-mix(in srgb, var(--accent) 22%, transparent);
+    --auth-autofill-surface: var(--accent-hover);
+    --auth-password-icon: var(--accent-strong);
+    --auth-password-hover: var(--accent-hover);
+    --auth-button: var(--action);
+    --auth-button-hover: var(--action-hover);
+    --auth-button-disabled: color-mix(in srgb, var(--action) 75%, var(--surface));
+    --event-highlight-border: var(--accent);
+    --event-highlight-ring: color-mix(in srgb, var(--accent) 16%, transparent);
+    --event-date-surface: var(--accent-soft);
+    --event-empty-icon: var(--accent);
+    --notification-unread: var(--accent-hover);
+    --message-focus: var(--accent);
+    --message-own-border: var(--accent-border);
+    --message-file-badge: var(--accent-soft);
+    --message-attach-hover: var(--accent-hover);
+    --board-mark-surface: var(--accent-soft);
+    --board-swatch-focus: var(--accent);
+    --workbench-surface-soft: var(--accent-hover);
+    --workbench-focus-ring: color-mix(in srgb, var(--accent) 25%, transparent);
+    --workbench-note-active: var(--accent-hover);
+    --workbench-note-border: var(--accent-border);
+    --workbench-note-focus-border: var(--accent);
+    --workbench-note-focus-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+    --workbench-scrollbar: var(--accent-border);
+    --workbench-progress: var(--accent);
+    --workbench-button-quiet-hover: var(--accent-hover);
+    --avatar-armor-light: color-mix(in srgb, var(--brand-base) 65%, var(--brand-top));
+    --avatar-armor: color-mix(in srgb, var(--brand-top) 72%, var(--brand-spine));
+    --avatar-armor-shadow: var(--brand-spine);
+    --avatar-detail: color-mix(in srgb, var(--brand-base) 72%, white);
+    --avatar-lid-line: color-mix(in srgb, var(--brand-base) 42%, #272a32);
+    --avatar-closed-eye: color-mix(in srgb, var(--brand-base) 60%, white);
+    --avatar-shell: #fff;
+    --avatar-shell-shade: color-mix(in srgb, var(--brand-base) 13%, #e6e7ed);
+    --avatar-shell-edge: color-mix(in srgb, var(--brand-base) 15%, #c7c8d1);
+    --avatar-visor-upper: color-mix(in srgb, var(--brand-spine) 24%, #292b34);
+    --avatar-visor-lower: color-mix(in srgb, var(--brand-spine) 16%, #20222a);
+    --avatar-ink: #25262d;
+    --art-wall: color-mix(in srgb, var(--brand-base) 12%, var(--surface));
+    --art-wall-shade: color-mix(in srgb, var(--brand-base) 23%, var(--surface));
+    --art-paper: var(--surface);
+    --art-paper-shade: color-mix(in srgb, var(--brand-base) 15%, var(--surface));
+    --art-edge: color-mix(in srgb, var(--brand-base) 35%, var(--surface));
+    --art-line: color-mix(in srgb, var(--brand-spine) 48%, var(--text-muted));
+    --art-line-soft: color-mix(in srgb, var(--brand-base) 35%, var(--border));
+    --art-mid: color-mix(in srgb, var(--brand-base) 45%, var(--surface));
+    --art-accent: var(--brand-top);
+    --art-accent-deep: var(--brand-spine);
+    --art-accent-light: var(--brand-base);
+    --art-accent-detail: color-mix(in srgb, var(--brand-base) 35%, white);
+    --art-shadow: color-mix(in srgb, var(--brand-spine) 9%, var(--surface));
+}
+:root[data-theme="dark"] {
+    --shadow-soft: color-mix(in srgb, var(--brand-top) 10%, #0003);
+    --shadow-medium: color-mix(in srgb, var(--brand-top) 15%, #0005);
+    --shadow-strong: color-mix(in srgb, var(--brand-top) 18%, #0009);
+    --avatar-shell: #cbd1dc;
+    --avatar-shell-shade: color-mix(in srgb, var(--brand-spine) 25%, #9ea9bb);
+    --avatar-shell-edge: color-mix(in srgb, var(--brand-base) 24%, #8792a5);
+    --avatar-ink: #171a22;
+    --art-shadow: color-mix(in srgb, var(--brand-spine) 12%, #12151a);
+}
+/* Surface tints in light mode should never retain violet on another palette. */
+:root:is([data-palette="cobalt"], [data-palette="green"]):not([data-theme="dark"]) {
+    --surface-soft: color-mix(in srgb, var(--brand-base) 3%, var(--surface));
+    --surface-tinted: color-mix(in srgb, var(--brand-base) 4%, var(--surface));
+    --surface-disabled: color-mix(in srgb, var(--brand-base) 5%, #f6f6f8);
+    --border: color-mix(in srgb, var(--brand-base) 18%, #e8e8ec);
+    --border-soft: color-mix(in srgb, var(--brand-base) 8%, #eeeef1);
+    --border-divider: var(--border-soft);
+    --border-field: var(--accent-border);
+    --border-field-soft: var(--border);
+    --auth-page-surface: var(--surface-soft);
+    --auth-border: var(--border);
+    --event-empty-border: var(--border);
+    --notification-divider: var(--border-divider);
+    --message-composer-surface: var(--surface-soft);
 }

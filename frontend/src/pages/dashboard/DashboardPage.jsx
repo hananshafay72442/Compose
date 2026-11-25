@@ -6,7 +6,7 @@ import ThemeToggle from '../../components/ThemeToggle';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
-import roomsIllustration from '../../assets/images/empty-state-art.svg';
+import roomsIllustration from '../../assets/images/empty-state-art.svg?raw';
 
 function positionRipple(event) {
     const button = event.currentTarget;
@@ -242,7 +242,7 @@ export default function DashboardPage() {
         </div>}
 
         <div className={styles.emptyState}>
-            <img src={roomsIllustration} alt="" />
+            <div className={styles.emptyStateArt} aria-hidden="true" dangerouslySetInnerHTML={{ __html: roomsIllustration }} />
             <div className={styles.roomIntro}>
                 <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
                 <div className={styles.actions}>
