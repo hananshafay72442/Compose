@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Announcements, MessageAttachment, Note, Recording, Room, RoomDeadline, RoomEvent, RoomMessage, RoomTask, Resource
+from ..models import Announcements, MessageAttachment, Note, Recording, Room, RoomDeadline, RoomEvent, RoomMessage, RoomTask, Resource, RoomDocument
 from ..rooms.work_sources import source_data
 
 
@@ -13,6 +13,7 @@ SOURCES = {
     'task': RoomTask,
     'video-note': Note,
     'resource': Resource,
+    'document': RoomDocument,
 }
 
 
@@ -38,7 +39,7 @@ def fetch_sources(room_id, kind, ids=None):
     else:
         query = query.order_by(model.id.desc()).limit(100)
 
-    token = db.session.get(Room, room_id).token if kind in ('task', 'video-note', 'resource') else None
+    token = db.session.get(Room, room_id).token if kind in ('task', 'video-note', 'resource', 'document') else None
     result = {}
     for row in db.session.execute(query):
         item = row[0]
@@ -48,10 +49,10 @@ def fetch_sources(room_id, kind, ids=None):
                                'image': item.mime_type in ('image/png', 'image/jpeg')}
         elif kind == 'announcement':
             result[item.id] = {'title': item.title, 'body': item.announcement}
-        elif kind in ('task', 'video-note', 'resource'):
+        elif kind in ('task', 'video-note', 'resource', 'document'):
             source = source_data(token, kind, item)
             result[item.id] = {'title': source['title'], 'url': source['url'],
-                               'body': item.content if kind == 'video-note' else item.description}
+                               'body': item.content if kind == 'video-note' else item.search_text[:240] if kind == 'document' else item.description}
         else:
             time = item.starts_at if kind == 'event' else item.due_at
             result[item.id] = {

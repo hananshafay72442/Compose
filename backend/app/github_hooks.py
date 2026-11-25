@@ -29,7 +29,8 @@ def github_push(token):
     if not isinstance(repo,dict) or str(repo.get('full_name','')).lower()!=settings.repository: return {'error':'Repository mismatch.'},403
     if not str(data.get('ref','')).startswith('refs/heads/') or data.get('deleted'): return {'ignored':True}
     commits=data.get('commits')
-    if not isinstance(commits,list) or len(commits)>100 or data.get('size',len(commits))>len(commits):
+    size=data.get('size',len(commits) if isinstance(commits,list) else 0)
+    if not isinstance(commits,list) or len(commits)>100 or type(size) is not int or size>len(commits):
         return {'error':'Incomplete or oversized push; deliver a smaller push.'},422
     headers={'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
     api_token=current_app.config.get('GITHUB_COMMIT_READ_TOKEN')

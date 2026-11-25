@@ -116,6 +116,8 @@ def _create_note(
         recording.room_id, user, f"video-note:{note.id}", event, f"video-note:{original.id}",
         f"{author} {'mentioned you' if event == 'mention' else 'replied to you'} in a video discussion",
         {"kind": "video-note", "id": original.id})}
+    if parent is None:
+        credit(recording.room_id,author_id,'video-note',note.id,title or 'Video note')
     db.session.commit()
     invalidate(alerts)
     db.session.refresh(note)
@@ -382,12 +384,17 @@ def link_document(note_id: int):
     data = json_body()
     document_id = clean_text(data.get("document_id"), "document_id", max_length=128)
     document_label = clean_text(data.get("document_label"), "document_label", max_length=255)
-    if "attachment_id" in data:
+    if "shared_document_id" in data:
+        did = data["shared_document_id"]
+        validate_source(g.video_room, {"kind": "document", "id": did})
+        document_id = f"doc:{did}"
+        document_label = None
+    elif "attachment_id" in data:
         attachment_id = data["attachment_id"]
         validate_source(g.video_room, {"kind": "file", "id": attachment_id})
         document_id = f"file:{attachment_id}"
         document_label = None
-    elif document_id and document_id.startswith("file:"):
+    elif document_id and document_id.startswith(("file:", "doc:")):
         raise ApiError("Select a shared room file.")
 
     if not document_id and not document_label:

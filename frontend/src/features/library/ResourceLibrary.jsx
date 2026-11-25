@@ -80,7 +80,7 @@ export default function ResourceLibrary({room,revision}) {
                 {editor.kind==='note'&&<label>Note<textarea required rows={6} maxLength={12000} value={editor.content} onChange={e=>change('content',e.target.value)}/></label>}
                 {editor.kind==='link'&&<label>URL<input type="url" required value={editor.content} onChange={e=>change('content',e.target.value)}/></label>}
                 {editor.kind==='file'&&!editor.id&&<label>File (up to 10 MB)<input type="file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg" onChange={e=>change('file',e.target.files[0])}/></label>}
-                <WorkSourcePicker token={room.token} value={editor.source} onChange={v=>change('source',v)} kinds={['message','file','pin','video-note','task','deadline','announcement']}/>
+                <WorkSourcePicker token={room.token} value={editor.source} onChange={v=>change('source',v)} kinds={['document','message','file','pin','video-note','task','deadline','announcement']}/>
                 {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy}>{busy?'Saving…':'Save resource'}</button>
             </form></Modal>}
         {folderEditor&&<Modal title="New topic folder" busy={busy} onClose={()=>setFolderEditor(null)}><form className={styles.form} onSubmit={e=>{e.preventDefault();perform(()=>api(root+'/resource-folders',{method:'POST',body:folderEditor}));}}>

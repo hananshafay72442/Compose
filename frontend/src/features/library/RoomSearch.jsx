@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {Link} from 'react-router';
 import {api} from '../../api';
 import styles from './Library.module.css';
-const types=[['all','All content'],['resource','Resources'],['message','Discussions'],['file','Files'],['task','Tasks'],['deadline','Deadlines'],['video-note','Video notes'],['announcement','Announcements']];
+const types=[['all','All content'],['document','Documents'],['resource','Resources'],['message','Discussions'],['file','Files'],['task','Tasks'],['deadline','Deadlines'],['video-note','Video notes'],['announcement','Announcements']];
 const initial={q:'',kind:'all',topic:'',author:'',from:'',to:''};
 export default function RoomSearch({room,members}) {
     const [tab,setTab]=useState('search'),[form,setForm]=useState(initial),[filters,setFilters]=useState(initial),[data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);

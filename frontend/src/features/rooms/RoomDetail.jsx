@@ -14,6 +14,8 @@ import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
 import RoomSkeleton from "./RoomSkeleton";
 
+const RoomDocuments = lazy(() => import('../collaboration/RoomDocuments'));
+const ContributionPulse = lazy(() => import('../collaboration/ContributionPulse'));
 const ResourceLibrary = lazy(() => import('../library/ResourceLibrary'));
 const RoomSearch = lazy(() => import('../library/RoomSearch'));
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
@@ -25,6 +27,8 @@ const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 const tools = [
     ['overview', 'Overview', 'overview'],
     ['library', 'Resource Library', 'library'],
+    ['documents', 'Documents', 'documents'],
+    ['pulse', 'Contribution Pulse', 'pulse'],
     ['search', 'Search & Activity', 'search'],
     ['visual-board', 'Visual Board', 'pin'],
     ['board', 'Whiteboard', 'board'],
@@ -148,7 +152,7 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id, create = false) {
         const search = new URLSearchParams(params);
-        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity']) {
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document']) {
             search.delete(key);
         }
         if (next === 'overview') search.delete('view');
@@ -227,6 +231,8 @@ function RoomWorkspace({ token }) {
                             onOpenDeadlines={() => openView('deadlines')}
                             onOpenConversations={() => openView('groups')} onNewGroup={canCreate ? () => setDialog('new') : undefined} />
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                            : view === 'documents' ? <RoomDocuments key={roomId} room={room} revision={pinRevision} />
+                            : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
                             : view === 'library' ? <ResourceLibrary key={roomId} room={room} revision={pinRevision} />
                             : view === 'search' ? <RoomSearch key={roomId} room={room} members={workspace.members} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />

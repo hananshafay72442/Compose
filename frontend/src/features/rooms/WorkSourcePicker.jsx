@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api';
 
 const sources = [
-    ['resource', 'Library resource'], ['message', 'Discussion'], ['file', 'Shared file'], ['video-note', 'Video note'],
+    ['document', 'Shared document'], ['resource', 'Library resource'], ['message', 'Discussion'], ['file', 'Shared file'], ['video-note', 'Video note'],
     ['pin', 'Visual Board card'], ['task', 'Task'], ['deadline', 'Deadline'], ['announcement', 'Announcement'],
 ];
 

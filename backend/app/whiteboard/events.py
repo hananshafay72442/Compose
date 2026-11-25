@@ -10,6 +10,7 @@ from flask_socketio import join_room, leave_room
 from sqlalchemy import func, select
 
 from ..extensions import db, socketio
+from ..contributions import credit
 from ..models.whiteboard import BoardElement
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 
@@ -131,6 +132,8 @@ def commit(payload):
             raise RoomAccessError("This board has reached its 5,000 action limit.")
         row = BoardElement(room_id=room.id, author_id=member.user_id, action_key=key, element=element)
         db.session.add(row)
+        db.session.flush()
+        credit(room.id,member.user_id,'board',room.id,'Whiteboard editing session',daily=True)
         db.session.commit()
     data = row.to_dict()
     socketio.emit("board:change", {"element": data, "peer": request.sid, "key": key}, to=channel(room.id))

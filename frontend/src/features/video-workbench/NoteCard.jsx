@@ -110,7 +110,7 @@ export default function NoteCard({
     run(
       () =>
         api.linkDocument(note.id, {
-          ...(shared && { attachment_id: shared.id }),
+          ...(shared && (shared.kind === 'document' ? { shared_document_id: shared.id } : { attachment_id: shared.id })),
           document_label: documentLabel.trim() || documentId.trim(),
           document_id: documentId.trim() || null,
         }),
@@ -340,7 +340,7 @@ export default function NoteCard({
 
       {showLink && (
         <form className="wb-inline-form" onSubmit={handleLinkDocument}>
-          <WorkSourcePicker token={token} value={shared} onChange={setShared} kinds={["file"]} disabled={busy} />
+          <WorkSourcePicker token={token} value={shared} onChange={setShared} kinds={["document", "file"]} disabled={busy} />
           <div className="wb-inline-row">
             <input
               className="wb-small-input"

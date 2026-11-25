@@ -2,7 +2,7 @@ from copy import deepcopy
 from datetime import timedelta
 from uuid import uuid4
 from flask import request
-from sqlalchemy import select
+from sqlalchemy import select, func
 from . import rooms_bp
 from .permissions import require_room, MODERATORS, RoomAccessError
 from .moderation_services import record_action
@@ -80,7 +80,7 @@ def create_document(token):
     room,member,_=require_room(token=token)
     data=body()
     template=data.get('template','blank')
-    if template not in TEMPLATES: raise RoomAccessError('Choose a document template.')
+    if not isinstance(template,str) or template not in TEMPLATES: raise RoomAccessError('Choose a document template.')
     row=RoomDocument(room_id=room.id,author_id=member.user_id,title=text(data.get('title'),150,True),topic=text(data.get('topic',''),100),
                      blocks=[block(k,t,1) for k,t in TEMPLATES[template]],revision=1)
     db.session.add(row)
@@ -146,6 +146,8 @@ def edit_document(token,did):
     return saved(row,room,member,action!='add' or bool(data.get('text','').strip()))
 
 def checkpoint(doc,member,name):
+    if db.session.scalar(select(func.count()).select_from(DocumentCheckpoint).where(DocumentCheckpoint.document_id==doc.id))>=100:
+        raise RoomAccessError('Checkpoint limit reached (100).')
     row=DocumentCheckpoint(document_id=doc.id,author_id=member.user_id,name=name,title=doc.title,topic=doc.topic,blocks=deepcopy(doc.blocks))
     db.session.add(row)
     return row
@@ -189,6 +191,8 @@ def comment(token,did):
     if not parent:
         current=next((b for b in doc.blocks if b['id']==bid),None)
         if current is None or (quote and quote not in current['text']): raise RoomAccessError('The selected passage changed. Select it again.',409)
+    if db.session.scalar(select(func.count()).select_from(DocumentComment).where(DocumentComment.document_id==did))>=1000:
+        raise RoomAccessError('Comment limit reached (1000).')
     db.session.add(DocumentComment(document_id=did,author_id=member.user_id,parent_id=parent.id if parent else None,block_id=bid,quote=quote,body=text(data.get('body'),3000,True)))
     db.session.commit()
     notify(room)

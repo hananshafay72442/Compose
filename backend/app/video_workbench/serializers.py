@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Any
 
 from ..models.video_workbench import Note, Recording, Task
-from ..models import MessageAttachment, RoomMessage
+from ..models import MessageAttachment, RoomMessage, RoomDocument, Room
 from ..extensions import db
 from sqlalchemy import select
 
@@ -40,7 +40,15 @@ def note_to_dict(note: Note, *, include_replies: bool = True) -> dict[str, Any]:
     document = None
     if note.document_id or note.document_label:
         document = {"id": note.document_id, "label": note.document_label}
-        if note.document_id and note.document_id.startswith("file:"):
+        if note.document_id and note.document_id.startswith("doc:"):
+            value = note.document_id[4:]
+            item = db.session.get(RoomDocument,int(value)) if value.isascii() and value.isdecimal() and len(value)<=10 and 0<int(value)<=2147483647 else None
+            if item and item.room_id==note.recording.room_id:
+                room=db.session.get(Room,item.room_id)
+                document.update(label=item.title,url=f"/dashboard/rooms/{room.token}?view=documents&document={item.id}")
+            else:
+                document.update(label="Shared document unavailable")
+        elif note.document_id and note.document_id.startswith("file:"):
             _, _, value = note.document_id.partition(":")
             item = db.session.execute(select(MessageAttachment, RoomMessage).join(RoomMessage).where(
                 MessageAttachment.id == int(value), RoomMessage.room_id == note.recording.room_id,
