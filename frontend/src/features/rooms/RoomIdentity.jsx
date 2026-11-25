@@ -11,7 +11,7 @@ const paths = {
     documents: 'M5 3h10l4 4v14H5zm10 0v5h4M8 12h8m-8 4h8',
     pulse: 'M3 12h4l3-7 4 14 3-7h4',
     library: 'M4 4h6v16H4zm6 0h5v16h-5zm7 1 4 1-3 14-4-1',
-    overview: 'M4 4h7v7H4zm9 0h7v4h-7zm0 6h7v10h-7zM4 13h7v7H4z',
+    announcement: 'M3 10v4h4l10 5V5L7 10H3zm4 4 2 6h3l-2-5m10-6 1-1m-1 5h2m-2 4 1 1',
     pin: 'm15 4 5 5-3 1-2 4v3l-3 1-6-6 1-3h3l4-2ZM9 15l-5 5',
     board: 'M5 5h14v10H5zm7 10v5m-3 0h6',
     video: 'M4 6h16v12H4zm6 3 5 3-5 3Z',

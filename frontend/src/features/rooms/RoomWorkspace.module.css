@@ -153,7 +153,7 @@
 .roleBadge { padding: 4px 8px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-strong); font-size: .74rem; text-transform: capitalize; }
 
 @media (max-width: 1000px) {
-    .roomTabs > a[data-room-tool]:not([data-room-tool='overview']) { display: none; }
+    .roomTabs > a[data-room-tool] { display: none; }
     .roomTabs .mobileTools { display: inline-flex; cursor: pointer; }
 }
 @media (max-width: 800px) {
@@ -180,3 +180,9 @@
     .shortToolName { display: inline; }
     .toolPicker a { font-size: .78rem; }
 }
+
+.announcements { max-width: 1000px; margin-inline: auto; padding: var(--room-space); }
+.roomInfo { display: grid; gap: 10px; margin-bottom: 14px; }
+.roomInfo .peopleHint { margin: 0; overflow-wrap: anywhere; }
+.roomInfo h3 { font-size: .9rem; }
+.inviteActions { display: flex; flex-wrap: wrap; gap: 8px; }

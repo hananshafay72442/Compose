@@ -11,9 +11,9 @@ import LazyPanel from '../../components/LazyPanel';
 import Modal from '../../components/Modal';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
-import RoomOverview from "./RoomOverview";
 import RoomSkeleton from "./RoomSkeleton";
 
+const Announcement = lazy(() => import('../announcements/Announcement'));
 const RoomDocuments = lazy(() => import('../collaboration/RoomDocuments'));
 const ContributionPulse = lazy(() => import('../collaboration/ContributionPulse'));
 const ResourceLibrary = lazy(() => import('../library/ResourceLibrary'));
@@ -25,7 +25,7 @@ const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
 const tools = [
-    ['overview', 'Overview', 'overview'],
+    ['announcements', 'Announcements', 'announcement'],
     ['library', 'Resource Library', 'library'],
     ['documents', 'Documents', 'documents'],
     ['pulse', 'Contribution Pulse', 'pulse'],
@@ -51,6 +51,7 @@ export default function RoomDetail() {
 
 function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
+    const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 800px)').matches);
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const [dialog, setDialog] = useState(null);
@@ -121,17 +122,41 @@ function RoomWorkspace({ token }) {
         return () => { clearTimeout(activityTimer); activityTimer = null; socket.removeAllListeners(); socket.disconnect(); };
     }, [roomId, token, refresh]);
 
-    const group = workspace?.groups.find(item => String(item.id) === params.get('group'));
     const requested = params.get('view');
+    const groups = workspace?.groups ?? [];
+    const explicitGroup = groups.find(item => String(item.id) === params.get('group'));
+    const defaultGroup = groups.find(item => item.name.toLowerCase() === 'general') ?? groups[0];
     const legacySchedule = requested === 'events' || requested === 'schedule';
-    const view = legacySchedule ? 'deadlines' : requested === 'chat' ? (group ? 'chat' : 'groups')
-        : requested === 'board' && !room?.settings.whiteboardEnabled ? 'overview'
-            : requested === 'groups' || requested === 'settings' || tools.some(([id]) => id === requested) ? requested : 'overview';
+    const legacyAnnouncement = (!requested || requested === 'overview') && params.has('announcement');
+    const validTool = tools.some(([id]) => id === requested) && (requested !== 'board' || room?.settings.whiteboardEnabled);
+    const defaultView = !compact && defaultGroup ? 'chat' : 'groups';
+    const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
+        : requested === 'chat' ? (explicitGroup ? 'chat' : 'groups')
+        : requested === 'groups' || requested === 'settings' || validTool ? requested : defaultView;
+    const group = explicitGroup ?? (view === 'chat' && requested !== 'chat' ? defaultGroup : undefined);
+
+    useEffect(() => {
+        const query = window.matchMedia('(max-width: 800px)');
+        const update = () => setCompact(query.matches);
+        query.addEventListener('change', update);
+        return () => query.removeEventListener('change', update);
+    }, []);
+
+    // Canonicalize the initial/legacy route once the workspace is loaded.
+    // Keep old announcement links working, and don't change explicit navigation.
+    useEffect(() => {
+        if (!workspace || (requested !== null && requested !== 'overview' && !legacyAnnouncement)) return;
+        const next = new URLSearchParams(params);
+        next.set('view', view);
+        if (view === 'chat' && group) next.set('group', String(group.id));
+        else next.delete('group');
+        navigate({search: next.toString()}, {replace: true, preventScrollReset: true});
+    }, [workspace, requested, legacyAnnouncement, params, view, group, navigate]);
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
     const createDeadline = params.get('create') === '1';
     const availableTools = tools.filter(([id]) => id !== 'board' || room?.settings.whiteboardEnabled);
-    const activeTool = availableTools.find(([id]) => id !== 'overview' && id === view);
+    const activeTool = availableTools.find(([id]) => id === view);
 
     useEffect(() => {
         const viewport = window.visualViewport;
@@ -155,8 +180,7 @@ function RoomWorkspace({ token }) {
         for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document']) {
             search.delete(key);
         }
-        if (next === 'overview') search.delete('view');
-        else search.set('view', next);
+        search.set('view', next);
         if (id) search.set('group', id);
         else search.delete('group');
         if (create) search.set('create', '1');
@@ -197,7 +221,7 @@ function RoomWorkspace({ token }) {
                     <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
                 </button>
                 <div className={styles.roomControls}>
-                    <Link to={roomUrl(view === 'settings' ? 'overview' : 'settings', group?.id)}
+                    <Link to={roomUrl(view === 'settings' ? (compact || !defaultGroup ? 'groups' : 'chat') : 'settings', view === 'settings' ? (compact ? undefined : (group ?? defaultGroup)?.id) : group?.id)}
                         className={styles.iconButton} aria-label="Room settings" title="Room settings"
                         aria-current={view === 'settings' ? 'page' : undefined} preventScrollReset><RoomIcon name="settings" /></Link>
                     <NotificationBell />
@@ -227,9 +251,7 @@ function RoomWorkspace({ token }) {
                 <div className={styles.content} ref={content}>
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view}>
-                        {view === 'overview' ? <RoomOverview key={roomId} room={room}
-                            onOpenDeadlines={() => openView('deadlines')}
-                            onOpenConversations={() => openView('groups')} onNewGroup={canCreate ? () => setDialog('new') : undefined} />
+                        {view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                             : view === 'documents' ? <RoomDocuments key={roomId} room={room} revision={pinRevision} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
@@ -251,7 +273,7 @@ function RoomWorkspace({ token }) {
             </div>
             {dialog === 'tools' && <Modal title="Room tools" onClose={() => setDialog(null)}>
                 <nav className={styles.toolPicker} aria-label="Choose a room tool">
-                    {availableTools.filter(([id]) => id !== 'overview').map(([id, name, icon]) =>
+                    {availableTools.map(([id, name, icon]) =>
                         <Link key={id} to={roomUrl(id)} aria-current={view === id ? 'page' : undefined}
                             preventScrollReset onClick={() => setDialog(null)}>
                             <RoomMark name={name} icon={icon} />{name}

@@ -55,15 +55,32 @@ export default function RoomConversations({ groups, selected, count, userId, gro
 
 export function RoomPeople({ room, group, members, onClose, onManage }) {
     const [query, setQuery] = useState('');
+    const [copyFeedback, setCopyFeedback] = useState(null);
+    const inviteCode = room.inviteCode || room.token;
+    const inviteUrl = window.location.origin + '/dashboard/rooms/join?token=' + encodeURIComponent(inviteCode);
+    async function copyInvite(value, label) {
+        try { await navigator.clipboard.writeText(value); setCopyFeedback({ message: label + ' copied.' }); }
+        catch { setCopyFeedback({ message: 'Select and copy the ' + label.toLowerCase() + ' below.', value }); }
+    }
     const list = members.filter(member => matches(member.name, query));
     const modes = [room.settings.messagingMode, group?.messagingMode];
     const messaging = room.archived ? 'This conversation is read-only.' : modes.includes('disabled') ? 'Messaging is paused.' : modes.includes('admins') ? 'Only room admins can post.' : 'Members with messaging access can post.';
-    return <Modal title={group ? 'Group info' : 'Room members'} onClose={onClose} focusField={false}>
+    return <Modal title={group ? 'Group info' : 'Room info'} onClose={onClose} focusField={false}>
         <div className={styles.peopleSummary}>
             <RoomMark name={group?.name ?? room.roomName} id={group?.id} icon={group ? undefined : 'room'} />
             <div><strong>{group?.name ?? room.roomName}</strong><p><MemberCount count={members.length} /></p></div>
         </div>
         {group && <p className={styles.peopleHint}>All room members can read this conversation. {messaging}</p>}
+        {!group && <div className={styles.roomInfo}>
+            {room.description?.trim() && room.description.trim().toLowerCase() !== room.roomName.trim().toLowerCase() && <p className={styles.peopleHint}>{room.description}</p>}
+            <div className={styles.inviteActions}>
+                <button type="button" className={styles.outline} onClick={() => copyInvite(inviteCode, 'Room code')}>Copy code · {inviteCode}</button>
+                <button type="button" className={styles.outline} onClick={() => copyInvite(inviteUrl, 'Invite link')}>Copy invite link</button>
+            </div>
+            {room.settings.allowJoining === false && <p className={styles.peopleHint}>New members cannot join right now.</p>}
+            {copyFeedback && <div className={styles.field}><p role="status">{copyFeedback.message}</p>{copyFeedback.value && <input aria-label="Copy invitation" readOnly value={copyFeedback.value} onFocus={event => event.currentTarget.select()} />}</div>}
+            <h3>Members</h3>
+        </div>}
         {members.length > 5 && <Search label="Search members" value={query} onChange={setQuery} />}
         <ul className={styles.peopleList}>
             {list.map(member => <li key={member.id}>
