@@ -58,6 +58,10 @@ def alert_data(row, room):
     root = f"/dashboard/rooms/{room.token}"
     if source["kind"] == "submissions":
         url = root + "?view=settings&section=submissions"
+    elif source["kind"] == "resource":
+        from ..models import Resource
+        resource = db.session.get(Resource, source['id'])
+        url = root + f"?view=library&resource={resource.id}" if resource and resource.room_id == room.id and (resource.author_id == row.user_id or resource.status == 'published') else root
     elif source["kind"] == "room":
         url = root
     else:

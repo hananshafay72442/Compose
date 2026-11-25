@@ -11,7 +11,7 @@ export default function ResourceLibrary({room,revision}) {
     const [params]=useSearchParams();
     const focus=Number(params.get('resource'));
     const [data,setData]=useState(null),[focused,setFocused]=useState(null),[error,setError]=useState('');
-    const [query,setQuery]=useState(''),[folder,setFolder]=useState(''),[filter,setFilter]=useState('all');
+    const [query,setQuery]=useState(''),[folder,setFolder]=useState(''),[filter,setFilter]=useState(params.get('review')==='pending'?'pending':'all');
     const [editor,setEditor]=useState(null),[folderEditor,setFolderEditor]=useState(null),[review,setReview]=useState(null);
     const [busy,setBusy]=useState(false),[more,setMore]=useState(false);
     const root='/room/'+encodeURIComponent(room.token);
@@ -87,7 +87,7 @@ export default function ResourceLibrary({room,revision}) {
             <label>Name<input required maxLength={100} value={folderEditor.name} onChange={e=>setFolderEditor({...folderEditor,name:e.target.value})}/></label>
             <label>Description<textarea maxLength={1000} value={folderEditor.description} onChange={e=>setFolderEditor({...folderEditor,description:e.target.value})}/></label>
             {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy}>Create folder</button></form></Modal>}
-        {review&&<Modal title={review.decision==='approve'?'Approve resource':'Reject resource'} busy={busy} onClose={()=>setReview(null)}><form className={styles.form} onSubmit={e=>{e.preventDefault();perform(()=>api(root+'/resources/'+review.id+'/review',{method:'PATCH',body:{decision:review.decision,reason:review.reason.trim()||'Approved for the room.'}}));}}>
+        {review&&<Modal title={review.decision==='approve'?'Approve resource':'Reject resource'} busy={busy} onClose={()=>setReview(null)}><form className={styles.form} onSubmit={e=>{e.preventDefault();perform(()=>api(root+'/resources/'+review.id+'/review',{method:'PATCH',body:{decision:review.decision,reason:review.reason.trim()||(review.decision==='approve'?'Approved for the room.':'')}}));}}>
             <label>Reason<textarea required={review.decision==='reject'} maxLength={500} value={review.reason} onChange={e=>setReview({...review,reason:e.target.value})}/></label>
             {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy}>Confirm decision</button></form></Modal>}
     </section>;

@@ -15,6 +15,7 @@ from ..models.messaging import MessageAttachment, RoomMessage
 
 @rooms_bp.errorhandler(MessagingError)
 def workspace_error(error):
+    db.session.rollback()
     return {"error": str(error)}, error.status
 
 

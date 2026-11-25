@@ -60,7 +60,7 @@ def activity(token):
         before=int(request.args.get('before',2147483647))
         if before<1: raise ValueError()
     except ValueError: raise RoomAccessError('Invalid activity page.') from None
-    allowed=('resource.upload','resource.edit','resource.approve','file.upload','submission.approve','task.create','task.edit','task.assign','deadline.create','deadline.edit')
+    allowed=('resource.upload','resource.edit','resource.approve','file.upload','submission.approve','task.create','task.edit','task.assign','deadline.create','deadline.edit','announcement.create')
     rows=db.session.scalars(select(RoomAudit).where(RoomAudit.room_id==room.id,RoomAudit.id<before,RoomAudit.action.in_(allowed)).order_by(RoomAudit.id.desc()).limit(201)).all()
     items=[]
     for row in rows[:200]:

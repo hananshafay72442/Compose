@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
+import { Link } from 'react-router';
 import ReasonDialog from './ReasonDialog';
 import styles from './RoomAdministration.module.css';
 
@@ -121,6 +122,7 @@ export default function RoomAdministration({ room, onRefresh }) {
     return <section className={styles.panel} aria-label="Room moderation">
         <div className={styles.heading}>
             <h3>Moderation</h3>
+            <Link to="?view=library&review=pending">Review library resources ↗</Link>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => load(tab)}>Refresh</button>
         </div>
         {data && <p className={styles.storage}>

@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Announcements, MessageAttachment, Note, Recording, Room, RoomDeadline, RoomEvent, RoomMessage, RoomTask
+from ..models import Announcements, MessageAttachment, Note, Recording, Room, RoomDeadline, RoomEvent, RoomMessage, RoomTask, Resource
 from ..rooms.work_sources import source_data
 
 
@@ -12,6 +12,7 @@ SOURCES = {
     'file': MessageAttachment,
     'task': RoomTask,
     'video-note': Note,
+    'resource': Resource,
 }
 
 
@@ -26,6 +27,8 @@ def fetch_sources(room_id, kind, ids=None):
         query = query.join(Recording).where(Recording.room_id == room_id, Note.parent_id.is_(None))
     else:
         query = query.where(model.room_id == room_id)
+        if kind == 'resource':
+            query = query.where(Resource.status == 'published')
         if kind == 'event':
             query = query.where(RoomEvent.cancelled_at.is_(None))
     if ids is not None:
@@ -35,7 +38,7 @@ def fetch_sources(room_id, kind, ids=None):
     else:
         query = query.order_by(model.id.desc()).limit(100)
 
-    token = db.session.get(Room, room_id).token if kind in ('task', 'video-note') else None
+    token = db.session.get(Room, room_id).token if kind in ('task', 'video-note', 'resource') else None
     result = {}
     for row in db.session.execute(query):
         item = row[0]
@@ -45,7 +48,7 @@ def fetch_sources(room_id, kind, ids=None):
                                'image': item.mime_type in ('image/png', 'image/jpeg')}
         elif kind == 'announcement':
             result[item.id] = {'title': item.title, 'body': item.announcement}
-        elif kind in ('task', 'video-note'):
+        elif kind in ('task', 'video-note', 'resource'):
             source = source_data(token, kind, item)
             result[item.id] = {'title': source['title'], 'url': source['url'],
                                'body': item.content if kind == 'video-note' else item.description}

@@ -41,6 +41,8 @@ def create_announcement(title, announcement, room_id, creator_id):
                            room_id=room_id, creator_id=creator_id)
     db.session.add(record)
     try:
+        db.session.flush()
+        record_action(room_id, creator_id, 'announcement.create', 'announcement', record.id, 'Announcement published.')
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
