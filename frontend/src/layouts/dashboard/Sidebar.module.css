@@ -76,3 +76,13 @@
 @media (prefers-reduced-motion: reduce) {
     .link { transition: none; }
 }
+
+.supportCard { display: grid; margin: 0 0 10px; padding: 0 5px; color: var(--text-on-accent); text-decoration: none; border-radius: 14px; }
+.supportArt { display: block; justify-self: end; width: 132px; height: 114px; object-fit: contain; margin-right: 6px; margin-bottom: -4px; }
+.supportButton { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 13px; background: var(--action); border: 1px solid var(--accent-border); border-radius: 13px; font-weight: 600; box-shadow: 0 5px 12px var(--shadow-soft); transition: background 150ms ease; }
+.supportButton > svg { width: 23px; height: 23px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.supportButton > span:last-child { margin-left: auto; }
+.supportCard:hover .supportButton,.supportCard[aria-current='page'] .supportButton { background: var(--action-hover); }
+.supportCard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+@media(max-height:650px) { .supportArt { width: 90px; height: 75px; } }
+@media(prefers-reduced-motion:reduce) { .supportButton { transition: none; } }

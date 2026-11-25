@@ -57,6 +57,9 @@ def delete_account(user):
     from ..moellim import disconnect_user
     disconnect_user(user_id)
 
+    from ..support import SupportTicket
+    db.session.execute(delete(SupportTicket).where(SupportTicket.user_id == user_id))
+
     subscriptions = select(PushSubscription.id).where(PushSubscription.user_id == user_id)
     notifications = select(EventNotification.id).where(EventNotification.user_id == user_id)
     db.session.execute(delete(RoomPushDelivery).where(RoomPushDelivery.subscription_id.in_(subscriptions)))

@@ -6,6 +6,7 @@ import LoginPage from '../pages/login/LoginPage.jsx';
 import RegisterPage from '../pages/register/RegisterPage.jsx';
 
 import MoellimPage from '../pages/moellim/MoellimPage';
+import SupportPage from '../pages/support/SupportPage';
 import DashboardLayout from '../layouts/dashboard/DashboardLayout.jsx';
 import DashboardPage from '../pages/dashboard/DashboardPage.jsx';
 import RoomPage from '../pages/rooms/RoomPage.jsx';
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
             },
             { path: 'notifications', Component: NotificationsPage },
             { path: 'moellim', Component: MoellimPage },
+            { path: 'support', Component: SupportPage },
             { path: 'settings', Component: SettingsPage },
             { path: 'profile', Component: ProfilePage },
             { path: 'deadlines', Component: DeadlinesPage },

@@ -84,5 +84,9 @@ def create_app(config_class=None):
     app.register_blueprint(moellim_bp)
     register_moellim_commands(app)
 
+    from .support import support_bp, register_commands as register_support_commands
+    app.register_blueprint(support_bp)
+    register_support_commands(app)
+
     return app
 
