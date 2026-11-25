@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { api } from '../../api';
+import AccountNavigation from '../../features/account/AccountNavigation';
+import { useAccount } from '../../features/account/AccountContext';
+import { formatEventTime } from '../../features/events/eventTime';
+import styles from '../../features/account/Account.module.css';
+import local from './MoellimPage.module.css';
+
+export default function MoellimPage() {
+    const { settings } = useAccount();
+    const [params] = useSearchParams();
+    const [data, setData] = useState(null);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [mode, setMode] = useState('token');
+    const [message, setMessage] = useState('');
+    const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+    const refresh = useCallback(async () => {
+        try { setData(await api('/moellim')); setError(''); }
+        catch (err) { setError(err.message); }
+    }, []);
+    useEffect(() => {
+        const initial = setTimeout(refresh, 0);
+        const timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+        return () => { clearTimeout(initial); clearInterval(timer); };
+    }, [refresh]);
+    const selected = params.get('activity');
+    const selectedPresent = data?.activities.some(item => String(item.id) === selected);
+    useEffect(() => {
+        if (selected && selectedPresent) document.getElementById(`moodle-activity-${selected}`)?.scrollIntoView({ block: 'center' });
+    }, [selected, selectedPresent]);
+
+    async function change(path, options, notice) {
+        const previous = data;
+        if (options.method === 'PATCH') setData(current => ({ ...current, ...options.body }));
+        setBusy(true); setError(''); setMessage('');
+        try { await api(path, options); await refresh(); setMessage(notice); }
+        catch (err) { setData(previous); setError(err.message); }
+        finally { setBusy(false); }
+    }
+    async function connect(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = Object.fromEntries(new FormData(form));
+        const body = mode === 'token' ? { token: values.token } : { username: values.username, password: values.password };
+        form.reset();
+        await change('/moellim/connection', { method: 'POST', body }, 'Connected. Your first sync is queued.');
+    }
+    async function more() {
+        setBusy(true);
+        try {
+            const next = await api('/moellim?before=' + data.nextCursor);
+            setData(current => ({ ...next, activities: [...current.activities, ...next.activities] }));
+        } catch (err) { setError(err.message); }
+        finally { setBusy(false); }
+    }
+    return <section className={styles.page}>
+        <header className={styles.heading}><h1>Moellim</h1><p>Your courses and upcoming work from Riphah’s Moodle.</p></header>
+        <AccountNavigation />
+        {error && <p className={styles.error} role="alert">{error} <button onClick={refresh} type="button">Retry</button></p>}
+        {message && <p className={styles.status} role="status">{message}</p>}
+        {!data ? <p role="status">Loading Moellim…</p> : <>
+            <section className={styles.card}>
+                <div><h2>{data.connected ? data.displayName : 'Connect your account'}</h2>
+                    <p className={styles.hint}><a href={data.siteUrl} target="_blank" rel="noreferrer">moellim.riphah.edu.pk</a></p></div>
+                {!data.connected ? <>
+                    {!data.configured && <p className={styles.hint}>Account connections will be available once the server’s token encryption key is configured.</p>}
+                    <div className={local.methods} role="group" aria-label="Connection method">
+                        <button type="button" aria-pressed={mode === 'token'} onClick={() => setMode('token')}>API token</button>
+                        <button type="button" aria-pressed={mode === 'credentials'} onClick={() => setMode('credentials')}>University credentials</button>
+                    </div>
+                    <form className={local.form} onSubmit={connect}>
+                        {mode === 'token' ? <label className={styles.field}>Moodle API token<input name="token" type="password" autoComplete="off" required maxLength={256} disabled={busy} /></label>
+                            : <><label className={styles.field}>Moodle username<input name="username" required maxLength={254} autoComplete="off" disabled={busy} /></label>
+                                <label className={styles.field}>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="off" disabled={busy} /></label></>}
+                        <p className={styles.hint}>{mode === 'token' ? 'Use a token authorized for the Moodle mobile web service. Your university must enable API access.' : 'Your credentials are exchanged directly with Moellim for an API token. Compose stores the encrypted token.'}</p>
+                        <button className={styles.primary} disabled={busy || !data.configured}>{busy ? 'Connecting…' : 'Connect Moellim'}</button>
+                    </form>
+                </> : <>
+                    <p className={styles.hint}>The worker checks every 5 minutes while synchronization and the server are running, including when Compose is closed. The first sync imports existing activities silently.</p>
+                    <label className={styles.toggle}><span>Automatic synchronization</span><input type="checkbox" checked={data.enabled} disabled={busy}
+                        onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
+                    <label className={styles.toggle}><span>Notify me about new activities</span><input type="checkbox" checked={data.notify} disabled={busy}
+                        onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
+                    <p className={styles.hint}>{data.lastSyncAt ? `Last synchronized ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'Waiting for the first synchronization.'}</p>
+                    {data.error && <p role="alert" className={styles.error}>{data.error}</p>}
+                    <div className={styles.actions}>
+                        <button className={styles.primary} disabled={busy || !data.enabled} onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>Sync now</button>
+                        <button className={styles.dangerOutline} disabled={busy} onClick={() => setConfirmDisconnect(true)}>Disconnect</button>
+                    </div>
+                    {confirmDisconnect && <div className={local.confirm}><p>Disconnect Moellim and remove its imported activities from Compose?</p>
+                        <button className={styles.danger} disabled={busy} onClick={async () => { await change('/moellim/connection', { method: 'DELETE' }, 'Moellim disconnected.'); setConfirmDisconnect(false); }}>Disconnect account</button>
+                        <button className={styles.quiet} disabled={busy} onClick={() => setConfirmDisconnect(false)}>Cancel</button></div>}
+                </>}
+                <p className={styles.hint}>For alerts while Compose is closed, enable device notifications in <Link to="/dashboard/settings">Settings</Link>.</p>
+            </section>
+            {data.connected && <section aria-label="Moellim activities" className={local.activities}>
+                <h2>Course activity</h2>
+                {!data.activities.length && <p className={styles.hint}>Synchronized assignments, quizzes, announcements and course activities will appear here.</p>}
+                {data.activities.map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={styles.card} data-selected={String(item.id) === selected}>
+                    <header><small>{item.kind} · {item.course}</small><h3>{item.title}</h3></header>
+                    {item.description && <p>{item.description}</p>}
+                    {item.dueAt && <time dateTime={item.dueAt}>Due {formatEventTime(item.dueAt, settings?.timezone)}</time>}
+                    <a href={item.url} target="_blank" rel="noreferrer">Open in Moellim</a>
+                </article>)}
+                {data.nextCursor && <button className={styles.quiet} disabled={busy} onClick={more}>Earlier activities</button>}
+            </section>}
+        </>}
+    </section>;
+}

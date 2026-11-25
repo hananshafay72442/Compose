@@ -41,6 +41,9 @@ if os.getenv("DB_HOST") not in ("localhost", "127.0.0.1", "::1"):
         connect_args["ssl_ca"] = str(path)
 
 class Config:
+    MOODLE_URL = os.getenv('MOODLE_URL', 'https://moellim.riphah.edu.pk')
+    MOODLE_TOKEN_KEY = os.getenv('MOODLE_TOKEN_KEY', '')
+    MOODLE_SERVICE = os.getenv('MOODLE_SERVICE', 'moodle_mobile_app')
     SECRET_KEY = os.environ["SECRET_KEY"]
 
     SQLALCHEMY_DATABASE_URI = URL.create(

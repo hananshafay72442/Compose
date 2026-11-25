@@ -80,5 +80,9 @@ def create_app(config_class=None):
     from .visual_board import visual_board_bp
     app.register_blueprint(visual_board_bp)
 
+    from .moellim import moellim_bp, register_commands as register_moellim_commands
+    app.register_blueprint(moellim_bp)
+    register_moellim_commands(app)
+
     return app
 

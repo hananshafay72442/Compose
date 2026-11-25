@@ -1,0 +1,110 @@
+import json
+from datetime import timedelta
+from flask import current_app
+from sqlalchemy import select, or_
+from pywebpush import webpush, WebPushException
+from ..extensions import db, socketio
+from ..models.messaging import utc_now
+from ..models.notifications import PushSubscription, UserSettings
+from ..notifications.room_push import push_configured
+from .models import MoodleConnection, MoodleActivity, MoodlePush
+from .client import Client, cipher, MoodleError
+
+
+def synchronize_due(now=None):
+    now = now or utc_now()
+    eligible = (MoodleConnection.enabled.is_(True), MoodleConnection.next_sync_at <= now,
+                or_(MoodleConnection.lease_until.is_(None), MoodleConnection.lease_until <= now))
+    ids = db.session.scalars(select(MoodleConnection.user_id).where(*eligible)).all()
+    for uid in ids:
+        claimed = db.session.execute(db.update(MoodleConnection).where(MoodleConnection.user_id == uid, *eligible)
+            .values(lease_until=now + timedelta(minutes=30)))
+        db.session.commit()
+        if claimed.rowcount != 1:
+            continue
+        row = db.session.get(MoodleConnection, uid, populate_existing=True)
+        if not row:
+            continue
+        encrypted, remote_id = row.token_ciphertext, row.remote_user_id
+        try:
+            token = cipher().decrypt(encrypted.encode()).decode()
+            rows = Client(token).activities(remote_id)
+            db.session.rollback()
+            row = db.session.get(MoodleConnection, uid, with_for_update=True)
+            if not row or row.token_ciphertext != encrypted or not row.enabled:
+                if row:
+                    row.lease_until = None
+                    db.session.commit()
+                else:
+                    db.session.rollback()
+                continue
+            first = row.last_sync_at is None
+            preferences = db.session.get(UserSettings, uid)
+            for item in rows:
+                activity = db.session.scalar(select(MoodleActivity).where(MoodleActivity.user_id == uid,
+                    MoodleActivity.source_key == item['source_key']))
+                if activity:
+                    for key, value in item.items():
+                        setattr(activity, key, value)
+                    continue
+                activity = MoodleActivity(user_id=uid, **item, notified=not first and row.notify)
+                db.session.add(activity)
+                db.session.flush()
+                if activity.notified and preferences and preferences.push_enabled:
+                    for sub_id in db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id == uid)):
+                        db.session.add(MoodlePush(activity_id=activity.id, subscription_id=sub_id))
+            row.last_sync_at, row.next_sync_at, row.lease_until, row.error = utc_now(), utc_now() + timedelta(minutes=5), None, None
+            db.session.commit()
+            socketio.emit('notifications:changed', {}, to=f'user:{uid}')
+        except Exception as error:
+            db.session.rollback()
+            row = db.session.get(MoodleConnection, uid, with_for_update=True)
+            if row and row.token_ciphertext == encrypted:
+                row.error = str(error)[:500] if isinstance(error, MoodleError) else 'Synchronization failed. Check the token, encryption key and Moodle service permissions.'
+                row.next_sync_at, row.lease_until = utc_now() + timedelta(minutes=5), None
+                db.session.commit()
+
+
+def deliver_push(now=None, sender=None):
+    if not push_configured():
+        return 0
+    from ..notifications.routes import valid_endpoint
+    now, sender = now or utc_now(), sender or webpush
+    ids = db.session.scalars(select(MoodlePush.id).where(MoodlePush.sent_at.is_(None),
+        MoodlePush.available_at <= now, MoodlePush.attempts < 5).order_by(MoodlePush.id).limit(25)).all()
+    sent = 0
+    for job_id in ids:
+        claim = db.session.execute(db.update(MoodlePush).where(MoodlePush.id == job_id,
+            MoodlePush.sent_at.is_(None), MoodlePush.available_at <= now, MoodlePush.attempts < 5)
+            .values(attempts=MoodlePush.attempts + 1, available_at=now + timedelta(minutes=5)))
+        db.session.commit()
+        if claim.rowcount != 1:
+            continue
+        job = db.session.get(MoodlePush, job_id, populate_existing=True)
+        if not job:
+            continue
+        activity = db.session.get(MoodleActivity, job.activity_id)
+        sub = db.session.get(PushSubscription, job.subscription_id)
+        connection = db.session.get(MoodleConnection, activity.user_id) if activity else None
+        settings = db.session.get(UserSettings, activity.user_id) if activity else None
+        if not activity or not sub or sub.user_id != activity.user_id or not connection or not connection.notify or not settings or not settings.push_enabled:
+            job.sent_at = now
+            db.session.commit()
+            continue
+        try:
+            valid_endpoint(sub.endpoint)
+            sender(subscription_info={'endpoint': sub.endpoint, 'keys': {'p256dh': sub.p256dh, 'auth': sub.auth}},
+                   data=json.dumps({'title': activity.title, 'body': f'Moellim · {activity.course}',
+                     'url': f'/dashboard/moellim?activity={activity.id}', 'tag': f'moodle-{activity.id}'}),
+                   vapid_private_key=current_app.config['VAPID_PRIVATE_KEY'],
+                   vapid_claims={'sub': current_app.config['VAPID_SUBJECT']}, ttl=3600, timeout=5)
+            job.sent_at = now
+            sent += 1
+        except WebPushException as error:
+            status = getattr(getattr(error, 'response', None), 'status_code', None)
+            if status in (404, 410):
+                job.sent_at = now
+        except Exception:
+            pass
+        db.session.commit()
+    return sent

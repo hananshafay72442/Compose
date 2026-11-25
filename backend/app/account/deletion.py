@@ -54,6 +54,9 @@ def delete_account(user):
         db.session.execute(update(model).where(model.author_id == user_id).values(author_id=None))
     db.session.execute(update(Contribution).where(Contribution.user_id == user_id).values(user_id=None))
 
+    from ..moellim import disconnect_user
+    disconnect_user(user_id)
+
     subscriptions = select(PushSubscription.id).where(PushSubscription.user_id == user_id)
     notifications = select(EventNotification.id).where(EventNotification.user_id == user_id)
     db.session.execute(delete(RoomPushDelivery).where(RoomPushDelivery.subscription_id.in_(subscriptions)))

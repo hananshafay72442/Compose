@@ -6,12 +6,13 @@ import { roomSocket } from '../rooms/roomSocket';
 import { formatEventTime } from '../events/eventTime';
 import styles from './Notifications.module.css';
 const NotificationContext = createContext(null);
-const endpoints = ['/notifications', '/notifications/room-activity'];
+const endpoints = ['/notifications', '/notifications/room-activity', '/moellim/notifications'];
 const emptyPage = { notifications: [], unread: 0, nextCursor: null };
-const emptyInbox = [emptyPage, emptyPage];
-const order = (a, b) => b.createdAt.localeCompare(a.createdAt) || Math.abs(b.id) - Math.abs(a.id);
+const emptyInbox = endpoints.map(() => emptyPage);
+const numericId = id => Number(String(id).replace('moodle-', ''));
+const order = (a, b) => b.createdAt.localeCompare(a.createdAt) || Math.abs(numericId(b.id)) - Math.abs(numericId(a.id));
 const labels = {hour: 'Room reminder', personal: 'Your reminder', message: 'New message', mention: 'Mention', reply: 'Reply',
-    approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
+    moodle: 'Moellim activity', approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
 
 function isOpenConversation(url, location) {
     const [path, query] = url.split('?');
@@ -29,7 +30,7 @@ export function NotificationProvider({ children }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [toast, setToast] = useState(null);
-    const latest = useRef([0, 0]);
+    const latest = useRef(endpoints.map(() => 0));
     const writes = useRef(0), revision = useRef(0);
     const started = useRef(0);
     const refreshRef = useRef(null);
@@ -50,9 +51,9 @@ export function NotificationProvider({ children }) {
                 const recent = [];
                 data.forEach((page, index) => {
                     const newest = page.notifications[0];
-                    if (newest && !newest.read && Math.abs(newest.id) > latest.current[index]
+                    if (newest && !newest.read && Math.abs(numericId(newest.id)) > latest.current[index]
                         && Date.parse(newest.createdAt) >= started.current - 1000) recent.push(newest);
-                    latest.current[index] = Math.max(latest.current[index], Math.abs(newest?.id || 0));
+                    latest.current[index] = Math.max(latest.current[index], Math.abs(numericId(newest?.id || 0)));
                 });
                 if (recent.length && notify.current) setToast(recent.sort(order)[0]);
                 setInbox(data); setError('');
@@ -88,7 +89,7 @@ export function NotificationProvider({ children }) {
     async function read(id, value = true) {
         writes.current += 1; revision.current += 1;
         try {
-            const targets = id ? [endpoints[id < 0 ? 1 : 0]] : endpoints;
+            const targets = id ? [endpoints[String(id).startsWith('moodle-') ? 2 : id < 0 ? 1 : 0]] : endpoints;
             await Promise.all(targets.map(path => api(path + '/read', { method: 'POST', body: id ? { id, read: value } : {all:true} })));
         }
         catch (err) { setError(err.message); }

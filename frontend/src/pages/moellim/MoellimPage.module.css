@@ -1,0 +1,14 @@
+.form { display: grid; gap: 16px; min-width: 0; }
+.methods { display: flex; flex-wrap: wrap; gap: 8px; }
+.methods button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.methods button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+.confirm { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
+.confirm p { flex-basis: 100%; }
+.activities { display: grid; gap: 16px; margin-top: 24px; padding-bottom: 16px; }
+.activities h2 { font-size: 20px; }
+.activities article { margin: 0; gap: 12px; scroll-margin-block: 24px; overflow-wrap: anywhere; }
+.activities article[data-selected='true'] { border-color: var(--accent); }
+.activities small, .activities time { color: var(--text-muted); font-size: 12px; }
+.activities h3 { margin: 8px 0 0; font-size: 17px; }
+.activities p { white-space: pre-wrap; font-size: 14px; line-height: 1.65; max-height: 12em; overflow: auto; }
+.activities a { color: var(--accent-strong); justify-self: start; padding-block: 8px; }

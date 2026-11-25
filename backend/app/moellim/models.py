@@ -1,0 +1,47 @@
+from datetime import datetime
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+from ..extensions import db
+from ..models.messaging import utc_now
+
+
+class MoodleConnection(db.Model):
+    __tablename__ = 'moodle_connections'
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
+    token_ciphertext: Mapped[str] = mapped_column(Text)
+    remote_user_id: Mapped[int] = mapped_column()
+    display_name: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(default=True)
+    notify: Mapped[bool] = mapped_column(default=True)
+    last_sync_at: Mapped[datetime | None] = mapped_column()
+    next_sync_at: Mapped[datetime] = mapped_column(default=utc_now, index=True)
+    lease_until: Mapped[datetime | None] = mapped_column()
+    error: Mapped[str | None] = mapped_column(String(500))
+
+
+class MoodleActivity(db.Model):
+    __tablename__ = 'moodle_activities'
+    __table_args__ = (UniqueConstraint('user_id', 'source_key', name='uq_moodle_activity'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
+    source_key: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(30))
+    title: Mapped[str] = mapped_column(String(250))
+    course: Mapped[str] = mapped_column(String(250))
+    description: Mapped[str] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(String(1000))
+    due_at: Mapped[datetime | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    notified: Mapped[bool] = mapped_column(default=False)
+    read_at: Mapped[datetime | None] = mapped_column()
+
+
+class MoodlePush(db.Model):
+    __tablename__ = 'moodle_push_deliveries'
+    __table_args__ = (UniqueConstraint('activity_id', 'subscription_id', name='uq_moodle_push'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    activity_id: Mapped[int] = mapped_column(ForeignKey('moodle_activities.id', ondelete='CASCADE'))
+    subscription_id: Mapped[int] = mapped_column(ForeignKey('push_subscriptions.id', ondelete='CASCADE'))
+    attempts: Mapped[int] = mapped_column(default=0)
+    available_at: Mapped[datetime] = mapped_column(default=utc_now, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column()
