@@ -3,18 +3,18 @@
 .bell svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; }
 .bell > span { position:absolute; top:-5px; right:-6px; background:var(--action); color:var(--text-on-accent); font-size:9px; border:2px solid var(--surface); min-width:19px; padding:3px; border-radius:var(--radius-xl); }
 .inbox { position:absolute; top:48px; right:0; width:min(360px,calc(100vw - 32px)); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card); box-shadow:0 15px 55px var(--notification-shadow); color:var(--text); }
-.inbox header { display:flex; align-items:center; justify-content:space-between; padding:18px; gap:12px; }
-.inbox h2 { font-size:14px; }
-.inbox button { font:inherit; font-size:11px; border:0; background:transparent; color:var(--accent); cursor:pointer; }
-.inbox button:disabled { opacity:.4; }
-.inbox ul { list-style:none; max-height:380px; overflow:auto; }
-.inbox li { border-top:1px solid var(--notification-divider); }
-.inbox li[data-unread='true'] { background:var(--notification-unread); }
-.inbox li a { display:grid; gap:6px; padding:16px 18px; color:inherit; text-decoration:none; }
-.inbox li strong { font-size:12px; overflow-wrap:anywhere; }
-.inbox li span,.inbox time { font-size:10px; color:var(--text-muted); }
-.inbox footer { border-top:1px solid var(--border); padding:14px 18px; }
-.inbox footer a { color:var(--accent); font-size:11px; }
+:is(.inbox, .inboxPage) header { display:flex; align-items:center; justify-content:space-between; padding:18px; gap:12px; }
+:is(.inbox, .inboxPage) h2 { font-size:14px; }
+:is(.inbox, .inboxPage) button { font:inherit; font-size:11px; border:0; background:transparent; color:var(--accent); cursor:pointer; }
+:is(.inbox, .inboxPage) button:disabled { opacity:.4; }
+:is(.inbox, .inboxPage) ul { list-style:none; max-height:380px; overflow:auto; }
+:is(.inbox, .inboxPage) li { border-top:1px solid var(--notification-divider); }
+:is(.inbox, .inboxPage) li[data-unread='true'] { background:var(--notification-unread); }
+:is(.inbox, .inboxPage) li a { display:grid; gap:6px; padding:16px 18px; color:inherit; text-decoration:none; }
+:is(.inbox, .inboxPage) li strong { font-size:12px; overflow-wrap:anywhere; }
+:is(.inbox, .inboxPage) :is(li span, time) { font-size:10px; color:var(--text-muted); }
+:is(.inbox, .inboxPage) footer { border-top:1px solid var(--border); padding:14px 18px; }
+:is(.inbox, .inboxPage) footer a { color:var(--accent); font-size:11px; }
 .loadMore { padding:14px 18px; }
 .empty,.error { padding:16px 18px; font-size:12px; line-height:1.7; color:var(--text-muted); }
 .error { color:var(--error); }
@@ -24,29 +24,56 @@
 .toast a { color:var(--text); font-size:14px; font-weight:700; overflow-wrap:anywhere; }
 .toast p { color:var(--text-muted); font-size:11px; line-height:1.7; }
 .toast button { align-self:flex-start; color:var(--text-muted); background:transparent; border:0; font-size:23px; cursor:pointer; }
-.bell:focus-visible,.inbox :focus-visible,.toast :focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.bell:focus-visible,:is(.inbox, .inboxPage) :focus-visible,.toast :focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
 @media(max-width:600px) { .toast { right:16px; bottom:16px; } }
 :global(:root:has([data-theme-control])) .toast { bottom:var(--theme-toggle-clearance); }
 :global(:root:has([data-theme-control][data-open="true"])) .toast { bottom:calc(var(--theme-toggle-clearance) + 100px); }
 .markUnread { border: 0; background: transparent; color: var(--accent-quiet); font: inherit; font-size: .72rem; padding: 0 0 8px 12px; }
 
-/* The mobile tab opens the existing inbox upward, without covering the bar. */
-.bottomBellWrap { min-width: 0; display: flex; }
+/* Phones use a dedicated inbox route from either notification entry point. */
+.mobileBell { display: none; }
+@media (max-width: 800px) {
+    .mobileBell { display: grid; }
+    .desktopBell { display: none; }
+}
+.inboxPage {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: max(16px, env(safe-area-inset-bottom)); background: var(--surface); color: var(--text);
+    font-family: var(--font-body);
+}
+.inboxPage header {
+    position: sticky; top: 0; z-index: 1; justify-content: start;
+    padding-block: max(10px, env(safe-area-inset-top)) 10px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.inboxPage h1 { font: 650 clamp(1.15rem, 4.8vw, 1.65rem)/1.2 var(--font-display); }
+.inboxPage header button:last-child { margin-inline-start: auto; white-space: nowrap; }
+.inboxPage button { min-height: 44px; font-size: .82rem; }
+.inboxPage .back {
+    flex: none; display: grid; place-items: center; width: 44px;
+    border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text);
+}
+.inboxPage ul { max-height: none; overflow: visible; }
+.inboxPage li strong { font-size: .96rem; }
+.inboxPage li span, .inboxPage time, .inboxPage footer a { font-size: .83rem; }
+.inboxPage footer a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 801px) {
+    .inboxPage > * { max-width: 760px; margin-inline: auto; }
+}
 .bottomBell {
     display: flex; flex-direction: column; justify-content: center; align-items: center;
     gap: 4px; width: 100%; min-width: 0; min-height: 52px; padding: 0 1px;
     border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
-    font-family: var(--font-body); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    font-family: var(--font-body); text-decoration: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .bottomIcon { position: relative; display: grid; place-items: center; width: min(100%, 54px); height: 30px; border-radius: 999px; }
 .bottomIcon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .bottomBadge { position: absolute; top: -4px; right: 0; min-width: 17px; padding: 2px 3px; border: 2px solid var(--surface); border-radius: 999px; background: var(--action); color: var(--text-on-accent); font-size: 9px; line-height: 1; font-weight: 750; }
 .bottomLabel { font-size: clamp(9px, 2.65vw, 12px); line-height: 1.2; font-weight: 650; white-space: nowrap; letter-spacing: -.15px; }
-.bottomBell[aria-expanded='true'] { color: var(--accent-strong); }
-.bottomBell[aria-expanded='true'] .bottomIcon { background: var(--accent-selection); }
-.bottomBell[aria-expanded='true'] .bottomLabel { font-weight: 800; }
+.bottomBell[aria-current='page'] { color: var(--accent-strong); }
+.bottomBell[aria-current='page'] .bottomIcon { background: var(--accent-selection); }
+.bottomBell[aria-current='page'] .bottomLabel { font-weight: 800; }
 .bottomBell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-sm); }
-.bottomInbox { position: fixed; top: auto; right: 12px; bottom: calc(var(--mobile-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 8px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - var(--mobile-nav-height, 68px) - env(safe-area-inset-bottom, 0px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 760px) {
     :global(:root:has([data-mobile-bottom-nav])) .toast { bottom: calc(var(--theme-toggle-clearance) + var(--mobile-nav-height, 68px)); }
     :global(:root:has([data-mobile-bottom-nav]):has([data-theme-control][data-open="true"])) .toast { bottom: calc(var(--theme-toggle-clearance) + var(--mobile-nav-height, 68px) + 100px); }

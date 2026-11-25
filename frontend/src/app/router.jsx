@@ -12,6 +12,7 @@ import RoomCreate from '../features/rooms/RoomCreate';
 import RoomJoin from '../features/rooms/RoomJoin';
 import RoomDetail from '../features/rooms/RoomDetail';
 import RoomError from '../features/rooms/RoomError';
+import NotificationsPage from '../features/notifications/NotificationsPage';
 import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 
 function loadPublicUser({ request }) {
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
                     { path: ':token', Component: RoomDetail },
                 ],
             },
+            { path: 'notifications', Component: NotificationsPage },
             { path: 'settings', Component: SettingsPage },
             { path: 'profile', Component: ProfilePage },
             { path: 'deadlines', Component: DeadlinesPage },

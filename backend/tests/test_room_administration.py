@@ -1,11 +1,17 @@
+from datetime import timedelta
 from pathlib import Path
 from unittest import TestCase
 from uuid import uuid4
 
 from flask_migrate import downgrade, upgrade
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select, text
 
 from app.extensions import db, socketio
+from app.models import (
+    CalendarSubscription, EventNotification, EventReminderPreference, PushDelivery,
+    PushSubscription, Room, RoomDeadline, RoomDocument, RoomEvent, RoomMessage,
+)
+from app.models.messaging import utc_now
 import test_messaging as fixtures
 
 
@@ -36,6 +42,45 @@ class RoomAdministrationTest(TestCase):
 
     def review(self, queue, item_id, decision, reason='Test review'):
         return self.write(f'{self.admin}/{queue}/{item_id}', dict(decision=decision, reason=reason), 'PATCH')
+
+    def test_only_owner_can_confirm_deletion_and_remove_room_data(self):
+        db.session.execute(text('PRAGMA foreign_keys = ON'))
+        self.assertEqual(db.session.scalar(text('PRAGMA foreign_keys')), 1)
+        other = self.write('/api/room', {'roomName': 'Keep this room'}).json['token']
+        self.assertEqual(self.upload().status_code, 201)
+        due = utc_now() + timedelta(days=1)
+        event = RoomEvent(room_id=self.room_id, creator_id=1, title='Meeting', starts_at=due)
+        subscription = PushSubscription(user_id=1, endpoint_hash='1' * 64, endpoint='https://fcm.googleapis.com/fcm/send/fake', p256dh='x', auth='y')
+        db.session.add_all([event, subscription,
+            CalendarSubscription(room_id=self.room_id, user_id=1, token_hash='2' * 64),
+            RoomDeadline(room_id=self.room_id, creator_id=1, title='Finish work', due_at=due)])
+        db.session.flush()
+        notification = EventNotification(event_id=event.id, user_id=1, event_version=1, kind='hour')
+        db.session.add_all([notification, EventReminderPreference(event_id=event.id, user_id=1, minutes=30)])
+        db.session.flush()
+        db.session.add(PushDelivery(notification_id=notification.id, subscription_id=subscription.id))
+        db.session.commit()
+        self.assertEqual(self.write(self.base + '/documents', {'title': 'Room draft'}).status_code, 201)
+
+        for user_id, status in [(3, 404), (2, 403), (4, 403)]:
+            self.sign_in(user_id)
+            self.assertEqual(self.write(self.base, {'confirmation': 'DELETE'}, 'DELETE').status_code, status)
+        self.sign_in(1)
+        self.assertEqual(self.client.delete(self.base, json={'confirmation': 'DELETE'}).status_code, 400)
+        self.assertEqual(self.write(self.base, {'confirmation': 'delete'}, 'DELETE').status_code, 400)
+        self.assertEqual(self.write(self.admin + '/archive', {'archived': True, 'reason': 'Finished'}, 'PUT').status_code, 200)
+        response = self.write(self.base, {'confirmation': 'DELETE'}, 'DELETE')
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertTrue(response.json['deleted'])
+        self.assertEqual(self.client.get(self.base + '/workspace').status_code, 404)
+        self.assertEqual(self.client.get('/api/room/' + other).status_code, 200)
+        self.assertIsNone(db.session.get(Room, self.room_id))
+        for model in (CalendarSubscription, EventNotification, EventReminderPreference, PushDelivery,
+                      RoomDeadline, RoomDocument, RoomEvent, RoomMessage):
+            self.assertIsNone(db.session.scalar(select(model)))
+        self.assertIsNotNone(db.session.scalar(select(PushSubscription)))
+        self.assertEqual(list(Path(self.app.config['MESSAGING_UPLOAD_DIR']).iterdir()), [])
+        self.assertEqual(db.session.execute(text('PRAGMA foreign_key_check')).all(), [])
 
     def test_join_approval_removal_and_reapplication(self):
         self.assertEqual(self.settings(requireJoinApproval=True).status_code, 200)

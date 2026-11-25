@@ -6,4 +6,4 @@ from . import routes, workspace_routes, moderation, tasks
 
 from . import library, search
 
-from . import documents, pulse
+from . import deletion, documents, pulse

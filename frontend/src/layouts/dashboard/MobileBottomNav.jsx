@@ -1,4 +1,4 @@
-import { Link, NavLink, useLocation, useMatch } from 'react-router';
+import { Link, NavLink, useMatch } from 'react-router';
 import DashboardIcon from '../../components/icons/DashboardIcon.jsx';
 import RoomsIcon from '../../components/icons/RoomsIcon.jsx';
 import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
@@ -13,7 +13,6 @@ const destinations = [
 ];
 
 export default function MobileBottomNav() {
-    const { key } = useLocation();
     const profile = useMatch('/dashboard/profile');
     const settings = useMatch('/dashboard/settings');
     return (
@@ -24,7 +23,7 @@ export default function MobileBottomNav() {
                     <span className={styles.label}>{label}</span>
                 </NavLink>
             ))}
-            <NotificationBell key={key} placement="bottom" />
+            <NotificationBell placement="bottom" />
             <Link to="/dashboard/profile" className={styles.tab} aria-current={profile || settings ? 'page' : undefined}>
                 <span className={styles.icon}><ProfileIcon /></span>
                 <span className={styles.label}>Profile</span>

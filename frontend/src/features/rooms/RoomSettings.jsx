@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { roomRequest } from './workspaceApi';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
 import ReasonDialog from './ReasonDialog';
+import DeleteRoomDialog from './DeleteRoomDialog';
 import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
 
@@ -25,6 +26,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         : sectionParam === 'submissions' ? 'submissions' : 'general';
     const setTab = tab => setSelected({ tab, sectionParam });
     const [archive, setArchive] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [rotate, setRotate] = useState(false);
     const section = selectedTab === 'moderation' && !admin ? 'general' : selectedTab;
     const archiveLabel = room.archived ? 'Restore room' : 'Archive room';
@@ -59,13 +61,17 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
                 <ul className={styles.members}>{members.map(member => <MemberRow key={member.id}
                     room={room} member={member} onRefresh={onRefresh} />)}</ul>
             </div>
-            {room.role === 'owner' && <div className={styles.settingBlock}><h3>Room archive</h3>
+            {room.role === 'owner' && <div className={styles.settingBlock}><h3>Archive or delete room</h3>
                 <p>{room.archived ? 'Restore this room to allow changes and new members again.' : 'Archive to keep the room and its contents available for reading.'}</p>
-                <button type="button" className={styles.outline} onClick={() => setArchive(true)}>{archiveLabel}</button>
+                <div className={styles.roomActions}>
+                    <button type="button" className={styles.outline} onClick={() => setArchive(true)}>{archiveLabel}</button>
+                    <button type="button" className={styles.danger} onClick={() => setDeleting(true)}>Delete room</button>
+                </div>
             </div>}
         </>}
         {section === 'moderation' && <RoomAdministration room={room} onRefresh={onRefresh} />}
         {section === 'submissions' && <MySubmissions room={room} />}
+        {deleting && <DeleteRoomDialog room={room} onClose={() => setDeleting(false)} />}
         {archive && <ReasonDialog title={archiveLabel} detail={room.roomName} confirm={archiveLabel}
             onSubmit={changeArchive} onClose={() => setArchive(false)} />}
         {rotate && !room.archived && <ReasonDialog title="Rotate invitation code" confirm="Rotate code"

@@ -37,12 +37,16 @@ def download_attachment(attachment):
     return response
 
 
+def discard_stored_file(stored_name):
+    try:
+        (upload_directory() / stored_name).unlink(missing_ok=True)
+    except OSError:
+        current_app.logger.exception("Could not remove attachment file from storage")
+
+
 def discard_file(attachment):
     if attachment:
-        try:
-            (upload_directory() / attachment.stored_name).unlink(missing_ok=True)
-        except OSError:
-            current_app.logger.exception("Could not remove attachment %s from storage", attachment.id)
+        discard_stored_file(attachment.stored_name)
 
 
 def save_file_message(directory, upload, room_id, group_id, user_id, body, reply_to_id=None, mentions=None,

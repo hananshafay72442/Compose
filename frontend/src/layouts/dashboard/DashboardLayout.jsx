@@ -36,7 +36,8 @@ function DashboardShell() {
 
     const roomMatch = useMatch('/dashboard/rooms/:token');
     const dashboardHome = Boolean(useMatch({ path: '/dashboard', end: true }));
-    const focused = Boolean(roomMatch && !['new', 'join'].includes(roomMatch.params.token));
+    const inbox = useMatch('/dashboard/notifications');
+    const focused = Boolean(inbox || (roomMatch && !['new', 'join'].includes(roomMatch.params.token)));
     const sidebarExpanded = desktopExpanded && !mobile && !focused;
 
     return (
