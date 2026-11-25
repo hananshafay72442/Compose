@@ -7,16 +7,27 @@ import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
   messages, pending, loading, error, userId, currentUserName, onRetry, canRetry, onOpenMenu, onDownload,
+  hasMore, loadingOlder, onLoadOlder,
 }) {
   const list = useRef(null);
   const newestId = messages.at(-1)?.id;
   const oldestId = messages[0]?.id;
-  const previous = useRef({ newestId: null, oldestId: null, height: 0, pending: 0 });
+  const previous = useRef({ oldestId: null, oldestTop: 0, pending: 0 });
+  const lastScrollTop = useRef(0);
+  // Measure the old first message within the scrolling content, rather than
+  // the entire height (which can also change when a new message arrives).
+  function contentTop(element, id) {
+    const row = element.querySelector(`#message-${id}`);
+    return row ? row.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop : null;
+  }
   const nearBottom = useRef(true);
   useLayoutEffect(() => {
     const element = list.current;
     const observer = new ResizeObserver(() => {
-      if (nearBottom.current) element.scrollTop = element.scrollHeight;
+      if (nearBottom.current) {
+        element.scrollTop = element.scrollHeight;
+        lastScrollTop.current = element.scrollTop;
+      }
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -25,16 +36,30 @@ export default function MessageList({
     const element = list.current;
     const old = previous.current;
     const prepended = old.oldestId && oldestId < old.oldestId;
-    if (prepended) element.scrollTop += element.scrollHeight - old.height;
-    else if (nearBottom.current || pending.length > old.pending) element.scrollTop = element.scrollHeight;
-    previous.current = { newestId, oldestId, height: element.scrollHeight, pending: pending.length };
-  }, [newestId, oldestId, pending.length]);
+    if (prepended) {
+      const anchor = contentTop(element, old.oldestId);
+      if (anchor !== null && old.oldestTop !== null) element.scrollTop += anchor - old.oldestTop;
+      nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+    } else if (nearBottom.current || pending.length > old.pending) element.scrollTop = element.scrollHeight;
+    lastScrollTop.current = element.scrollTop;
+    previous.current = { oldestId, oldestTop: oldestId ? contentTop(element, oldestId) : null, pending: pending.length };
+  }, [newestId, oldestId, pending.length, hasMore, loadingOlder]);
 
   return (
     <div className="rm-timeline" ref={list} onScroll={() => {
       const element = list.current;
-      nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+      const top = Math.max(0, element.scrollTop);
+      const movingUp = top < lastScrollTop.current;
+      lastScrollTop.current = top;
+      nearBottom.current = element.scrollHeight - top - element.clientHeight < 80;
+      if (movingUp && top <= 96 && hasMore && !loadingOlder && !loading && !error) onLoadOlder();
     }} role="log" aria-label="Room messages">
+      {hasMore && messages.length > 0 && (
+        <div className="rm-history" aria-live="polite" aria-busy={loadingOlder}>
+          {loadingOlder ? <span className="rm-history-loading"><span className="rm-history-spinner" aria-hidden="true" />Loading earlier messages…</span>
+            : <button type="button" className="rm-history-button" disabled={loading || Boolean(error)} onClick={onLoadOlder}>Load earlier messages</button>}
+        </div>
+      )}
       {messages.length === 0 && pending.length === 0 && !error && (
         <div className="rm-empty">
           {loading ? <Skeleton kind="messages" /> : (

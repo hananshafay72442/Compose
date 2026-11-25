@@ -110,11 +110,9 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
         <ol className="rm-message-list"><MessageItem message={focused} userId={room.userId} onOpenMenu={openMenu}
           onDownload={chat.downloadFile} idPrefix="linked-message" /></ol>
       </aside>}
-      {chat.hasMore && <button type="button" className="rm-text-button rm-history" disabled={chat.loadingOlder}
-        onClick={chat.loadOlder}>{chat.loadingOlder ? 'Loading…' : 'Load earlier messages'}</button>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
         error={chat.error} userId={room.userId} currentUserName={account?.user?.name}
-        onRetry={chat.sendMessage}
+        onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
         canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
       <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}

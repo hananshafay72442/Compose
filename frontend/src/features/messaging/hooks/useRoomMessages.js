@@ -32,6 +32,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
   const [uploading, setUploading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderInFlight = useRef(false);
   const active = useRef(false);
   const revision = useRef(0);
   const pages = useRef(1);
@@ -183,8 +184,10 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
   }
 
   async function loadOlder() {
-    if (loadingOlder || !hasMore) return;
+    if (olderInFlight.current || loadingOlder || !hasMore || loading || !messages.length) return;
+    olderInFlight.current = true;
     setLoadingOlder(true);
+    setActionError('');
     try {
       const result = await api.history(undefined, messages[0]?.id);
       if (!active.current) return;
@@ -195,6 +198,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
     } catch (err) {
       if (active.current) setActionError(err.message);
     } finally {
+      olderInFlight.current = false;
       if (active.current) setLoadingOlder(false);
     }
   }

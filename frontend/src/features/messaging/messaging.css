@@ -37,7 +37,7 @@
 .rm-error, .rm-composer-error {
   margin: 0; padding: 8px 23px; color: var(--message-error); background: var(--message-error-surface); font-size: .86rem;
 }
-.rm-timeline { overscroll-behavior: contain; flex: 1; min-height: 0; overflow: auto; position: relative; background:
+.rm-timeline { overscroll-behavior: contain; overflow-anchor: none; flex: 1; min-height: 0; overflow: auto; position: relative; background:
   radial-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px) 0 0 / 19px 19px,
   var(--surface-tinted); border-block: 1px solid var(--border); }
 .rm-empty {
@@ -95,7 +95,12 @@
 }
 
 .rm-notice { padding: 10px 23px; font-size: 12px; color: var(--message-notice); background: var(--message-notice-surface); }
-.room-messaging .rm-history { padding: 10px; font-size: 12px; }
+.rm-history { display: flex; justify-content: center; align-items: center; min-height: 48px; padding: 4px 12px; box-sizing: border-box; font-size: 12px; }
+.room-messaging .rm-history-button, .rm-history-loading { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); color: var(--text-muted); font-size: 12px; }
+.room-messaging .rm-history-button:not(:disabled):hover { color: var(--accent-strong); background: var(--accent-soft); }
+.rm-history-spinner { width: 13px; height: 13px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: rm-history-spin .8s linear infinite; }
+@keyframes rm-history-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rm-history-spinner { animation: none; } }
 .rm-empty { padding: 24px; }
 .rm-empty svg { box-sizing: content-box; }
 .rm-composer { flex-shrink: 0; }
