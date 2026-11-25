@@ -4,8 +4,11 @@ import MessageAvatar from './MessageAvatar';
 import ReplyPreview from './ReplyPreview';
 import { replyPreview, selectedMentions } from '../mentions';
 
-export default function MessageInput({ disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed }) {
+import ScheduledMessages from './ScheduledMessages';
+
+export default function MessageInput({ disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed, scheduleRoot, onScheduled }) {
   const [body, setBody] = useState('');
+  const [schedule, setSchedule] = useState(false);
   const [fileError, setFileError] = useState('');
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
@@ -70,7 +73,7 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit(); }
   }
 
-  return <form className="rm-composer" onSubmit={submit}>
+  return <><form className="rm-composer" onSubmit={submit}>
     {replyTo && <div className="rm-reply-composer">
       <ReplyPreview reply={replyTo} />
       <button type="button" aria-label="Cancel reply" onClick={() => { onClearReply?.(); input.current?.focus(); }}>×</button>
@@ -92,11 +95,22 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
             setBody(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(false);
           }} onSelect={event => setCaret(event.target.selectionStart)} onKeyDown={keyDown} />
       </div>
+      <button type="button" className="rm-schedule-button" aria-label="Schedule a message" title="Schedule a message"
+        onClick={() => setSchedule(true)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5l3 2" /></svg>
+      </button>
       <button type="submit" className="rm-send-button" disabled={disabled || !trimmed} aria-label="Send" title="Send">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h8" /></svg>
       </button>
     </div>
     <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · File sharing is disabled'}</small>
-  </form>;
+  </form>
+    {schedule && <ScheduledMessages root={scheduleRoot} draft={trimmed} context={context()} canSchedule={!disabled}
+      onClose={() => setSchedule(false)} onScheduled={() => {
+        setSchedule(false); onReplyUsed?.(replyTo?.id);
+        setBody(''); setTaggedMembers([]); setCaret(0); onScheduled();
+      }} />}
+  </>;
 }

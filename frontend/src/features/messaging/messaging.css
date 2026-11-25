@@ -27,13 +27,6 @@
 .rm-group-info small { font-size: .76rem; color: var(--text-muted); }
 .rm-group-info strong, .rm-group-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rm-back { display: none; flex: none; justify-content: center; width: 44px; padding: 0; }
-.rm-status {
-  display: inline-flex; align-items: center; gap: 7px; margin-left: auto;
-  padding: 5px 9px; border-radius: var(--radius-xl); background: var(--message-status-surface);
-  color: var(--message-status-text); font-size: .76rem; white-space: nowrap;
-}
-.rm-status::before { content: ""; background: currentColor; width: 6px; height: 6px; border-radius: 50%; }
-.rm-status--connected { color: var(--message-connected); background: var(--message-connected-surface); }
 .rm-error, .rm-composer-error {
   margin: 0; padding: 8px 23px; color: var(--message-error); background: var(--message-error-surface); font-size: .86rem;
 }
@@ -91,7 +84,6 @@
   .rm-header, .rm-message-list, .rm-composer { padding-inline: 12px; }
   .rm-message { max-width: 96%; gap: 8px; }
   .rm-message-avatar { flex-basis: 32px; width: 32px; height: 32px; font-size: 11px; }
-  .rm-status { display: none; }
 }
 
 .rm-notice { padding: 10px 23px; font-size: 12px; color: var(--message-notice); background: var(--message-notice-surface); }
@@ -152,3 +144,56 @@
 .rm-work-form { display: grid; gap: 12px; }
 .rm-work-form label { display: grid; gap: 5px; }
 .rm-work-form :is(select, button) { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--surface); color: var(--text); }
+
+.room-messaging .rm-search-button, .room-messaging .rm-schedule-button {
+  display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  color: var(--accent-strong); background: var(--surface);
+}
+.room-messaging :is(.rm-search-button, .rm-schedule-button):hover { background: var(--accent-soft); }
+.rm-notice:has(button) { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rm-notice button { border: 0; background: none; color: inherit; min-width: 32px; }
+.rm-message-day {
+  align-self: center; border: 1px solid var(--border); border-radius: var(--radius-control);
+  padding: 4px 10px; color: var(--text-muted); background: var(--surface); font-size: .73rem;
+}
+.rm-message { touch-action: pan-y; }
+.room-messaging .rm-quote > button {
+  display: grid; gap: 4px; width: 100%; padding: 0; border: 0;
+  text-align: left; color: inherit; background: transparent;
+}
+.rm-reactions { display: flex; flex-wrap: wrap; gap: 4px; }
+.room-messaging .rm-reaction {
+  border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 3px 7px;
+  background: var(--surface); color: var(--text); font-size: .76rem;
+}
+.room-messaging .rm-reaction[aria-pressed='true'] { border-color: var(--accent-border); background: var(--accent-soft); }
+.rm-message-menu { max-height: calc(100dvh - 16px); overflow-y: auto; }
+.rm-reaction-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--border); }
+.rm-reaction-picker button { text-align: center; padding: 4px; font-size: 1.1rem; }
+.rm-dialog, .rm-dialog label { display: grid; min-width: 0; gap: 8px; }
+.rm-dialog { gap: 13px; }
+.rm-dialog label { font-size: .86rem; font-weight: 650; }
+.rm-dialog small, .rm-dialog time, .rm-dialog > p { color: var(--text-secondary); font-size: .84rem; }
+.rm-dialog :is(input, textarea, select) {
+  width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--border-field);
+  border-radius: var(--radius-control); background: var(--surface-soft); color: var(--text); font: inherit;
+}
+.rm-dialog textarea { resize: vertical; }
+.rm-dialog button {
+  min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--accent-strong); font: inherit; font-size: .85rem; cursor: pointer;
+}
+.rm-dialog button:disabled { opacity: .6; cursor: default; }
+.rm-dialog .rm-dialog-primary { justify-self: start; background: var(--action); color: var(--text-on-accent); border-color: transparent; }
+.rm-scheduled-list, .rm-search-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.rm-scheduled-list li, .rm-search-list button { display: grid; gap: 6px; width: 100%; overflow-wrap: anywhere; text-align: left; }
+.rm-scheduled-list li { padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.rm-scheduled-list button { justify-self: start; }
+.rm-search-list button > span { color: var(--text); }
+@media (max-width: 800px) {
+  .rm-dialog :is(input, textarea, select) { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .room-messaging .rm-reaction { min-height: 34px; }
+}

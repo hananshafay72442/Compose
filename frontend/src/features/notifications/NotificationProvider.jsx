@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { api } from '../../api';
 import { useAccount } from '../account/AccountContext';
 import { roomSocket } from '../rooms/roomSocket';
@@ -13,8 +13,18 @@ const order = (a, b) => b.createdAt.localeCompare(a.createdAt) || Math.abs(b.id)
 const labels = {hour: 'Room reminder', personal: 'Your reminder', message: 'New message', mention: 'Mention', reply: 'Reply',
     approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
 
+function isOpenConversation(url, location) {
+    const [path, query] = url.split('?');
+    if (path !== location.pathname) return false;
+    const destination = new URLSearchParams(query);
+    const current = new URLSearchParams(location.search);
+    return destination.get('view') === 'chat' && current.get('view') === 'chat'
+        && destination.has('group') && destination.get('group') === current.get('group');
+}
+
 export function NotificationProvider({ children }) {
     const { user, settings } = useAccount();
+    const location = useLocation();
     const [inbox, setInbox] = useState(emptyInbox);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -107,7 +117,7 @@ export function NotificationProvider({ children }) {
     const nextCursor = inbox.some(page => page.nextCursor);
     return <NotificationContext.Provider value={{notifications, unread, nextCursor, loading, error, refresh, read, more}}>
         {children}
-        {toast && <aside className={styles.toast} role="status"><div><span>{labels[toast.kind]}</span><Link to={toast.url} onClick={() => { read(toast.id); setToast(null); }}>{toast.title}</Link><p>{toast.startsAt && `${formatEventTime(toast.startsAt, settings?.timezone)} · `}{toast.roomName}</p></div><button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></aside>}
+        {toast && !isOpenConversation(toast.url, location) && <aside className={styles.toast} role="status"><div><span>{labels[toast.kind]}</span><Link to={toast.url} onClick={() => { read(toast.id); setToast(null); }}>{toast.title}</Link><p>{toast.startsAt && `${formatEventTime(toast.startsAt, settings?.timezone)} · `}{toast.roomName}</p></div><button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></aside>}
     </NotificationContext.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components

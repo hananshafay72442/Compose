@@ -22,18 +22,22 @@ def register_commands(app):
     def dispatch():
         """Dispatch due event reminders once (for a minutely cron job)."""
         from .room_push import generate_offline_deadlines, deliver_room_push
+        from ..messaging.scheduled import dispatch_scheduled
         generate_offline_deadlines()
+        click.echo(f'Sent {dispatch_scheduled()} scheduled messages.')
         click.echo(f'Sent {deliver_room_push()} room pushes.')
 
     @app.cli.command('reminders-worker')
     def worker():
         """Keep dispatching reminders in a dedicated background process."""
         from ..extensions import db
+        from ..messaging.scheduled import dispatch_scheduled
         from .room_push import generate_offline_deadlines, deliver_room_push, push_configured
         click.echo('Reminder worker started. Browser push ' + ('enabled.' if push_configured() else 'disabled: VAPID settings are missing.'))
         next_deadline_scan = 0.0
         while True:
             try:
+                dispatch_scheduled()
                 if time.monotonic() >= next_deadline_scan:
                     next_deadline_scan = time.monotonic() + 30
                     generate_offline_deadlines()
@@ -43,4 +47,4 @@ def register_commands(app):
                 app.logger.exception('Reminder worker iteration failed')
             finally:
                 db.session.remove()
-            time.sleep(10 if push_configured() else 30)
+            time.sleep(10)

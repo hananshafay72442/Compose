@@ -5,7 +5,7 @@ import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
 import { RoomMessaging } from '../messaging';
 import { roomRequest } from './workspaceApi';
 import { roomSocket } from './roomSocket';
-import RoomSettings from './RoomSettings';
+import RoomSettings, { GroupPermissions } from './RoomSettings';
 import RoomDataError from './RoomDataError';
 import LazyPanel from '../../components/LazyPanel';
 import NotificationBell from '../notifications/NotificationBell';
@@ -85,6 +85,7 @@ function RoomWorkspace({ token }) {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const [dialog, setDialog] = useState(null);
+    const [sidebar, setSidebar] = useState(null);
     const workspaceRef = useRef(null);
     const content = useRef(null);
     const [pinRevision, setPinRevision] = useState(0);
@@ -171,6 +172,7 @@ function RoomWorkspace({ token }) {
         navigate({ search: next.toString() }, { replace: true, preventScrollReset: true });
     }, [workspace, legacyEntry, params, view, navigate]);
 
+    const sidebarOpen = sidebar?.view === view ? sidebar.open : ['tools', 'groups', 'chat'].includes(view);
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
     const createDeadline = params.get('create') === '1';
@@ -224,7 +226,7 @@ function RoomWorkspace({ token }) {
         refresh().catch(() => {});
     }
 
-    return <section className={styles.workspace} ref={workspaceRef} data-view={view}>
+    return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen}>
         {error && <div className={styles.errorBanner}>
             {!workspace && <BackToRooms />}
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
@@ -237,6 +239,11 @@ function RoomWorkspace({ token }) {
                     <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
                 </button>
                 <div className={styles.roomControls}>
+                    <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
+                        aria-controls="room-sidebar" aria-expanded={sidebarOpen}
+                        aria-label={sidebarOpen ? 'Hide room sidebar' : 'Show room sidebar'}
+                        title={sidebarOpen ? 'Hide room sidebar' : 'Show room sidebar'}
+                        onClick={() => setSidebar({ view, open: !sidebarOpen })}><RoomIcon name="sidebar" /></button>
                     <button type="button" className={styles.inviteButton} aria-label="Invite to room"
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>
@@ -273,7 +280,7 @@ function RoomWorkspace({ token }) {
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>
                             : view === 'tasks' || view === 'calendar' ? <RoomTasks key={view} room={room} members={workspace.members} calendar={view === 'calendar'} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
-                            : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members}
+                            : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}
                                 backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} onWorkspaceChange={refreshActivity} />
                             : <div className={styles.conversationEmpty}>
                                 <RoomMark name="Conversations" icon="chat" />
@@ -287,8 +294,10 @@ function RoomWorkspace({ token }) {
             {dialog === 'new' && <NewGroup onCreate={createGroup} onClose={() => setDialog(null)} />}
             {(dialog === 'members' || dialog === 'group') && <RoomPeople room={room}
                 group={dialog === 'group' ? group : undefined} members={workspace.members}
-                onClose={() => setDialog(null)} onManage={admin && (dialog !== 'group' || !room.archived) ? () => {
-                    openView('settings', dialog === 'group' ? group?.id : undefined);
+                groupSettings={dialog === 'group' && group && admin && !room.archived
+                    ? <GroupPermissions key={group.id} room={room} group={group} onRefresh={refresh} /> : null}
+                onClose={() => setDialog(null)} onManage={admin && dialog === 'members' ? () => {
+                    openView('settings');
                     setDialog(null);
                 } : undefined} />}
         </div>}

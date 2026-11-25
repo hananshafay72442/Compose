@@ -167,7 +167,7 @@ function RoomPermissions({ room, onRefresh }) {
     </form>;
 }
 
-function GroupPermissions({ room, group, onRefresh }) {
+export function GroupPermissions({ room, group, onRefresh }) {
     const [name, setName] = useState(group.name);
     const [mode, setMode] = useState(group.messagingMode);
     const [busy, setBusy] = useState(false);

@@ -1,6 +1,7 @@
 import io
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from sqlalchemy import select, text
 
 from app import create_app
 from app.extensions import db, socketio
+from app.models.messaging import RoomMessage, utc_now
 from app.models import Room, RoomGroup, RoomMember, User
 
 
@@ -72,6 +74,84 @@ class MessagingTest(unittest.TestCase):
     def upload(self, name='notes.txt', content=b'Hello'):
         return self.client.post(self.root + '/upload', data={'file': (io.BytesIO(content), name)},
                                 headers=self.headers(), content_type='multipart/form-data')
+
+    def test_edit_window_author_and_group_search(self):
+        message = self.send('Draft wording').json
+        path = f'{self.root}/{message["id"]}'
+        self.sign_in(2)
+        self.assertEqual(self.write(path, {'body': 'Not mine'}, 'PATCH').status_code, 403)
+        self.sign_in(1)
+        edit = self.write(path, {'body': 'Final wording'}, 'PATCH')
+        self.assertEqual(edit.status_code, 200, edit.json)
+        self.assertIsNotNone(edit.json['editedAt'])
+        self.assertEqual(self.client.get(self.root + '/search?q=FINAL').json['messages'][0]['body'], 'Final wording')
+        self.assertEqual(self.client.get(self.root + '/search?q=Draft').json['messages'], [])
+        row = db.session.get(RoomMessage, message['id'])
+        row.created_at = utc_now() - timedelta(minutes=15)
+        db.session.commit()
+        self.assertEqual(self.write(path, {'body': 'Too late'}, 'PATCH').status_code, 409)
+
+    def test_reactions_and_forward_are_group_scoped(self):
+        message = self.send('Please review').json
+        path = f'{self.root}/{message["id"]}'
+        second = self.write(self.base + '/groups', {'name': 'Updates'}).json['id']
+        self.sign_in(2)
+        self.assertEqual(self.write(path + '/reaction', {'emoji': '👍'}, 'PUT').json['reactions'],
+                         [{'emoji': '👍', 'count': 1, 'mine': True}])
+        self.sign_in(1)
+        self.assertFalse(self.client.get(path).json['reactions'][0]['mine'])
+        self.assertEqual(self.write(path + '/reaction', {'emoji': '👍'}, 'PUT').json['reactions'][0]['count'], 2)
+        self.assertEqual(self.write(path + '/reaction', {'emoji': None}, 'PUT').json['reactions'][0]['count'], 1)
+        forward = self.write(path + '/forward', {'groupId': second, 'clientId': str(uuid4())})
+        self.assertEqual(forward.status_code, 201, forward.json)
+        self.assertTrue(forward.json['forwarded'])
+        self.assertEqual(forward.json['body'], message['body'])
+        self.assertIsNone(forward.json['replyTo'])
+        self.assertEqual(self.write(path + '/forward', {'groupId': 9999, 'clientId': str(uuid4())}).status_code, 404)
+
+    def test_scheduled_send_is_private_cancellable_and_rechecks_permissions(self):
+        from app.messaging.scheduled import dispatch_scheduled
+        original = self.send('Meeting notes').json
+        queue = self.root.rsplit('/', 1)[0] + '/scheduled-messages'
+        send_at = utc_now() + timedelta(hours=2)
+        data = {'body': 'Check the notes', 'sendAt': send_at.isoformat() + 'Z',
+                'clientId': str(uuid4()), 'replyToId': original['id']}
+        self.sign_in(2)
+        job = self.write(queue, data)
+        self.assertEqual(job.status_code, 201, job.json)
+        self.assertEqual(self.write(queue, data).json['id'], job.json['id'])
+        self.sign_in(1)
+        self.assertEqual(self.client.get(queue).json['messages'], [])
+        self.assertEqual(self.write(queue + '/' + str(job.json['id']), method='DELETE').status_code, 404)
+        self.sign_in(None)
+        self.assertEqual(dispatch_scheduled(send_at - timedelta(seconds=1)), 0)
+        self.assertEqual(dispatch_scheduled(send_at), 1)
+        self.assertEqual(dispatch_scheduled(send_at), 0)
+        self.sign_in(2)
+        messages = self.client.get(self.root).json['messages']
+        self.assertEqual((messages[-1]['senderId'], messages[-1]['replyTo']['id']), (2, original['id']))
+        data['clientId'] = str(uuid4())
+        cancel = self.write(queue, data).json['id']
+        self.assertEqual(self.write(queue + '/' + str(cancel), method='DELETE').status_code, 200)
+        data['clientId'] = str(uuid4())
+        self.assertEqual(self.write(queue, data).status_code, 201)
+        self.sign_in(1)
+        self.assertEqual(self.settings(messagingMode='admins').status_code, 200)
+        self.assertEqual(dispatch_scheduled(send_at), 0)
+        self.sign_in(2)
+        self.assertTrue(self.client.get(queue).json['messages'][0]['failure'])
+
+    def test_workspace_presence_is_visible_only_to_members(self):
+        socket = socketio.test_client(self.app, flask_test_client=self.client, auth={'csrfToken': self.headers()['X-CSRFToken']})
+        try:
+            self.assertTrue(socket.is_connected())
+            members = self.client.get(self.base + '/workspace').json['members']
+            self.assertTrue(next(row['online'] for row in members if row['id'] == 1))
+            self.assertFalse(next(row['online'] for row in members if row['id'] == 2))
+            self.sign_in(3)
+            self.assertEqual(self.client.get(self.base + '/workspace').status_code, 404)
+        finally:
+            socket.disconnect()
 
     def test_persistence_retry_and_sender_names(self):
         self.sign_in(2)

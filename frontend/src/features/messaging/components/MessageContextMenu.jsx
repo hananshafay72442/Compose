@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink }) {
+const reactions = [['👍', 'Like'], ['❤️', 'Love'], ['😂', 'Laugh'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🙏', 'Thanks']];
+
+export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink, onEdit, onCopy, onReact, onForward }) {
   const ref = useRef(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -10,7 +12,7 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
     const bounds = element.getBoundingClientRect();
     setPosition({ left: Math.max(8, Math.min(menu.x, window.innerWidth - (bounds.width || 190) - 8)),
       top: Math.max(8, Math.min(menu.y, window.innerHeight - (bounds.height || (canDelete ? 90 : 52)) - 8)) });
-    (element.querySelector('button:not(:disabled)') || element).focus();
+    (element.querySelector('button:not(:disabled)') || element).focus({ preventScroll: true });
     return () => {
       if (element.contains(document.activeElement) && menu.anchor?.isConnected) menu.anchor.focus({ preventScroll: true });
     };
@@ -21,11 +23,12 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
     const outside = event => { if (!element.contains(event.target)) onClose(); };
     document.addEventListener('pointerdown', outside, true);
     window.addEventListener('resize', onClose);
-    window.addEventListener('scroll', onClose, true);
+    const scroll = event => { if (!element.contains(event.target)) onClose(); };
+    window.addEventListener('scroll', scroll, true);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
       window.removeEventListener('resize', onClose);
-      window.removeEventListener('scroll', onClose, true);
+      window.removeEventListener('scroll', scroll, true);
     };
   }, [menu, onClose]);
 
@@ -45,6 +48,13 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
   return createPortal(<div className="rm-message-menu" ref={ref} role="menu" aria-label="Message actions" tabIndex={-1}
     style={position} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()}>
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
+    {onEdit && <button type="button" role="menuitem" onClick={() => { onEdit(menu.message); onClose(); }}>Edit</button>}
+    {menu.message.body && <button type="button" role="menuitem" onClick={() => { onCopy(menu.message.body); onClose(); }}>Copy text</button>}
+    {onForward && menu.message.kind === 'text' && <button type="button" role="menuitem"
+      onClick={() => { onForward(menu.message); onClose(); }}>Forward</button>}
+    {onReact && <div className="rm-reaction-picker" role="group" aria-label="Reactions">{reactions.map(([emoji, label]) =>
+      <button type="button" role="menuitem" key={emoji} aria-label={`React: ${label}`}
+        onClick={() => { onReact(menu.message, emoji); onClose(); }}>{emoji}</button>)}</div>}
     {canReport && <button type="button" role="menuitem" onClick={() => { onReport(menu.message); onClose(); }}>Report</button>}
     {canManage && <>
       <button type="button" role="menuitem" onClick={() => { onQuestion(menu.message); onClose(); }}>

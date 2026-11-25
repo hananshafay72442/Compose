@@ -1,4 +1,6 @@
 import json
+import re
+from datetime import timedelta
 from flask import request
 from sqlalchemy import select
 
@@ -10,8 +12,8 @@ from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
 from ..rooms.work_sources import resolve_source, validate_source
 from ..extensions import db
-from ..models import RoomReport
-from ..models.messaging import MessageAttachment, RoomMessage, utc_now
+from ..models import RoomMember, RoomReport
+from ..models.messaging import MessageAttachment, MessageReaction, RoomMessage, utc_now
 
 
 @messaging_bp.errorhandler(MessagingError)
@@ -38,12 +40,15 @@ def payload():
     return data
 
 
+EDIT_WINDOW = timedelta(minutes=15)
+REACTIONS = ("👍", "❤️", "😂", "😮", "😢", "🙏")
+
 ROOT = "/rooms/<int:room_id>/groups/<int:group_id>/messages"
 
 
 @messaging_bp.get(ROOT)
 def history(room_id, group_id):
-    room, _, _, _ = require_group(room_id, group_id)
+    room, member, _, _ = require_group(room_id, group_id)
     query = message_query(room_id, group_id)
     before = request.args.get("before")
     if before is not None:
@@ -51,18 +56,24 @@ def history(room_id, group_id):
             raise MessagingError("Invalid history cursor.")
         query = query.where(RoomMessage.id < int(before))
     rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(51)).all()
-    return {"messages": [discussion_data(room, row) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+    return {"messages": [discussion_data(room, row, member.user_id) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
 
 
-def discussion_data(room, row):
-    return {**row.to_dict(), "source": resolve_source(room, row.work_source)}
+def discussion_data(room, row, user_id):
+    reactions = {}
+    for reaction in row.reactions:
+        item = reactions.setdefault(reaction.emoji, {'emoji': reaction.emoji, 'count': 0, 'mine': False})
+        item['count'] += 1
+        item['mine'] |= reaction.user_id == user_id
+    return {**row.to_dict(), "source": resolve_source(room, row.work_source),
+            "reactions": list(reactions.values())}
 
 
 @messaging_bp.get(ROOT + "/<int:message_id>")
 def get_message(room_id, group_id, message_id):
-    room, _, _, _ = require_group(room_id, group_id)
+    room, member, _, _ = require_group(room_id, group_id)
     row = read_message(room_id, group_id, message_id)
-    return discussion_data(room, row)
+    return discussion_data(room, row, member.user_id)
 
 
 def read_message(room_id, group_id, message_id):
@@ -70,6 +81,73 @@ def read_message(room_id, group_id, message_id):
     if row is None:
         raise MessagingError("Message not found.", 404)
     return row
+
+
+@messaging_bp.get(ROOT + "/search")
+def search_messages(room_id, group_id):
+    room, member, _, _ = require_group(room_id, group_id)
+    term = request.args.get('q', '').strip()
+    if not 2 <= len(term) <= 100:
+        raise MessagingError('Enter between 2 and 100 characters.')
+    query = message_query(room_id, group_id).where(RoomMessage.body.icontains(term, autoescape=True))
+    rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(25))
+    return {'messages': [discussion_data(room, row, member.user_id) for row in rows]}
+
+
+@messaging_bp.patch(ROOT + "/<int:message_id>")
+def edit_message(room_id, group_id, message_id):
+    room, member, _, _ = require_group(room_id, group_id, writing=True)
+    row = read_message(room_id, group_id, message_id)
+    if row.sender_id != member.user_id:
+        raise MessagingError('Only the sender can edit this message.', 403)
+    now = utc_now()
+    if row.kind != 'text' or now >= row.created_at + EDIT_WINDOW:
+        raise MessagingError('Text messages can be edited for 15 minutes after sending.', 409)
+    body = validate_body(payload().get('body'))
+    if body != row.body:
+        row.body = body
+        row.edited_at = now
+        row.mentions = [tag for tag in row.mentions or [] if
+            re.search(r'(?<!\S)@' + re.escape(tag['name']) + r'(?=$|[\s.,!?;:()\[\]{}])', body, re.IGNORECASE)
+            and db.session.get(RoomMember, (room_id, tag['userId']))]
+        db.session.commit()
+        changed(room_id, group_id)
+    return discussion_data(room, row, member.user_id)
+
+
+@messaging_bp.put(ROOT + "/<int:message_id>/reaction")
+def react(room_id, group_id, message_id):
+    room, member, _, _ = require_group(room_id, group_id, writing=True)
+    row = read_message(room_id, group_id, message_id)
+    data = payload()
+    emoji = data.get('emoji')
+    if 'emoji' not in data or (emoji is not None and emoji not in REACTIONS):
+        raise MessagingError('Choose a supported reaction.')
+    reaction = db.session.get(MessageReaction, (row.id, member.user_id))
+    if emoji is None:
+        if reaction:
+            db.session.delete(reaction)
+    elif reaction:
+        reaction.emoji = emoji
+    else:
+        db.session.add(MessageReaction(message_id=row.id, user_id=member.user_id, emoji=emoji))
+    db.session.commit()
+    changed(room_id, group_id, notify_workspace=False)
+    return discussion_data(room, row, member.user_id)
+
+
+@messaging_bp.post(ROOT + "/<int:message_id>/forward")
+def forward_message(room_id, group_id, message_id):
+    require_group(room_id, group_id)
+    row = read_message(room_id, group_id, message_id)
+    if row.kind != 'text':
+        raise MessagingError('Choose a text message to forward.')
+    data = payload()
+    target = data.get('groupId')
+    _, member, _, _ = require_group(room_id, target, writing=True)
+    message = save_text(room_id, target, member.user_id, row.body, data.get('clientId'), forwarded=True)
+    changed(room_id, target)
+    return message, 201
 
 
 @messaging_bp.patch(ROOT + "/<int:message_id>/discussion")
@@ -97,7 +175,7 @@ def update_discussion(room_id, group_id, message_id):
         row.work_source = source
     db.session.commit()
     changed(room_id, group_id)
-    return discussion_data(room, row)
+    return discussion_data(room, row, member.user_id)
 
 
 @messaging_bp.post(ROOT)

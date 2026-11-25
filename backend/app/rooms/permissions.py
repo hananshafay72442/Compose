@@ -41,21 +41,27 @@ def require_admin(role):
         raise RoomAccessError("Only room admins can change these settings.", 403)
 
 
-def require_group(room_id, group_id, *, writing=False, uploading=False):
+def require_group(room_id, group_id, *, writing=False, uploading=False, allow_archived=False):
     if any(type(value) is not int or not 0 < value <= 2147483647 for value in (room_id, group_id)):
         raise RoomAccessError("Group not found.", 404)
-    room, member, role = require_room(room_id=room_id)
+    room, member, role = require_room(room_id=room_id, allow_archived=allow_archived)
     group = db.session.get(RoomGroup, group_id)
     if group is None or group.room_id != room.id:
         raise RoomAccessError("Group not found.", 404)
     if writing:
-        for mode in (room.messaging_mode, group.messaging_mode):
-            if mode == "disabled" or (mode == "admins" and role not in MODERATORS):
-                raise RoomAccessError("Messaging is restricted in this group.", 403)
-        if not member.can_message:
-            raise RoomAccessError("Your messaging access has been restricted.", 403)
-        if uploading and not room.allow_uploads:
-            raise RoomAccessError("File sharing is disabled in this room.", 403)
+        check_group_write(room, group, member, role, uploading=uploading)
     return room, member, role, group
+
+
+def check_group_write(room, group, member, role, *, uploading=False):
+    if room.archived_at is not None:
+        raise RoomAccessError("This room is archived and read-only.", 403)
+    for mode in (room.messaging_mode, group.messaging_mode):
+        if mode == "disabled" or (mode == "admins" and role not in MODERATORS):
+            raise RoomAccessError("Messaging is restricted in this group.", 403)
+    if not member.can_message:
+        raise RoomAccessError("Your messaging access has been restricted.", 403)
+    if uploading and not room.allow_uploads:
+        raise RoomAccessError("File sharing is disabled in this room.", 403)
 
 

@@ -26,7 +26,7 @@ export default function RoomConversations({ groups, selected, count, userId, gro
     const [search, setSearch] = useState('');
     const visible = groups.filter(group => matches(group.name, search))
         .sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
-    return <aside className={styles.groups} aria-label="Conversations">
+    return <aside className={styles.groups} id="room-sidebar" aria-label="Conversations">
         <div className={styles.groupHeading}>
             <h2>Conversations <span aria-label={`${groups.length} groups`}>{groups.length}</span></h2>
             {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
@@ -54,17 +54,21 @@ export default function RoomConversations({ groups, selected, count, userId, gro
     </aside>;
 }
 
-export function RoomPeople({ room, group, members, onClose, onManage }) {
+export function RoomPeople({ room, group, members, onClose, onManage, groupSettings }) {
     const [query, setQuery] = useState('');
     const list = members.filter(member => matches(member.name, query));
+    const online = members.filter(member => member.online).length;
     const modes = [room.settings.messagingMode, group?.messagingMode];
     const messaging = room.archived ? 'This conversation is read-only.' : modes.includes('disabled') ? 'Messaging is paused.' : modes.includes('admins') ? 'Only room admins can post.' : 'Members with messaging access can post.';
-    return <Modal title={group ? 'Group info' : 'Room info'} onClose={onClose} focusField={false}>
+    return <Modal title={group ? 'Group settings' : 'Room info'} onClose={onClose} focusField={false}>
         <div className={styles.peopleSummary}>
             <RoomMark name={group?.name ?? room.roomName} id={group?.id} icon={group ? undefined : 'room'} />
             <div><strong>{group?.name ?? room.roomName}</strong><p><MemberCount count={members.length} /></p></div>
         </div>
-        {group && <p className={styles.peopleHint}>All room members can read this conversation. {messaging}</p>}
+        {group && <div className={styles.groupDetails}>
+            <p>{messaging}</p>
+            <h3>Members <span>{online} online</span></h3>
+        </div>}
         {!group && <div className={styles.roomInfo}>
             {room.description?.trim() && room.description.trim().toLowerCase() !== room.roomName.trim().toLowerCase() && <p className={styles.peopleHint}>{room.description}</p>}
             <h3>Members</h3>
@@ -73,11 +77,16 @@ export function RoomPeople({ room, group, members, onClose, onManage }) {
         <ul className={styles.peopleList}>
             {list.map(member => <li key={member.id}>
                 <RoomMark name={member.name} id={member.id} />
-                <span>{member.name}{member.id === room.userId && <small> (you)</small>}</span>
+                <span>{member.name}{member.id === room.userId && <small> (you)</small>}
+                    {group && <small className={styles.presence} data-online={Boolean(member.online)}>
+                        {member.online ? 'Online' : 'Offline'}
+                    </small>}
+                </span>
                 {member.role !== 'member' && <span className={styles.roleBadge}>{member.role}</span>}
             </li>)}
         </ul>
         {list.length === 0 && <p className={styles.peopleHint}>No members match your search.</p>}
+        {groupSettings}
         {onManage && <button type="button" className={styles.outline} onClick={onManage}>
             {group ? 'Manage group' : 'Room settings'}
         </button>}

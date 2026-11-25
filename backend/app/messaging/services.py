@@ -23,7 +23,7 @@ def validate_body(body, *, optional=False):
 
 def message_query(room_id, group_id):
     return select(RoomMessage).options(
-        selectinload(RoomMessage.attachment), selectinload(RoomMessage.sender),
+        selectinload(RoomMessage.attachment), selectinload(RoomMessage.sender), selectinload(RoomMessage.reactions),
         selectinload(RoomMessage.reply_to).selectinload(RoomMessage.sender),
         selectinload(RoomMessage.reply_to).selectinload(RoomMessage.attachment),
     ).where(RoomMessage.room_id == room_id, RoomMessage.group_id == group_id,
@@ -56,23 +56,31 @@ def message_context(room_id, group_id, body, reply_to_id=None, mention_ids=None)
     return {'reply_to_id': reply_to_id, 'mentions': mentions}
 
 
-def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, mention_ids=None, question=False):
-    body = validate_body(body)
+def message_client_id(value):
     try:
-        client_id = str(UUID(client_id))
+        return str(UUID(value))
     except (ValueError, AttributeError, TypeError):
         raise MessagingError("Invalid message identifier.") from None
+
+
+def stage_text(room_id, group_id, user_id, body, client_id, context, question=False, created_at=None, forwarded=False):
+    message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id, created_at=created_at,
+                          kind="text", body=body, client_id=client_id, is_question=question, forwarded=forwarded, **context)
+    db.session.add(message)
+    db.session.flush()
+    return message, message_alerts(message)
+
+
+def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, mention_ids=None, question=False, forwarded=False):
+    body = validate_body(body)
+    client_id = message_client_id(client_id)
     existing = db.session.scalar(message_query(room_id, group_id).where(
         RoomMessage.sender_id == user_id, RoomMessage.client_id == client_id))
     if existing is not None:
         return existing.to_dict()
     context = message_context(room_id, group_id, body, reply_to_id, mention_ids)
-    message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id,
-                          kind="text", body=body, client_id=client_id, is_question=question, **context)
-    db.session.add(message)
     try:
-        db.session.flush()
-        recipients = message_alerts(message)
+        message, recipients = stage_text(room_id, group_id, user_id, body, client_id, context, question, forwarded=forwarded)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()

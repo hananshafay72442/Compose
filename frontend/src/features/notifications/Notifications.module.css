@@ -24,6 +24,9 @@
 .toast a { color:var(--text); font-size:14px; font-weight:700; overflow-wrap:anywhere; }
 .toast p { color:var(--text-muted); font-size:11px; line-height:1.7; }
 .toast button { align-self:flex-start; color:var(--text-muted); background:transparent; border:0; font-size:23px; cursor:pointer; }
+:global(:root:has([data-view='chat'] .room-messaging)) .toast {
+    bottom: calc(clamp(114px, 22dvh, 185px) + env(safe-area-inset-bottom, 0px));
+}
 .bell:focus-visible,:is(.inbox, .inboxPage) :focus-visible,.toast :focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
 @media(max-width:600px) { .toast { right:16px; bottom:16px; } }
 :global(:root:has([data-theme-control])) .toast { bottom:var(--theme-toggle-clearance); }

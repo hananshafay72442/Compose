@@ -20,7 +20,6 @@ function getOutbox(key) {
 
 export function useRoomMessages(roomId, groupId, userId, onActivity) {
   const api = useMemo(() => messagingApi(roomId, groupId), [roomId, groupId]);
-  const [status, setStatus] = useState('connecting');
   const [messages, setMessages] = useState([]);
   const outbox = useMemo(() => getOutbox(`${userId}:${roomId}:${groupId}`), [userId, roomId, groupId]);
   const pending = useSyncExternalStore(outbox.subscribe, outbox.snapshot, outbox.snapshot);
@@ -91,11 +90,10 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       socket.timeout(5000).emit('msg:join', { roomId, groupId }, (err, result) => {
         if (stopped) return;
         subscribed = !err && result?.ok;
-        setStatus(subscribed ? 'live' : 'fallback');
         refresh();
       });
     });
-    function fallback() { subscribed = false; setStatus('fallback'); refresh(); }
+    function fallback() { subscribed = false; refresh(); }
     socket.on('disconnect', fallback);
     socket.on('connect_error', fallback);
     socket.on('msg:changed', change => {
@@ -203,9 +201,9 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
     }
   }
 
-  const visibleMessages = [...new Map([...messages, ...pending.filter(item => item.state === 'sent').map(item => item.message)]
+  const visibleMessages = [...new Map([...pending.filter(item => item.state === 'sent').map(item => item.message), ...messages]
     .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id);
-  return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), status, loading, error, actionError, actionNotice, uploading, hasMore, loadingOlder,
+  return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), loading, error, actionError, actionNotice, uploading, hasMore, loadingOlder,
     sendMessage, deleteMessage, reportMessage, uploadFile, downloadFile, loadOlder,
     replaceMessage(item) {
       revision.current += 1;

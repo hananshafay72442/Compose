@@ -8,22 +8,27 @@ import MessageItem from './components/MessageItem';
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
 import MessageContextMenu from './components/MessageContextMenu';
+import { EditMessageDialog, ForwardMessageDialog, SearchMessagesDialog } from './components/ChatDialogs';
 import { useRoomMessages } from './hooks/useRoomMessages';
 import { useAccount } from '../account/AccountContext';
 import ReasonDialog from '../rooms/ReasonDialog';
 import './messaging.css';
 
-export default function RoomMessaging({ room, group, members = [], onWorkspaceChange, onGroupInfo, backTo }) {
-  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} backTo={backTo} />;
+export default function RoomMessaging({ room, group, members = [], groups = [], onWorkspaceChange, onGroupInfo, backTo }) {
+  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} groups={groups} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} backTo={backTo} />;
 }
 
-function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo }) {
+function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, backTo }) {
   const memberCountId = useId();
   const account = useAccount();
   const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange);
   const [replyTo, setReplyTo] = useState(null);
   const [menu, setMenu] = useState(null);
   const [decision, setDecision] = useState(null);
+  const [search, setSearch] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [forwarding, setForwarding] = useState(null);
+  const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const focus = params.get('message');
   const [fetched, setFetched] = useState(null);
@@ -46,7 +51,7 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
     return () => controller.abort();
   }, [focus, root, hasFocusedMessage]);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const openMenu = useCallback((message, anchor, x, y) => setMenu({ message, anchor, x, y }), []);
+  const openMenu = useCallback((message, anchor, x, y) => setMenu({ message, anchor, x, y, openedAt: Date.now() }), []);
   const showMenu = menu && (focused?.id === menu.message.id || chat.messages.some(message => message.id === menu.message.id));
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = [room.settings.messagingMode, group.messagingMode];
@@ -55,6 +60,38 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
     : !room.canMessage ? 'Your messaging access has been restricted.'
     : modes.includes('disabled') ? 'Messaging is paused. You can still read earlier messages.'
     : 'Only room admins can send messages here.';
+
+  const canInteract = canSend && !chat.error;
+  const canEdit = canInteract && menu?.message.kind === 'text' && menu.message.senderId === room.userId
+    && menu.openedAt - Date.parse(menu.message.createdAt) < 15 * 60000;
+  const reply = canInteract ? setReplyTo : undefined;
+
+  function focusMessage(id) {
+    setSearch(false);
+    setDiscussionError('');
+    setParams(current => {
+      current.set('message', String(id));
+      return current;
+    }, { replace: true });
+  }
+
+  function updateInChat(item) {
+    setFetched(current => current?.id === item.id ? item : current);
+    chat.replaceMessage(item);
+  }
+
+  async function react(message, emoji) {
+    setDiscussionError('');
+    try {
+      const remove = message.reactions?.some(item => item.mine && item.emoji === emoji);
+      updateInChat(await api(`${root}/${message.id}/reaction`, { method: 'PUT', body: { emoji: remove ? null : emoji } }));
+    } catch (error) { setDiscussionError(error.message); }
+  }
+
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); setNotice('Message copied.'); }
+    catch { setDiscussionError('Could not copy the message.'); }
+  }
 
   function remove(id) {
     if (menu?.message.senderId === room.userId) {
@@ -96,11 +133,12 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
           <RoomMark name={group.name} id={group.id} />
           <span><strong>{group.name}</strong><small id={memberCountId}><MemberCount count={members.length} /></small></span>
         </button></h2>
-        <span className={`rm-status${chat.status === 'live' && !chat.error ? ' rm-status--connected' : ''}`} role="status">{chat.error ? 'Updates interrupted' : chat.status === 'live' ? 'Live'
-          : chat.status === 'connecting' ? 'Connecting…' : 'Checking for messages'}</span>
+        <button type="button" className="rm-search-button" aria-label="Search this group" title="Search this group"
+          onClick={() => setSearch(true)}><RoomIcon name="search" size={19} /></button>
       </header>
       {chat.error && <p className="rm-error" role="alert">{chat.error}</p>}
       {chat.actionError && <p className="rm-error" role="alert">{chat.actionError}</p>}
+      {notice && <p className="rm-notice" role="status">{notice} <button type="button" onClick={() => setNotice('')} aria-label="Dismiss message notice">×</button></p>}
       {chat.actionNotice && <p className="rm-notice" role="status">{chat.actionNotice}</p>}
       {discussionError && !linkEditor && <p className="rm-error" role="alert">{discussionError}</p>}
       {focused && <aside className="rm-focused" aria-label="Linked message">
@@ -108,24 +146,39 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
           current.delete('message'); return current;
         }, { replace: true })}>Close linked message</button>
         <ol className="rm-message-list"><MessageItem message={focused} userId={room.userId} onOpenMenu={openMenu}
-          onDownload={chat.downloadFile} idPrefix="linked-message" /></ol>
+          onDownload={chat.downloadFile} onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} idPrefix="linked-message" /></ol>
       </aside>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
         error={chat.error} userId={room.userId} currentUserName={account?.user?.name}
         onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
-        canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile} />
+        canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
+        onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
       <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
         allowUploads={room.settings.allowUploads} members={members} replyTo={replyTo}
         onClearReply={() => setReplyTo(null)} onReplyUsed={id => setReplyTo(current => current?.id === id ? null : current)}
-        onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile} />
+        onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}
+        scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
         canReport={!room.archived && menu.message.senderId !== room.userId}
-        canReply={canSend && !chat.error} onClose={closeMenu} onReply={message => setReplyTo({ ...message })}
+        canReply={canInteract} onClose={closeMenu} onReply={reply}
+        onEdit={canEdit ? setEditing : undefined} onReact={canInteract ? react : undefined}
+        onCopy={copy} onForward={canInteract && groups.length > 1 ? setForwarding : undefined}
         canManage={!room.archived && (admin || menu.message.senderId === room.userId)}
         onQuestion={message => updateDiscussion(message, message.question ? { resolved: !message.resolved } : { question: true }).catch(() => {})}
         onLink={message => { setDiscussionError(''); setSource(message.source); setLinkEditor(message); }}
         onReport={message => setDecision({ id: message.id, report: true })} onDelete={remove} />}
+      {search && <SearchMessagesDialog root={root} onSelect={focusMessage} onClose={() => setSearch(false)} />}
+      {editing && <EditMessageDialog message={editing} onClose={() => setEditing(null)} onSave={async body => {
+        updateInChat(await api(`${root}/${editing.id}`, { method: 'PATCH', body: { body } }));
+        onWorkspaceChange?.();
+      }} />}
+      {forwarding && <ForwardMessageDialog message={forwarding} groups={groups.filter(item => item.id !== group.id)}
+        onClose={() => setForwarding(null)} onSend={async (groupId, clientId) => {
+          await api(`${root}/${forwarding.id}/forward`, { method: 'POST', body: { groupId, clientId } });
+          onWorkspaceChange?.();
+          setNotice('Message forwarded.');
+        }} />}
       {linkEditor && !room.archived && <Modal title="Link to room work" busy={linkBusy} onClose={() => setLinkEditor(null)}>
         <form className="rm-work-form" onSubmit={saveLink}>
           <WorkSourcePicker token={room.token} value={source} onChange={setSource} disabled={linkBusy} />

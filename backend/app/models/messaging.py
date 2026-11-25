@@ -24,6 +24,8 @@ class RoomMessage(db.Model):
     kind: Mapped[str] = mapped_column(String(8))
     body: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    forwarded: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     review_status: Mapped[str] = mapped_column(String(12), default="published", server_default="published")
     review_reason: Mapped[str | None] = mapped_column(String(500))
@@ -36,6 +38,8 @@ class RoomMessage(db.Model):
     sender: Mapped["User"] = relationship()
     attachment: Mapped["MessageAttachment | None"] = relationship(back_populates="message")
     reply_to: Mapped["RoomMessage | None"] = relationship(remote_side=[id], foreign_keys=[reply_to_id])
+
+    reactions: Mapped[list["MessageReaction"]] = relationship()
 
     def to_dict(self):
         quote = self.reply_to
@@ -50,6 +54,8 @@ class RoomMessage(db.Model):
             "senderId": self.sender_id, "senderName": self.sender.name,
             "kind": self.kind, "body": self.body, "clientId": self.client_id,
             "createdAt": self.created_at.isoformat() + "Z",
+            "forwarded": self.forwarded,
+            "editedAt": self.edited_at.isoformat() + "Z" if self.edited_at else None,
             "attachment": self.attachment.to_dict() if self.attachment else None,
             'replyTo': reply, 'mentions': self.mentions or [],
             "question": self.is_question, "resolved": self.resolved_at is not None,
@@ -72,3 +78,29 @@ class MessageAttachment(db.Model):
         return {"id": self.id, "name": self.original_name,
                 "size": self.size_bytes, "mimeType": self.mime_type}
 
+
+
+class MessageReaction(db.Model):
+    __tablename__ = 'message_reactions'
+
+    message_id: Mapped[int] = mapped_column(ForeignKey('room_messages.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    emoji: Mapped[str] = mapped_column(String(16))
+
+
+class ScheduledMessage(db.Model):
+    __tablename__ = 'scheduled_messages'
+    __table_args__ = (
+        UniqueConstraint('group_id', 'sender_id', 'client_id', name='uq_scheduled_message_client'),
+        Index('ix_scheduled_messages_due', 'failure', 'send_at'),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey('room_groups.id', ondelete='CASCADE'))
+    sender_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    client_id: Mapped[str] = mapped_column(String(36))
+    body: Mapped[str] = mapped_column(Text)
+    reply_to_id: Mapped[int | None] = mapped_column()
+    mention_ids: Mapped[list[int]] = mapped_column(JSON)
+    send_at: Mapped[datetime] = mapped_column(DateTime)
+    failure: Mapped[str | None] = mapped_column(String(300))

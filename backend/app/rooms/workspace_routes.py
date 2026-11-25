@@ -7,7 +7,7 @@ from .permissions import (MODES, MODERATORS, RoomAccessError as MessagingError,
                           require_admin, require_room)
 from .services import room_data
 from .moderation_services import MEBIBYTE, reason_text, record_action
-from ..extensions import db
+from ..extensions import db, socketio
 from ..messaging.events import changed, room_changed
 from ..models import RoomGroup, RoomMember, User
 from ..models.messaging import MessageAttachment, RoomMessage
@@ -75,7 +75,9 @@ def workspace(token):
             "groups": [{**group_data(group), "lastMessage": previews.get(group.id)} for group in groups],
             "members": [{"id": user.id, "name": user.name,
                          "role": "owner" if room.owner_id == user.id else row.role,
-                         "canMessage": row.can_message} for user, row in members]}
+                         "canMessage": row.can_message,
+                         "online": bool(next(socketio.server.manager.get_participants('/', f'user:{user.id}'), None))}
+                        for user, row in members]}
 
 
 @rooms_bp.patch("/<token>/settings")

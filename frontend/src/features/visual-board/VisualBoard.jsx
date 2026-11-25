@@ -372,9 +372,16 @@ export default function VisualBoard({ room, members, revision }) {
                     looseEnd={camera.panning ? null : looseEnd} />
             </div>
             {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
-            {result && !visible.length && <p className={styles.boardStatus}>
-                {pins.length ? 'No pins match this filter.' : 'Pin a note, a heading, or a room update to get started.'}
-            </p>}
+            {result && !visible.length && <div className={styles.boardStatus}>
+                <strong>{pins.length ? 'No matching pins' : 'Start your visual board'}</strong>
+                <p>{pins.length ? 'Clear your search and filters to see all pins.'
+                    : room.archived ? 'This board has no pins.' : 'Pin a note, link, or room update to give your group a place to start.'}</p>
+                {pins.length ? <button type="button" className={styles.primary} onClick={() => {
+                    chooseFilter('all'); setSearch(''); setGroup('');
+                }}>Clear filters</button> : !room.archived && <button type="button" className={styles.primary} onClick={newPin}>
+                    Add the first pin
+                </button>}
+            </div>}
         </div>
         <div className={styles.bottomOverlay} data-board-overlay="bottom">
             <details className={styles.help} onKeyDown={event => {

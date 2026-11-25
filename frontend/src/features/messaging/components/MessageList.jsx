@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 import MessageItem from "./MessageItem";
 import MessageAvatar from "./MessageAvatar";
 import MessageText from "./MessageText";
@@ -6,7 +6,7 @@ import ReplyPreview from "./ReplyPreview";
 import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, currentUserName, onRetry, canRetry, onOpenMenu, onDownload,
+  messages, pending, loading, error, userId, currentUserName, onRetry, canRetry, onOpenMenu, onDownload, onReply, onJump, onReact,
   hasMore, loadingOlder, onLoadOlder,
 }) {
   const list = useRef(null);
@@ -76,9 +76,16 @@ export default function MessageList({
         </div>
       )}
       <ol className="rm-message-list">
-        {messages.map((message) => (
-          <MessageItem key={message.id} {...{ message, userId, currentUserName, onOpenMenu, onDownload }} />
-        ))}
+        {messages.map((message, index) => {
+          const day = new Date(message.createdAt);
+          const previousDay = index ? new Date(messages[index - 1].createdAt).toDateString() : '';
+          return <Fragment key={message.id}>
+            {day.toDateString() !== previousDay && <li className="rm-message-day">
+              <time dateTime={message.createdAt}>{day.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+            </li>}
+            <MessageItem {...{ message, userId, currentUserName, onOpenMenu, onDownload, onReply, onJump, onReact }} />
+          </Fragment>;
+        })}
         {pending.map(({ clientId, body, state, context = {}, error: sendError }) => (
           <li className="rm-message rm-message--mine" key={clientId}>
             <MessageAvatar name={currentUserName} />

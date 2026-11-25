@@ -465,6 +465,21 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     pointer-events: none;
 }
 
+.boardStatus:has(strong) {
+    top: 50%;
+    inset-inline: max(16px, calc((100% - 350px) / 2));
+    transform: translateY(-50%);
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 20px;
+    background: var(--felt-control);
+    border: 1px solid var(--felt-control-edge);
+    border-radius: var(--radius-panel);
+}
+.boardStatus strong { color: #fffaf0; font-family: var(--font-display); font-size: 1.1rem; }
+.boardStatus button { pointer-events: auto; }
+
 .error {
     margin: 8px 0;
     color: var(--error);
