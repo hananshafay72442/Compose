@@ -82,3 +82,18 @@ class PushCollaborationTest(unittest.TestCase):
             self.assertEqual(deliver_room_push(now=tick, sender=send), count)
         self.assertTrue(sent[-1]['subscription_info']['endpoint'].endswith('test-1'))
         self.assertEqual(sent[-1]['ttl'], 900)
+
+    def test_device_push_is_scoped_and_rate_limited(self):
+        import hashlib
+        self.app.config.update(VAPID_PRIVATE_KEY='test',VAPID_PUBLIC_KEY='test',VAPID_SUBJECT='mailto:test@example.com')
+        self.sign_in(2)
+        self.write('/api/account/settings',{'notificationsEnabled':True,'pushEnabled':True},'PATCH')
+        endpoint='https://fcm.googleapis.com/fcm/send/device-test'
+        db.session.add(PushSubscription(user_id=2,endpoint_hash=hashlib.sha256(endpoint.encode()).hexdigest(),endpoint=endpoint,p256dh='test',auth='test'))
+        db.session.commit()
+        with patch('pywebpush.webpush') as sender:
+            self.assertEqual(self.write('/api/notifications/test',{'endpoint':endpoint}).status_code,200)
+            self.assertEqual(self.write('/api/notifications/test',{'endpoint':endpoint}).status_code,429)
+            sender.assert_called_once()
+        self.sign_in(1)
+        self.assertIn(self.write('/api/notifications/test',{'endpoint':endpoint}).status_code,(404,409))

@@ -99,15 +99,18 @@ def deliver_room_push(now=None,sender=None):
                    vapid_private_key=current_app.config['VAPID_PRIVATE_KEY'],vapid_claims={'sub':current_app.config['VAPID_SUBJECT']},ttl=ttl,timeout=5)
             job.sent_at=now
             sent+=1
+            current_app.logger.info('Room push delivery %s accepted by provider.',did)
         except WebPushException as exc:
             status=getattr(getattr(exc,'response',None),'status_code',None)
+            current_app.logger.warning('Room push delivery %s rejected by provider (HTTP %s).',did,status)
             if status in (404,410):
                 for model in (RoomPushDelivery,PushDelivery):
                     db.session.execute(db.delete(model).where(model.subscription_id==sub.id))
                 db.session.delete(sub)
             else:
                 job.available_at=now+timedelta(seconds=min(600,30*2**job.attempts))
-        except Exception:
+        except Exception as exc:
+            current_app.logger.warning('Room push delivery %s failed (%s).',did,type(exc).__name__)
             job.available_at=now+timedelta(seconds=min(600,30*2**job.attempts))
             current_app.logger.warning('Room push delivery %s retry scheduled.',did)
         db.session.commit()

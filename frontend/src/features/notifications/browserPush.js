@@ -11,7 +11,14 @@ export async function enableBrowserPush(config) {
     const registration = await navigator.serviceWorker.ready;
     const text = config.publicKey.replace(/-/g, '+').replace(/_/g, '/');
     const key = Uint8Array.from(atob(text + '='.repeat((4 - text.length % 4) % 4)), char => char.charCodeAt(0));
-    const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    let subscription = await registration.pushManager.getSubscription();
+    const existingKey = subscription?.options?.applicationServerKey;
+    if (subscription && (!existingKey || !equalBytes(new Uint8Array(existingKey), key))) {
+        await api('/notifications/subscriptions', { method:'DELETE', body:{endpoint:subscription.endpoint} });
+        await subscription.unsubscribe();
+        subscription = null;
+    }
+    subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     await api('/notifications/subscriptions', { method: 'POST', body: subscription.toJSON() });
 }
 export async function disableBrowserPush() {
@@ -31,4 +38,12 @@ export async function signOut(destination = '/login') {
     await api('/auth/logout', { method: 'POST', body: { endpoint: subscription?.endpoint } });
     try { await subscription?.unsubscribe(); } catch { /* The server already removed this browser's subscription. */ }
     window.location.assign(destination);
+}
+
+function equalBytes(a,b) { return a.length===b.length && a.every((value,i)=>value===b[i]); }
+export async function testBrowserPush() {
+    const registration=await navigator.serviceWorker?.getRegistration();
+    const sub=await registration?.pushManager?.getSubscription();
+    if (!sub || Notification.permission!=='granted') throw new Error('Enable notifications on this device first.');
+    return api('/notifications/test',{method:'POST',body:{endpoint:sub.endpoint}});
 }

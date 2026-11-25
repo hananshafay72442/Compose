@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { io } from 'socket.io-client';
+import { roomSocket } from '../../rooms/roomSocket';
 import { messagingApi } from '../services/messagingApi';
 
 // Keep in-flight and failed sends when members switch tabs or groups. The key
@@ -44,16 +44,8 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
     let fetching = false;
     let refreshAgain = false;
     let subscribed = false;
-    const socket = io({
-      autoConnect: false,
-      auth: async callback => {
-        try {
-          const response = await fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
-          const data = await response.json();
-          if (!stopped) callback({ csrfToken: data.csrf_token });
-        } catch { if (!stopped) callback({}); }
-      },
-    });
+    let invalidationTimer;
+    const socket = roomSocket();
     async function refresh() {
       if (stopped) return;
       if (fetching) { refreshAgain = true; return; }
@@ -107,7 +99,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
     socket.on('connect_error', fallback);
     socket.on('msg:changed', change => {
       if (change.roomId !== roomId || change.groupId !== groupId) return;
-      refresh();
+      if (!invalidationTimer) invalidationTimer = setTimeout(() => { invalidationTimer = null; refresh(); }, 150);
     });
     socket.connect();
     refresh();
@@ -116,6 +108,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       active.current = false;
       controller.abort();
       clearTimeout(timer);
+      clearTimeout(invalidationTimer);
       socket.removeAllListeners();
       socket.disconnect();
     };

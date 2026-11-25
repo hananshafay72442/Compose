@@ -1,5 +1,7 @@
 import base64
 import hashlib
+import json
+from datetime import timedelta
 from urllib.parse import urlsplit
 from flask import current_app, request
 from sqlalchemy import select, func
@@ -9,7 +11,7 @@ from . import notifications_bp
 from ..account import current_user, payload
 from ..extensions import db
 from ..models.events import RoomEvent
-from ..models.notifications import EventNotification, PushSubscription, PushDelivery, RoomPushDelivery
+from ..models.notifications import EventNotification, PushSubscription, PushDelivery, RoomPushDelivery, UserSettings
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError
 
@@ -185,3 +187,46 @@ def read_room_activity():
     db.session.execute(query.values(read_at=utc_now() if read else None))
     db.session.commit()
     return {'ok': True}
+
+@notifications_bp.post('/test')
+def test_device_push():
+    from pywebpush import webpush, WebPushException
+    from .room_push import push_configured
+    user, data = current_user(), payload()
+    if not push_configured():
+        raise RoomAccessError('Push notifications are not configured on the server.',503)
+    settings=db.session.get(UserSettings,user.id)
+    if not settings or not settings.push_enabled or not settings.notifications_enabled:
+        raise RoomAccessError('Enable device and room notifications first.',409)
+    endpoint=valid_endpoint(data.get('endpoint'))
+    sub=db.session.scalar(select(PushSubscription).where(PushSubscription.user_id==user.id,
+        PushSubscription.endpoint_hash==hashlib.sha256(endpoint.encode()).hexdigest()))
+    if not sub:
+        raise RoomAccessError('This browser is not registered. Reconnect it in Settings.',404)
+    now=utc_now()
+    from sqlalchemy import or_
+    claim=db.session.execute(db.update(PushSubscription).where(PushSubscription.id==sub.id,PushSubscription.user_id==user.id,
+        or_(PushSubscription.last_test_at.is_(None),PushSubscription.last_test_at<=now-timedelta(seconds=30))).values(last_test_at=now))
+    db.session.commit()
+    if claim.rowcount!=1:
+        raise RoomAccessError('Please wait 30 seconds between notification tests.',429)
+    # Diagnostics are explicitly initiated by the user, never on the messaging path.
+    try:
+        webpush(subscription_info={'endpoint':sub.endpoint,'keys':{'p256dh':sub.p256dh,'auth':sub.auth}},
+            data=json.dumps({'title':'Compose · Test notification','body':'Device notifications are working.',
+                             'url':'/dashboard/settings','tag':'compose-test'}),
+            vapid_private_key=current_app.config['VAPID_PRIVATE_KEY'],
+            vapid_claims={'sub':current_app.config['VAPID_SUBJECT']},ttl=120,timeout=5)
+    except WebPushException as exc:
+        status=getattr(getattr(exc,'response',None),'status_code',None)
+        current_app.logger.warning('Device push test rejected (HTTP %s).',status)
+        if status in (404,410):
+            raise RoomAccessError('This subscription expired. Turn off notifications and enable them again.',409)
+        if status in (400,401,403):
+            raise RoomAccessError('Push provider rejected the subscription or VAPID credentials. Reconnect the browser and check the server key pair.',502)
+        raise RoomAccessError('Push provider unavailable. Try again later.',502)
+    except Exception as exc:
+        current_app.logger.warning('Device push test failed (%s).',type(exc).__name__)
+        raise RoomAccessError('Server could not send the test notification. Check Render logs and VAPID keys.',502)
+    current_app.logger.info('Device push test accepted by provider.')
+    return {'ok':True}

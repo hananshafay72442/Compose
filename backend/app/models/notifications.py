@@ -40,6 +40,7 @@ class PushSubscription(db.Model):
     endpoint: Mapped[str] = mapped_column(Text)
     p256dh: Mapped[str] = mapped_column(String(128))
     auth: Mapped[str] = mapped_column(String(64))
+    last_test_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class PushDelivery(db.Model):
