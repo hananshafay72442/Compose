@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, Index, JSON, String, Text
+from sqlalchemy import ForeignKey, Index, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -32,3 +32,14 @@ class VisualComment(db.Model):
     body: Mapped[str] = mapped_column(Text)
     mentions: Mapped[list] = mapped_column(JSON)
     author: Mapped['User | None'] = relationship()
+
+
+class VisualThread(db.Model):
+    __tablename__ = 'visual_threads'
+    __table_args__ = (UniqueConstraint('room_id', 'pin_a_id', 'pin_b_id', name='uq_visual_threads_pair'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
+    pin_a_id: Mapped[int] = mapped_column(ForeignKey('visual_pins.id', ondelete='CASCADE'))
+    pin_b_id: Mapped[int] = mapped_column(ForeignKey('visual_pins.id', ondelete='CASCADE'))
+    creator_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'))

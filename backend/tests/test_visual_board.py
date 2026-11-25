@@ -61,6 +61,58 @@ class VisualBoardTest(unittest.TestCase):
         self.assertEqual((pinned['kind'], pinned['title'], pinned['x'], pinned['y']),
                          ('heading', 'Launch', 220, -80))
 
+    def test_threads_are_shared_and_follow_pin_lifecycle(self):
+        first = self.pin().json['id']
+        second = self.pin('heading').json['id']
+        third = self.pin(title='Third').json['id']
+        path = f'{self.board}/threads'
+        self.sign_in(2)
+        socket = socketio.test_client(self.app, flask_test_client=self.client,
+                                      auth={'csrfToken': self.headers()['X-CSRFToken']})
+        self.addCleanup(socket.disconnect)
+        self.assertTrue(socket.emit('room:join', {'token': self.token}, callback=True)['ok'])
+        socket.get_received()
+        created = self.write(path, {'fromPinId': second, 'toPinId': first})
+        self.assertEqual(created.status_code, 201, created.json)
+        self.assertEqual(created.json['pinIds'], [first, second])
+        self.assertTrue(created.json['canRemove'])
+        self.assertTrue(any(event['name'] == 'room:changed' and event['args'][0]['area'] == 'visual-board'
+                            for event in socket.get_received()))
+        self.assertEqual(self.write(path, {'fromPinId': first, 'toPinId': second}).status_code, 409)
+        self.assertEqual(self.write(path, {'fromPinId': first, 'toPinId': first}).status_code, 400)
+        self.assertEqual(self.write(path, {'fromPinId': True, 'toPinId': second}).status_code, 400)
+        self.assertEqual(self.write(path, {'fromPinId': first, 'toPinId': third}).status_code, 201)
+
+        self.sign_in(1)
+        self.assertEqual(self.write(f'{self.board}/{first}', {'x': 540, 'y': -90}, 'PATCH').status_code, 200)
+        db.session.remove()
+        self.assertEqual([thread['pinIds'] for thread in self.client.get(self.board).json['threads']],
+                         [[first, second], [first, third]])
+        self.sign_in(4)
+        self.assertEqual(self.write(f'{path}/{created.json["id"]}', method='DELETE').status_code, 200)
+        self.assertEqual(len(self.client.get(self.board).json['threads']), 1)
+        self.assertEqual(self.write(f'{self.board}/{first}', method='DELETE').status_code, 200)
+        self.assertEqual(self.client.get(self.board).json['threads'], [])
+
+    def test_threads_require_room_membership_and_removal_permission(self):
+        first = self.pin().json['id']
+        second = self.pin().json['id']
+        path = f'{self.board}/threads'
+        body = {'fromPinId': first, 'toPinId': second}
+        thread = self.write(path, body).json['id']
+        self.sign_in(2)
+        self.assertFalse(self.client.get(self.board).json['threads'][0]['canRemove'])
+        self.assertEqual(self.write(f'{path}/{thread}', method='DELETE').status_code, 403)
+        self.sign_in(3)
+        self.assertEqual(self.write(path, body).status_code, 404)
+
+        other = self.write('/api/room', {'roomName': 'Other room'}).json
+        other_id = self.client.get('/api/room/' + other['token'] + '/workspace').json['room']['id']
+        other_board = f'/api/rooms/{other_id}/visual-board'
+        foreign = self.write(other_board, {'kind': 'note', 'title': 'Foreign pin', 'color': 'paper'}).json['id']
+        self.assertEqual(self.write(other_board + '/threads', {'fromPinId': foreign, 'toPinId': first}).status_code, 404)
+        self.assertEqual(self.write(f'{other_board}/threads/{thread}', method='DELETE').status_code, 404)
+
     def test_canvas_migration_preserves_legacy_pin_order_and_comments(self):
         first = self.pin(lane='updates', title='First').json['id']
         second = self.pin(lane='updates', title='Second').json['id']

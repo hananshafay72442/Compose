@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
+import BoardThreads from './BoardThreads';
 import FeltSurface from './FeltSurface';
 import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
@@ -24,13 +25,16 @@ const matchesFilter = (pin, filter) => {
 };
 const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onOpen, onEdit, onRemove, onCheck }) {
+function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onOpen, onEdit, onRemove, onCheck,
+    onConnect, selected, removableThreads, onRemoveThread }) {
     const menu = useRef(null);
     const assignees = (pin.assigneeIds || []).map(id => members.find(member => member.id === id)).filter(Boolean);
     const canCheck = pin.canEdit || assignees.some(member => member.id === room.userId);
     const title = pinTitle(pin);
     const heading = pin.kind === 'heading';
     const { onKeyDown: moveWithKeyboard, ...dragHandlers } = moveHandlers;
+    const movable = pin.canEdit && !onConnect;
+    const hasActions = (pin.canEdit || removableThreads?.length) && !onConnect;
 
     function action(callback) {
         menu.current.open = false;
@@ -38,19 +42,21 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
     }
 
     return <article className={styles.pin} data-pin-id={pin.id} data-kind={pin.kind}
-        data-color={pin.color} data-moving={moving || undefined} data-movable={pin.canEdit && !busy || undefined}
+        data-color={pin.color} data-moving={moving || undefined} data-movable={movable && !busy || undefined}
         style={{ left: position.x, top: position.y }}
-        {...(pin.canEdit ? dragHandlers : {})}
+        {...(movable ? dragHandlers : {})}
         onContextMenu={event => {
-            if (!pin.canEdit) return;
+            if (!hasActions) return;
             event.preventDefault();
             menu.current.open = true;
             menu.current.querySelector('summary').focus();
         }}>
-        {pin.canEdit ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
+        {onConnect ? <button type="button" className={styles.pushpin} aria-label={`Connect ${title}`}
+            aria-pressed={selected} aria-disabled={busy} onClick={onConnect} />
+        : pin.canEdit ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
             title="Drag the pin or paper, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             aria-disabled={busy} onKeyDown={moveWithKeyboard} /> : <span className={styles.pushpin} aria-hidden="true" />}
-        {pin.canEdit && <details ref={menu} className={styles.actions} data-pin-control
+        {hasActions && <details ref={menu} className={styles.actions} data-pin-control
             onBlur={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
             }}
@@ -61,15 +67,22 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
                 }
             }}>
             <summary aria-label={`Actions for ${title}`} title="Pin actions">···</summary>
-            <div>
-                <button type="button" disabled={busy} onClick={() => action(onEdit)}>Edit pin</button>
-                <button type="button" disabled={busy} onClick={() => action(onRemove)}>Unpin</button>
+            <div data-board-scroll>
+                {pin.canEdit && <>
+                    <button type="button" disabled={busy} onClick={() => action(onEdit)}>Edit pin</button>
+                    <button type="button" disabled={busy} onClick={() => action(onRemove)}>Unpin</button>
+                </>}
+                {removableThreads?.map(({ id, title }) => <button key={id} type="button" disabled={busy}
+                    onClick={() => {
+                        action(() => onRemoveThread(id));
+                        menu.current.querySelector('summary').focus();
+                    }}>Remove thread to {title}</button>)}
             </div>
         </details>}
         {!heading && <span className={styles.kind}>{kinds[pin.kind]}</span>}
         {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy" draggable={false}
             onError={event => { event.currentTarget.hidden = true; }} />}
-        <h3>{heading ? title : <button type="button" onClick={onOpen}>{title}</button>}</h3>
+        <h3>{heading && !onConnect ? title : <button type="button" onClick={onConnect || onOpen}>{title}</button>}</h3>
         {pin.unavailable && <p>The original room item is no longer available.</p>}
         {pin.date && <time dateTime={pin.date}>{formatDate.format(new Date(pin.date))}</time>}
         {pin.detail && <p>{pin.detail}</p>}
@@ -77,7 +90,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
         {pin.tasks && <ul className={styles.checklist} data-board-scroll data-pin-control>
             {pin.tasks.map(task => <li key={task.id}>
                 <label>
-                    <input type="checkbox" checked={task.checked} disabled={!canCheck || busy}
+                    <input type="checkbox" checked={task.checked} disabled={!canCheck || busy || !!onConnect}
                         onChange={event => onCheck(task.id, event.target.checked)} />
                     <span>{task.text}</span>
                 </label>
@@ -87,7 +100,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
             {assignees.length ? <span title={assignees.map(member => member.name).join(', ')}>
                 {assignees.map(member => member.name).join(', ')}
             </span> : <span>{pin.creatorName ? `Pinned by ${pin.creatorName}` : ''}</span>}
-            <button type="button" className={styles.commentsButton} data-pin-control onClick={onOpen}
+            <button type="button" className={styles.commentsButton} data-pin-control onClick={onOpen} disabled={!!onConnect}
                 aria-label={`Comments on ${title} (${pin.commentCount})`}>
                 <span className={styles.commentIcon} aria-hidden="true" />{pin.commentCount}
             </button>
@@ -111,9 +124,25 @@ export default function VisualBoard({ room, members, revision }) {
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState('');
     const [movement, setMovement] = useState(null);
+    const [threading, setThreading] = useState(false);
+    const [startId, setStartId] = useState(null);
+    const [looseEnd, setLooseEnd] = useState(null);
+    const threadTool = useRef(null);
     const pins = result?.pins || [];
+    const threads = result?.threads || [];
     const opened = pins.find(pin => pin.id === openId);
+    const startPin = pins.find(pin => pin.id === startId);
     const visible = pins.filter(pin => matchesFilter(pin, filter));
+    const positions = new Map(visible.map(pin => [pin.id, movement?.id === pin.id ? movement : pinPosition(pin)]));
+    const titles = new Map(pins.map(pin => [pin.id, pinTitle(pin)]));
+    const removable = new Map();
+    for (const { id, pinIds: [a, b], canRemove } of threads) {
+        if (!canRemove || !titles.has(a) || !titles.has(b)) continue;
+        for (const [pinId, otherId] of [[a, b], [b, a]]) {
+            if (!removable.has(pinId)) removable.set(pinId, []);
+            removable.get(pinId).push({ id, title: titles.get(otherId) });
+        }
+    }
     const { fitAll, view } = camera;
 
     useEffect(() => {
@@ -125,16 +154,58 @@ export default function VisualBoard({ room, members, revision }) {
         return () => cancelAnimationFrame(frame);
     }, [result, fitAll]);
 
-    async function change(pin, method, body, suffix = '') {
+    async function updateBoard(endpoint, method, body) {
         setBusy(true);
         setActionError('');
         try {
-            await api(`${path}/${pin.id}${suffix}`, { method, body });
+            await api(`${path}${endpoint}`, { method, body });
             await refresh();
+            return true;
         } catch (err) {
             setActionError(err.message);
         } finally {
             setBusy(false);
+        }
+        return false;
+    }
+
+    function change(pin, method, body, suffix = '') {
+        return updateBoard(`/${pin.id}${suffix}`, method, body);
+    }
+
+    function stopThread() {
+        setThreading(false);
+        setStartId(null);
+        setLooseEnd(null);
+    }
+
+    function toggleThread() {
+        if (threading) {
+            stopThread();
+            return;
+        }
+        setActionError('');
+        setFilter('all');
+        setThreading(true);
+    }
+
+    function chooseFilter(value) {
+        stopThread();
+        setFilter(value);
+    }
+
+    async function connectPin(id) {
+        if (busy) return;
+        if (!startPin || startPin.id === id) {
+            setActionError('');
+            setStartId(startPin ? null : id);
+            setLooseEnd(null);
+            return;
+        }
+        const saved = await updateBoard('/threads', 'POST', { fromPinId: startPin.id, toPinId: id });
+        if (saved) {
+            stopThread();
+            threadTool.current?.focus();
         }
     }
 
@@ -206,23 +277,38 @@ export default function VisualBoard({ room, members, revision }) {
     }
 
     function newPin() {
+        stopThread();
         setEditor({ position: nextPinPosition(viewport.current, pins, view) });
     }
 
     return <section className={styles.panel} aria-label="Visual Board" data-felt-panel
-        style={{ '--felt-x': `${view.x}px`, '--felt-y': `${view.y}px` }}>
+        style={{ '--felt-x': `${view.x}px`, '--felt-y': `${view.y}px` }}
+        onKeyDown={event => {
+            if (event.key === 'Escape' && threading && !busy) {
+                stopThread();
+                threadTool.current?.focus();
+            }
+        }}>
         <div className={styles.topOverlay} data-board-overlay="top">
             <div className={styles.controlRow}>
                 <div className={styles.filters} role="group" aria-label="Filter pins">
                     {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
-                        onClick={() => setFilter(value)}>{label}</button>)}
+                        onClick={() => chooseFilter(value)}>{label}</button>)}
                 </div>
                 <select className={styles.compactFilter} aria-label="Filter pins" value={filter}
-                    onChange={event => setFilter(event.target.value)}>
+                    onChange={event => chooseFilter(event.target.value)}>
                     {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
-                <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={!result} onClick={newPin}>+ Pin something</button>
+                <div className={styles.pinTools}>
+                    <button type="button" ref={threadTool} className={styles.threadTool} aria-pressed={threading}
+                        disabled={!threading && pins.length < 2} aria-disabled={busy}
+                        onClick={() => { if (!busy) toggleThread(); }}>Thread</button>
+                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={!result} onClick={newPin}>+ Pin something</button>
+                </div>
             </div>
+            {threading && <p className={styles.threadStatus} role="status">
+                {startPin ? `Choose a second pushpin to connect to ${pinTitle(startPin)}.` : 'Choose the first pushpin.'}
+            </p>}
             {(loadError || actionError) && <p role="alert" className={styles.error}>
                 {loadError || actionError}
                 {loadError && <> <button type="button" onClick={refresh}>Retry</button></>}
@@ -230,14 +316,23 @@ export default function VisualBoard({ room, members, revision }) {
         </div>
         <div ref={viewport} className={styles.canvas} role="region" aria-label="Visual Board canvas" tabIndex={0}
             aria-describedby="visual-board-controls" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-            data-panning={camera.panning || undefined} {...camera.handlers}>
+            data-panning={camera.panning || undefined} data-threading={threading || undefined} {...camera.handlers}
+            onPointerMove={event => {
+                camera.handlers.onPointerMove(event);
+                if (startPin && !busy && !camera.panning && event.pointerType === 'mouse' && !event.buttons) {
+                    setLooseEnd(point(event));
+                }
+            }}
+            onPointerLeave={() => { if (looseEnd) setLooseEnd(null); }}>
             <FeltSurface view={view} />
             <div className={styles.world} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
                 {visible.map(pin => {
-                    const isMoving = movement?.id === pin.id;
-                    const position = isMoving ? movement : pinPosition(pin);
+                    const position = positions.get(pin.id);
                     return <PinCard key={pin.id} pin={pin} position={position} room={room} members={members}
-                        busy={busy} moving={isMoving} moveHandlers={moveHandlers(pin, position)}
+                        busy={busy} moving={movement?.id === pin.id} moveHandlers={moveHandlers(pin, position)}
+                        onConnect={threading ? () => connectPin(pin.id) : undefined} selected={startPin?.id === pin.id}
+                        removableThreads={removable.get(pin.id)}
+                        onRemoveThread={id => updateBoard(`/threads/${id}`, 'DELETE')}
                         onOpen={() => setOpenId(pin.id)} onEdit={() => setEditor({ pin })}
                         onRemove={() => {
                             const prompt = pin.commentCount
@@ -247,6 +342,8 @@ export default function VisualBoard({ room, members, revision }) {
                         }}
                         onCheck={(id, checked) => change(pin, 'PUT', { checked }, `/tasks/${id}`)} />;
                 })}
+                <BoardThreads threads={threads} positions={positions} firstPin={startPin?.id}
+                    looseEnd={camera.panning ? null : looseEnd} />
             </div>
             {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
             {result && !visible.length && <p className={styles.boardStatus}>
@@ -264,6 +361,7 @@ export default function VisualBoard({ room, members, revision }) {
                     <p>Drag the felt or use the arrow keys to pan.</p>
                     <p>Right-drag to brush the felt.</p>
                     <p>Drag a pin or its paper to move the card.</p>
+                    <p>Choose Thread and select two pushpins.</p>
                 </div>
             </details>
             <div className={styles.viewControls} role="group" aria-label="Canvas zoom">

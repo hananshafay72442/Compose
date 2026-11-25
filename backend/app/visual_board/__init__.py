@@ -2,13 +2,13 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from flask import Blueprint, request
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import joinedload
 
 from .sources import SOURCES, fetch_sources
 from ..extensions import db, socketio
 from ..messaging.services import message_context
-from ..models import Room, RoomMember, VisualComment, VisualPin
+from ..models import Room, RoomMember, VisualComment, VisualPin, VisualThread
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 
 visual_board_bp = Blueprint('visual_board', __name__, url_prefix='/api/rooms/<int:room_id>/visual-board')
@@ -58,8 +58,8 @@ def pin_for(room_id, pin_id, *, write=False):
     return pin
 
 
-def can_edit(pin, member, role):
-    return pin.creator_id == member.user_id or role in MODERATORS
+def can_edit(item, member, role):
+    return item.creator_id == member.user_id or role in MODERATORS
 
 
 def require_edit(pin, member, role):
@@ -155,6 +155,13 @@ def pin_data(pin, member, role, sources, comment_counts):
     }
 
 
+def thread_data(thread, member, role):
+    return {
+        'id': thread.id, 'pinIds': [thread.pin_a_id, thread.pin_b_id],
+        'canRemove': can_edit(thread, member, role),
+    }
+
+
 @visual_board_bp.get('')
 def list_pins(room_id):
     _, member, role = member_access(room_id)
@@ -165,7 +172,49 @@ def list_pins(room_id):
         select(VisualComment.pin_id, func.count(VisualComment.id))
         .join(VisualPin).where(VisualPin.room_id == room_id).group_by(VisualComment.pin_id)
     ).all())
-    return {'pins': [pin_data(pin, member, role, sources, counts) for pin in pins]}
+    threads = db.session.scalars(
+        select(VisualThread).where(VisualThread.room_id == room_id).order_by(VisualThread.id)
+    )
+    return {
+        'pins': [pin_data(pin, member, role, sources, counts) for pin in pins],
+        'threads': [thread_data(thread, member, role) for thread in threads],
+    }
+
+
+@visual_board_bp.post('/threads')
+def add_thread(room_id):
+    _, member, role = member_access(room_id, write=True)
+    data = payload()
+    start, end = data.get('fromPinId'), data.get('toPinId')
+    if not integer_id(start) or not integer_id(end) or start == end:
+        raise RoomAccessError('Choose two different pins.')
+    a, b = sorted((start, end))
+    pin_for(room_id, a, write=True)
+    pin_for(room_id, b, write=True)
+    pair = dict(room_id=room_id, pin_a_id=a, pin_b_id=b)
+    existing = db.session.scalar(select(VisualThread.id).filter_by(**pair).with_for_update())
+    if existing is not None:
+        raise RoomAccessError('These pins are already connected.', 409)
+
+    thread = VisualThread(**pair, creator_id=member.user_id)
+    db.session.add(thread)
+    db.session.flush()
+    response = thread_data(thread, member, role)
+    changed(room_id)
+    return response, 201
+
+
+@visual_board_bp.delete('/threads/<int:thread_id>')
+def remove_thread(room_id, thread_id):
+    _, member, role = member_access(room_id, write=True)
+    thread = db.session.get(VisualThread, thread_id, with_for_update=True) if integer_id(thread_id) else None
+    if thread is None or thread.room_id != room_id:
+        raise RoomAccessError('Thread not found.', 404)
+    if not can_edit(thread, member, role):
+        raise RoomAccessError('Only the creator or a room admin can remove this thread.', 403)
+    db.session.delete(thread)
+    changed(room_id)
+    return {'ok': True}
 
 
 @visual_board_bp.get('/sources/<kind>')
@@ -265,6 +314,9 @@ def remove_pin(room_id, pin_id):
     _, member, role = member_access(room_id, write=True)
     pin = pin_for(room_id, pin_id, write=True)
     require_edit(pin, member, role)
+    db.session.execute(delete(VisualThread).where(
+        VisualThread.room_id == room_id, or_(VisualThread.pin_a_id == pin.id, VisualThread.pin_b_id == pin.id),
+    ))
     db.session.execute(delete(VisualComment).where(VisualComment.pin_id == pin.id))
     db.session.delete(pin)
     changed(room_id)

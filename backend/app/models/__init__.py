@@ -10,4 +10,4 @@ from .notifications import UserSettings, EventNotification, PushSubscription, Pu
 
 from .announcements import Announcements
 from .deadlines import RoomDeadline
-from .visual_board import VisualPin, VisualComment
+from .visual_board import VisualPin, VisualComment, VisualThread
