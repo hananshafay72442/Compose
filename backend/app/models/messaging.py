@@ -51,7 +51,7 @@ class RoomMessage(db.Model):
                      'attachmentName': quote.attachment.original_name if not deleted and quote.attachment else None}
         return {
             "id": self.id, "roomId": self.room_id, "groupId": self.group_id,
-            "senderId": self.sender_id, "senderName": self.sender.name,
+            "senderId": self.sender_id, "senderName": self.sender.name, "senderAvatar": self.sender.avatar,
             "kind": self.kind, "body": self.body, "clientId": self.client_id,
             "createdAt": self.created_at.isoformat() + "Z",
             "forwarded": self.forwarded,

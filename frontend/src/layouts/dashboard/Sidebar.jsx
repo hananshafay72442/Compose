@@ -6,7 +6,7 @@ import RoomsIcon from '../../components/icons/RoomsIcon.jsx'
 import SettingsIcon from '../../components/icons/SettingsIcon.jsx';
 import SupportIcon from '../../components/icons/SupportIcon.jsx';
 import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
-import ProfileIcon from '../../components/icons/ProfileIcon.jsx';
+import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 
 export default function Sidebar({ user, className = '', children }) {
     return (
@@ -41,7 +41,7 @@ export default function Sidebar({ user, className = '', children }) {
                 </NavLink>
 
                 <NavLink to="/dashboard/profile" className={styles.link}>
-                    <ProfileIcon />
+                    <ProfileAvatar avatar={user.avatar} name={user.name} />
                     <span>{user.name}</span>
                 </NavLink>
             </nav>

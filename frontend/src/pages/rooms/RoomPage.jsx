@@ -62,7 +62,7 @@ export default function RoomPage() {
                             <p>{room.description || 'A shared space for your team.'}</p>
                             <div className={styles.meta}>
                                 <span>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
-                                <span>{room.isOwner ? 'Owner' : 'Member'} <span aria-hidden="true">↗</span></span>
+                                <span>{room.isOwner ? 'Owner' : 'Member'}</span>
                             </div>
                         </Link>
                     ))}

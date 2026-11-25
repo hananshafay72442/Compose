@@ -75,6 +75,26 @@ class MessagingTest(unittest.TestCase):
         return self.client.post(self.root + '/upload', data={'file': (io.BytesIO(content), name)},
                                 headers=self.headers(), content_type='multipart/form-data')
 
+    def test_profile_avatar_persists_and_is_shared_with_members_and_messages(self):
+        self.assertIsNone(self.client.get('/api/account').json['user']['avatar'])
+        result = self.write('/api/account/profile', {'avatar': 'portrait-5'}, 'PATCH')
+        self.assertEqual(result.status_code, 200, result.json)
+        db.session.remove()
+        self.assertEqual(self.client.get('/api/account').json['user']['avatar'], 'portrait-5')
+        self.assertEqual(self.client.get('/api/auth/me').json['user']['avatar'], 'portrait-5')
+        self.write('/api/account/profile', {'bio': 'Still me'}, 'PATCH')
+        self.assertEqual(self.send().json['senderAvatar'], 'portrait-5')
+        for invalid in ['portrait-0', 'portrait-10', '', {}, True, 'https://example.com/avatar']:
+            response = self.write('/api/account/profile', {'avatar': invalid}, 'PATCH')
+            self.assertEqual(response.status_code, 400, response.json)
+        self.sign_in(2)
+        owner = next(member for member in self.client.get(self.base + '/workspace').json['members'] if member['id'] == 1)
+        self.assertEqual(owner['avatar'], 'portrait-5')
+        self.assertEqual(self.client.get(self.root).json['messages'][0]['senderAvatar'], 'portrait-5')
+        self.assertIsNone(self.client.get('/api/account').json['user']['avatar'])
+        self.sign_in(1)
+        self.assertIsNone(self.write('/api/account/profile', {'avatar': None}, 'PATCH').json['user']['avatar'])
+
     def test_edit_window_author_and_group_search(self):
         message = self.send('Draft wording').json
         path = f'{self.root}/{message["id"]}'

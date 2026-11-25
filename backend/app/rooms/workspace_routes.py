@@ -73,7 +73,7 @@ def workspace(token):
         RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
     return {"room": room_data(room, member.user_id, workspace=True),
             "groups": [{**group_data(group), "lastMessage": previews.get(group.id)} for group in groups],
-            "members": [{"id": user.id, "name": user.name,
+            "members": [{"id": user.id, "name": user.name, "avatar": user.avatar,
                          "role": "owner" if room.owner_id == user.id else row.role,
                          "canMessage": row.can_message,
                          "online": bool(next(socketio.server.manager.get_participants('/', f'user:{user.id}'), None))}

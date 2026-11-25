@@ -1,3 +1,4 @@
+import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../api';
@@ -219,7 +220,7 @@ function MemberRow({ room, member, onRefresh }) {
         await onRefresh().catch(() => {});
     }
     const label = decision === 'transfer' ? 'Transfer ownership' : 'Remove member';
-    return <li><span className={styles.avatar} aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
+    return <li><ProfileAvatar avatar={member.avatar} name={member.name} className={styles.avatar} />
         <div className={styles.memberName}><strong>{member.name}{member.id === room.userId ? ' (you)' : ''}</strong>
             <small>{member.role}{!member.canMessage ? ' · Messaging restricted' : ''}</small></div>
         {editable && <div className={styles.memberControls}>

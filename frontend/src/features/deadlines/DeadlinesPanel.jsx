@@ -152,7 +152,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
 
         {!compact && <div className={styles.tabs} aria-label="Deadline status">
             {global && <label className={styles.roomFilter}>Room <select value={selectedRoom} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-            {!global && <Link className={styles.calendarLink} to="?view=calendar">Calendar ↗</Link>}
+            {!global && <Link className={styles.calendarLink} to="?view=calendar">Calendar</Link>}
             <button type="button" aria-pressed={!completed} disabled={busy || loadingMore}
                 onClick={() => { setEditor(null); setError(''); setCompleted(false); }}>Active</button>
             <button type="button" aria-pressed={completed} disabled={busy || loadingMore}
@@ -205,7 +205,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                     </summary>
                     <div className={styles.details}>
                         {row.description && <p>{row.description}</p>}
-                        {global && data?.rooms?.find(r => r.id === row.roomId) && <Link className={styles.calendarLink} to={`/dashboard/rooms/${data.rooms.find(r => r.id === row.roomId).token}?view=calendar`}>Open room calendar ↗</Link>}
+                        {global && data?.rooms?.find(r => r.id === row.roomId) && <Link className={styles.calendarLink} to={`/dashboard/rooms/${data.rooms.find(r => r.id === row.roomId).token}?view=calendar`}>Open room calendar</Link>}
                         {!readOnly && row.canEdit && <div className={styles.cardActions}>
                             <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
                             <button type="button" disabled={busy} onClick={() => mutate(`/rooms/${row.roomId || roomId}/deadlines/${row.id}`, 'PATCH', { completed: !row.completed })}>

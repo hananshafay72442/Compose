@@ -76,7 +76,7 @@ export default function EventsPanel({ roomToken = '', startCreating = false, emb
     return <section className={styles.page}>
         <header className={styles.heading}><div><p className={styles.eyebrow}>Make time for your team</p>{embedded ? <h2>Events</h2> : <h1>Events</h1>}<p>Meetings, milestones, and everything coming up.</p></div>
             <button type="button" className={styles.primary} disabled={!canCreate} onClick={() => { setPast(false); setEditor({}); }}>New event <span aria-hidden="true">+</span></button></header>
-        <div className={styles.tabs}><button type="button" aria-pressed={!past} onClick={() => setPast(false)}>Upcoming</button><button type="button" aria-pressed={past} onClick={() => setPast(true)}>Past events</button><Link to="/dashboard/settings">Reminder settings ↗</Link></div>
+        <div className={styles.tabs}><button type="button" aria-pressed={!past} onClick={() => setPast(false)}>Upcoming</button><button type="button" aria-pressed={past} onClick={() => setPast(true)}>Past events</button><Link to="/dashboard/settings">Reminder settings</Link></div>
         {actionError && <p role="alert" className={styles.error}>{actionError} Please try again.</p>}
         {error && <p role="alert" className={styles.error}>{error} <button type="button" onClick={retry}>Retry</button></p>}
         {editor && data && (editor.event?.id || canCreate) && <EventForm key={editor.event?.id || 'new'} event={editor.event?.id ? editor.event : undefined} draft={editor.draft} rooms={data.rooms} roomToken={roomToken} defaultReminder={settings?.reminderMinutes || 30} onCancel={() => setEditor(null)} onSubmit={save} />}

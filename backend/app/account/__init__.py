@@ -46,7 +46,7 @@ def settings_data(user_id):
 
 
 def profile_data(user):
-    return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio,
+    return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio, 'avatar': user.avatar,
             'googleLinked': user.google_sub is not None,
             'githubLogin': user.github_login, 'hasPassword': user.password_hash is not None,
             'recentlyAuthenticated': recently_authenticated(),
@@ -80,6 +80,10 @@ def profile():
         raise RoomAccessError('Your name must be between 1 and 100 characters.')
     if not isinstance(bio, str) or len(bio.strip()) > 240:
         raise RoomAccessError('Your bio must be 240 characters or fewer.')
+    avatar = data.get('avatar', user.avatar)
+    if avatar is not None and (not isinstance(avatar, str) or avatar not in {f'portrait-{i}' for i in range(1, 10)}):
+        raise RoomAccessError('Choose one of the available profile avatars.')
+    user.avatar = avatar
     user.name, user.bio = name.strip(), bio.strip()
     db.session.commit()
     return {'user': profile_data(user)}

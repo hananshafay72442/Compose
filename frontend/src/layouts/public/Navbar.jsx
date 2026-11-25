@@ -1,3 +1,4 @@
+import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 import { Link } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx';
@@ -181,7 +182,7 @@ export default function Navbar({ className = '', user }) {
                 <button type="button" ref={accountButtonRef} className={styles.accountButton} title={user.name}
                     aria-expanded={accountOpen} aria-controls="landing-account"
                     onClick={() => { setMenuOpen(false); setAccountOpen(open => !open); }}>
-                    <span className={styles.accountAvatar} aria-hidden="true">{Array.from(user.name.trim())[0]?.toLocaleUpperCase()}</span>
+                    <ProfileAvatar avatar={user.avatar} name={user.name} className={styles.accountAvatar} />
                     <span className={styles.accountName}>{user.name}</span>
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                         <path d="m7 10 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />

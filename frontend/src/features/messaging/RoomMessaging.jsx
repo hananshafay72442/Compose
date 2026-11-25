@@ -149,7 +149,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
           onDownload={chat.downloadFile} onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} idPrefix="linked-message" /></ol>
       </aside>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
-        error={chat.error} userId={room.userId} currentUserName={account?.user?.name}
+        error={chat.error} userId={room.userId} currentUserName={account?.user?.name} currentUserAvatar={account?.user?.avatar}
         onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
         canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
         onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />

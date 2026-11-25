@@ -63,3 +63,5 @@
 }
 
 .bar:has([data-bottom-notifications] button[aria-expanded='true']) { z-index: 95; }
+
+.profileAvatar { width: 24px; height: 24px; font-size: .65rem; }

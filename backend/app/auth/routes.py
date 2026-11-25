@@ -61,6 +61,7 @@ def register():
         "user": {
             "id": user.id,
             "name": user.name,
+            "avatar": user.avatar,
             "email": user.email,
         },
     })
@@ -102,6 +103,7 @@ def login():
         "user": {
             "id": user.id,
             "name": user.name,
+            "avatar": user.avatar,
             "email": user.email,
         },
     })
@@ -136,6 +138,7 @@ def get_current_user():
             "user": {
                 "id": user.id,
                 "name": user.name,
+                "avatar": user.avatar,
                 "email": user.email,
             }
         })

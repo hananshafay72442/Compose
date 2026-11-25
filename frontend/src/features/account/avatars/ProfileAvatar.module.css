@@ -1,0 +1,14 @@
+.avatar {
+    display: inline-grid; place-items: center; flex: none;
+    width: 36px; height: 36px; overflow: hidden; border-radius: 50%;
+    background-color: var(--accent-soft); color: var(--accent-strong);
+    font: 650 .8rem/1 var(--font-body);
+}
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; border: 0; padding: 0; min-width: 0; }
+.choices legend { margin-bottom: 12px; font-size: .9rem; font-weight: 650; }
+.choices label { position: relative; display: grid; place-items: center; cursor: pointer; min-height: 66px; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.choices input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choices label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choices label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.choices label:has(:disabled) { opacity: .6; cursor: default; }
+.choices .avatar { width: 50px; height: 50px; }

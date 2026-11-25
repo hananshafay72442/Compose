@@ -8,6 +8,9 @@ import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
+import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
+import { avatarOptions } from '../../features/account/avatars/avatarOptions';
+import avatarStyles from '../../features/account/avatars/ProfileAvatar.module.css';
 
 export default function ProfilePage() {
     const account = useAccount();
@@ -19,20 +22,29 @@ export default function ProfilePage() {
 }
 function ProfileForm({ user, saveProfile, reload }) {
     const [name,setName] = useState(user.name);
+    const [avatar, setAvatar] = useState(user.avatar || null);
     const [bio,setBio] = useState(user.bio || '');
     const [busy,setBusy] = useState(false), [status,setStatus] = useState(''), [error,setError] = useState('');
     const [leaving,setLeaving] = useState(false);
     async function save(event) {
         event.preventDefault(); setBusy(true); setStatus(''); setError('');
-        try { await saveProfile({name:name.trim(),bio:bio.trim()}); setStatus('Profile saved.'); }
+        try { await saveProfile({name:name.trim(),bio:bio.trim(),avatar}); setStatus('Profile saved.'); }
         catch(err) { setError(err.message); } finally { setBusy(false); }
     }
     async function leave() {
         setLeaving(true); setError('');
         try { await signOut(); } catch(err) { setError(err.message); setLeaving(false); }
     }
-    return <><div className={styles.profileHead}><div className={styles.avatar} aria-hidden="true">{user.name.trim().split(/\s+/).map(word => word[0]).slice(0,2).join('').toUpperCase()}</div><div><h2>{user.name}</h2><p>{user.roomCount} {user.roomCount === 1 ? 'room' : 'rooms'} · {user.email}</p></div></div>
-        <form className={styles.card} onSubmit={save}><label className={styles.field}>Full name<input value={name} onChange={event => setName(event.target.value)} maxLength={100} required autoComplete="name" disabled={busy} /></label>
+    return <><div className={styles.profileHead}><ProfileAvatar avatar={avatar} name={name} className={styles.avatar} /><div><h2>{user.name}</h2><p>{user.roomCount} {user.roomCount === 1 ? 'room' : 'rooms'} · {user.email}</p></div></div>
+        <form className={styles.card} onSubmit={save}>
+            <fieldset className={avatarStyles.choices} disabled={busy}><legend>Choose your avatar</legend>
+                {[{ id: null, label: 'Use initials' }, ...avatarOptions].map(option => <label key={option.id || 'initials'} title={option.label}>
+                    <input type="radio" name="avatar" aria-label={option.label} checked={avatar === option.id}
+                        onChange={() => setAvatar(option.id)} />
+                    <ProfileAvatar avatar={option.id} name={name} />
+                </label>)}
+            </fieldset>
+            <label className={styles.field}>Full name<input value={name} onChange={event => setName(event.target.value)} maxLength={100} required autoComplete="name" disabled={busy} /></label>
             <label className={styles.field}>Bio<textarea value={bio} onChange={event => setBio(event.target.value)} maxLength={240} rows={3} placeholder="A little about you (optional)" disabled={busy} /><small className={styles.hint}>{bio.length}/240</small></label>
             <label className={styles.field}>Email address<input value={user.email} readOnly type="email" /><small className={styles.hint}>Your sign-in email.</small></label>
             {error && <p className={styles.error} role="alert">{error}</p>}

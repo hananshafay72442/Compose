@@ -85,7 +85,7 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
         {suggestions.length > 0 && <ul className="rm-mention-menu" id={listId} role="listbox" aria-label="Room members">
           {suggestions.map((member, index) => <li key={member.id} id={`${listId}-${member.id}`} role="option" aria-selected={index === selected}
             onMouseDown={event => event.preventDefault()} onClick={() => chooseMember(member)}>
-            <MessageAvatar name={member.name} /><span>{member.name}</span>
+            <MessageAvatar avatar={member.avatar} name={member.name} /><span>{member.name}</span>
           </li>)}
         </ul>}
         <textarea ref={input} aria-label="Message" rows="2" placeholder="Write a message…" value={body} role="combobox"

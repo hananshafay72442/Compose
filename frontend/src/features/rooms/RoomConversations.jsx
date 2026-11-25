@@ -1,3 +1,4 @@
+import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import Modal from '../../components/Modal';
@@ -76,7 +77,7 @@ export function RoomPeople({ room, group, members, onClose, onManage, groupSetti
         {members.length > 5 && <Search label="Search members" value={query} onChange={setQuery} />}
         <ul className={styles.peopleList}>
             {list.map(member => <li key={member.id}>
-                <RoomMark name={member.name} id={member.id} />
+                <ProfileAvatar avatar={member.avatar} name={member.name} />
                 <span>{member.name}{member.id === room.userId && <small> (you)</small>}
                     {group && <small className={styles.presence} data-online={Boolean(member.online)}>
                         {member.online ? 'Online' : 'Offline'}

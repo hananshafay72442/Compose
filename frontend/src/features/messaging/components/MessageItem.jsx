@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export default function MessageItem({ message, userId, currentUserName, onOpenMenu, onDownload, onReply, onJump, onReact, idPrefix = 'message' }) {
+export default function MessageItem({ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact, idPrefix = 'message' }) {
   const mine = message.senderId === userId;
   const sent = new Date(message.createdAt);
   const { attachment } = message;
@@ -48,7 +48,7 @@ export default function MessageItem({ message, userId, currentUserName, onOpenMe
       cancelHold();
     }} onPointerCancel={cancelHold}
     onClickCapture={event => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
-    <MessageAvatar name={message.senderName || (mine ? currentUserName : '')} />
+    <MessageAvatar avatar={mine ? currentUserAvatar ?? message.senderAvatar : message.senderAvatar} name={message.senderName || (mine ? currentUserName : '')} />
     <div className="rm-message-content">
       <div className="rm-message-meta">
         <strong>{mine ? 'You' : message.senderName}</strong>

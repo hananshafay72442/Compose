@@ -28,6 +28,6 @@ export default function NotificationInbox({ page = false, onOpenLink, backLink }
                     aria-label={`Mark ${row.title} as unread`}>Mark unread</button>}
             </li>)}</ul>}
         {nextCursor && <button type="button" className={styles.loadMore} onClick={more}>Earlier notifications</button>}
-        <footer><Link to="/dashboard/settings" onClick={onOpenLink}>Notification settings ↗</Link></footer>
+        <footer><Link to="/dashboard/settings" onClick={onOpenLink}>Notification settings</Link></footer>
     </section>;
 }

@@ -156,7 +156,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     return <section className={styles.activitySection} aria-label={title}>
         <header className={styles.sectionHeading}>
             <div><h2>{title}</h2><p>{subtitle}</p></div>
-            {kind === 'deadlines' && <Link to="/dashboard/deadlines">View all ↗</Link>}
+            {kind === 'deadlines' && <Link to="/dashboard/deadlines">View all</Link>}
         </header>
         {loading ? <div className={styles.loadingRow} role="status" aria-label={`Loading dashboard ${kind}`}>
             <SkeletonBar width="75%" height={15} />

@@ -6,7 +6,7 @@ import ReplyPreview from "./ReplyPreview";
 import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, currentUserName, onRetry, canRetry, onOpenMenu, onDownload, onReply, onJump, onReact,
+  messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canRetry, onOpenMenu, onDownload, onReply, onJump, onReact,
   hasMore, loadingOlder, onLoadOlder,
 }) {
   const list = useRef(null);
@@ -83,12 +83,12 @@ export default function MessageList({
             {day.toDateString() !== previousDay && <li className="rm-message-day">
               <time dateTime={message.createdAt}>{day.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
             </li>}
-            <MessageItem {...{ message, userId, currentUserName, onOpenMenu, onDownload, onReply, onJump, onReact }} />
+            <MessageItem {...{ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact }} />
           </Fragment>;
         })}
         {pending.map(({ clientId, body, state, context = {}, error: sendError }) => (
           <li className="rm-message rm-message--mine" key={clientId}>
-            <MessageAvatar name={currentUserName} />
+            <MessageAvatar avatar={currentUserAvatar} name={currentUserName} />
             <div className="rm-message-content">
               <div className="rm-message-meta">
                 <strong>You</strong>
