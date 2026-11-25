@@ -7,6 +7,7 @@ from ..models import (
     Announcements, BoardElement, EventNotification, EventReminderPreference, Note,
     PushDelivery, PushSubscription, Recording, Room, RoomDeadline, RoomEvent,
     RoomMember, RoomMessage, User, UserSettings, VisualComment, VisualPin,
+    DocumentPresence, DocumentComment, DocumentCheckpoint, RoomDocument, Contribution,
 )
 from ..models.email_verification import EmailVerification
 
@@ -47,6 +48,11 @@ def delete_account(user):
     db.session.execute(
         update(Note).where(Note.author_id == user_id).values(author_id=archive.id, author_name=archive.name)
     )
+
+    db.session.execute(delete(DocumentPresence).where(DocumentPresence.user_id == user_id))
+    for model in (DocumentComment, DocumentCheckpoint, RoomDocument):
+        db.session.execute(update(model).where(model.author_id == user_id).values(author_id=None))
+    db.session.execute(update(Contribution).where(Contribution.user_id == user_id).values(user_id=None))
 
     subscriptions = select(PushSubscription.id).where(PushSubscription.user_id == user_id)
     notifications = select(EventNotification.id).where(EventNotification.user_id == user_id)

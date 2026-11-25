@@ -11,6 +11,7 @@ from ..messaging.services import message_context
 from ..models import Room, RoomMember, VisualComment, VisualPin, VisualThread
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 from ..rooms.moderation_services import record_action
+from ..contributions import credit
 from ..notifications.room_alerts import enqueue, invalidate
 
 visual_board_bp = Blueprint('visual_board', __name__, url_prefix='/api/rooms/<int:room_id>/visual-board')
@@ -271,6 +272,8 @@ def add_pin(room_id):
                     canvas_x=x, canvas_y=y,
                     source_id=source_id, position=position, content=content_for(room, kind, data))
     db.session.add(pin)
+    db.session.flush()
+    credit(room_id,member.user_id,'visual-board',room_id,'Visual Board editing session',daily=True)
     changed(room_id)
     return {'id': pin.id}, 201
 
@@ -295,6 +298,7 @@ def edit_pin(room_id, pin_id):
     pin = pin_for(room_id, pin_id, write=True)
     require_edit(pin, member, role)
     data = payload()
+    before=(pin.lane,pin.content,pin.color,pin.group_name,pin.canvas_x,pin.canvas_y,pin.position)
     lane = choices(data.get('lane', pin.lane), LANES, 'Choose a section.')
     if 'content' in data:
         if not isinstance(data['content'], dict):
@@ -311,6 +315,8 @@ def edit_pin(room_id, pin_id):
         if before_id is not None and not integer_id(before_id):
             raise RoomAccessError('Choose a valid destination.')
         move_pin(pin, lane, before_id)
+    if before!=(pin.lane,pin.content,pin.color,pin.group_name,pin.canvas_x,pin.canvas_y,pin.position):
+        credit(room_id,member.user_id,'visual-board',room_id,'Visual Board editing session',daily=True)
     changed(room_id)
     return {'ok': True}
 

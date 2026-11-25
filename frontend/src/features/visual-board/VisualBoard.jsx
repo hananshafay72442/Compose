@@ -22,7 +22,7 @@ const filters = [
 const matchesFilter = (pin, filter) => {
     if (filter === 'all') return true;
     if (filter === 'files') return ['file', 'link'].includes(pin.kind);
-    if (filter === 'updates') return ['announcement', 'event', 'deadline', 'task', 'video-note'].includes(pin.kind);
+    if (filter === 'updates') return ['announcement', 'event', 'deadline', 'task', 'video-note', 'document', 'resource'].includes(pin.kind);
     return pin.kind === filter;
 };
 const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

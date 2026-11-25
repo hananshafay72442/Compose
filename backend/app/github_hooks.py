@@ -50,7 +50,9 @@ def github_push(token):
             if value.get('sha')!=sha: return {'error':'Commit identity mismatch.'},422
             author=value.get('author')
             if not isinstance(author,dict) or author.get('type')!='User' or str(author.get('login','')).endswith('[bot]'): continue
-            user=db.session.scalar(select(User).where(User.github_id==author.get('id')))
+            github_id=author.get('id')
+            if type(github_id) is not int or not 0<github_id<2**63: continue
+            user=db.session.scalar(select(User).where(User.github_id==github_id))
             if not user or db.session.get(RoomMember,(room.id,user.id)) is None: continue
             meta=value.get('commit',{})
             at=datetime.fromisoformat(meta['author']['date'].replace('Z','+00:00')).astimezone(timezone.utc).replace(tzinfo=None)

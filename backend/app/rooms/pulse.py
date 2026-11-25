@@ -12,7 +12,7 @@ from ..models import Contribution,PulseSettings,Room,RoomMember,User
 from ..models.messaging import utc_now
 from ..contributions import zone_for
 
-KINDS=('resource','task','document','board','video-note','commit')
+KINDS=('resource','task','document','board','visual-board','video-note','commit')
 def day_of(value,zone):
     return value.replace(tzinfo=timezone.utc).astimezone(zone).date()
 def streaks(days,today):
@@ -58,9 +58,9 @@ def pulse(token):
     items=[]
     for row,name in rows[:50]:
         if row.kind=='commit': source={'title':row.title,'url':row.external_url}
-        elif row.kind=='board': source={'title':row.title,'url':f'/dashboard/rooms/{token}?view=board'}
+        elif row.kind in ('board','visual-board'): source={'title':row.title,'url':f'/dashboard/rooms/{token}?view={row.kind}'}
         else: source=resolve_source(room,{'kind':row.kind,'id':row.source_id})
-        items.append({'id':row.id,'kind':row.kind,'title':row.title,'name':name or 'Deleted account','at':row.created_at.isoformat()+'Z','source':source})
+        items.append({'id':row.id,'kind':row.kind,'title':row.title,'name':name or 'Deleted account','at':row.created_at.isoformat()+'Z','date':day_of(row.created_at,zone).isoformat(),'source':source})
     settings=db.session.get(PulseSettings,room.id)
     return {'total':sum(counts.values()),'current':current,'longest':longest,'days':[{'date':(first+timedelta(days=i)).isoformat(),'count':counts.get((first+timedelta(days=i)).isoformat(),0)} for i in range(period)],
             'items':items,'nextOffset':offset+50 if len(rows)>50 else None,'timezone':str(zone),
