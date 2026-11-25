@@ -155,7 +155,7 @@ textarea {
 
 @keyframes palette-wave-fade {
     0%, 100% { opacity: 0; }
-    10%, 82% { opacity: 1; }
+    10%, 82% { opacity: var(--palette-wave-opacity, 1); }
 }
 
 @keyframes theme-ripple {

@@ -47,6 +47,7 @@ function changeAppearance(control, key, value, onChange, fallbackRipple) {
   root.style.setProperty('--theme-ripple-origin', `${x}px ${y}px`);
   root.style.setProperty('--theme-ripple-radius', `${Math.ceil(radius)}px`);
   root.style.setProperty('--theme-ripple-duration', key === 'palette' ? '680ms' : '560ms');
+  root.style.setProperty('--palette-wave-opacity', key === 'palette' ? '0.65' : '1');
   root.classList.add('theme-rippling');
 
   const transition = document.startViewTransition(() => {
@@ -60,6 +61,7 @@ function changeAppearance(control, key, value, onChange, fallbackRipple) {
     root.style.removeProperty('--theme-ripple-origin');
     root.style.removeProperty('--theme-ripple-radius');
     root.style.removeProperty('--theme-ripple-duration');
+    root.style.removeProperty('--palette-wave-opacity');
   }
   transition.ready.catch(() => {});
   transition.finished.then(clearRipple, clearRipple);
