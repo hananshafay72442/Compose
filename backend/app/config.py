@@ -82,3 +82,5 @@ class Config:
     VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '')
     VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', '')
 
+
+    GITHUB_COMMIT_READ_TOKEN = os.getenv('GITHUB_COMMIT_READ_TOKEN', '')

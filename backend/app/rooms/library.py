@@ -9,6 +9,7 @@ from .permissions import require_room, require_admin, MODERATORS, RoomAccessErro
 from .moderation_services import record_action, reason_text, storage_used
 from .work_sources import validate_source, resolve_source
 from ..extensions import db
+from ..contributions import credit
 from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, User
 from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
 from ..notifications.room_alerts import enqueue, invalidate
@@ -135,6 +136,7 @@ def create_resource(token):
         if not size: raise RoomAccessError('File is empty.')
         row.size_bytes=size
     record_action(room.id,member.user_id,'resource.upload','resource',row.id,'Resource created.')
+    if row.status=='published': credit(room.id,row.author_id,'resource',row.id,row.title)
     db.session.commit()
     return serialize(row,room,member,role),201
 
@@ -163,6 +165,7 @@ def review_resource(token,rid):
     row.reason=reason_text(data if data.get('reason') else {**data,'reason':'Approved for the room.'} if decision=='approve' else data)
     row.status='published' if decision=='approve' else 'rejected'
     record_action(room.id,member.user_id,'resource.'+decision,'resource',rid,row.reason)
+    if decision=='approve': credit(room.id,row.author_id,'resource',rid,row.title)
     users=set()
     if row.author_id and enqueue(room.id,row.author_id,f'resource-review:{rid}:{row.updated_at.isoformat()}','approval','resource',f'Resource {row.status}',{'kind':'resource','id':rid}):
         users.add(row.author_id)

@@ -11,6 +11,7 @@ from ...rooms.work_sources import validate_source
 from ...models import RoomMember, User
 from ...notifications.room_alerts import enqueue, invalidate
 from ...extensions import db
+from ...contributions import credit
 from ...models.video_workbench import (
     NOTE_KINDS,
     TASK_PRIORITIES,

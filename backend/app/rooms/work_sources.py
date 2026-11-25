@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Announcements, MessageAttachment, Note, Recording, RoomDeadline, RoomMessage, RoomTask, VisualPin, Resource
+from ..models import Announcements, MessageAttachment, Note, Recording, RoomDeadline, RoomMessage, RoomTask, VisualPin, Resource, RoomDocument
 from .permissions import RoomAccessError
 
 
@@ -21,7 +21,7 @@ def available_work(room, kind, item_id=None):
         model = Note
         query = select(model).join(Recording).where(Recording.room_id == room.id, model.parent_id.is_(None))
     else:
-        model = {"task": RoomTask, "pin": VisualPin, "deadline": RoomDeadline, "announcement": Announcements}.get(kind)
+        model = {"task": RoomTask, "pin": VisualPin, "deadline": RoomDeadline, "announcement": Announcements, "document": RoomDocument}.get(kind)
         if model is None:
             return []
         query = select(model).where(model.room_id == room.id)
@@ -35,6 +35,8 @@ def source_data(token, kind, row):
     root = f"/dashboard/rooms/{token}?"
     if kind == "message":
         path, title = f"view=chat&group={row.group_id}&message={row.id}", row.body or f"Message #{row.id}"
+    elif kind == "document":
+        path, title = f"view=documents&document={row.id}", row.title
     elif kind == "resource":
         path, title = f"view=library&resource={row.id}", row.title
     elif kind == "file":

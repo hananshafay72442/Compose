@@ -5,7 +5,7 @@ from . import rooms_bp
 from .permissions import require_room, RoomAccessError
 from .work_sources import source_data, resolve_source
 from ..extensions import db
-from ..models import Resource,ResourceFolder,RoomMessage,RoomGroup,RoomTask,RoomDeadline,Note,Recording,Announcements,MessageAttachment,RoomAudit,User
+from ..models import Resource,ResourceFolder,RoomMessage,RoomGroup,RoomTask,RoomDeadline,Note,Recording,Announcements,MessageAttachment,RoomAudit,User,RoomDocument
 
 def date_arg(name):
     raw=request.args.get(name)
@@ -28,6 +28,7 @@ def search(token):
         if not 0<=offset<=1000: raise ValueError()
     except ValueError: raise RoomAccessError('Invalid search filter.') from None
     specs=[
+      ('document',RoomDocument,select(RoomDocument).where(RoomDocument.room_id==room.id),RoomDocument.author_id,RoomDocument.created_at,[RoomDocument.title,RoomDocument.search_text],[RoomDocument.topic]),
       ('resource',Resource,select(Resource).outerjoin(ResourceFolder,Resource.folder_id==ResourceFolder.id).where(Resource.room_id==room.id,Resource.status=='published'),Resource.author_id,Resource.created_at,[Resource.title,Resource.description,Resource.content,cast(Resource.tags,String)],[ResourceFolder.name,cast(Resource.tags,String)]),
       ('message',RoomMessage,select(RoomMessage).join(RoomGroup,RoomMessage.group_id==RoomGroup.id).where(RoomMessage.room_id==room.id,RoomMessage.deleted_at.is_(None),RoomMessage.review_status=='published'),RoomMessage.sender_id,RoomMessage.created_at,[RoomMessage.body],[RoomGroup.name]),
       ('file',MessageAttachment,select(MessageAttachment).join(RoomMessage).join(RoomGroup,RoomMessage.group_id==RoomGroup.id).where(RoomMessage.room_id==room.id,RoomMessage.deleted_at.is_(None),RoomMessage.review_status=='published'),RoomMessage.sender_id,RoomMessage.created_at,[MessageAttachment.original_name,RoomMessage.body],[RoomGroup.name]),
@@ -60,7 +61,7 @@ def activity(token):
         before=int(request.args.get('before',2147483647))
         if before<1: raise ValueError()
     except ValueError: raise RoomAccessError('Invalid activity page.') from None
-    allowed=('resource.upload','resource.edit','resource.approve','file.upload','submission.approve','task.create','task.edit','task.assign','deadline.create','deadline.edit','announcement.create')
+    allowed=('resource.upload','resource.edit','resource.approve','file.upload','submission.approve','task.create','task.edit','task.assign','deadline.create','deadline.edit','announcement.create','document.edit')
     rows=db.session.scalars(select(RoomAudit).where(RoomAudit.room_id==room.id,RoomAudit.id<before,RoomAudit.action.in_(allowed)).order_by(RoomAudit.id.desc()).limit(201)).all()
     items=[]
     for row in rows[:200]:
