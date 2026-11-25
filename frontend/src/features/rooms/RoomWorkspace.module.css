@@ -40,9 +40,9 @@
     background: color-mix(in srgb, var(--mark-tint) 13%, var(--surface));
     color: color-mix(in srgb, var(--mark-tint) 60%, var(--text)); font: 700 .88rem/1 var(--font-display);
 }
-.roomMark[data-tone='1'] { --mark-tint: #5b8cc2; }
-.roomMark[data-tone='2'] { --mark-tint: #409e7e; }
-.roomMark[data-tone='3'] { --mark-tint: #bc8060; }
+.roomMark[data-tone='1'] { --mark-tint: var(--brand-base); }
+.roomMark[data-tone='2'] { --mark-tint: color-mix(in srgb, var(--accent) 72%, var(--brand-spine)); }
+.roomMark[data-tone='3'] { --mark-tint: color-mix(in srgb, var(--brand-base) 62%, var(--accent-strong)); }
 
 .groups {
     display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0;

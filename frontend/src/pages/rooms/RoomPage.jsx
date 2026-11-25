@@ -4,7 +4,7 @@ import { listRooms } from '../../features/rooms/roomApi';
 import Skeleton from '../../components/Skeleton';
 import RoomDataError from '../../features/rooms/RoomDataError';
 import RoomsIcon from '../../components/icons/RoomsIcon';
-import roomsIllustration from '../../assets/images/empty-state-art.svg';
+import RoomIllustration from '../../components/RoomIllustration';
 import styles from './RoomPage.module.css';
 
 export default function RoomPage() {
@@ -46,7 +46,7 @@ export default function RoomPage() {
             {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
             : !rooms ? <Skeleton /> : rooms.length === 0 ? (
                 <div className={styles.emptyState}>
-                    <img src={roomsIllustration} alt="" />
+                    <RoomIllustration className={styles.emptyStateArt} />
                     <h2>Your next idea needs a room</h2>
                     <p>Create a room or join your team using the buttons above.</p>
                 </div>

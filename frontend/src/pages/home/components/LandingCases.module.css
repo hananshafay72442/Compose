@@ -41,14 +41,14 @@
 
 .project {
     --case-ink: color-mix(in srgb, var(--brand-base) 47%, #fff);
-    --case-copy: #ddd9eb;
-    --case-base: color-mix(in srgb, #171624 91%, var(--brand-spine));
+    --case-copy: color-mix(in srgb, var(--brand-base) 14%, #e4e6ec);
+    --case-base: color-mix(in srgb, #17191f 86%, var(--brand-spine));
     --case-surface: color-mix(in srgb, var(--case-base) 91%, white);
     --case-border: color-mix(in srgb, var(--case-ink) 24%, var(--case-base));
     --case-soft: color-mix(in srgb, var(--case-ink) 18%, var(--case-base));
     --focus-ring: var(--case-ink);
     margin-top: var(--landing-section-gap);
-    color: #faf8ff;
+    color: #f8f9fc;
     background: radial-gradient(ellipse at 78% 20%, var(--case-soft), transparent 65%), var(--case-base);
 }
 .project::before {
@@ -68,7 +68,7 @@
 }
 .projectExample {
     background: linear-gradient(145deg, var(--case-surface), var(--case-base));
-    box-shadow: 0 23px 64px -37px #080613;
+    box-shadow: 0 23px 64px -37px color-mix(in srgb, var(--brand-spine) 36%, #000b);
 }
 .exampleHeader { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
 .exampleIcon, .studyIcon {
@@ -223,18 +223,18 @@
 .stageItems svg { color: var(--case-ink); }
 
 .study {
-    --case-ink: #81512b;
-    --case-copy: color-mix(in srgb, #705542 48%, var(--text-secondary));
-    --case-soft: color-mix(in srgb, #efd2aa 47%, var(--surface));
-    --case-border: color-mix(in srgb, #c59057 40%, var(--border));
-    background: color-mix(in srgb, #fcdfb5 41%, var(--surface));
+    --case-ink: var(--accent-strong);
+    --case-copy: var(--text-secondary);
+    --case-soft: var(--accent-soft);
+    --case-border: var(--accent-border);
+    background: color-mix(in srgb, var(--brand-base) 11%, var(--surface));
     border-top: 0;
 }
 :global([data-theme='dark']) .study {
-    --case-ink: #f3c48e;
-    --case-copy: color-mix(in srgb, #efdcca 44%, var(--text-secondary));
-    --case-soft: color-mix(in srgb, #b67942 23%, var(--surface));
-    background: color-mix(in srgb, #664025 32%, var(--surface));
+    --case-ink: var(--accent-strong);
+    --case-copy: var(--text-secondary);
+    --case-soft: var(--accent-soft);
+    background: color-mix(in srgb, var(--brand-spine) 19%, var(--surface));
 }
 .study::before {
     content: '';

@@ -14,7 +14,8 @@
 .joinButton:hover { background: var(--action-hover-violet); }
 .actions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .emptyState { padding: 48px 16px; text-align: center; }
-.emptyState img { width: min(100%, 360px); height: auto; }
+.emptyStateArt { width: min(100%, 360px); margin-inline: auto; }
+.emptyStateArt > svg { display: block; width: 100%; height: auto; }
 .emptyState h2 { margin-top: 12px; font-size: 23px; font-weight: 600; letter-spacing: -.6px; }
 .emptyState p { margin-top: 10px; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 20px; margin-top: 32px; }

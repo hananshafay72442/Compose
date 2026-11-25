@@ -231,6 +231,10 @@
     --message-attach-hover: var(--accent-hover);
     --board-mark-surface: var(--accent-soft);
     --board-swatch-focus: var(--accent);
+    --board-grid: color-mix(in srgb, var(--brand-base) 23%, #dce0e4);
+    --board-selection-ink: var(--brand-top);
+    --board-brush-outline: var(--brand-top);
+    --board-brush-fill: color-mix(in srgb, var(--brand-top) 13%, transparent);
     --workbench-surface-soft: var(--accent-hover);
     --workbench-focus-ring: color-mix(in srgb, var(--accent) 25%, transparent);
     --workbench-note-active: var(--accent-hover);
@@ -292,3 +296,5 @@
     --notification-divider: var(--border-divider);
     --message-composer-surface: var(--surface-soft);
 }
+
+:root { accent-color: var(--action); }

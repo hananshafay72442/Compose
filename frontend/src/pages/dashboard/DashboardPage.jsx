@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import { SkeletonBar } from '../../components/Skeleton';
-import ThemeToggle from '../../components/ThemeToggle';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
-import roomsIllustration from '../../assets/images/empty-state-art.svg?raw';
+import RoomIllustration from '../../components/RoomIllustration';
 
 function positionRipple(event) {
     const button = event.currentTarget;
@@ -242,7 +241,7 @@ export default function DashboardPage() {
         </div>}
 
         <div className={styles.emptyState}>
-            <div className={styles.emptyStateArt} aria-hidden="true" dangerouslySetInnerHTML={{ __html: roomsIllustration }} />
+            <RoomIllustration className={styles.emptyStateArt} />
             <div className={styles.roomIntro}>
                 <h2>Your next idea needs a room</h2><p>Create a room or join your team.</p>
                 <div className={styles.actions}>
@@ -262,7 +261,6 @@ export default function DashboardPage() {
                 </div>
             </div>
         </div>
-        <ThemeToggle />
     </section>;
 }
 

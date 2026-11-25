@@ -57,7 +57,7 @@ export default function WhiteboardV2() {
       const { left, right, top, bottom } = elementBounds(current.selected);
       const margin = 4 / camera.zoom;
       ctx.lineWidth = 1.5 / camera.zoom;
-      ctx.strokeStyle = '#5579e2';
+      ctx.strokeStyle = getComputedStyle(surface).getPropertyValue('--board-selection-ink').trim() || '#5579e2';
       ctx.strokeRect(left - margin, top - margin, right - left + 2 * margin, bottom - top + 2 * margin);
     }
   }, []);
@@ -87,10 +87,13 @@ export default function WhiteboardV2() {
 
     const observer = new ResizeObserver(resize);
     observer.observe(surface);
+    const appearanceObserver = new MutationObserver(requestPaint);
+    appearanceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette', 'data-theme'] });
     window.addEventListener('resize', resize);
     resize();
     return () => {
       observer.disconnect();
+      appearanceObserver.disconnect();
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(frame.current);
       frame.current = 0;
@@ -331,7 +334,7 @@ export default function WhiteboardV2() {
         '--grid-spacing': `${Math.max(spacing, 5)}px`,
         '--grid-x': `${board.camera.x % spacing}px`,
         '--grid-y': `${board.camera.y % spacing}px`,
-        '--grid-color': spacing < 10 ? 'transparent' : '#d2dad6',
+        '--grid-color': spacing < 10 ? 'transparent' : 'var(--board-grid)',
       }}
     >
       <canvas

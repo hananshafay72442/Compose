@@ -70,14 +70,10 @@
     scroll-snap-align: center;
     transition: border-color .2s ease, translate .25s var(--landing-motion);
 }
-.card[data-feature='chat'] { --art-tint: #4588b6; --art-ink: #205976; }
-.card[data-feature='board'] { --art-tint: #34836b; --art-ink: #1d634c; }
-.card[data-feature='video'] { --art-tint: #af6784; --art-ink: #853951; }
-.card[data-feature='calendar'] { --art-tint: #b98a46; --art-ink: #715018; }
-:global([data-theme='dark']) .card[data-feature='chat'] { --art-ink: #a7d9f8; }
-:global([data-theme='dark']) .card[data-feature='board'] { --art-ink: #9bdcca; }
-:global([data-theme='dark']) .card[data-feature='video'] { --art-ink: #efb6ce; }
-:global([data-theme='dark']) .card[data-feature='calendar'] { --art-ink: #efcc8b; }
+.card[data-feature='chat'] { --art-tint: var(--brand-top); }
+.card[data-feature='board'] { --art-tint: var(--brand-base); }
+.card[data-feature='video'] { --art-tint: color-mix(in srgb, var(--brand-top) 65%, var(--brand-spine)); }
+.card[data-feature='calendar'] { --art-tint: color-mix(in srgb, var(--brand-base) 65%, var(--brand-top)); }
 .card:hover { border-color: var(--art-tint); translate: 0 -3px; }
 .art {
     display: grid;
