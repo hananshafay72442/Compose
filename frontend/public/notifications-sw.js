@@ -8,9 +8,9 @@ self.addEventListener('push', event => {
     let url = '/dashboard/deadlines';
     try { const parsed = new URL(data.url, self.location.origin); if (parsed.origin === self.location.origin && parsed.pathname.startsWith('/dashboard/')) url = parsed.pathname + parsed.search; } catch { /* Use the events page. */ }
     event.waitUntil(Promise.all([
-        // The platform supplies the app/site identity. Avoid requesting a second
-        // large Compose logo; keep a stable tag so retries replace the same alert.
-        self.registration.showNotification(data.title, { body: data.body, tag: String(data.tag || 'compose-room'), renotify: false, data: { url }, timestamp: Date.now() }),
+        // Use the original Compose artwork, with its monochrome panel shape
+        // for Android's small status-bar icon. Stable tags deduplicate retries.
+        self.registration.showNotification(data.title, { body: data.body, tag: String(data.tag || 'compose-room'), renotify: false, icon: '/compose-icon-192.png', badge: '/compose-badge-96.png', data: { url }, timestamp: Date.now() }),
         self.clients.matchAll({type:'window', includeUncontrolled:true}).then(clients => clients.forEach(client => client.postMessage({type:'compose-notification'}))),
     ]));
 });

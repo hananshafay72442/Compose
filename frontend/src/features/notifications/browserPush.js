@@ -43,6 +43,8 @@ export async function signOut(destination = '/login') {
 function equalBytes(a,b) { return a.length===b.length && a.every((value,i)=>value===b[i]); }
 export async function testBrowserPush() {
     const registration=await navigator.serviceWorker?.getRegistration();
+    // Pick up notification artwork/worker updates before the test delivery.
+    await registration?.update().catch(() => {});
     const sub=await registration?.pushManager?.getSubscription();
     if (!sub || Notification.permission!=='granted') throw new Error('Enable notifications on this device first.');
     return api('/notifications/test',{method:'POST',body:{endpoint:sub.endpoint}});
