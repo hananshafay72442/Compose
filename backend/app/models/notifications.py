@@ -48,3 +48,13 @@ class PushDelivery(db.Model):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     notification: Mapped['EventNotification'] = relationship()
     subscription: Mapped['PushSubscription'] = relationship()
+
+class RoomPushDelivery(db.Model):
+    __tablename__ = 'room_push_deliveries'
+    __table_args__ = (UniqueConstraint('alert_id','subscription_id',name='uq_room_push_delivery'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey('room_alerts.id',ondelete='CASCADE'),index=True)
+    subscription_id: Mapped[int] = mapped_column(ForeignKey('push_subscriptions.id',ondelete='CASCADE'),index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    available_at: Mapped[datetime] = mapped_column(DateTime,default=utc_now,index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)

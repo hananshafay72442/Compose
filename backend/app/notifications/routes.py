@@ -9,7 +9,7 @@ from . import notifications_bp
 from ..account import current_user, payload
 from ..extensions import db
 from ..models.events import RoomEvent
-from ..models.notifications import EventNotification, PushSubscription, PushDelivery
+from ..models.notifications import EventNotification, PushSubscription, PushDelivery, RoomPushDelivery
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError
 
@@ -114,6 +114,7 @@ def subscribe():
     else:
         # A shared browser is bound to its most recently opted-in account.
         if row.user_id != user.id:
+            db.session.execute(db.delete(RoomPushDelivery).where(RoomPushDelivery.subscription_id == row.id))
             db.session.execute(db.delete(PushDelivery).where(PushDelivery.subscription_id == row.id))
         row.user_id, row.p256dh, row.auth = user.id, p256dh, auth
     try:
@@ -132,6 +133,7 @@ def unsubscribe():
         raise RoomAccessError('Choose a browser subscription.')
     row = db.session.scalar(select(PushSubscription).where(PushSubscription.user_id == user.id, PushSubscription.endpoint_hash == hashlib.sha256(endpoint.encode()).hexdigest()))
     if row:
+        db.session.execute(db.delete(RoomPushDelivery).where(RoomPushDelivery.subscription_id == row.id))
         db.session.execute(db.delete(PushDelivery).where(PushDelivery.subscription_id == row.id))
         db.session.delete(row)
         db.session.commit()

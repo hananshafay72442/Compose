@@ -22,17 +22,19 @@ def register_commands(app):
     def dispatch():
         """Dispatch due event reminders once (for a minutely cron job)."""
         from .services import generate_due, deliver_push
-        click.echo(f'Created {generate_due()} notices; sent {deliver_push()} pushes.')
+        from .room_push import generate_offline_deadlines, deliver_room_push
+        generate_offline_deadlines()
+        click.echo(f'Sent {deliver_room_push()} room pushes.')
 
     @app.cli.command('reminders-worker')
     def worker():
         """Keep dispatching reminders in a dedicated background process."""
         from ..extensions import db
-        from .services import generate_due, deliver_push
+        from .room_push import generate_offline_deadlines, deliver_room_push
         while True:
             try:
-                generate_due()
-                deliver_push()
+                generate_offline_deadlines()
+                deliver_room_push()
             except Exception:
                 db.session.rollback()
                 app.logger.exception('Reminder worker iteration failed')

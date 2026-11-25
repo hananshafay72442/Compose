@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db, socketio
-from ..models import Room, RoomAlert, RoomAlertSetting, RoomDeadline, RoomMember, RoomTask
+from ..models import Room, RoomAlert, RoomAlertSetting, RoomDeadline, RoomMember, RoomTask, PushSubscription, UserSettings, RoomPushDelivery
 from ..models.messaging import utc_now
 
 
@@ -13,9 +13,14 @@ def enqueue(room_id, user, key, kind, group, title, source):
         return False
     try:
         with db.session.begin_nested():
-            db.session.add(RoomAlert(room_id=room_id, user_id=user, kind=kind, event_key=key,
-                                     group_key=group, title=title[:150], source=source))
+            alert=RoomAlert(room_id=room_id, user_id=user, kind=kind, event_key=key,
+                            group_key=group, title=title[:150], source=source)
+            db.session.add(alert)
             db.session.flush()
+            settings=db.session.get(UserSettings,user)
+            if settings and settings.notifications_enabled and settings.push_enabled:
+                for sub in db.session.scalars(select(PushSubscription).where(PushSubscription.user_id==user)):
+                    db.session.add(RoomPushDelivery(alert_id=alert.id,subscription_id=sub.id))
     except IntegrityError:
         return False
     return True

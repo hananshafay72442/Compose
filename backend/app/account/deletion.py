@@ -5,7 +5,7 @@ from sqlalchemy import case, delete, or_, select, update
 from ..extensions import db, socketio
 from ..models import (
     Announcements, BoardElement, EventNotification, EventReminderPreference, Note,
-    PushDelivery, PushSubscription, Recording, Room, RoomDeadline, RoomEvent,
+    PushDelivery, RoomPushDelivery, PushSubscription, Recording, Room, RoomDeadline, RoomEvent,
     RoomMember, RoomMessage, User, UserSettings, VisualComment, VisualPin,
     DocumentPresence, DocumentComment, DocumentCheckpoint, RoomDocument, Contribution,
 )
@@ -56,6 +56,7 @@ def delete_account(user):
 
     subscriptions = select(PushSubscription.id).where(PushSubscription.user_id == user_id)
     notifications = select(EventNotification.id).where(EventNotification.user_id == user_id)
+    db.session.execute(delete(RoomPushDelivery).where(RoomPushDelivery.subscription_id.in_(subscriptions)))
     db.session.execute(delete(PushDelivery).where(or_(
         PushDelivery.subscription_id.in_(subscriptions),
         PushDelivery.notification_id.in_(notifications),
