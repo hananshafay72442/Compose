@@ -227,6 +227,11 @@
 .threadYarn { stroke: #c93442; stroke-width: 2.8; }
 .threadHighlight { stroke: #ff9a79; stroke-width: .75; opacity: .8; transform: translateY(-.55px); }
 .threadFibers { stroke: #811a29; stroke-width: 2.1; stroke-dasharray: .18 2.55; opacity: .57; }
+.threadKnot .threadShadow { stroke-width: 2.8; transform: translate(.6px, 1px); }
+.threadKnot .threadEdge { stroke-width: 2.9; }
+.threadKnot .threadYarn { stroke-width: 1.9; }
+.threadKnot .threadHighlight { stroke-width: .65; transform: translateY(-.35px); }
+.threadKnot .threadFibers { stroke-width: 1.35; }
 .draftThread { opacity: .68; }
 
 .pin {

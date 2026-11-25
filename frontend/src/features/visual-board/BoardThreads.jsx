@@ -1,45 +1,83 @@
+import { useId } from 'react';
 import { cardWidth } from './boardLayout';
 import styles from './VisualBoard.module.css';
 
-const anchor = position => ({ x: position.x + cardWidth / 2, y: position.y });
+const headCenter = position => ({ x: position.x + cardWidth / 2, y: position.y });
+// The exposed shank angles down to the left beneath the head.
+const shank = ({ x, y }) => ({ x: x - 3, y: y + 11 });
+const knotCenter = ({ x, y }) => ({ x: x + 1.5, y: y + 1.4 });
 
-// Start the thread under the rim of the pushpin, following the curve's tangent.
-function tuck(point, control) {
-    const dx = control.x - point.x;
-    const dy = control.y - point.y;
-    const fraction = Math.min(.7, 8 / Math.hypot(dx, dy));
-    return { x: point.x + dx * fraction, y: point.y + dy * fraction };
-}
-
-function threadPath(from, to, draft) {
+function threadPath(from, to) {
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
-    if (distance < 18) return null;
-    const control = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + Math.min(82, distance * .18) };
-    const a = tuck(from, control);
-    const b = draft ? to : tuck(to, control);
-    return `M ${a.x} ${a.y} Q ${control.x} ${control.y} ${b.x} ${b.y}`;
+    const bend = Math.min(82, distance * .18);
+    return `M ${from.x} ${from.y} Q ${(from.x + to.x) / 2} ${(from.y + to.y) / 2 + bend} ${to.x} ${to.y}`;
 }
 
-function Thread({ from, to, draft = false }) {
-    const d = threadPath(from, to, draft);
-    if (!d) return null;
-    return <g className={draft ? styles.draftThread : undefined}>
+function cutAroundHeads(heads, looseEnd) {
+    const points = looseEnd ? [...heads, looseEnd] : heads;
+    const margin = 100;
+    const left = Math.min(...points.map(point => point.x)) - margin;
+    const right = Math.max(...points.map(point => point.x)) + margin;
+    const top = Math.min(...points.map(point => point.y)) - margin;
+    const bottom = Math.max(...points.map(point => point.y)) + margin;
+    const r = 9;
+    const holes = heads.map(({ x, y }) => (
+        `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`
+    ));
+    return `M ${left} ${top} V ${bottom} H ${right} V ${top} Z ${holes.join(' ')}`;
+}
+
+function Yarn({ d }) {
+    return <>
         <path d={d} className={styles.threadShadow} />
         <path d={d} className={styles.threadEdge} />
         <path d={d} className={styles.threadYarn} />
         <path d={d} className={styles.threadHighlight} />
         <path d={d} className={styles.threadFibers} />
+    </>;
+}
+
+function Knot({ at }) {
+    return <g className={styles.threadKnot} transform={`translate(${at.x} ${at.y})`}>
+        <Yarn d="M 1 1 Q -1.5 4.5 -5.4 6 M 2 1.6 C 4.8 1.5 5.3 5.1 6.5 5.3" />
+        <Yarn d="M -4 -.5 C -6 -2.9 2.5 -4 4 -2 C 6 .6 -3.6 1.2 -4.2 -.7
+            C -6 -3.2 3.8 -1.9 4.3 -.2 C 4.9 2.2 -4.6 2.3 -4.4 .3" />
+        <Yarn d="M -1.3 1 C -.8 -1.3 4.2 -.7 3.3 1.8 C 2.6 3.7 -2.8 2.8 -1.3 1 L 2.7 2.7" />
     </g>;
 }
 
 export default function BoardThreads({ threads, positions, firstPin, looseEnd }) {
-    const start = positions.get(firstPin);
+    const clipId = useId();
+    const heads = new Map(Array.from(positions, ([id, pos]) => [id, headCenter(pos)]));
+    const start = heads.get(firstPin);
+    const draft = start && looseEnd && Math.hypot(looseEnd.x - start.x, looseEnd.y - start.y) > 18;
+    const ties = new Map();
+    const strands = [];
+    for (const { id, pinIds: [a, b] } of threads) {
+        if (!heads.has(a) || !heads.has(b)) continue;
+        const from = shank(heads.get(a));
+        const to = shank(heads.get(b));
+        ties.set(a, from);
+        ties.set(b, to);
+        strands.push({ id, path: threadPath(knotCenter(from), knotCenter(to)) });
+    }
+    if (!strands.length && !draft) return null;
+
     return <svg className={styles.threadLayer} aria-hidden="true">
-        {threads.map(({ id, pinIds: [a, b] }) => {
-            const from = positions.get(a);
-            const to = positions.get(b);
-            return from && to && <Thread key={id} from={anchor(from)} to={anchor(to)} />;
-        })}
-        {start && looseEnd && <Thread from={anchor(start)} to={looseEnd} draft />}
+        <defs>
+            <clipPath id={clipId}>
+                <path clipRule="evenodd" d={cutAroundHeads([...heads.values()], looseEnd)} />
+            </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+            {strands.map(({ id, path }) => <g key={id} data-thread-id={id}>
+                <Yarn d={path} />
+            </g>)}
+            {draft && <g className={styles.draftThread}>
+                <Yarn d={threadPath(knotCenter(shank(start)), looseEnd)} />
+                {!ties.has(firstPin) && <Knot at={shank(start)} />}
+            </g>}
+            {[...ties].map(([id, at]) => <Knot key={id} at={at} />)}
+        </g>
     </svg>;
 }
