@@ -37,7 +37,7 @@
 
 .layout[data-sidebar-expanded='true'] .desktopSidebar { transform: translateX(0); }
 
-.sidebarControls, .drawerHeading {
+.sidebarControls {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -137,71 +137,28 @@
     .layout[data-sidebar-expanded='true'] .main.dashboardHome { padding-top: 24px; }
 }
 
+/* Mobile shell: main navigation is always available below content. */
 @media (max-width: 760px) {
     .layout { grid-template-columns: 0 minmax(0, 1fr); transition: none; }
-
-    .main, .main.dashboardHome { padding: 76px 16px 24px; }
-    .mobileControls { top: 12px; }
+    .layout:not(.focused) .main,
+    .layout:not(.focused) .main.dashboardHome {
+        padding: 76px 16px calc(var(--mobile-nav-height, 68px) + var(--theme-toggle-clearance));
+    }
+    .mobileBrand {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--accent-strong);
+        font: 700 20px/1 var(--font-display);
+        letter-spacing: -.5px;
+    }
     .notifications { top: 16px; right: 16px; }
-
-    :global(html):has(.mobileControls) { scrollbar-gutter: stable; }
-    :global(html):has(.drawer[open]) { overflow: hidden; }
 }
-
-.drawer {
-    position: fixed;
-    inset: 0 auto 0 0;
-    margin: 0;
-    width: min(304px, calc(100% - 44px));
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    padding: 0;
-    border: 0;
-    background: var(--sidebar-surface);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    transform: translateX(-100%);
-    transition: transform var(--sidebar-duration) var(--sidebar-easing);
-    transition:
-        transform var(--sidebar-duration) var(--sidebar-easing),
-        display var(--sidebar-duration) allow-discrete,
-        overlay var(--sidebar-duration) allow-discrete;
-}
-
-.drawer[open] { transform: translateX(0); }
-.drawer::backdrop {
-    background: rgb(12 15 24 / 42%);
-    opacity: 0;
-    transition: opacity var(--sidebar-duration) ease;
-    transition: opacity var(--sidebar-duration) ease, display var(--sidebar-duration) allow-discrete,
-        overlay var(--sidebar-duration) allow-discrete;
-}
-.drawer[open]::backdrop { opacity: 1; }
-
-@starting-style {
-    .drawer[open] { transform: translateX(-100%); }
-    .drawer[open]::backdrop { opacity: 0; }
-}
-
-.drawer .mobileSidebar {
-    min-height: 100%;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    border-right: 0;
-}
-
-.drawerHeading {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding: 14px 15px 10px;
-    background: var(--sidebar-surface);
-}
-
-.drawerHeading .control:last-child { background: var(--sidebar-hover); }
-
 @media (prefers-reduced-motion: reduce) {
     .layout, .desktopSidebar, .sidebarControls, .control,
-    .main.dashboardHome, .drawer, .drawer::backdrop { transition: none; }
+    .main.dashboardHome { transition: none; }
     .control:active { transform: none; }
 }

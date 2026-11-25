@@ -222,3 +222,11 @@
     .swatch:hover .swatchFace { transform: none; }
     .progressStroke { animation: none !important; }
 }
+
+/* Keep the floating appearance controls clear of the mobile navigation. */
+@media (max-width: 760px) {
+    :global(:root:has([data-mobile-bottom-nav])) { --mobile-nav-height: 68px; }
+    :global(:root:has([data-mobile-bottom-nav])) .control {
+        bottom: calc(var(--theme-toggle-bottom) + var(--mobile-nav-height));
+    }
+}
