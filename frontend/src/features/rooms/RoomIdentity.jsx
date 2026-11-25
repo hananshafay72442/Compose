@@ -8,6 +8,8 @@ const paths = {
     search: 'm21 21-5-5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
     add: 'M12 5v14M5 12h14',
     settings: 'M4 7h3m4 0h9M4 17h9m4 0h3M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    library: 'M4 4h6v16H4zm6 0h5v16h-5zm7 1 4 1-3 14-4-1',
+    search: 'M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
     overview: 'M4 4h7v7H4zm9 0h7v4h-7zm0 6h7v10h-7zM4 13h7v7H4z',
     pin: 'm15 4 5 5-3 1-2 4v3l-3 1-6-6 1-3h3l4-2ZM9 15l-5 5',
     board: 'M5 5h14v10H5zm7 10v5m-3 0h6',

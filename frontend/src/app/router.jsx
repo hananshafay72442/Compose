@@ -5,6 +5,7 @@ import HomePage from '../pages/home/HomePage.jsx';
 import LoginPage from '../pages/login/LoginPage.jsx';
 import RegisterPage from '../pages/register/RegisterPage.jsx';
 
+import PlatformAdmin from '../features/library/PlatformAdmin';
 import DashboardLayout from '../layouts/dashboard/DashboardLayout.jsx';
 import DashboardPage from '../pages/dashboard/DashboardPage.jsx';
 import RoomPage from '../pages/rooms/RoomPage.jsx';
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
                 ],
             },
             { path: 'settings', Component: SettingsPage },
+            { path: 'administration', Component: PlatformAdmin },
             { path: 'profile', Component: ProfilePage },
             { path: 'deadlines', Component: DeadlinesPage },
             { path: 'events', loader: ({ request }) => redirect('/dashboard/deadlines' + new URL(request.url).search) },

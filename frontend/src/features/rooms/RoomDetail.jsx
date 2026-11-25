@@ -14,6 +14,8 @@ import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
 import RoomSkeleton from "./RoomSkeleton";
 
+const ResourceLibrary = lazy(() => import('../library/ResourceLibrary'));
+const RoomSearch = lazy(() => import('../library/RoomSearch'));
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const DeadlinesPanel = lazy(() => import('../deadlines/DeadlinesPanel'));
@@ -22,6 +24,8 @@ const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
 const tools = [
     ['overview', 'Overview', 'overview'],
+    ['library', 'Resource Library', 'library'],
+    ['search', 'Search & Activity', 'search'],
     ['visual-board', 'Visual Board', 'pin'],
     ['board', 'Whiteboard', 'board'],
     ['videos', 'Video Workbench', 'video'],
@@ -144,7 +148,7 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id, create = false) {
         const search = new URLSearchParams(params);
-        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType']) {
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity']) {
             search.delete(key);
         }
         if (next === 'overview') search.delete('view');
@@ -223,6 +227,8 @@ function RoomWorkspace({ token }) {
                             onOpenDeadlines={() => openView('deadlines')}
                             onOpenConversations={() => openView('groups')} onNewGroup={canCreate ? () => setDialog('new') : undefined} />
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                            : view === 'library' ? <ResourceLibrary key={roomId} room={room} revision={pinRevision} />
+                            : view === 'search' ? <RoomSearch key={roomId} room={room} members={workspace.members} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} />
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>

@@ -160,7 +160,7 @@ def review_resource(token,rid):
     data=body()
     decision=data.get('decision')
     if row.status!='pending' or decision not in ('approve','reject'): raise RoomAccessError('Choose a pending submission and decision.',409)
-    row.reason=reason_text(data,'Approved for the room.' if decision=='approve' else None)
+    row.reason=reason_text(data if data.get('reason') else {**data,'reason':'Approved for the room.'} if decision=='approve' else data)
     row.status='published' if decision=='approve' else 'rejected'
     record_action(room.id,member.user_id,'resource.'+decision,'resource',rid,row.reason)
     users=set()
