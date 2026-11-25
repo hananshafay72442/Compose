@@ -213,7 +213,7 @@ def test_device_push():
     # Diagnostics are explicitly initiated by the user, never on the messaging path.
     try:
         webpush(subscription_info={'endpoint':sub.endpoint,'keys':{'p256dh':sub.p256dh,'auth':sub.auth}},
-            data=json.dumps({'title':'Compose · Test notification','body':'Device notifications are working.',
+            data=json.dumps({'title':'Test notification','body':'Device notifications are working.',
                              'url':'/dashboard/settings','tag':'compose-test'}),
             vapid_private_key=current_app.config['VAPID_PRIVATE_KEY'],
             vapid_claims={'sub':current_app.config['VAPID_SUBJECT']},ttl=120,timeout=5)

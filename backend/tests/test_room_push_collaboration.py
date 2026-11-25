@@ -76,9 +76,11 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertTrue(sent[0]['subscription_info']['endpoint'].endswith('test-2'))
         self.assertIn(f'view=deadlines&deadline={deadline.id}', json.loads(sent[0]['data'])['url'])
         content=json.loads(sent[0]['data'])
-        self.assertEqual(content['title'],'Compose · Deadline reminder')
+        self.assertEqual(content['title'],'Deadline reminder')
         self.assertIn('Final handoff',content['body'])
-        self.assertIn('Due:',content['body'])
+        self.assertTrue(content['body'].startswith('Final handoff\nDue:'))
+        self.assertNotIn(r'\n',content['body'])
+        self.assertTrue(content['body'].endswith('\nTeam'))
 
         owner_due = deadline.due_at - timedelta(minutes=15)
         for tick, count in [(owner_due - timedelta(seconds=1), 0), (owner_due, 1), (owner_due, 0)]:
@@ -124,10 +126,13 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(len(jobs),2)
         deliveries=[]
         self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),2)
-        self.assertEqual({json.loads(p['data'])['title'] for p in deliveries},{'Compose · New message'})
+        from app.models import RoomGroup
+        group = db.session.get(RoomGroup,self.group_id)
+        self.assertEqual({json.loads(p['data'])['title'] for p in deliveries},{f'Owner · {group.name}'})
         for delivery in deliveries:
             content=json.loads(delivery['data'])
-            self.assertIn('Owner: Hello everyone',content['body'])
+            self.assertTrue(content['body'].startswith('Hello everyone\n'))
+            self.assertNotIn(r'\n',content['body'])
             self.assertIn('Team',content['body'])
             self.assertIn(f'&message={first.json["id"]}',content['url'])
         self.sign_in(4)
@@ -138,5 +143,5 @@ class PushCollaborationTest(unittest.TestCase):
         rows=db.session.scalars(select(RoomAlert).where(RoomAlert.event_key==f"message:{second.json['id']}")).all()
         self.assertEqual([(r.user_id,r.kind) for r in rows],[(2,'mention')])
         self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),1)
-        self.assertEqual(json.loads(deliveries[-1]['data'])['title'],'Compose · New mention')
-        self.assertIn('Owner: @Member next update',json.loads(deliveries[-1]['data'])['body'])
+        self.assertEqual(json.loads(deliveries[-1]['data'])['title'],'Owner mentioned you')
+        self.assertTrue(json.loads(deliveries[-1]['data'])['body'].startswith('@Member next update\n'))

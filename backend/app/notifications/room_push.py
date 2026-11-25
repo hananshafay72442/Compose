@@ -97,21 +97,29 @@ def push_content(alert, room):
     label = LABELS.get(alert.kind, 'Room activity')
     context = preview(room.room_name, 60)
     body = None
+    title = None
     if kind == 'message' and alert.kind in ('message', 'mention', 'reply'):
         message = db.session.get(RoomMessage, item_id)
         if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':
             return None
         group = db.session.get(RoomGroup, message.group_id)
-        if group and group.room_id == room.id:
-            context += ' · ' + preview(group.name, 60)
+        group_name = preview(group.name, 36) if group and group.room_id == room.id else ''
+        if group_name:
+            context += ' · ' + group_name
         text = preview(message.body)
         if message.attachment:
             filename = preview(message.attachment.original_name, 100)
             if alert.kind == 'message':
                 label = 'New attachment'
             text = f'File: {filename}' + (f' — {text}' if text else '')
-        sender = preview(message.sender.name, 80)
-        body = f'{sender}: {text or "Shared a message"}'
+        sender = preview(message.sender.name, 48) or 'Room member'
+        if alert.kind == 'mention':
+            title = f'{sender} mentioned you'
+        elif alert.kind == 'reply':
+            title = f'{sender} replied'
+        else:
+            title = sender + (f' · {group_name}' if group_name else '')
+        body = text or 'Shared a message'
     elif kind in ('deadline','task'):
         model = RoomDeadline if kind == 'deadline' else RoomTask
         item = db.session.get(model, item_id)
@@ -125,7 +133,7 @@ def push_content(alert, room):
         due = due_label(item.due_at, settings)
         body = preview(item.title, 150)
         if due:
-            body += '\\nDue: ' + due
+            body += '\nDue: ' + due
     elif kind == 'submissions':
         message = db.session.get(RoomMessage, item_id)
         if not message or message.room_id != room.id or message.sender_id != alert.user_id or message.deleted_at:
@@ -135,7 +143,7 @@ def push_content(alert, room):
         label = 'File approved' if message.review_status == 'published' else 'File rejected'
         body = preview(message.attachment.original_name, 150) if message.attachment else 'Your file submission'
         if message.review_reason:
-            body += '\\n' + preview(message.review_reason, 120)
+            body += '\n' + preview(message.review_reason, 120)
     elif kind == 'resource' and alert.kind == 'approval':
         resource = db.session.get(Resource, item_id)
         if not resource or resource.room_id != room.id or resource.author_id != alert.user_id:
@@ -145,7 +153,7 @@ def push_content(alert, room):
         label = 'Resource approved' if resource.status == 'published' else 'Resource rejected'
         body = preview(resource.title, 150)
         if resource.reason:
-            body += '\\n' + preview(resource.reason, 120)
+            body += '\n' + preview(resource.reason, 120)
     elif kind == 'video-note':
         # The link targets the root discussion; the event key identifies the
         # actual note or reply that caused this notification.
@@ -164,7 +172,9 @@ def push_content(alert, room):
     else:
         body = preview(alert.title,150) or 'Room activity'
     content = alert_data(alert, room)
-    return {'title':'Compose · '+label, 'body': context + '\\n' + body,
+    # Android already supplies the application name. Keep useful content first
+    # so collapsed notifications show the message or deadline, not metadata.
+    return {'title': preview(title or label, 96), 'body': body + '\n' + context,
             'url':content['url'],'tag':f'compose-room-{alert.id}','notificationId':-alert.id}
 
 
