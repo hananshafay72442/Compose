@@ -18,6 +18,7 @@ def room_data(room, user_id, *, workspace=False):
         "preset": room.preset,
         "memberCount": member_count,
         "isOwner": room.owner_id == user_id,
+        "archived": room.archived_at is not None,
     }
     if workspace:
         member = db.session.get(RoomMember, (room.id, user_id))
@@ -30,6 +31,9 @@ def room_data(room, user_id, *, workspace=False):
                 "allowUploads": room.allow_uploads,
                 "membersCanCreateGroups": room.members_can_create_groups,
                 "allowJoining": room.allow_joining,
+                "requireJoinApproval": room.require_join_approval,
+                "requireUploadApproval": room.require_upload_approval,
+                "uploadLimitMb": room.upload_limit_bytes // (1024 * 1024) if room.upload_limit_bytes is not None else None,
                 "whiteboardEnabled": room.whiteboard_enabled,
                 "whiteboardMode": room.whiteboard_mode,
                 "videoSharingMode": room.video_sharing_mode,
@@ -59,6 +63,7 @@ def list_rooms(user_id):
         "preset": room.preset,
         "memberCount": count,
         "isOwner": room.owner_id == user_id,
+        "archived": room.archived_at is not None,
     } for room, count in rows]
 
 

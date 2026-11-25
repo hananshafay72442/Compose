@@ -6,7 +6,7 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 
-export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
+export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false }) {
     const { settings } = useAccount();
     const [state, setState] = useState({ key: '', data: null });
     const [completed, setCompleted] = useState(false);
@@ -27,7 +27,8 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
         try {
             const result = await api(`${root}?completed=${completed}&limit=${limit}&offset=${offset}`);
             if (version !== revision.current) return;
-            setState(previous => ({ key, data: append && previous.key === key && previous.data ? {
+            const receivedAt = Date.now();
+            setState(previous => ({ key, receivedAt, data: append && previous.key === key && previous.data ? {
                 ...result, deadlines: [...previous.data.deadlines, ...result.deadlines],
             } : result }));
             setError('');
@@ -37,11 +38,12 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
     }, [root, completed, limit, key]);
 
     useEffect(() => {
-        load();
+        const frame = requestAnimationFrame(() => load());
         const refresh = () => { if (!document.hidden && !pending.current) load(); };
         const timer = setInterval(refresh, 30000);
         document.addEventListener('visibilitychange', refresh);
         return () => {
+            cancelAnimationFrame(frame);
             revision.current += 1;
             clearInterval(timer);
             document.removeEventListener('visibilitychange', refresh);
@@ -114,7 +116,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
                 {!compact && <p>Track what needs to be finished, and when.</p>}
             </div>
             <div className={styles.headingActions}>
-                <button type="button" className={styles.addButton} disabled={!data?.canCreate || busy}
+                <button type="button" className={styles.addButton} disabled={readOnly || !data?.canCreate || busy}
                     aria-haspopup="dialog" aria-expanded={Boolean(editor)} aria-controls={`deadline-dialog-${roomId}`}
                     onClick={() => openEditor()}>{compact ? '+ Deadline' : '+ New deadline'}</button>
                 {compact && onViewAll && <button type="button" className={styles.textButton}
@@ -129,7 +131,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
                 onClick={() => { setEditor(null); setError(''); setCompleted(true); }}>Completed</button>
         </div>}
 
-        {editor && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
+        {editor && !readOnly && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
             busy={busy} onClose={() => { setEditor(null); setError(''); }}>
             <div className={`${styles.panel} ${styles.popupPanel}`}>
                 <form className={`${styles.editor} ${styles.popupForm}`} onSubmit={submit}>
@@ -162,7 +164,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
 
         <div className={styles.list}>
             {data?.deadlines.map(row => {
-                const overdue = !row.completed && Date.parse(row.dueAt) < Date.now();
+                const overdue = !row.completed && Date.parse(row.dueAt) < state.receivedAt;
                 return <details key={row.id} className={styles.card}>
                     <summary>
                         <span className={styles.marker} aria-hidden="true">{row.completed ? '✓' : ''}</span>
@@ -174,7 +176,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll }) {
                     </summary>
                     <div className={styles.details}>
                         {row.description && <p>{row.description}</p>}
-                        {row.canEdit && <div className={styles.cardActions}>
+                        {!readOnly && row.canEdit && <div className={styles.cardActions}>
                             <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
                             <button type="button" disabled={busy} onClick={() => mutate(`${root}/${row.id}`, 'PATCH', { completed: !row.completed })}>
                                 {row.completed ? 'Reopen deadline' : 'Mark complete'}

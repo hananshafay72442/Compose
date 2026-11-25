@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
 from ..models.announcements import Announcements
+from ..rooms.moderation_services import record_action
 
 
 def announcement_data(record, user_id, role):
@@ -63,6 +64,9 @@ def delete_announcement(room_id, announcement_id, user_id, role):
         return {"error": "Announcement not found."}, 404
     if record.creator_id != user_id and role not in ("owner", "admin"):
         return {"error": "You cannot delete this announcement."}, 403
+    if record.creator_id != user_id:
+        record_action(room_id, user_id, "announcement.remove", "announcement", announcement_id,
+                      "Removed by a room moderator.")
     db.session.delete(record)
     try:
         db.session.commit()

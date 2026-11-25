@@ -57,11 +57,11 @@ def normalize(element):
     return {"tool": tool, "color": color, "strokeWidth": width, "points": cleaned}
 
 
-def access(token=None, *, writing=False):
+def access(token=None, *, writing=False, lock=True):
     token = token or _joined.get(request.sid)
     if not isinstance(token, str):
         raise RoomAccessError("Open a room's whiteboard first.", 404)
-    room, member, role = require_room(token=token)
+    room, member, role = require_room(token=token, writing=writing, lock=lock)
     if not room.whiteboard_enabled:
         raise RoomAccessError("The whiteboard is disabled in this room.", 403)
     if writing and (room.whiteboard_mode == "disabled" or (room.whiteboard_mode == "admins" and role not in MODERATORS)):
@@ -92,8 +92,12 @@ def join(token):
     room, member, role = access(token)
     previous = _joined.get(request.sid)
     if previous and previous != token:
-        old_room, _, _ = require_room(token=previous)
-        leave_room(channel(old_room.id))
+        # Joining another board remains possible if access to the previous one was revoked.
+        try:
+            old_room, _, _ = require_room(token=previous)
+            leave_room(channel(old_room.id))
+        except RoomAccessError:
+            pass
     _joined[request.sid] = token
     join_room(channel(room.id))
     rows = db.session.scalars(select(BoardElement).where(BoardElement.room_id == room.id).order_by(BoardElement.id)).all()
@@ -138,7 +142,7 @@ def history(payload):
 
 def preview(payload):
     try:
-        room, _, _ = access(writing=True)
+        room, _, _ = access(writing=True, lock=False)
         if not isinstance(payload, dict):
             return
         key = action_key(payload.get("key"))

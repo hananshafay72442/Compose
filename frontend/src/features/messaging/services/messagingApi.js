@@ -9,8 +9,11 @@ export function messagingApi(roomId, groupId) {
     async send(body, clientId, context = {}) {
       return (await roomRequest(root, { method: 'POST', body: { body, clientId, replyToId: context.replyToId || null, mentionIds: context.mentionIds || [] } })).json();
     },
-    async remove(messageId) {
-      await roomRequest(`${root}/${messageId}`, { method: 'DELETE' });
+    async remove(messageId, reason) {
+      await roomRequest(`${root}/${messageId}`, { method: 'DELETE', body: reason ? { reason } : undefined });
+    },
+    async report(messageId, reason) {
+      await roomRequest(`${root}/${messageId}/reports`, { method: 'POST', body: { reason } });
     },
     async upload(file, caption, context = {}) {
       const body = new FormData();

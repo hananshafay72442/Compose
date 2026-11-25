@@ -10,6 +10,7 @@ from ..extensions import db, socketio
 from ..messaging.services import message_context
 from ..models import Room, RoomMember, VisualComment, VisualPin, VisualThread
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
+from ..rooms.moderation_services import record_action
 
 visual_board_bp = Blueprint('visual_board', __name__, url_prefix='/api/rooms/<int:room_id>/visual-board')
 LANES = ('ideas', 'progress', 'updates')
@@ -212,6 +213,8 @@ def remove_thread(room_id, thread_id):
         raise RoomAccessError('Thread not found.', 404)
     if not can_edit(thread, member, role):
         raise RoomAccessError('Only the creator or a room admin can remove this thread.', 403)
+    if thread.creator_id != member.user_id:
+        record_action(room_id, member.user_id, "thread.remove", "thread", thread.id, "Removed by a room moderator.")
     db.session.delete(thread)
     changed(room_id)
     return {'ok': True}
@@ -314,6 +317,8 @@ def remove_pin(room_id, pin_id):
     _, member, role = member_access(room_id, write=True)
     pin = pin_for(room_id, pin_id, write=True)
     require_edit(pin, member, role)
+    if pin.creator_id != member.user_id:
+        record_action(room_id, member.user_id, "pin.remove", "pin", pin.id, "Removed by a room moderator.")
     db.session.execute(delete(VisualThread).where(
         VisualThread.room_id == room_id, or_(VisualThread.pin_a_id == pin.id, VisualThread.pin_b_id == pin.id),
     ))

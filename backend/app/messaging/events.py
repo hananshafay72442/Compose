@@ -25,6 +25,21 @@ def room_changed(room_id):
         changed(room_id, group_id)
 
 
+def revoke_room_access(room_id, user_id):
+    from sqlalchemy import select
+    from ..extensions import db
+    from ..models import RoomGroup
+    rooms = [f"workspace:{room_id}", f"whiteboard:{room_id}", *[
+        channel(room_id, group_id) for group_id in db.session.scalars(
+            select(RoomGroup.id).where(RoomGroup.room_id == room_id))
+    ]]
+    # Ask the removed member's client to refresh before evicting its sockets.
+    socketio.emit("room:changed", {"area": "workspace"}, to=f"user:{user_id}")
+    for sid, _ in list(socketio.server.manager.get_participants("/", f"user:{user_id}")):
+        for name in rooms:
+            socketio.server.leave_room(sid, name, namespace="/")
+
+
 def connect(auth=None):
     from ..extensions import db
     from ..models import User

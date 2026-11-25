@@ -19,7 +19,7 @@ export default function PinDiscussion({ pin, room, members, revision, path, onCl
     const [error, setError] = useState('');
     const input = useRef(null);
     const listId = useId();
-    const canComment = room.canMessage && room.settings.messagingMode !== 'disabled'
+    const canComment = !room.archived && room.canMessage && room.settings.messagingMode !== 'disabled'
         && (room.settings.messagingMode !== 'admins' || ['owner', 'admin'].includes(room.role));
     const query = body.slice(0, cursor).match(/(?:^|\s)@([^\s@]*)$/);
     const suggestions = query && !dismissed

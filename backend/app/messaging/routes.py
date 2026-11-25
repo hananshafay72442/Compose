@@ -1,15 +1,15 @@
 import json
-from pathlib import Path
-
-from flask import current_app, request, send_from_directory
+from flask import request
 from sqlalchemy import select
 
 from . import messaging_bp
 from .events import changed
-from .file_rules import MAX_FILE_BYTES, save_file_message
+from .file_rules import MAX_FILE_BYTES, discard_file, download_attachment, save_file_message, upload_directory
 from .services import MessagingError, message_context, message_query, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
+from ..rooms.moderation_services import reason_text, record_action, storage_used
 from ..extensions import db
+from ..models import RoomReport
 from ..models.messaging import MessageAttachment, RoomMessage, utc_now
 
 
@@ -80,8 +80,11 @@ def upload(room_id, group_id):
     except (ValueError, TypeError):
         raise MessagingError('Invalid reply or room tags.') from None
     context = message_context(room_id, group_id, body, int(raw_reply) if raw_reply else None, mention_ids)
-    directory = current_app.config.get("MESSAGING_UPLOAD_DIR", str(Path(current_app.instance_path) / "uploads"))
-    message = save_file_message(directory, request.files.get("file"), room_id, group_id, member.user_id, body, **context)
+    remaining = room.upload_limit_bytes - storage_used(room_id) if room.upload_limit_bytes is not None else None
+    message = save_file_message(upload_directory(), request.files.get("file"), room_id, group_id, member.user_id,
+                                body, pending=room.require_upload_approval, remaining_bytes=remaining, **context)
+    if room.require_upload_approval:
+        return {"id": message["id"], "status": "pending"}, 202
     changed(room_id, group_id)
     return message, 201
 
@@ -94,10 +97,34 @@ def delete(room_id, group_id, message_id):
         raise MessagingError("Message not found.", 404)
     if message.sender_id != member.user_id and role not in MODERATORS:
         raise MessagingError("You cannot delete someone else's message.", 403)
+    if message.sender_id != member.user_id:
+        data = payload() if request.is_json else {}
+        reason = reason_text(data, "Removed by a room moderator.")
+        record_action(room_id, member.user_id, "message.remove", "message", message_id, reason)
     message.deleted_at = utc_now()
+    db.session.execute(db.update(RoomReport).where(
+        RoomReport.message_id == message_id, RoomReport.status == "pending").values(status="removed"))
     db.session.commit()
+    discard_file(message.attachment)
     changed(room_id, group_id)
     return {"ok": True}
+
+
+@messaging_bp.post(ROOT + "/<int:message_id>/reports")
+def report_message(room_id, group_id, message_id):
+    _, member, _, _ = require_group(room_id, group_id)
+    message = db.session.scalar(message_query(room_id, group_id).where(RoomMessage.id == message_id))
+    if message is None:
+        raise MessagingError("Message not found.", 404)
+    if message.sender_id == member.user_id:
+        raise MessagingError("You can delete your own messages from the message menu.")
+    reason = reason_text(payload())
+    report = db.session.scalar(select(RoomReport).where(
+        RoomReport.message_id == message_id, RoomReport.reporter_id == member.user_id).with_for_update())
+    if report is None:
+        db.session.add(RoomReport(room_id=room_id, message_id=message_id, reporter_id=member.user_id, reason=reason))
+        db.session.commit()
+    return {"ok": True}, 201
 
 
 @messaging_bp.get(ROOT + "/files/<int:attachment_id>")
@@ -105,12 +132,8 @@ def download(room_id, group_id, attachment_id):
     require_group(room_id, group_id)
     attachment = db.session.scalar(select(MessageAttachment).join(RoomMessage).where(
         MessageAttachment.id == attachment_id, RoomMessage.room_id == room_id,
-        RoomMessage.group_id == group_id, RoomMessage.deleted_at.is_(None)))
+        RoomMessage.group_id == group_id, RoomMessage.deleted_at.is_(None), RoomMessage.review_status == "published"))
     if attachment is None:
         raise MessagingError("Attachment not found.", 404)
-    directory = Path(current_app.config.get("MESSAGING_UPLOAD_DIR", str(Path(current_app.instance_path) / "uploads"))).resolve()
-    response = send_from_directory(directory, attachment.stored_name, as_attachment=True,
-                                   download_name=attachment.original_name, mimetype=attachment.mime_type)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    return download_attachment(attachment)
 

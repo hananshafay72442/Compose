@@ -25,6 +25,8 @@ class RoomMessage(db.Model):
     body: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    review_status: Mapped[str] = mapped_column(String(12), default="published", server_default="published")
+    review_reason: Mapped[str | None] = mapped_column(String(500))
     client_id: Mapped[str | None] = mapped_column(String(36))
     reply_to_id: Mapped[int | None] = mapped_column(ForeignKey('room_messages.id', ondelete='SET NULL'), index=True)
     mentions: Mapped[list[dict] | None] = mapped_column(JSON, default=list)
@@ -36,7 +38,7 @@ class RoomMessage(db.Model):
         quote = self.reply_to
         reply = None
         if quote and quote.room_id == self.room_id and quote.group_id == self.group_id:
-            deleted = quote.deleted_at is not None
+            deleted = quote.deleted_at is not None or quote.review_status != "published"
             reply = {'id': quote.id, 'senderName': quote.sender.name, 'deleted': deleted,
                      'body': None if deleted else (quote.body or '')[:240],
                      'attachmentName': quote.attachment.original_name if not deleted and quote.attachment else None}

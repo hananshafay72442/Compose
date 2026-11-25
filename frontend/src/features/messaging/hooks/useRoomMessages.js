@@ -28,6 +28,7 @@ export function useRoomMessages(roomId, groupId, userId) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
   const [uploading, setUploading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -138,10 +139,10 @@ export function useRoomMessages(roomId, groupId, userId) {
     }
   }
 
-  async function deleteMessage(id) {
+  async function deleteMessage(id, reason) {
     setActionError('');
     try {
-      await api.remove(id);
+      await api.remove(id, reason);
       const deletedQuote = reply => ({ ...reply, deleted: true, body: null, attachmentName: null });
       setPending(items => items.filter(item => item.message?.id !== id).map(item => {
         let updated = item;
@@ -155,18 +156,28 @@ export function useRoomMessages(roomId, groupId, userId) {
           ? { ...item, replyTo: { ...item.replyTo, deleted: true, body: null, attachmentName: null } } : item));
       }
     } catch (err) {
+      if (reason) throw err;
       if (active.current) setActionError(err.message);
     }
   }
 
   async function uploadFile(file, caption, context) {
     setUploading(true);
+    setActionNotice('');
     try {
       const message = await api.upload(file, caption, context);
-      if (active.current) addMessage(message);
+      if (!active.current) return;
+      if (message.status === 'pending') {
+        setActionNotice('File submitted for review. You can check its status in Room settings → My submissions.');
+      } else addMessage(message);
     } finally {
       if (active.current) setUploading(false);
     }
+  }
+
+  async function reportMessage(id, reason) {
+    await api.report(id, reason);
+    if (active.current) setActionNotice('Report sent to the room admins.');
   }
 
   async function downloadFile(file) {
@@ -194,7 +205,7 @@ export function useRoomMessages(roomId, groupId, userId) {
 
   const visibleMessages = [...new Map([...messages, ...pending.filter(item => item.state === 'sent').map(item => item.message)]
     .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id);
-  return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), status, loading, error, actionError, uploading, hasMore, loadingOlder,
-    sendMessage, deleteMessage, uploadFile, downloadFile, loadOlder };
+  return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), status, loading, error, actionError, actionNotice, uploading, hasMore, loadingOlder,
+    sendMessage, deleteMessage, reportMessage, uploadFile, downloadFile, loadOlder };
 }
 

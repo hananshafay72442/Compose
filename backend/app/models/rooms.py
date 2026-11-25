@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
@@ -19,6 +19,10 @@ class Room(db.Model):
     allow_uploads: Mapped[bool] = mapped_column(Boolean, default=True)
     members_can_create_groups: Mapped[bool] = mapped_column(Boolean, default=False)
     allow_joining: Mapped[bool] = mapped_column(Boolean, default=True)
+    require_join_approval: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    require_upload_approval: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    upload_limit_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime)
     whiteboard_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     whiteboard_mode: Mapped[str] = mapped_column(String(16), default="all")
     event_creation_mode: Mapped[str] = mapped_column(String(16), default="all")

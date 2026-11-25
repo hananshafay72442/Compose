@@ -1,6 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
+from flask import current_app, send_from_directory
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
@@ -24,7 +25,27 @@ FILE_TYPES = {
 }
 
 
-def save_file_message(directory, upload, room_id, group_id, user_id, body, reply_to_id=None, mentions=None):
+def upload_directory():
+    return Path(current_app.config.get("MESSAGING_UPLOAD_DIR", Path(current_app.instance_path) / "uploads"))
+
+
+def download_attachment(attachment):
+    response = send_from_directory(upload_directory().resolve(), attachment.stored_name, as_attachment=True,
+                                   download_name=attachment.original_name, mimetype=attachment.mime_type)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def discard_file(attachment):
+    if attachment:
+        try:
+            (upload_directory() / attachment.stored_name).unlink(missing_ok=True)
+        except OSError:
+            current_app.logger.exception("Could not remove attachment %s from storage", attachment.id)
+
+
+def save_file_message(directory, upload, room_id, group_id, user_id, body, reply_to_id=None, mentions=None,
+                      *, pending=False, remaining_bytes=None):
     if upload is None or not upload.filename:
         raise MessagingError("Choose a file to upload.")
 
@@ -50,12 +71,15 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body, reply
                 size += len(chunk)
                 if size > MAX_FILE_BYTES:
                     raise MessagingError("Files must be 10 MB or smaller.", 413)
+                if remaining_bytes is not None and size > remaining_bytes:
+                    raise MessagingError("This room has reached its file storage limit.", 413)
                 destination.write(chunk)
         if not size:
             raise MessagingError("The file is empty.")
 
         message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id, kind="file", body=body,
-                              reply_to_id=reply_to_id, mentions=mentions or [])
+                              reply_to_id=reply_to_id, mentions=mentions or [],
+                              review_status="pending" if pending else "published")
         message.attachment = MessageAttachment(
             original_name=f"{safe_stem}.{extension}",
             stored_name=path.name,

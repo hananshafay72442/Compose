@@ -16,7 +16,7 @@ function displayDate(value) {
     return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-export default function Announcement({ roomId }) {
+export default function Announcement({ roomId, readOnly = false }) {
     const [values, setValues] = useState({ title: "", announcement: "" });
     const [announcements, setAnnouncements] = useState([]);
     const [showForm, setShowForm] = useState(false);
@@ -117,12 +117,12 @@ export default function Announcement({ roomId }) {
                 <button type="button" className={styles.button}
                     onClick={() => { setError(""); setShowForm(true); }}
                     aria-haspopup="dialog" aria-expanded={showForm} aria-controls={`announcement-dialog-${roomId}`}
-                    disabled={!roomId || loading || saving}>
+                    disabled={readOnly || !roomId || loading || saving}>
                     <span aria-hidden="true">＋</span> New announcement
                 </button>
             </header>
 
-            {showForm && (
+            {showForm && !readOnly && (
                 <Modal id={`announcement-dialog-${roomId}`} title="New announcement" busy={saving}
                     onClose={() => { setShowForm(false); setError(""); }}>
                     <div className={styles.panel}>
@@ -176,7 +176,7 @@ export default function Announcement({ roomId }) {
                                     {open ? "Show less" : "Read more"}
                                 </button>}
                             </div>
-                            {item.canDelete && <button type="button" className={styles.deleteButton}
+                            {!readOnly && item.canDelete && <button type="button" className={styles.deleteButton}
                                 onPointerEnter={startDeleteRipple}
                                 disabled={deleting !== null} onClick={() => handleDelete(item.id)}
                                 aria-label={`Delete announcement: ${item.title}`}>

@@ -13,7 +13,7 @@ export function VideoProvider({ room, children }) {
     return () => { socket.removeAllListeners(); socket.disconnect(); };
   }, [room.token]);
   const admin = ['owner', 'admin'].includes(room.role);
-  const canDiscuss = room.canMessage && room.settings.messagingMode !== 'disabled' && (admin || room.settings.messagingMode !== 'admins');
+  const canDiscuss = !room.archived && room.canMessage && room.settings.messagingMode !== 'disabled' && (admin || room.settings.messagingMode !== 'admins');
   const value = useMemo(() => ({ api, userId: room.userId, admin, canDiscuss, revision }), [api, room.userId, admin, canDiscuss, revision]);
   return <VideoContext.Provider value={value}>{children}</VideoContext.Provider>;
 }

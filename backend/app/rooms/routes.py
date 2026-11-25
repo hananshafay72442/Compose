@@ -3,9 +3,11 @@ from sqlalchemy import select
 
 from . import rooms_bp
 from .forms import CreateRoomForm, JoinRoomForm
+from .moderation_services import access_request
+from .permissions import RoomAccessError
 from .services import create_room, join_room, list_rooms, room_data
 from ..extensions import db
-from ..models import Room, RoomMember, User
+from ..models import Room, RoomAccessRequest, RoomMember, User
 
 
 @rooms_bp.before_request
@@ -72,9 +74,23 @@ def post_join():
     room = db.session.scalar(select(Room).where(Room.token == form.token.data).with_for_update())
     if room is None:
         return {"error": "Room not found. Check the token and try again."}, 404
-    if not room.allow_joining and db.session.get(RoomMember, (room.id, g.user.id)) is None:
-        return {"error": "This room is not accepting new members."}, 403
+    if db.session.get(RoomMember, (room.id, g.user.id), with_for_update=True):
+        return room_data(room, g.user.id)
+    if not room.allow_joining or room.archived_at is not None:
+        raise RoomAccessError("This room is not accepting new members.", 403)
+    existing = access_request(room.id, g.user.id)
+    if existing and existing.status in {"rejected", "removed"}:
+        raise RoomAccessError(existing.reason or "A room admin declined access.", 403)
+    if room.require_join_approval:
+        if existing is None:
+            db.session.add(RoomAccessRequest(room_id=room.id, user_id=g.user.id))
+            db.session.commit()
+        return {"status": "pending", "message": "Your request is waiting for a room admin."}, 202
+    if existing:
+        db.session.delete(existing)
     join_room(room, g.user.id)
+    from ..messaging.events import room_changed
+    room_changed(room.id)
     return room_data(room, g.user.id)
 
 

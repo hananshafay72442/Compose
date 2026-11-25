@@ -232,7 +232,7 @@ export function BoardProvider({ children, room }) {
     });
   }
 
-  const readOnly = room.settings.whiteboardMode === 'disabled' || (room.settings.whiteboardMode === 'admins' && !['owner', 'admin'].includes(room.role));
+  const readOnly = room.archived || room.settings.whiteboardMode === 'disabled' || (room.settings.whiteboardMode === 'admins' && !['owner', 'admin'].includes(room.role));
   return (
     <BoardContext.Provider value={{
       board, elements, previews, pending, connection, onlineCount, problem, fatalError, camera,

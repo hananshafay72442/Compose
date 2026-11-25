@@ -26,7 +26,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
     const [creatingGroup, setCreatingGroup] = useState(false);
     const [groupError, setGroupError] = useState("");
     const [copyFeedback, setCopyFeedback] = useState(null);
-    const canCreateGroup = Boolean(onCreateGroup && (room.role === "owner" || room.role === "admin" || room.settings?.membersCanCreateGroups));
+    const canCreateGroup = Boolean(!room.archived && onCreateGroup && (room.role === "owner" || room.role === "admin" || room.settings?.membersCanCreateGroups));
     const inviteUrl = window.location.origin + "/dashboard/rooms/join?token=" + encodeURIComponent(roomToken);
 
     useEffect(() => {
@@ -114,14 +114,14 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
             </header>
 
             <div className={styles.columns}>
-                <Announcement key={room.id} roomId={room.id} />
+                <Announcement key={room.id} roomId={room.id} readOnly={room.archived} />
 
                 <aside className={styles.side} aria-label="Upcoming work">
                     <section aria-labelledby={`upcoming-events-${room.id}`}>
                         <header className={styles.sectionHeading}>
                             <h2 id={`upcoming-events-${room.id}`}>Upcoming events</h2>
                             <div className={styles.actionGroup}>
-                                <button type="button" className={styles.addButton} disabled={loading || !canCreateEvent}
+                                <button type="button" className={styles.addButton} disabled={room.archived || loading || !canCreateEvent}
                                     onClick={() => onOpenEvents(true)}>+ Event</button>
                                 <button type="button" className={styles.linkButton} onClick={() => onOpenEvents()}>
                                     View all <span aria-hidden="true">→</span>
@@ -158,7 +158,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onCr
                         )}
                     </section>
 
-                    <DeadlinesPanel key={room.id} roomId={room.id} compact onViewAll={onOpenDeadlines} />
+                    <DeadlinesPanel key={room.id} roomId={room.id} readOnly={room.archived} compact onViewAll={onOpenDeadlines} />
                 </aside>
             </div>
         </div>

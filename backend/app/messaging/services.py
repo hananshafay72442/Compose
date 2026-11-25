@@ -26,7 +26,7 @@ def message_query(room_id, group_id):
         selectinload(RoomMessage.reply_to).selectinload(RoomMessage.sender),
         selectinload(RoomMessage.reply_to).selectinload(RoomMessage.attachment),
     ).where(RoomMessage.room_id == room_id, RoomMessage.group_id == group_id,
-            RoomMessage.deleted_at.is_(None))
+            RoomMessage.deleted_at.is_(None), RoomMessage.review_status == "published")
 
 
 def message_context(room_id, group_id, body, reply_to_id=None, mention_ids=None):

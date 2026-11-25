@@ -1,4 +1,4 @@
-from flask import session
+from flask import request, session
 from sqlalchemy import select
 
 from ..extensions import db
@@ -14,16 +14,24 @@ class RoomAccessError(Exception):
         self.status = status
 
 
-def require_room(*, room_id=None, token=None):
+def require_room(*, room_id=None, token=None, writing=None, allow_archived=False, lock=True):
     user_id = session.get("user_id")
     user = db.session.get(User, user_id) if user_id else None
     if user is None:
         raise RoomAccessError("Please sign in to use rooms.", 401)
-    room = db.session.get(Room, room_id) if room_id else db.session.scalar(
-        select(Room).where(Room.token == token))
-    member = db.session.get(RoomMember, (room.id, user.id)) if room else None
+    if writing is None:
+        writing = request.method in {"POST", "PUT", "PATCH", "DELETE"}
+    query = select(Room).where(Room.id == room_id if room_id else Room.token == token)
+    lock = lock and writing
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    room = db.session.scalar(query)
+    member = db.session.get(RoomMember, (room.id, user.id), with_for_update=lock,
+                            populate_existing=lock) if room else None
     if member is None:
         raise RoomAccessError("Room not found, or you have not joined it yet.", 404)
+    if writing and room.archived_at is not None and not allow_archived:
+        raise RoomAccessError("This room is archived and read-only.", 403)
     role = "owner" if room.owner_id == user.id else member.role
     return room, member, role
 

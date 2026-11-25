@@ -16,7 +16,7 @@ def event_data(event, user_id, role, preference=None):
             'isPast': event.starts_at <= utc_now(), 'title': event.title, 'description': event.description, 'location': event.location,
             'startsAt': event.starts_at.isoformat() + 'Z', 'durationMinutes': event.duration_minutes,
             'creatorName': event.creator.name, 'creatorId': event.creator_id,
-            'canEdit': event.creator_id == user_id or role in MODERATORS,
+            'canEdit': event.room.archived_at is None and (event.creator_id == user_id or role in MODERATORS),
             'reminderMinutes': preference.minutes if preference else None, 'version': event.version}
 
 
@@ -110,7 +110,8 @@ def list_events():
     return {'events': [event_data(event, user.id, roles[event.room_id], preferences.get(event.id)) for event in rows[:limit]],
             'focusedEvent': focused,
             'nextOffset': offset + limit if len(rows) > limit else None,
-            'rooms': [{'token': room.token, 'name': room.room_name, 'canCreate': room.event_creation_mode == 'all' or roles[room.id] in MODERATORS} for room, _ in memberships]}
+            'rooms': [{'token': room.token, 'name': room.room_name, 'canCreate': room.archived_at is None and
+                       (room.event_creation_mode == 'all' or roles[room.id] in MODERATORS)} for room, _ in memberships]}
 
 
 @events_bp.post('')

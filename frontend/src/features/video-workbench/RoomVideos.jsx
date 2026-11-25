@@ -18,7 +18,7 @@ function VideoLibrary({ room, currentUser }) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const canShare = room.settings.videoSharingMode === 'all' || (admin && room.settings.videoSharingMode === 'admins');
+  const canShare = !room.archived && (room.settings.videoSharingMode === 'all' || (admin && room.settings.videoSharingMode === 'admins'));
   useEffect(() => {
     let stopped = false;
     let timer;

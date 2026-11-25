@@ -144,6 +144,7 @@ function RoomWorkspace({ token }) {
                 {visibleArea === 'chat' && roomTools}
             </aside>
             <div className={styles.roomMain}>
+                {room.archived && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                 {visibleArea !== 'chat' && roomTools}
                 <div className={styles.content}>
                     <LazyPanel resetKey={visibleArea}>
@@ -152,7 +153,7 @@ function RoomWorkspace({ token }) {
                             : visibleArea === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : visibleArea === 'board' ? <RoomWhiteboard room={room} />
                             : visibleArea === 'events' ? <div style={{padding: '24px'}}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
-                            : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} />
+                            : visibleArea === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} readOnly={room.archived} />
                             : visibleArea === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : group ? <RoomMessaging room={room} group={group} members={workspace.members} onWorkspaceChange={refresh} />
                             : <p className={styles.loading}>Create a group from Overview to start a conversation.</p>}

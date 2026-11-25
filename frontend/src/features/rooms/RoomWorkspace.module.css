@@ -59,6 +59,7 @@
 .settings p { font-size: 12px; color: var(--text-muted); line-height: 1.7; margin-top: 8px; }
 .settings p.eyebrow { text-transform: uppercase; color: var(--accent); font-weight: 700; letter-spacing: 1px; font-size: 10px; margin-bottom: 8px; }
 .settingBlock { display: grid; gap: 16px; border-top: 1px solid var(--border-divider); padding: 24px 0; }
+.archiveNotice { padding: 9px 16px; color: var(--text-secondary); background: var(--surface-soft); font-size: .8rem; }
 .settingBlock h3 { font-size: 14px; }
 .settingBlock h3 span { color: var(--text-muted); font-weight: 400; }
 .field { display: grid; gap: 8px; font-size: 12px; font-weight: 600; }

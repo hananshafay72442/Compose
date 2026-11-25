@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function MessageContextMenu({ menu, canDelete, canReply, onClose, onReply, onDelete }) {
+export default function MessageContextMenu({ menu, canDelete, canReply, canReport, onClose, onReply, onDelete, onReport }) {
   const ref = useRef(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -45,6 +45,7 @@ export default function MessageContextMenu({ menu, canDelete, canReply, onClose,
   return createPortal(<div className="rm-message-menu" ref={ref} role="menu" aria-label="Message actions" tabIndex={-1}
     style={position} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()}>
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
+    {canReport && <button type="button" role="menuitem" onClick={() => { onReport(menu.message); onClose(); }}>Report</button>}
     {canDelete && <button type="button" role="menuitem" className="rm-menu-delete" onClick={() => { onDelete(menu.message.id); onClose(); }}>Delete</button>}
   </div>, document.body);
 }

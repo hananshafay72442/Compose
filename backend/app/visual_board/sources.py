@@ -17,7 +17,8 @@ def fetch_sources(room_id, kind, ids=None):
     query = select(model)
     if kind == 'file':
         query = query.add_columns(RoomMessage.group_id).join(RoomMessage).where(
-            RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None))
+            RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None),
+            RoomMessage.review_status == "published")
     else:
         query = query.where(model.room_id == room_id)
         if kind == 'event':

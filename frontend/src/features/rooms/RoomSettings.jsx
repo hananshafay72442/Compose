@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { roomRequest } from './workspaceApi';
+import RoomAdministration, { MySubmissions } from './RoomAdministration';
+import ReasonDialog from './ReasonDialog';
+import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
 
 function MessagingOptions({ inherit = false }) {
@@ -13,34 +16,61 @@ function MessagingOptions({ inherit = false }) {
 
 export default function RoomSettings({ room, group, members, onRefresh }) {
     const admin = room.role === 'owner' || room.role === 'admin';
+    const [tab, setTab] = useState('general');
+    const [archive, setArchive] = useState(false);
+    const section = tab === 'moderation' && !admin ? 'general' : tab;
+    const archiveLabel = room.archived ? 'Restore room' : 'Archive room';
+    async function changeArchive(reason) {
+        await roomRequest(`/room/${room.token}/administration/archive`, {
+            method: 'PUT', body: { archived: !room.archived, reason },
+        });
+        await onRefresh().catch(() => {});
+    }
     return <section className={styles.settings} aria-label="Room settings">
-        <header><p className={styles.eyebrow}>Workspace preferences</p><h2>Room settings</h2>
+        <header><h2>Room settings</h2>
             <p>Keep conversations organised and decide how your team participates.</p></header>
-        {admin ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
-            <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
-            <p>Messaging: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
-            <p>File sharing: {room.settings.allowUploads ? 'Allowed' : 'Disabled'}</p>
-        </div>}
-        {admin && group && <GroupPermissions key={group.id} room={room} group={group} onRefresh={onRefresh} />}
-        <div className={styles.settingBlock}><h3>Members <span>({members.length})</span></h3>
-            <p>The owner can appoint admins and manage each member’s messaging access.</p>
-            <ul className={styles.members}>{members.map(member => <MemberRow key={member.id}
-                room={room} member={member} onRefresh={onRefresh} />)}</ul>
+        <div className={adminStyles.tabs} role="group" aria-label="Room settings sections">
+            <button type="button" aria-pressed={section === 'general'} onClick={() => setTab('general')}>General</button>
+            {admin && <button type="button" aria-pressed={section === 'moderation'} onClick={() => setTab('moderation')}>Moderation</button>}
+            <button type="button" aria-pressed={section === 'submissions'} onClick={() => setTab('submissions')}>My submissions</button>
         </div>
+        {section === 'general' && <>
+            {admin && !room.archived ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
+                <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
+                <p>Messaging: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
+                <p>File sharing: {room.settings.allowUploads ? 'Allowed' : 'Disabled'}</p>
+            </div>}
+            {admin && !room.archived && group && <GroupPermissions key={group.id} room={room} group={group} onRefresh={onRefresh} />}
+            <div className={styles.settingBlock}><h3>Members <span>({members.length})</span></h3>
+                <ul className={styles.members}>{members.map(member => <MemberRow key={member.id}
+                    room={room} member={member} onRefresh={onRefresh} />)}</ul>
+            </div>
+            {room.role === 'owner' && <div className={styles.settingBlock}><h3>Room archive</h3>
+                <p>{room.archived ? 'Restore this room to allow changes and new members again.' : 'Archive to keep the room and its contents available for reading.'}</p>
+                <button type="button" className={styles.outline} onClick={() => setArchive(true)}>{archiveLabel}</button>
+            </div>}
+        </>}
+        {section === 'moderation' && <RoomAdministration room={room} onRefresh={onRefresh} />}
+        {section === 'submissions' && <MySubmissions room={room} />}
+        {archive && <ReasonDialog title={archiveLabel} detail={room.roomName} confirm={archiveLabel}
+            onSubmit={changeArchive} onClose={() => setArchive(false)} />}
     </section>;
 }
 
 function RoomPermissions({ room, onRefresh }) {
-    const [settings, setSettings] = useState(room.settings);
+    const [draft, setDraft] = useState({});
+    const settings = { ...room.settings, ...draft };
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState('');
     const root = '/room/' + room.token;
-    function update(key, value) { setSettings(previous => ({ ...previous, [key]: value })); setStatus(''); }
+    function update(key, value) { setDraft(previous => ({ ...previous, [key]: value })); setStatus(''); }
     async function save(event) {
         event.preventDefault(); setBusy(true); setStatus('');
         try {
-            await roomRequest(root + '/settings', { method: 'PATCH', body: settings });
-            await onRefresh(); setStatus('Room settings saved.');
+            await roomRequest(root + '/settings', { method: 'PATCH', body: draft });
+            await onRefresh().catch(() => {});
+            setDraft({});
+            setStatus('Room settings saved.');
         } catch (err) { setStatus(err.message); }
         finally { setBusy(false); }
     }
@@ -64,12 +94,19 @@ function RoomPermissions({ room, onRefresh }) {
         {[
             ['whiteboardEnabled', 'Enable Whiteboard', 'Enabled by default for project rooms.'],
             ['allowUploads', 'Allow file sharing', 'Members who can message may attach documents and images.'],
+            ['requireUploadApproval', 'Review file uploads', 'Files appear in the conversation after a room admin approves them.'],
             ['membersCanCreateGroups', 'Allow members to create groups', 'Admins can always create groups.'],
             ['allowJoining', 'Allow new members to join', 'People with your room token or invite link can join.'],
+            ['requireJoinApproval', 'Approve new members', 'Invite links and room codes create a join request for an admin to review.'],
         ].map(([key, title, hint]) => <label className={styles.toggle} key={key}>
-            <span><strong>{title}</strong><small>{hint}</small></span><input type="checkbox" checked={settings[key]}
+            <span><strong>{title}</strong><small>{hint}</small></span><input type="checkbox" checked={Boolean(settings[key])}
                 disabled={busy} onChange={event => update(key, event.target.checked)} /></label>)}
-        <button className={styles.primary} type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save room settings'}</button>
+        <label className={styles.field}>Room file storage limit (MB)
+            <input type="number" min={1} max={10240} step={1} placeholder="No room limit"
+                value={settings.uploadLimitMb ?? ''} disabled={busy}
+                onChange={event => update('uploadLimitMb', event.target.value === '' ? null : event.target.valueAsNumber)} />
+        </label>
+        <button className={styles.primary} type="submit" disabled={busy || !Object.keys(draft).length}>{busy ? 'Saving…' : 'Save room settings'}</button>
         {status && <p role="status">{status}</p>}
     </form>;
 }
@@ -104,7 +141,10 @@ function GroupPermissions({ room, group, onRefresh }) {
 function MemberRow({ room, member, onRefresh }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const editable = room.role === 'owner' && member.role !== 'owner';
+    const [decision, setDecision] = useState('');
+    const editable = !room.archived && room.role === 'owner' && member.role !== 'owner';
+    const canRemove = !room.archived && member.id !== room.userId && member.role !== 'owner'
+        && (room.role === 'owner' || (room.role === 'admin' && member.role === 'member'));
     async function update(body) {
         setBusy(true); setError('');
         try {
@@ -113,6 +153,16 @@ function MemberRow({ room, member, onRefresh }) {
         } catch (err) { setError(err.message); }
         finally { setBusy(false); }
     }
+    async function applyDecision(reason) {
+        const root = `/room/${room.token}`;
+        if (decision === 'transfer') {
+            await roomRequest(root + '/administration/owner', { method: 'PUT', body: { userId: member.id, reason } });
+        } else {
+            await roomRequest(`${root}/members/${member.id}`, { method: 'DELETE', body: { reason } });
+        }
+        await onRefresh().catch(() => {});
+    }
+    const label = decision === 'transfer' ? 'Transfer ownership' : 'Remove member';
     return <li><span className={styles.avatar} aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
         <div className={styles.memberName}><strong>{member.name}{member.id === room.userId ? ' (you)' : ''}</strong>
             <small>{member.role}{!member.canMessage ? ' · Messaging restricted' : ''}</small></div>
@@ -123,6 +173,13 @@ function MemberRow({ room, member, onRefresh }) {
             <label><input type="checkbox" checked={member.canMessage} disabled={busy}
                 onChange={event => update({ canMessage: event.target.checked })} /> Can message</label>
         </div>}
+        {(editable || canRemove) && <div className={adminStyles.actions}>
+            {editable && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('transfer')}>Transfer ownership</button>}
+            {canRemove && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('remove')}>Remove</button>}
+        </div>}
+        {decision && <ReasonDialog title={label}
+            detail={decision === 'transfer' ? `${member.name} will become the owner. You will remain an admin.` : `${member.name} will lose room access until an admin allows a new request.`}
+            confirm={label} onSubmit={applyDecision} onClose={() => setDecision('')} />}
         {error && <p className={styles.error} role="alert">{error}</p>}
     </li>;
 }

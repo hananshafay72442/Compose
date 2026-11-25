@@ -6,6 +6,7 @@ from . import rooms_bp
 from .permissions import (MODES, MODERATORS, RoomAccessError as MessagingError,
                           require_admin, require_room)
 from .services import room_data
+from .moderation_services import MEBIBYTE, reason_text, record_action
 from ..extensions import db
 from ..messaging.events import changed, room_changed
 from ..models import RoomGroup, RoomMember, User
@@ -68,7 +69,8 @@ def settings(token):
     for key, column in (("whiteboardEnabled", "whiteboard_enabled"),
                         ("allowUploads", "allow_uploads"),
                         ("membersCanCreateGroups", "members_can_create_groups"),
-                        ("allowJoining", "allow_joining")):
+                        ("allowJoining", "allow_joining"), ("requireJoinApproval", "require_join_approval"),
+                        ("requireUploadApproval", "require_upload_approval")):
         if key in data:
             if type(data[key]) is not bool:
                 raise MessagingError(f"{key} must be true or false.")
@@ -77,7 +79,17 @@ def settings(token):
         if data["eventCreationMode"] not in ("all", "admins"):
             raise MessagingError("Choose who can create events.")
         updates["event_creation_mode"] = data["eventCreationMode"]
-    for column, value in updates.items():
+    if "uploadLimitMb" in data:
+        limit = data["uploadLimitMb"]
+        if limit is not None and (type(limit) is not int or not 1 <= limit <= 10240):
+            raise MessagingError("Enter a room storage limit between 1 and 10240 MB.")
+        updates["upload_limit_bytes"] = limit * MEBIBYTE if limit is not None else None
+    changed_fields = [column for column, value in updates.items() if getattr(room, column) != value]
+    if changed_fields:
+        reason = reason_text(data, "Updated: " + ", ".join(column.replace("_", " ") for column in changed_fields) + ".")
+        record_action(room.id, member.user_id, "room.settings", "room", room.id, reason)
+    for column in changed_fields:
+        value = updates[column]
         setattr(room, column, value)
     db.session.commit()
     room_changed(room.id)
@@ -89,7 +101,7 @@ def member_settings(token, user_id):
     room, member, role = require_room(token=token)
     if role != "owner":
         raise MessagingError("Only the room owner can manage members.", 403)
-    target = db.session.get(RoomMember, (room.id, user_id))
+    target = db.session.get(RoomMember, (room.id, user_id)) if 0 < user_id <= 2147483647 else None
     if target is None:
         raise MessagingError("Member not found.", 404)
     if user_id == room.owner_id:
@@ -99,6 +111,14 @@ def member_settings(token, user_id):
         raise MessagingError("Choose admin or member.")
     if "canMessage" in data and type(data["canMessage"]) is not bool:
         raise MessagingError("canMessage must be true or false.")
+    actions = []
+    if "role" in data and data["role"] != target.role:
+        actions.append("Role changed to " + data["role"] + ".")
+    if "canMessage" in data and data["canMessage"] != target.can_message:
+        actions.append("Messaging enabled." if data["canMessage"] else "Messaging restricted.")
+    if actions:
+        record_action(room.id, member.user_id, "member.permissions", "member", user_id,
+                      reason_text(data, " ".join(actions)))
     if "role" in data:
         target.role = data["role"]
     if "canMessage" in data:

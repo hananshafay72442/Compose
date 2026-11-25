@@ -8,6 +8,7 @@ export default function RoomJoin() {
     const [token, setToken] = useState(searchParams.get('token') || '');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
+    const [pending, setPending] = useState(false);
     const navigate = useNavigate();
 
     async function handleSubmit(event) {
@@ -15,11 +16,14 @@ export default function RoomJoin() {
         if (isSubmitting) return;
         setIsSubmitting(true);
         setError('');
+        setPending(false);
         try {
             const room = await joinRoom(token);
-            navigate('/dashboard/rooms/' + room.token);
+            if (room.status === 'pending') setPending(true);
+            else navigate('/dashboard/rooms/' + room.token);
         } catch (error) {
             setError(error.message);
+        } finally {
             setIsSubmitting(false);
         }
     }
@@ -37,13 +41,14 @@ export default function RoomJoin() {
                     <label className={styles.roomField} htmlFor="room-token">
                         <span>Room token</span>
                         <input id="room-token" value={token}
-                            onChange={event => setToken(event.target.value)}
+                            onChange={event => { setToken(event.target.value); setPending(false); }}
                             inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6}
                             autoComplete="off" placeholder="e.g. 482913" required />
                     </label>
                     {error && <p className={styles.roomAlert} role="alert">{error}</p>}
+                    {pending && <p className={styles.roomMuted} role="status">Your request is waiting for a room admin. Check back after it has been reviewed.</p>}
                     <button type="submit" className={styles.roomBtn} disabled={isSubmitting}>
-                        {isSubmitting ? 'Joining…' : 'Join room'}
+                        {isSubmitting ? 'Checking…' : pending ? 'Check request' : 'Join room'}
                     </button>
                 </form>
             </div>

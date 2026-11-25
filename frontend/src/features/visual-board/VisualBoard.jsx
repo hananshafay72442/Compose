@@ -29,12 +29,12 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
     onConnect, selected, removableThreads, onRemoveThread }) {
     const menu = useRef(null);
     const assignees = (pin.assigneeIds || []).map(id => members.find(member => member.id === id)).filter(Boolean);
-    const canCheck = pin.canEdit || assignees.some(member => member.id === room.userId);
+    const canCheck = !room.archived && (pin.canEdit || assignees.some(member => member.id === room.userId));
     const title = pinTitle(pin);
     const heading = pin.kind === 'heading';
     const { onKeyDown: moveWithKeyboard, ...dragHandlers } = moveHandlers;
-    const movable = pin.canEdit && !onConnect;
-    const hasActions = (pin.canEdit || removableThreads?.length) && !onConnect;
+    const movable = !room.archived && pin.canEdit && !onConnect;
+    const hasActions = !room.archived && (pin.canEdit || removableThreads?.length) && !onConnect;
 
     function action(callback) {
         menu.current.open = false;
@@ -53,7 +53,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
         }}>
         {onConnect ? <button type="button" className={styles.pushpin} aria-label={`Connect ${title}`}
             aria-pressed={selected} aria-disabled={busy} onClick={onConnect} />
-        : pin.canEdit ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
+        : movable ? <button type="button" className={styles.pushpin} aria-label={`Move ${title}`}
             title="Drag the pin or paper, or use the arrow keys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             aria-disabled={busy} onKeyDown={moveWithKeyboard} /> : <span className={styles.pushpin} aria-hidden="true" />}
         {hasActions && <details ref={menu} className={styles.actions} data-pin-control
@@ -124,7 +124,8 @@ export default function VisualBoard({ room, members, revision }) {
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState('');
     const [movement, setMovement] = useState(null);
-    const [threading, setThreading] = useState(false);
+    const [threadMode, setThreading] = useState(false);
+    const threading = !room.archived && threadMode;
     const [startId, setStartId] = useState(null);
     const [looseEnd, setLooseEnd] = useState(null);
     const threadTool = useRef(null);
@@ -301,9 +302,9 @@ export default function VisualBoard({ room, members, revision }) {
                 </select>
                 <div className={styles.pinTools}>
                     <button type="button" ref={threadTool} className={styles.threadTool} aria-pressed={threading}
-                        disabled={!threading && pins.length < 2} aria-disabled={busy}
+                        disabled={room.archived || (!threading && pins.length < 2)} aria-disabled={busy}
                         onClick={() => { if (!busy) toggleThread(); }}>Thread</button>
-                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={!result} onClick={newPin}>+ Pin something</button>
+                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={room.archived || !result} onClick={newPin}>+ Pin something</button>
                 </div>
             </div>
             {threading && <p className={styles.threadStatus} role="status">
@@ -342,7 +343,7 @@ export default function VisualBoard({ room, members, revision }) {
                         }}
                         onCheck={(id, checked) => change(pin, 'PUT', { checked }, `/tasks/${id}`)} />;
                 })}
-                <BoardThreads threads={threads} positions={positions} firstPin={startPin?.id}
+                <BoardThreads threads={threads} positions={positions} firstPin={threading ? startPin?.id : null}
                     looseEnd={camera.panning ? null : looseEnd} />
             </div>
             {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
@@ -371,7 +372,7 @@ export default function VisualBoard({ room, members, revision }) {
                 <button type="button" onClick={() => fitAll(viewport.current)}>Fit All</button>
             </div>
         </div>
-        {editor && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
+        {editor && !room.archived && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {
                 if (editor.position) {
                     setFilter('all');
