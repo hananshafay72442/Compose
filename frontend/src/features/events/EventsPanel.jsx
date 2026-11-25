@@ -8,7 +8,7 @@ import { useEvents } from './useEvents';
 import { REMINDERS, formatEventTime } from './eventTime';
 import styles from './Events.module.css';
 
-export default function EventsPanel({ roomToken = '', startCreating = false }) {
+export default function EventsPanel({ roomToken = '', startCreating = false, embedded = false }) {
     const { user, settings } = useAccount();
     const [past, setPast] = useState(false);
     const [search] = useSearchParams();
@@ -74,12 +74,12 @@ export default function EventsPanel({ roomToken = '', startCreating = false }) {
         finally { setLoadingMore(false); }
     }
     return <section className={styles.page}>
-        <header className={styles.heading}><div><p className={styles.eyebrow}>Make time for your team</p><h1>Events</h1><p>Meetings, milestones, and everything coming up.</p></div>
+        <header className={styles.heading}><div><p className={styles.eyebrow}>Make time for your team</p>{embedded ? <h2>Events</h2> : <h1>Events</h1>}<p>Meetings, milestones, and everything coming up.</p></div>
             <button type="button" className={styles.primary} disabled={!canCreate} onClick={() => { setPast(false); setEditor({}); }}>New event <span aria-hidden="true">+</span></button></header>
         <div className={styles.tabs}><button type="button" aria-pressed={!past} onClick={() => setPast(false)}>Upcoming</button><button type="button" aria-pressed={past} onClick={() => setPast(true)}>Past events</button><Link to="/dashboard/settings">Reminder settings ↗</Link></div>
         {actionError && <p role="alert" className={styles.error}>{actionError} Please try again.</p>}
         {error && <p role="alert" className={styles.error}>{error} <button type="button" onClick={retry}>Retry</button></p>}
-        {editor && data && <EventForm key={editor.event?.id || 'new'} event={editor.event?.id ? editor.event : undefined} draft={editor.draft} rooms={data.rooms} roomToken={roomToken} defaultReminder={settings?.reminderMinutes || 30} onCancel={() => setEditor(null)} onSubmit={save} />}
+        {editor && data && (editor.event?.id || canCreate) && <EventForm key={editor.event?.id || 'new'} event={editor.event?.id ? editor.event : undefined} draft={editor.draft} rooms={data.rooms} roomToken={roomToken} defaultReminder={settings?.reminderMinutes || 30} onCancel={() => setEditor(null)} onSubmit={save} />}
         {focus && data && !data.focusedEvent && <p className={styles.muted}>This event was cancelled or is no longer available to you.</p>}
         {data?.focusedEvent && !data.events.some(event => event.id === data.focusedEvent.id) && <div className={styles.selected}><p className={styles.muted}>Selected event</p><EventCard event={data.focusedEvent} zone={settings?.timezone} past={data.focusedEvent.isPast} highlighted onEdit={() => setEditor({ event: data.focusedEvent })} onCancel={() => cancel(data.focusedEvent)} onReminder={value => reminder(data.focusedEvent,value)} /></div>}
         {!data ? !error && <Skeleton kind="workspace" /> : !data.events.length ? <div className={styles.empty}><span aria-hidden="true">◷</span><h2>{past ? 'No past events' : 'A little time, well spent.'}</h2><p>{data.rooms.length ? past ? 'Finished events will appear here.' : 'Plan a meeting or a milestone for your room.' : 'Create or join a room to start adding events.'}</p>{!data.rooms.length && <Link to="/dashboard/rooms">Go to rooms →</Link>}</div>

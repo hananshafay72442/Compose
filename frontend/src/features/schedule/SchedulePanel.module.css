@@ -20,3 +20,7 @@
 .more { color:var(--accent); margin-top:12px; }
 .page :focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
 @media(max-width:600px) { .row { gap:8px; padding:12px; } .kind { padding:5px 6px; } .scope select { font-size:16px; } }
+
+.quickActions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+.quickActions button { min-height:44px; padding:9px 15px; border:1px solid var(--action); border-radius:var(--radius-control); background:var(--action); color:var(--text-on-accent); font:650 12px/1.2 var(--font-body); cursor:pointer; }
+.quickActions button + button { background:var(--surface); color:var(--accent-strong); border-color:var(--border-field); }

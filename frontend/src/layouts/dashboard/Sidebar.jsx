@@ -23,9 +23,9 @@ export default function Sidebar({ user, className = '', children }) {
                     <span>Rooms</span>
                 </NavLink>
 
-                <NavLink to="/dashboard/events" className={styles.link}>
+                <NavLink to="/dashboard/deadlines" className={styles.link}>
                     <CalendarIcon />
-                    <span>Schedule</span>
+                    <span>Deadlines</span>
                 </NavLink>
             </nav>
 

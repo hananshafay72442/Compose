@@ -8,11 +8,11 @@ import Skeleton from '../../components/Skeleton';
 import { formatEventTime } from '../events/eventTime';
 import styles from './SchedulePanel.module.css';
 
-export default function SchedulePanel({ room, startCreating = false }) {
+export default function DeadlineHub({ room, startCreating = false }) {
     const [params, setParams] = useSearchParams();
     const { settings } = useAccount();
     const legacy = params.get('view');
-    const requested = params.get('scheduleType') || (params.has('deadline') || legacy === 'deadlines' ? 'deadlines' : params.has('event') || legacy === 'events' ? 'events' : 'all');
+    const requested = params.get('scheduleType') || (params.has('deadline') ? 'deadlines' : params.has('event') || legacy === 'events' ? 'events' : 'all');
     const type = ['all','events','deadlines'].includes(requested) ? requested : 'all';
     const token = room?.token || params.get('roomToken') || '';
     const [state, setState] = useState(null);
@@ -45,14 +45,15 @@ export default function SchedulePanel({ room, startCreating = false }) {
         return () => { controller.abort(); clearInterval(timer); window.removeEventListener('compose:events-changed', refresh); };
     }, [path, attempt]);
 
-    const navigate = useCallback((next, nextToken = token, item = null) => {
+    const navigate = useCallback((next, nextToken = token, item = null, create = false) => {
         const search = new URLSearchParams(params);
         search.set('scheduleType', next);
-        if (room) search.set('view', 'schedule');
+        if (room) search.set('view', 'deadlines');
         else if (nextToken) search.set('roomToken', nextToken);
         else search.delete('roomToken');
         for (const key of ['event','deadline','create']) search.delete(key);
         if (item) search.set(item.kind, String(item.id));
+        if (create) search.set('create', '1');
         setParams(search, {preventScrollReset: true});
     }, [params, room, setParams, token]);
 
@@ -66,19 +67,21 @@ export default function SchedulePanel({ room, startCreating = false }) {
     }
 
     const chosenRoom = room || data?.rooms.find(row => row.token === token);
-    return <section className={styles.page} aria-label="Schedule">
-        <header className={styles.heading}><h1>Schedule</h1><p>Plan meetings, milestones and due dates in one place.</p></header>
+    const creating = startCreating || params.get('create') === '1';
+    return <section className={styles.page} aria-label="Deadlines">
+        <header className={styles.heading}><h1>Deadlines</h1><p>Manage due dates, meetings and milestones in one place.</p></header>
         <div className={styles.controls}>
-            <nav className={styles.filters} aria-label="Schedule type">
+            <nav className={styles.filters} aria-label="Deadline type">
                 {['all','events','deadlines'].map(value => <button key={value} type="button" aria-pressed={type === value}
-                    onClick={() => navigate(value)}>{value === 'all' ? 'All' : value === 'events' ? 'Events' : 'Deadlines'}</button>)}
+                    onClick={() => navigate(value)}>{value === 'all' ? 'All' : value === 'events' ? 'Events' : 'Due dates'}</button>)}
             </nav>
             {!room && <label className={styles.scope}>Room <select value={token} onChange={event => navigate(type,event.target.value)}>
                 <option value="">All rooms</option>{data?.rooms.map(row => <option key={row.token} value={row.token}>{row.name}</option>)}
             </select></label>}
         </div>
-        {type === 'events' ? <EventsPanel key={token + ':' + startCreating} roomToken={token} startCreating={startCreating} />
-            : type === 'deadlines' && chosenRoom ? <DeadlinesPanel key={chosenRoom.id} roomId={chosenRoom.id} readOnly={chosenRoom.archived} />
+        {type === 'all' && <div className={styles.quickActions}><button type="button" onClick={() => navigate('deadlines', token, null, Boolean(chosenRoom && !chosenRoom.archived))}>+ New deadline</button><button type="button" onClick={() => navigate('events', token, null, true)}>+ New event</button></div>}
+        {type === 'events' ? <EventsPanel key={token + ':' + creating} roomToken={token} startCreating={creating} embedded />
+            : type === 'deadlines' && chosenRoom ? <DeadlinesPanel key={chosenRoom.id + ':' + creating} roomId={chosenRoom.id} readOnly={chosenRoom.archived} startCreating={creating} embedded />
             : <>
                 {type === 'deadlines' && <p className={styles.hint}>Choose a room to create deadlines or view completed work, or open an item below.</p>}
                 {error && <p role="alert" className={styles.error}>{error} <button type="button" onClick={() => { setError(''); setAttempt(n => n+1); }}>Retry</button></p>}
@@ -92,7 +95,7 @@ export default function SchedulePanel({ room, startCreating = false }) {
                     </button>)}
                 </div>}
                 {data?.nextOffset != null && <button type="button" className={styles.more} disabled={moreBusy} onClick={more}>{moreBusy?'Loading…':'Load more'}</button>}
-                <div className={styles.hint}>Manage or create items in the Events and Deadlines tabs. {!room && !data?.rooms.length && <Link to="/dashboard/rooms">Go to rooms</Link>}</div>
+                <div className={styles.hint}>Use Events or Due dates to manage past and completed items. {!room && !data?.rooms.length && <Link to="/dashboard/rooms">Go to rooms</Link>}</div>
             </>}
     </section>;
 }

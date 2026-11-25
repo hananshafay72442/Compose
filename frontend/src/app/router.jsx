@@ -12,7 +12,7 @@ import RoomCreate from '../features/rooms/RoomCreate';
 import RoomJoin from '../features/rooms/RoomJoin';
 import RoomDetail from '../features/rooms/RoomDetail';
 import RoomError from '../features/rooms/RoomError';
-import { EventsPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
+import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 
 function loadPublicUser({ request }) {
     // Keep public pages available if the session check is temporarily unavailable.
@@ -60,7 +60,8 @@ export const router = createBrowserRouter([
             },
             { path: 'settings', Component: SettingsPage },
             { path: 'profile', Component: ProfilePage },
-            { path: 'events', Component: EventsPage },
+            { path: 'deadlines', Component: DeadlinesPage },
+            { path: 'events', loader: ({ request }) => redirect('/dashboard/deadlines' + new URL(request.url).search) },
         ],
     },
 ]);

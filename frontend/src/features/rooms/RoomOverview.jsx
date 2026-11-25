@@ -11,7 +11,7 @@ function format(value, options, zone) {
     return new Intl.DateTimeFormat(undefined, { ...options, ...(zone ? { timeZone: zone } : {}) }).format(date);
 }
 
-export default function RoomOverview({ room, onOpenSchedule, onOpenConversations, onNewGroup }) {
+export default function RoomOverview({ room, onOpenDeadlines, onOpenConversations, onNewGroup }) {
     const { settings } = useAccount();
     const zone = settings?.timezone;
     const [events, setEvents] = useState([]);
@@ -30,13 +30,13 @@ export default function RoomOverview({ room, onOpenSchedule, onOpenConversations
             try {
                 const params = new URLSearchParams({ roomToken, limit: "5" });
                 const data = await api(`/events/schedule?${params}`);
-                if (!Array.isArray(data.items)) throw new Error("Could not read schedule.");
+                if (!Array.isArray(data.items)) throw new Error("Could not read deadlines.");
                 if (active) {
                     setEvents(data.items);
                     setError("");
                 }
             } catch (err) {
-                if (active) setError(err.message || "Could not load schedule.");
+                if (active) setError(err.message || "Could not load deadlines.");
             } finally {
                 if (active) setLoading(false);
             }
@@ -83,9 +83,9 @@ export default function RoomOverview({ room, onOpenSchedule, onOpenConversations
                 <aside className={styles.side} aria-label="Upcoming work">
                     <section aria-labelledby={`upcoming-events-${room.id}`}>
                         <header className={styles.sectionHeading}>
-                            <h2 id={`upcoming-events-${room.id}`}>Schedule</h2>
+                            <h2 id={`upcoming-events-${room.id}`}>Deadlines</h2>
                             <div className={styles.actionGroup}>
-                                <button type="button" className={styles.linkButton} onClick={onOpenSchedule}>
+                                <button type="button" className={styles.linkButton} onClick={onOpenDeadlines}>
                                     View all <span aria-hidden="true">→</span>
                                 </button>
                             </div>
@@ -101,7 +101,7 @@ export default function RoomOverview({ room, onOpenSchedule, onOpenConversations
                             <ul className={styles.eventList}>
                                 {events.map(event => (
                                     <li key={event.kind + '-' + event.id}>
-                                        <button type="button" className={styles.eventRow} onClick={onOpenSchedule}>
+                                        <button type="button" className={styles.eventRow} onClick={onOpenDeadlines}>
                                             <span className={styles.dateTile} aria-hidden="true">
                                                 <strong>{format(event.at, { day: "numeric" }, zone)}</strong>
                                                 <span>{format(event.at, { month: "short" }, zone)}</span>

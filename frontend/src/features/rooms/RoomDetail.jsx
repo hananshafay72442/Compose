@@ -16,7 +16,7 @@ import RoomSkeleton from "./RoomSkeleton";
 
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
-const Schedule = lazy(() => import('../schedule/SchedulePanel'));
+const DeadlineHub = lazy(() => import('../schedule/SchedulePanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
@@ -25,7 +25,7 @@ const tools = [
     ['visual-board', 'Visual Board', 'pin'],
     ['board', 'Whiteboard', 'board'],
     ['videos', 'Video Workbench', 'video'],
-    ['schedule', 'Schedule', 'calendar'],
+    ['deadlines', 'Deadlines', 'deadlines'],
     ['tasks', 'Tasks', 'tasks'],
     ['calendar', 'Calendar', 'calendar'],
 ];
@@ -115,8 +115,8 @@ function RoomWorkspace({ token }) {
 
     const group = workspace?.groups.find(item => String(item.id) === params.get('group'));
     const requested = params.get('view');
-    const legacySchedule = requested === 'events' || requested === 'deadlines';
-    const view = legacySchedule ? 'schedule' : requested === 'chat' ? (group ? 'chat' : 'groups')
+    const legacySchedule = requested === 'events' || requested === 'schedule';
+    const view = legacySchedule ? 'deadlines' : requested === 'chat' ? (group ? 'chat' : 'groups')
         : requested === 'board' && !room?.settings.whiteboardEnabled ? 'overview'
             : requested === 'groups' || requested === 'settings' || tools.some(([id]) => id === requested) ? requested : 'overview';
     const admin = room?.role === 'owner' || room?.role === 'admin';
@@ -220,14 +220,12 @@ function RoomWorkspace({ token }) {
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view}>
                         {view === 'overview' ? <RoomOverview key={roomId} room={room}
-                            onOpenSchedule={() => openView('schedule')}
-                            onOpenEvents={(create = false) => openView('events', null, create)}
                             onOpenDeadlines={() => openView('deadlines')}
                             onOpenConversations={() => openView('groups')} onNewGroup={canCreate ? () => setDialog('new') : undefined} />
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} />
-                            : view === 'schedule' ? <div className={styles.events}><Schedule room={room} startCreating={createEvent} /></div>
+                            : view === 'deadlines' ? <div className={styles.events}><DeadlineHub room={room} startCreating={createEvent} /></div>
                             : view === 'tasks' || view === 'calendar' ? <RoomTasks key={view} room={room} members={workspace.members} calendar={view === 'calendar'} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members}

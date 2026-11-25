@@ -7,7 +7,7 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 
-export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false }) {
+export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false }) {
     const [params] = useSearchParams();
     const focusedId = params.get('deadline');
     const [focused, setFocused] = useState(null);
@@ -15,7 +15,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const [state, setState] = useState({ key: '', data: null });
     const [completed, setCompleted] = useState(false);
     const [error, setError] = useState('');
-    const [editor, setEditor] = useState(null);
+    const [editor, setEditor] = useState(() => startCreating && !readOnly ? {} : null);
     const [values, setValues] = useState({ title: '', description: '', dueAt: '' });
     const [busy, setBusy] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -129,7 +129,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     return <section className={`${styles.panel} ${compact ? styles.compact : ''}`} aria-label="Room deadlines">
         <div className={styles.heading}>
             <div>
-                {compact ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
+                {compact || embedded ? <h2>{embedded ? 'Due dates' : 'Deadlines'}</h2> : <h1>Deadlines</h1>}
                 {!compact && <p>Track what needs to be finished, and when.</p>}
             </div>
             <div className={styles.headingActions}>
@@ -148,7 +148,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 onClick={() => { setEditor(null); setError(''); setCompleted(true); }}>Completed</button>
         </div>}
 
-        {editor && !readOnly && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
+        {editor && !readOnly && data?.canCreate && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
             busy={busy} onClose={() => { setEditor(null); setError(''); }}>
             <div className={`${styles.panel} ${styles.popupPanel}`}>
                 <form className={`${styles.editor} ${styles.popupForm}`} onSubmit={submit}>
