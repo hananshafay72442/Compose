@@ -147,13 +147,17 @@
     .mobileBrand {
         position: absolute;
         top: 12px;
-        left: 12px;
+        left: 16px;
         display: flex;
         align-items: center;
-        gap: 4px;
-        color: var(--accent-strong);
-        font: 700 20px/1 var(--font-display);
-        letter-spacing: -.5px;
+        min-height: 44px;
+        max-width: calc(100% - 88px);
+        text-decoration: none;
+        border-radius: var(--radius-sm);
+    }
+    .mobileBrand:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 3px;
     }
     .notifications { top: 16px; right: 16px; }
 }

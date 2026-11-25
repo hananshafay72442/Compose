@@ -9,6 +9,7 @@ import { NotificationProvider } from '../../features/notifications/NotificationP
 import NotificationBell from '../../features/notifications/NotificationBell';
 
 import ComposeIcon from '../../components/icons/Compose';
+import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import SidebarIcon from '../../components/icons/SidebarIcon';
 
 const mobileSidebarQuery = '(max-width: 760px)';
@@ -41,7 +42,7 @@ function DashboardShell() {
     return (
         <div className={`${styles.layout} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''}`}
             data-sidebar-expanded={sidebarExpanded}>
-            {!focused && (mobile ? <div className={styles.mobileBrand}><DashboardBrand /><span>Compose</span></div> : <>
+            {!focused && (mobile ? <Link className={styles.mobileBrand} to="/dashboard" aria-label="Compose dashboard"><ComposeLogo palette="theme" width={140} label="" /></Link> : <>
                 <div className={styles.sidebarControls}>
                     <DashboardBrand />
                     <button className={styles.control} type="button" aria-controls="dashboard-sidebar"
