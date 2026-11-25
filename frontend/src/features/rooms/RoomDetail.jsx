@@ -13,11 +13,10 @@ import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomOverview from "./RoomOverview";
 import RoomSkeleton from "./RoomSkeleton";
-import RoomDeadlines from "../deadlines/DeadlinesPanel";
 
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
-const RoomEvents = lazy(() => import('../events/EventsPanel'));
+const Schedule = lazy(() => import('../schedule/SchedulePanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
@@ -26,8 +25,7 @@ const tools = [
     ['visual-board', 'Visual Board', 'pin'],
     ['board', 'Whiteboard', 'board'],
     ['videos', 'Video Workbench', 'video'],
-    ['events', 'Events', 'calendar'],
-    ['deadlines', 'Deadlines', 'deadlines'],
+    ['schedule', 'Schedule', 'calendar'],
     ['tasks', 'Tasks', 'tasks'],
     ['calendar', 'Calendar', 'calendar'],
 ];
@@ -117,7 +115,8 @@ function RoomWorkspace({ token }) {
 
     const group = workspace?.groups.find(item => String(item.id) === params.get('group'));
     const requested = params.get('view');
-    const view = requested === 'chat' ? (group ? 'chat' : 'groups')
+    const legacySchedule = requested === 'events' || requested === 'deadlines';
+    const view = legacySchedule ? 'schedule' : requested === 'chat' ? (group ? 'chat' : 'groups')
         : requested === 'board' && !room?.settings.whiteboardEnabled ? 'overview'
             : requested === 'groups' || requested === 'settings' || tools.some(([id]) => id === requested) ? requested : 'overview';
     const admin = room?.role === 'owner' || room?.role === 'admin';
@@ -145,7 +144,7 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id, create = false) {
         const search = new URLSearchParams(params);
-        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote']) {
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType']) {
             search.delete(key);
         }
         if (next === 'overview') search.delete('view');
@@ -221,14 +220,14 @@ function RoomWorkspace({ token }) {
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view}>
                         {view === 'overview' ? <RoomOverview key={roomId} room={room}
+                            onOpenSchedule={() => openView('schedule')}
                             onOpenEvents={(create = false) => openView('events', null, create)}
                             onOpenDeadlines={() => openView('deadlines')}
                             onOpenConversations={() => openView('groups')} onNewGroup={canCreate ? () => setDialog('new') : undefined} />
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} />
-                            : view === 'events' ? <div className={styles.events}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
-                            : view === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} readOnly={room.archived} />
+                            : view === 'schedule' ? <div className={styles.events}><Schedule room={room} startCreating={createEvent} /></div>
                             : view === 'tasks' || view === 'calendar' ? <RoomTasks key={view} room={room} members={workspace.members} calendar={view === 'calendar'} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members}

@@ -9,7 +9,7 @@ import styles from './MobileBottomNav.module.css';
 const destinations = [
     { to: '/dashboard', label: 'Dashboard', Icon: DashboardIcon, end: true },
     { to: '/dashboard/rooms', label: 'Rooms', Icon: RoomsIcon },
-    { to: '/dashboard/events', label: 'Events', Icon: CalendarIcon },
+    { to: '/dashboard/events', label: 'Schedule', Icon: CalendarIcon },
 ];
 
 export default function MobileBottomNav() {

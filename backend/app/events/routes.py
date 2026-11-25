@@ -1,12 +1,13 @@
 from datetime import datetime, timezone, timedelta
 from flask import request
-from sqlalchemy import select
+from sqlalchemy import select, literal, union_all
 from sqlalchemy.orm import joinedload
 from . import events_bp
 from ..account import current_user, payload, reminder_minutes
 from ..extensions import db, socketio
 from ..models import Room, RoomMember
 from ..models.events import RoomEvent, EventReminderPreference
+from ..models.deadlines import RoomDeadline
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS, require_room
 
@@ -176,3 +177,47 @@ def set_reminder(event_id):
         db.session.add(EventReminderPreference(event_id=event.id, user_id=member.user_id, minutes=minutes))
     db.session.commit()
     return {'minutes': minutes}
+
+
+@events_bp.get('/schedule')
+def schedule():
+    """Unified upcoming timeline. Existing event and deadline IDs stay separate."""
+    user = current_user()
+    memberships = db.session.execute(
+        select(Room, RoomMember).join(RoomMember, RoomMember.room_id == Room.id)
+        .where(RoomMember.user_id == user.id).order_by(Room.room_name)
+    ).all()
+    rooms = {room.id: room for room, _ in memberships}
+    token = request.args.get('roomToken')
+    ids = list(rooms)
+    if token:
+        room, _, _ = require_room(token=token)
+        ids = [room.id]
+    kind = request.args.get('kind', 'all')
+    try:
+        limit, offset = int(request.args.get('limit', 50)), int(request.args.get('offset', 0))
+        if kind not in ('all', 'event', 'deadline') or not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+            raise ValueError()
+    except ValueError:
+        raise RoomAccessError('Invalid schedule page.') from None
+    now = utc_now()
+    events = select(literal('event').label('kind'), RoomEvent.id.label('id'),
+                    RoomEvent.room_id.label('room_id'), RoomEvent.title.label('title'),
+                    RoomEvent.starts_at.label('at')).where(
+        RoomEvent.room_id.in_(ids), RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at >= now)
+    deadlines = select(literal('deadline').label('kind'), RoomDeadline.id.label('id'),
+                       RoomDeadline.room_id.label('room_id'), RoomDeadline.title.label('title'),
+                       RoomDeadline.due_at.label('at')).where(
+        RoomDeadline.room_id.in_(ids), RoomDeadline.completed_at.is_(None))
+    timeline = (events if kind == 'event' else deadlines if kind == 'deadline' else union_all(events, deadlines)).subquery()
+    rows = db.session.execute(select(timeline).order_by(timeline.c.at, timeline.c.kind, timeline.c.id)
+                              .offset(offset).limit(limit + 1)).all()
+    return {'items': [{'id': row.id, 'kind': row.kind, 'title': row.title,
+                       'roomId': row.room_id, 'roomToken': rooms[row.room_id].token,
+                       'roomName': rooms[row.room_id].room_name,
+                       'at': row.at.isoformat() + 'Z',
+                       'overdue': row.kind == 'deadline' and row.at < now}
+                      for row in rows[:limit]],
+            'rooms': [{'id': room.id, 'token': room.token, 'name': room.room_name,
+                       'archived': room.archived_at is not None} for room, _ in memberships],
+            'nextOffset': offset + limit if len(rows) > limit else None}

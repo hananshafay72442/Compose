@@ -20,6 +20,7 @@ function positionRipple(event) {
 
 function ActivitySummary({ item, kind, zone, decorative = false }) {
     const Title = decorative ? 'span' : 'h3';
+    kind = item.scheduleKind || kind;
     const when = kind === 'announcements' ? item.createdAt : kind === 'events' ? item.startsAt : item.dueAt;
 
     return <>
@@ -150,13 +151,13 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
         event.stopPropagation();
     }
 
-    const target = item && (kind === 'events' ? `/dashboard/events?event=${item.id}` : `/dashboard/rooms/${encodeURIComponent(item.roomToken)}`);
+    const target = item && (kind === 'schedule' ? `/dashboard/rooms/${encodeURIComponent(item.roomToken)}?view=schedule&scheduleType=${item.scheduleKind === 'events' ? 'events' : 'deadlines'}&${item.scheduleKind === 'events' ? 'event' : 'deadline'}=${item.sourceId}` : `/dashboard/rooms/${encodeURIComponent(item.roomToken)}`);
     const moving = items.length > 1 && (dragOffset !== 0 || settleFrom !== null);
 
     return <section className={styles.activitySection} aria-label={title}>
         <header className={styles.sectionHeading}>
             <div><h2>{title}</h2><p>{subtitle}</p></div>
-            {kind === 'events' && <Link to="/dashboard/events">View all ↗</Link>}
+            {kind === 'schedule' && <Link to="/dashboard/events">View all ↗</Link>}
         </header>
         {loading ? <div className={styles.loadingRow} role="status" aria-label={`Loading dashboard ${kind}`}>
             <SkeletonBar width="75%" height={15} />
@@ -234,10 +235,9 @@ export default function DashboardPage() {
         {(data || loading) && <div className={styles.activityGrid}>
             <ActivitySection title="Announcements" subtitle="Latest room updates" kind="announcements"
                 items={data?.announcements} loading={!data && loading} empty="No announcements yet." zone={settings?.timezone} />
-            <ActivitySection title="Upcoming events" subtitle="Next on your calendar" kind="events"
-                items={data?.events} loading={!data && loading} empty="No upcoming events." zone={settings?.timezone} />
-            <ActivitySection title="Deadlines" subtitle="Open work, nearest due first" kind="deadlines"
-                items={data?.deadlines} loading={!data && loading} empty="No open deadlines." zone={settings?.timezone} />
+            <ActivitySection title="Schedule" subtitle="Upcoming events and open deadlines" kind="schedule"
+                items={data ? [...data.events.map(item => ({...item, sourceId:item.id, id:'event-'+item.id, scheduleKind:'events'})), ...data.deadlines.map(item => ({...item, sourceId:item.id, id:'deadline-'+item.id, scheduleKind:'deadlines'}))].sort((a,b) => Date.parse(a.startsAt || a.dueAt) - Date.parse(b.startsAt || b.dueAt)) : []}
+                loading={!data && loading} empty="Nothing scheduled." zone={settings?.timezone} />
         </div>}
 
         <div className={styles.emptyState}>
