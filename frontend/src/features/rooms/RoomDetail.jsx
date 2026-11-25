@@ -43,7 +43,8 @@ const navigation = [
 ];
 
 function RoomNavigation({ view, roomUrl, toolIsOpen, mobile = false }) {
-    return <nav className={mobile ? styles.mobileNav : styles.workspaceNav} aria-label="Room navigation">
+    return <nav className={mobile ? styles.mobileNav : styles.workspaceNav} aria-label="Room navigation"
+        data-room-bottom-nav={mobile && view !== 'chat' ? '' : undefined}>
         {navigation.filter(([id]) => mobile || id !== 'groups').map(([id, title, icon, shortTitle]) =>
             <Link key={id} to={roomUrl(id)} aria-label={title} preventScrollReset
                 aria-current={view === id ? 'page' : id === 'tools' && toolIsOpen ? 'location' : undefined}>

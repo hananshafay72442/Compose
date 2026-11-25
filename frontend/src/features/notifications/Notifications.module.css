@@ -35,12 +35,14 @@
 @media (max-width: 800px) {
     .mobileBell { display: grid; }
     .desktopBell { display: none; }
+    :global(:root:has([data-room-bottom-nav])) .toast { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 }
 .inboxPage {
     min-height: 0; overflow-y: auto; overscroll-behavior: contain;
     padding-bottom: max(16px, env(safe-area-inset-bottom)); background: var(--surface); color: var(--text);
     font-family: var(--font-body);
 }
+:global(:root):has(.inboxPage) .toast { display: none; }
 .inboxPage header {
     position: sticky; top: 0; z-index: 1; justify-content: start;
     padding-block: max(10px, env(safe-area-inset-top)) 10px;
