@@ -23,11 +23,17 @@
 
 .sidebarSlot {
     grid-area: 1 / 1;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
     min-width: 0;
     overflow: clip;
 }
 
-.desktopSidebar {
+.sidebarSlot .desktopSidebar {
+    min-height: 0;
+    overflow-y: auto;
     width: var(--sidebar-width);
     height: 100%;
     padding-top: 68px;
@@ -45,7 +51,7 @@
 }
 
 .sidebarControls {
-    position: absolute;
+    position: fixed;
     top: 14px;
     left: var(--sidebar-control-inset);
     z-index: 3;
