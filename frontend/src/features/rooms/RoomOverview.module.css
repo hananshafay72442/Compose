@@ -69,4 +69,29 @@
 }
 .overview .conversationsButton:hover { background: var(--action-hover); }
 .overview .roomCode, .overview .inviteButton { min-height: 42px; }
-@media (min-width: 801px) { .overview .conversationsButton { display: none; } }
+@media (min-width: 801px) {
+    .overview { container-type: inline-size; }
+    .intro { padding: 18px 22px; margin-bottom: 26px; }
+    .intro h1 { font-size: clamp(28px, 2.6vw, 36px); }
+    .description { margin-top: 8px; }
+    .introTop {
+        display: grid;
+        grid-template-columns: auto auto auto minmax(0, 1fr);
+        gap: 10px 8px;
+    }
+    .overviewIdentity { display: contents; }
+    .overviewIdentity h1 { grid-column: 1 / -1; }
+    .overview .roomCode, .overview .inviteButton { min-height: 38px; }
+    .introTop > .inviteButton {
+        border-color: var(--accent-border);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+    }
+    .introTop > .inviteButton:hover { background: var(--accent-selection); }
+    .overview .conversationsButton { display: none; }
+}
+
+@container (min-width: 640px) {
+    .introTop { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+    .overviewIdentity h1 { grid-column: 1; margin-inline-end: 14px; }
+}
