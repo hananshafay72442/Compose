@@ -1,9 +1,17 @@
+FROM node:24-bookworm-slim AS collaboration
+WORKDIR /app/collaboration
+COPY collaboration/package.json ./
+RUN npm install --no-audit --no-fund
+COPY collaboration/ ./
+RUN mkdir -p /app/frontend/public && npm run build:client
+
 FROM node:24-bookworm-slim AS frontend
 WORKDIR /app/frontend
 
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --include=dev
 COPY frontend/ ./
+COPY --from=collaboration /app/frontend/public/compose-collaboration.js ./public/compose-collaboration.js
 RUN npm run build
 
 FROM python:3.12-slim-bookworm
@@ -22,6 +30,8 @@ COPY backend/certs/ ./certs/
 COPY backend/wsgi.py ./
 COPY --from=frontend /app/frontend/dist/ ./frontend_dist/
 
+COPY --from=collaboration /usr/local/bin/node /usr/local/bin/node
+COPY --from=collaboration /app/collaboration /app/collaboration
 USER compose
 EXPOSE 10000
-CMD ["sh", "-c", "flask --app wsgi db upgrade && exec gunicorn --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --access-logfile - wsgi:app"]
+CMD ["/bin/bash", "/app/collaboration/start.sh"]

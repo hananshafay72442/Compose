@@ -1,0 +1,17 @@
+{
+  "name": "compose-collaboration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build:client": "esbuild client.mjs --bundle --format=esm --minify --outfile=../frontend/public/compose-collaboration.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@hocuspocus/server": "3.4.0",
+    "@hocuspocus/provider": "3.4.0",
+    "yjs": "13.6.27",
+    "http-proxy": "1.18.1",
+    "esbuild": "0.25.12"
+  }
+}
