@@ -81,13 +81,9 @@ textarea {
 }
 
 :root.theme-rippling::view-transition {
-    --ripple-duration: 560ms;
+    --ripple-duration: var(--theme-ripple-duration, 560ms);
     --ripple-easing: cubic-bezier(0.42, 0, 0.24, 1);
     pointer-events: none;
-}
-
-:root.palette-rippling::view-transition {
-    --ripple-duration: 680ms;
 }
 
 :root.theme-rippling::view-transition-group(root),
@@ -116,7 +112,8 @@ textarea {
     initial-value: 0px;
 }
 
-/* Give the wave its own layer above the two page snapshots. */
+/* Keep a luminous edge above the two page snapshots. The destination
+   palette supplies its color, in light and dark mode alike. */
 :root.palette-rippling::after {
     content: "";
     position: fixed;
@@ -129,15 +126,19 @@ textarea {
 
 :root.palette-rippling::view-transition-group(palette-wave) {
     inset: 0;
-    width: auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
     transform: none;
-    z-index: 1;
+    z-index: 2;
+    pointer-events: none;
     background: radial-gradient(circle at var(--theme-ripple-origin),
-        transparent max(0px, calc(var(--palette-wave-radius) - 28px)),
-        color-mix(in srgb, var(--accent) 5%, transparent) max(0px, calc(var(--palette-wave-radius) - 16px)),
-        color-mix(in srgb, var(--accent) 15%, transparent) max(0px, calc(var(--palette-wave-radius) - 2px)),
-        transparent calc(var(--palette-wave-radius) + 5px)
+        transparent max(0px, calc(var(--palette-wave-radius) - 54px)),
+        color-mix(in srgb, var(--accent) 9%, transparent) max(0px, calc(var(--palette-wave-radius) - 32px)),
+        color-mix(in srgb, var(--accent) 32%, transparent) max(0px, calc(var(--palette-wave-radius) - 12px)),
+        color-mix(in srgb, var(--accent) 65%, transparent) max(0px, calc(var(--palette-wave-radius) - 2px)),
+        color-mix(in srgb, var(--accent) 44%, transparent) var(--palette-wave-radius),
+        color-mix(in srgb, var(--accent) 16%, transparent) calc(var(--palette-wave-radius) + 12px),
+        transparent calc(var(--palette-wave-radius) + 32px)
     );
     animation:
         palette-wave-travel var(--ripple-duration) var(--ripple-easing) both,
@@ -154,7 +155,7 @@ textarea {
 
 @keyframes palette-wave-fade {
     0%, 100% { opacity: 0; }
-    20%, 65% { opacity: 1; }
+    10%, 82% { opacity: 1; }
 }
 
 @keyframes theme-ripple {

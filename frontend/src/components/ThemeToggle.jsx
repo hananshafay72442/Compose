@@ -46,17 +46,20 @@ function changeAppearance(control, key, value, onChange, fallbackRipple) {
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   root.style.setProperty('--theme-ripple-origin', `${x}px ${y}px`);
   root.style.setProperty('--theme-ripple-radius', `${Math.ceil(radius)}px`);
+  root.style.setProperty('--theme-ripple-duration', key === 'palette' ? '680ms' : '560ms');
   root.classList.add('theme-rippling');
 
-  const showPaletteWave = key === 'palette' && root.dataset.theme !== 'dark';
   const transition = document.startViewTransition(() => {
     apply();
-    if (showPaletteWave) root.classList.add('palette-rippling');
+    // Capture a separate wave layer for both appearance controls, using the
+    // destination palette's accent, regardless of the current light/dark mode.
+    root.classList.add('palette-rippling');
   });
   function clearRipple() {
     root.classList.remove('theme-rippling', 'palette-rippling');
     root.style.removeProperty('--theme-ripple-origin');
     root.style.removeProperty('--theme-ripple-radius');
+    root.style.removeProperty('--theme-ripple-duration');
   }
   transition.ready.catch(() => {});
   transition.finished.then(clearRipple, clearRipple);
