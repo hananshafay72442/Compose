@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import cobaltFold from '../motion/cobalt/fold.svg?raw';
 import cobaltSweep from '../motion/cobalt/sweep.svg?raw';
 import cobaltScatter from '../motion/cobalt/scatter.svg?raw';
@@ -9,6 +10,7 @@ import violetScatter from '../motion/violet/scatter.svg?raw';
 import violetPing from '../motion/violet/ping.svg?raw';
 
 import { idleParticles } from './particleDrift';
+import { withLogoSweep } from './logoSweep';
 import './ComposeLogo.css';
 
 // Each palette contains the same four animation choices.
@@ -33,12 +35,14 @@ export default function ComposeLogo({
   width = 140,
   label = 'Compose',
 }) {
+  const id = useId();
   const colorOptions = palette === 'theme' || palette === 'green'
     ? logos.violet
     : logos[palette] || logos.cobalt;
-  const logoSvg = (colorOptions[motion] || colorOptions.fold).replace(
-    '</svg>',
-    `<g class="cp-idle-particles" aria-hidden="true">${idleParticles}</g></svg>`,
+  const logoSvg = withLogoSweep(
+    colorOptions[motion] || colorOptions.fold,
+    id,
+    `<g class="cp-idle-particles" aria-hidden="true">${idleParticles}</g>`,
   );
 
   return (

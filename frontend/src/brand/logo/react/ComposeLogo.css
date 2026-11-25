@@ -66,41 +66,104 @@
 
 .compose-logo > .cp-logo,
 .cp-dashboard-icon {
-  --idle-duration: 6.5s;
+  --idle-slot: 6.5s;
+  --idle-duration: calc(4 * var(--idle-slot));
   --idle-start-delay: 3s;
+  --prism-delay: calc(var(--idle-start-delay) + var(--idle-slot));
+  --outline-delay: calc(var(--prism-delay) + var(--idle-slot));
+  --light-delay: calc(var(--outline-delay) + var(--idle-slot));
+}
+
+.cp-sweep-effects {
+  pointer-events: none;
+}
+
+.cp-sweep-prism, .cp-sweep-outline {
+  clip-path: inset(0% 100% 0% 0%) view-box;
+}
+
+.cp-sweep-outline {
+  fill: none;
+  stroke: var(--compose-top, var(--idle-top));
+  stroke-width: var(--sweep-stroke);
+  stroke-linejoin: round;
+}
+
+.cp-sweep-beam {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo, .cp-dashboard-icon) .cp-faces {
-    animation: compose-idle-mark var(--idle-duration) linear var(--idle-start-delay) infinite;
-  }
+  .compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo,
+  .cp-dashboard-icon {
+    & .cp-faces {
+      clip-path: inset(0%) fill-box;
+      animation: compose-idle-mark var(--idle-duration) linear var(--idle-start-delay) infinite;
+    }
 
-  :is(.compose-logo:where(:not(:hover, a:focus-visible *, .compose-hover:is(:hover, :focus-within) *)) > .cp-logo, .cp-dashboard-icon) .cp-idle-particle {
-    animation: compose-idle-drift var(--idle-duration) ease-in-out infinite;
-    /* Match the mark's dissolve from 7% to 35% of the cycle. */
-    animation-delay: calc(var(--idle-start-delay) + var(--idle-duration) * (.07 + .28 * var(--rise-position)));
+    & .cp-idle-particle {
+      /* Match the bottom-up dissolve from 7% to 35% of the first slot. */
+      animation: compose-idle-drift var(--idle-duration) ease-in-out infinite;
+      animation-delay: calc(var(--idle-start-delay) + var(--idle-slot) * (.07 + .28 * var(--rise-position)));
+    }
+
+    & .cp-sweep-prism { animation: compose-sweep-replace var(--idle-duration) linear var(--prism-delay) infinite; }
+    & .cp-sweep-outline { animation: compose-sweep-replace var(--idle-duration) linear var(--outline-delay) infinite; }
+    & .cp-sweep-solid {
+      clip-path: inset(0%) view-box;
+      animation: compose-sweep-restore var(--idle-duration) linear var(--outline-delay) infinite;
+    }
+    & .cp-beam-prism { animation: compose-sweep-forward var(--idle-duration) linear var(--prism-delay) infinite; }
+    & .cp-beam-outline { animation: compose-sweep-forward var(--idle-duration) linear var(--outline-delay) infinite; }
+    & .cp-beam-light { animation: compose-sweep-light var(--idle-duration) linear var(--light-delay) infinite; }
   }
 }
 
+/* Particle Drift takes the first quarter of the 26-second loop. */
 @keyframes compose-idle-mark {
-  0%, 7%, 72%, 100% { clip-path: inset(0%) fill-box; }
-  35% { clip-path: inset(0% 0% 100%) fill-box; }
-  44% { clip-path: inset(100% 0% 0%) fill-box; }
+  0%, 1.75%, 18%, 100% { clip-path: inset(0%) fill-box; }
+  8.75% { clip-path: inset(0% 0% 100%) fill-box; }
+  11% { clip-path: inset(100% 0% 0%) fill-box; }
 }
 
 @keyframes compose-idle-drift {
   0% { opacity: 0; transform: translate(0, 0) scale(.74); }
-  4% { opacity: .92; }
-  18% {
+  1% { opacity: .92; }
+  4.5% {
     opacity: .78;
     transform: translate(calc(var(--dx) * 1.5), calc(var(--dy) * 1.65)) scale(1.04);
   }
-  32% {
+  8% {
     opacity: .86;
     transform: translate(calc(var(--dx) * .3), calc(var(--dy) * .42)) scale(.83);
   }
-  37%, 100% {
+  9.25%, 100% {
     opacity: 0;
     transform: translate(0, 0) scale(.55);
   }
+}
+
+/* Each sweep finishes in 3.8 seconds, leaving the logo at rest until the next slot. */
+@keyframes compose-sweep-replace {
+  0% { clip-path: inset(0% 100% 0% 0%) view-box; }
+  5.2%, 9.2% { clip-path: inset(0%) view-box; }
+  14.6%, 100% { clip-path: inset(0% 0% 0% 100%) view-box; }
+}
+
+@keyframes compose-sweep-restore {
+  0%, 14.6%, 100% { clip-path: inset(0%) view-box; }
+  5.2%, 9.18% { clip-path: inset(0% 0% 0% 100%) view-box; }
+  9.2% { clip-path: inset(0% 100% 0% 0%) view-box; }
+}
+
+@keyframes compose-sweep-forward {
+  0%, 9.2% { opacity: 0; transform: translateX(0); }
+  1%, 4.8%, 10%, 13.9% { opacity: 1; }
+  5.2%, 9.18%, 14.6%, 100% { opacity: 0; transform: translateX(var(--sweep-travel)); }
+}
+
+@keyframes compose-sweep-light {
+  0%, 14.6%, 100% { opacity: 0; transform: translateX(0); }
+  1%, 4.8%, 10%, 13.9% { opacity: 1; }
+  5.2%, 9.2% { opacity: 0; transform: translateX(var(--sweep-travel)); }
 }
