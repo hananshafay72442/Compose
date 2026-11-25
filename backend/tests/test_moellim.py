@@ -119,3 +119,33 @@ class MoellimTest(fixtures.MessagingTest):
         self.assertEqual({row['kind'] for row in rows}, {'assignment','quiz','announcement','activity','deadline'})
         self.assertEqual(next(row['description'] for row in rows if row['kind']=='announcement'), 'Hello')
         self.assertTrue(all(row['url'].startswith('https://moellim.riphah.edu.pk/') for row in rows))
+
+    def test_disabled_mobile_service_stops_before_credentials_are_sent(self):
+        from app.moellim.client import token_from_credentials
+        with patch('app.moellim.client.post', return_value=[{'error': False, 'data': {'enablemobilewebservice': 0}}]) as request:
+            with self.assertRaisesRegex(MoodleError, 'disabled its mobile API service'):
+                token_from_credentials('student', 'secret-password')
+            self.assertEqual(request.call_count, 1)
+            self.assertNotIn('secret-password', str(request.call_args))
+
+    def test_enabled_or_custom_service_exchanges_credentials(self):
+        from app.moellim.client import token_from_credentials
+        with patch('app.moellim.client.post', side_effect=[{'unsupported': True}, {'token': self.token_value}]):
+            self.assertEqual(token_from_credentials('student', 'secret-password'), self.token_value)
+        self.app.config['MOODLE_SERVICE'] = 'university_service'
+        with patch('app.moellim.client.post', return_value={'token': self.token_value}) as request:
+            self.assertEqual(token_from_credentials('student', 'secret-password'), self.token_value)
+            self.assertEqual(request.call_args.args[1]['service'], 'university_service')
+
+    def test_upstream_errors_are_specific_without_echoing_secrets(self):
+        from app.moellim.client import post
+        for code, expected in [('invalidlogin', 'username and password'), ('invalidtoken', 'invalid or has expired'),
+                               ('servicenotavailable', 'disabled the requested API service'), ('unknown', 'university LMS administrator')]:
+            response = Mock(status_code=200, content=b'json')
+            response.json.return_value = {'errorcode': code, 'error': 'secret-password token=' + self.token_value}
+            with patch('app.moellim.client.requests.post', return_value=response):
+                with self.assertRaises(MoodleError) as caught:
+                    post('/login/token.php', {'password': 'secret-password'})
+                self.assertIn(expected, str(caught.exception))
+                self.assertNotIn('secret-password', str(caught.exception))
+                self.assertNotIn(self.token_value, str(caught.exception))

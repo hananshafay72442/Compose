@@ -32,3 +32,7 @@ Use Compose's existing device-notification setup to subscribe the browser. Confi
 ## Verification
 
 Automated tests mock Moodle responses to verify encrypted persistence, private APIs, baseline imports, duplicate prevention, updates, notification read state, push retries, account disconnection, paused syncs and worker leases. A real Moellim account is still required to verify the university's enabled API functions and permissions end to end.
+
+## Connection troubleshooting
+
+A site's public configuration can report `enablewebservices=1` and `enablemobilewebservice=0`. General web-service support alone does not enable the `moodle_mobile_app` service used by university-credential connections. Compose checks this setting before submitting credentials and reports the restriction directly. The university LMS administrator must enable the mobile service or authorize a separate service/token. A server-configured `MOODLE_SERVICE` can select an enabled custom service. Invalid credentials, expired tokens, disabled services and access restrictions have separate safe error messages.

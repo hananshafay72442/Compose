@@ -27,22 +27,51 @@ def base_url():
     return url
 
 
-def post(path, data):
+ERROR_MESSAGES = {
+    'invalidlogin': 'Moellim could not sign you in. Check your university username and password.',
+    'invalidtoken': 'This Moodle API token is invalid or has expired. Generate a new token and reconnect.',
+    'servicenotavailable': 'Moellim has disabled the requested API service. Ask the university LMS administrator to enable it or provide a token for an enabled service.',
+    'enablewsdescription': 'Moellim web services are disabled by the university. The LMS administrator must enable API access.',
+    'webservicenotenabled': 'Moellim web services are disabled by the university. The LMS administrator must enable API access.',
+    'accessexception': 'This Moodle account or token does not have access to the requested API function. Ask the LMS administrator to check the service permissions.',
+    'cannotcreatetoken': 'Moellim does not allow this account to create an API token. Ask the LMS administrator for an authorized token.',
+    'cannotcreatetokenforuser': 'Moellim does not allow this account to create an API token. Ask the LMS administrator for an authorized token.',
+    'passwordisexpired': 'Your Moellim password has expired. Update it on Moellim, then reconnect.',
+    'usernotconfirmed': 'Confirm your university Moodle account on Moellim before connecting.',
+}
+
+
+def post(path, data, *, json_body=False):
     try:
-        response = requests.post(base_url() + path, data=data, timeout=(5, 25), allow_redirects=False)
+        response = requests.post(base_url() + path, **({'json': data} if json_body else {'data': data}),
+                                 timeout=(5, 25), allow_redirects=False)
         if response.status_code != 200 or len(response.content) > 10_000_000:
             raise ValueError()
         result = response.json()
     except (requests.RequestException, ValueError):
         raise MoodleError('Moellim could not be reached. Check the server address and try again.', 502) from None
     if isinstance(result, dict) and ('exception' in result or 'error' in result):
-        raise MoodleError('Moellim rejected this request. Check your token and the web-service permissions.', 400)
+        code = result.get('errorcode', '')
+        message = ERROR_MESSAGES.get(code, 'Moellim could not complete this request. Check the account’s API access with the university LMS administrator.')
+        current_app.logger.info('Moellim request rejected (%s).', code if code in ERROR_MESSAGES else 'unrecognized_error')
+        raise MoodleError(message, 400)
     return result
 
 
 def token_from_credentials(username, password):
+    service = current_app.config.get('MOODLE_SERVICE', 'moodle_mobile_app')
+    if service == 'moodle_mobile_app':
+        try:
+            config = post('/lib/ajax/service.php?info=tool_mobile_get_public_config',
+                          [{'index': 0, 'methodname': 'tool_mobile_get_public_config', 'args': {}}], json_body=True)
+        except MoodleError:
+            config = None  # Older sites may not expose public configuration. Try the token endpoint.
+        if isinstance(config, list) and config and not config[0].get('error'):
+            enabled = config[0].get('data', {}).get('enablemobilewebservice')
+            if enabled in (0, False, '0'):
+                raise MoodleError('Moellim has disabled its mobile API service. University credentials cannot issue a token for this service until the Riphah LMS administrator enables it. You can also use an authorized token for another enabled service.')
     result = post('/login/token.php', {'username': username, 'password': password,
-                                     'service': current_app.config.get('MOODLE_SERVICE', 'moodle_mobile_app')})
+                                     'service': service})
     token = result.get('token') if isinstance(result, dict) else None
     if not token:
         raise MoodleError('Moellim did not issue a token. Use an API token or contact the Moodle administrator.')

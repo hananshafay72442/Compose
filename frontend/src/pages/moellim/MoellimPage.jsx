@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import AccountNavigation from '../../features/account/AccountNavigation';
@@ -13,16 +13,18 @@ export default function MoellimPage() {
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
-    const [mode, setMode] = useState('token');
+    const [mode, setMode] = useState('credentials');
+    const connectionForm = useRef(null);
+    const [errorSource, setErrorSource] = useState('load');
     const [message, setMessage] = useState('');
     const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-    const refresh = useCallback(async () => {
-        try { setData(await api('/moellim')); setError(''); }
-        catch (err) { setError(err.message); }
+    const refresh = useCallback(async (reportError = true) => {
+        try { setData(await api('/moellim')); if (reportError) setError(''); }
+        catch (err) { if (reportError) { setError(err.message); setErrorSource('load'); } }
     }, []);
     useEffect(() => {
-        const initial = setTimeout(refresh, 0);
-        const timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+        const initial = setTimeout(() => refresh(), 0);
+        const timer = setInterval(() => { if (!document.hidden) refresh(false); }, 15000);
         return () => { clearTimeout(initial); clearInterval(timer); };
     }, [refresh]);
     const selected = params.get('activity');
@@ -31,12 +33,13 @@ export default function MoellimPage() {
         if (selected && selectedPresent) document.getElementById(`moodle-activity-${selected}`)?.scrollIntoView({ block: 'center' });
     }, [selected, selectedPresent]);
 
-    async function change(path, options, notice) {
+    async function change(path, options, notice, operation = 'settings') {
+        if (busy) return false;
         const previous = data;
         if (options.method === 'PATCH') setData(current => ({ ...current, ...options.body }));
         setBusy(true); setError(''); setMessage('');
-        try { await api(path, options); await refresh(); setMessage(notice); }
-        catch (err) { setData(previous); setError(err.message); }
+        try { await api(path, options); await refresh(); setMessage(notice); return true; }
+        catch (err) { setData(previous); setError(err.message); setErrorSource(operation); return false; }
         finally { setBusy(false); }
     }
     async function connect(event) {
@@ -44,8 +47,7 @@ export default function MoellimPage() {
         const form = event.currentTarget;
         const values = Object.fromEntries(new FormData(form));
         const body = mode === 'token' ? { token: values.token } : { username: values.username, password: values.password };
-        form.reset();
-        await change('/moellim/connection', { method: 'POST', body }, 'Connected. Your first sync is queued.');
+        if (await change('/moellim/connection', { method: 'POST', body }, 'Connected. Your first sync is queued.', 'connect')) form.reset();
     }
     async function more() {
         setBusy(true);
@@ -58,7 +60,13 @@ export default function MoellimPage() {
     return <section className={styles.page}>
         <header className={styles.heading}><h1>Moellim</h1><p>Your courses and upcoming work from Riphah’s Moodle.</p></header>
         <AccountNavigation />
-        {error && <p className={styles.error} role="alert">{error} <button onClick={refresh} type="button">Retry</button></p>}
+        {error && <div className={local.errorNotice} role="alert"><p>{error}</p>
+            <button className={local.retryButton} type="button" disabled={busy} onClick={() => {
+                if (errorSource === 'connect') connectionForm.current?.requestSubmit();
+                else refresh();
+            }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.8-1L20 9M4 15l2.1 3A7 7 0 0 0 17.9 17" /></svg>
+                {busy ? 'Trying…' : errorSource === 'connect' ? 'Retry connection' : 'Reload'}</button>
+        </div>}
         {message && <p className={styles.status} role="status">{message}</p>}
         {!data ? <p role="status">Loading Moellim…</p> : <>
             <section className={styles.card}>
@@ -67,10 +75,10 @@ export default function MoellimPage() {
                 {!data.connected ? <>
                     {!data.configured && <p className={styles.hint}>Account connections will be available once the server’s token encryption key is configured.</p>}
                     <div className={local.methods} role="group" aria-label="Connection method">
-                        <button type="button" aria-pressed={mode === 'token'} onClick={() => setMode('token')}>API token</button>
-                        <button type="button" aria-pressed={mode === 'credentials'} onClick={() => setMode('credentials')}>University credentials</button>
+                        <button type="button" aria-pressed={mode === 'credentials'} onClick={() => { setMode('credentials'); setError(''); connectionForm.current?.reset(); }}>University Credentials</button>
+                        <button type="button" aria-pressed={mode === 'token'} onClick={() => { setMode('token'); setError(''); connectionForm.current?.reset(); }}>API token</button>
                     </div>
-                    <form className={local.form} onSubmit={connect}>
+                    <form ref={connectionForm} className={local.form} onSubmit={connect}>
                         {mode === 'token' ? <label className={styles.field}>Moodle API token<input name="token" type="password" autoComplete="off" required maxLength={256} disabled={busy} /></label>
                             : <><label className={styles.field}>Moodle username<input name="username" required maxLength={254} autoComplete="off" disabled={busy} /></label>
                                 <label className={styles.field}>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="off" disabled={busy} /></label></>}

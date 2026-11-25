@@ -12,3 +12,11 @@
 .activities h3 { margin: 8px 0 0; font-size: 17px; }
 .activities p { white-space: pre-wrap; font-size: 14px; line-height: 1.65; max-height: 12em; overflow: auto; }
 .activities a { color: var(--accent-strong); justify-self: start; padding-block: 8px; }
+
+.errorNotice { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; padding: 16px; border: 1px solid var(--border); border-left: 3px solid var(--message-error); border-radius: var(--radius-control); background: var(--surface); }
+.errorNotice p { flex: 1 1 230px; margin: 0; color: var(--text); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.retryButton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-soft); color: var(--text); font: 600 12px/1.4 var(--font-body); cursor: pointer; }
+.retryButton svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.retryButton:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-border); }
+.retryButton:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.retryButton:disabled { opacity: .6; cursor: wait; }
