@@ -278,7 +278,23 @@
     --avatar-shell-shade: color-mix(in srgb, var(--brand-spine) 25%, #9ea9bb);
     --avatar-shell-edge: color-mix(in srgb, var(--brand-base) 24%, #8792a5);
     --avatar-ink: #171a22;
-    --art-shadow: color-mix(in srgb, var(--brand-spine) 12%, #12151a);
+    --art-wall: color-mix(in srgb, var(--brand-base) 8%, #303b48);
+    --art-wall-shade: color-mix(in srgb, var(--brand-base) 10%, #25303d);
+    --art-floor: color-mix(in srgb, var(--brand-base) 6%, #202a36);
+    --art-paper: color-mix(in srgb, var(--brand-base) 12%, #4b596b);
+    --art-paper-shade: color-mix(in srgb, var(--brand-base) 8%, #344152);
+    --art-edge: color-mix(in srgb, var(--brand-base) 18%, #778ba3);
+    --art-line: color-mix(in srgb, var(--brand-base) 12%, #a0b0c3);
+    --art-line-soft: color-mix(in srgb, var(--brand-base) 16%, #64788f);
+    --art-mid: color-mix(in srgb, var(--brand-base) 25%, #576b83);
+    --art-accent: color-mix(in srgb, var(--brand-base) 55%, var(--brand-top));
+    --art-accent-deep: color-mix(in srgb, var(--brand-top) 82%, #25303d);
+    --art-accent-light: color-mix(in srgb, var(--brand-base) 30%, #e3eaf3);
+    --art-note: color-mix(in srgb, var(--brand-base) 62%, #cad6e3);
+    --art-note-ink: var(--art-accent-deep);
+    --art-door-detail: #edf2f8;
+    --art-icon: var(--accent-strong);
+    --art-shadow: #0d111980;
 }
 /* Surface tints in light mode should never retain violet on another palette. */
 :root:is([data-palette="cobalt"], [data-palette="green"]):not([data-theme="dark"]) {
