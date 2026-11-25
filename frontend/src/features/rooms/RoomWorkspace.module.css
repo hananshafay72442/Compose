@@ -63,7 +63,7 @@
 .search svg { flex: none; }
 .search input { min-width: 0; min-height: 44px; width: 100%; border: none; background: transparent; color: var(--text); font: 400 .87rem/1.25 var(--font-body); }
 .search input:focus-visible { outline: none; }
-.conversationList { display: grid; flex: 1; align-content: start; gap: 4px; min-height: 0; padding: 2px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.conversationList { display: grid; flex: 1; align-content: start; gap: 4px; min-height: 0; padding: 2px; overflow: auto; overscroll-behavior: contain; }
 .groupLink { display: flex; align-items: start; gap: 10px; min-width: 0; padding: 10px 8px; border: 1px solid transparent; border-radius: var(--radius-panel); color: var(--text); text-decoration: none; }
 .groupLink:hover { background: var(--room-group-hover); }
 .groupLink[aria-current='page'] { border-color: var(--accent-border); background: var(--accent-soft); }
@@ -83,7 +83,7 @@
 .roomMain { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .roomTabs {
     display: flex; align-items: center; flex: none; gap: 5px; min-width: 0; padding: 5px var(--room-space);
-    overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; border-bottom: 1px solid var(--border); background: var(--surface);
+    overflow-x: auto; overscroll-behavior-inline: contain; border-bottom: 1px solid var(--border); background: var(--surface);
 }
 .roomTabs > a, .roomTabs > span, .roomTabs > button {
     display: inline-flex; align-items: center; flex: none; gap: 7px; min-height: 44px; padding: 0 10px;
@@ -102,7 +102,7 @@
 }
 .toolPicker a:is(:hover, [aria-current='page']) { border-color: var(--accent-border); background: var(--accent-soft); }
 .toolPicker .roomMark { width: 33px; height: 33px; border-radius: 10px; }
-.content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 .events, .errorBanner { padding: var(--room-space); }
 .errorBanner { flex: none; }
 .archiveNotice { padding: 9px var(--room-space); background: var(--surface-soft); color: var(--text-secondary); font-size: .8rem; }
