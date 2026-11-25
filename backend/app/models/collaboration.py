@@ -1,5 +1,6 @@
 from datetime import datetime
-from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
+from sqlalchemy import LargeBinary, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 from ..extensions import db
 from .messaging import utc_now
@@ -12,6 +13,7 @@ class RoomDocument(db.Model):
     title: Mapped[str] = mapped_column(String(150))
     topic: Mapped[str] = mapped_column(String(100),default='')
     blocks: Mapped[list] = mapped_column(JSON,default=list)
+    y_state: Mapped[bytes | None] = mapped_column(LargeBinary().with_variant(mysql.MEDIUMBLOB(),'mysql'))
     search_text: Mapped[str] = mapped_column(Text,default='')
     revision: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime,default=utc_now)

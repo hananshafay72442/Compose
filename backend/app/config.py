@@ -84,3 +84,5 @@ class Config:
 
 
     GITHUB_COMMIT_READ_TOKEN = os.getenv('GITHUB_COMMIT_READ_TOKEN', '')
+
+    COLLAB_INTERNAL_SECRET = os.getenv('COLLAB_INTERNAL_SECRET','')

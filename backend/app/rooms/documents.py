@@ -1,7 +1,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from uuid import uuid4
-from flask import request
+from flask import request,current_app
 from sqlalchemy import select, func
 from . import rooms_bp
 from .permissions import require_room, MODERATORS, RoomAccessError
@@ -87,6 +87,17 @@ def create_document(token):
     db.session.flush()
     return saved(row,room,member,False),201
 
+@rooms_bp.post('/<token>/documents/<int:did>/collaboration-ticket')
+def collaboration_ticket(token,did):
+    room,member,_=require_room(token=token,allow_archived=True)
+    find(room,did)
+    if not current_app.config.get('COLLAB_INTERNAL_SECRET'): raise RoomAccessError('Collaboration server is not configured.',503)
+    from ..collaboration_api import serializer
+    user=db.session.get(User,member.user_id)
+    name=f'doc-{did}'
+    ticket=serializer().dumps({'document':name,'uid':user.id,'version':user.session_version})
+    return {'name':name,'token':ticket,'readOnly':bool(room.archived_at),'user':{'id':user.id,'name':user.name}}
+
 @rooms_bp.get('/<token>/documents/<int:did>')
 def document(token,did):
     room,_,_=require_room(token=token)
@@ -108,6 +119,7 @@ def edit_document(token,did):
     row=find(room,did)
     data=body()
     action=data.get('action')
+    if action!='metadata' and (row.y_state is not None or current_app.config.get('COLLAB_INTERNAL_SECRET')): raise RoomAccessError('Use the live collaborative editor.',409)
     blocks=deepcopy(row.blocks)
     idx=next((i for i,b in enumerate(blocks) if b['id']==data.get('blockId')),None)
     revision=row.revision+1
@@ -172,6 +184,11 @@ def restore_checkpoint(token,did,cid):
     version=db.session.get(DocumentCheckpoint,cid)
     if not version or version.document_id!=did: raise RoomAccessError('Checkpoint not found.',404)
     checkpoint(doc,member,'Before restoring '+version.name[:80])
+    if doc.y_state is not None or current_app.config.get('COLLAB_INTERNAL_SECRET'):
+        doc.title,doc.topic=version.title,version.topic
+        doc.revision+=1
+        db.session.commit()
+        return {**details(doc,room),'restoreBlocks':version.blocks}
     doc.revision+=1
     doc.title,doc.topic=version.title,version.topic
     doc.blocks=[{**b,'version':doc.revision} for b in version.blocks]
