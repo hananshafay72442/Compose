@@ -72,6 +72,8 @@ def create_app(config_class=None):
 
     from .calendar_feed import calendar_bp
     app.register_blueprint(calendar_bp)
+    from .platform_admin import platform_bp
+    app.register_blueprint(platform_bp)
 
     from .visual_board import visual_board_bp
     app.register_blueprint(visual_board_bp)

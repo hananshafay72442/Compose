@@ -1,0 +1,69 @@
+from datetime import datetime,timedelta
+from sqlalchemy import select,or_,cast,String
+from flask import request
+from . import rooms_bp
+from .permissions import require_room, RoomAccessError
+from .work_sources import source_data, resolve_source
+from ..extensions import db
+from ..models import Resource,ResourceFolder,RoomMessage,RoomGroup,RoomTask,RoomDeadline,Note,Recording,Announcements,MessageAttachment,RoomAudit,User
+
+def date_arg(name):
+    raw=request.args.get(name)
+    if not raw: return None
+    try: return datetime.strptime(raw,'%Y-%m-%d')
+    except ValueError: raise RoomAccessError('Invalid date filter.') from None
+
+@rooms_bp.get('/<token>/search')
+def search(token):
+    room,_,_=require_room(token=token)
+    term=request.args.get('q','').strip()[:200]
+    topic=request.args.get('topic','').strip()[:100]
+    kind=request.args.get('kind','all')
+    author=request.args.get('author','')
+    start,end=date_arg('from'),date_arg('to')
+    if start and end and start>end: raise RoomAccessError('Invalid date range.')
+    try:
+        aid=int(author) if author else None
+        offset=int(request.args.get('offset',0))
+        if not 0<=offset<=1000: raise ValueError()
+    except ValueError: raise RoomAccessError('Invalid search filter.') from None
+    specs=[
+      ('resource',Resource,select(Resource).outerjoin(ResourceFolder,Resource.folder_id==ResourceFolder.id).where(Resource.room_id==room.id,Resource.status=='published'),Resource.author_id,Resource.created_at,[Resource.title,Resource.description,Resource.content,cast(Resource.tags,String)],[ResourceFolder.name,cast(Resource.tags,String)]),
+      ('message',RoomMessage,select(RoomMessage).join(RoomGroup,RoomMessage.group_id==RoomGroup.id).where(RoomMessage.room_id==room.id,RoomMessage.deleted_at.is_(None),RoomMessage.review_status=='published'),RoomMessage.sender_id,RoomMessage.created_at,[RoomMessage.body],[RoomGroup.name]),
+      ('file',MessageAttachment,select(MessageAttachment).join(RoomMessage).join(RoomGroup,RoomMessage.group_id==RoomGroup.id).where(RoomMessage.room_id==room.id,RoomMessage.deleted_at.is_(None),RoomMessage.review_status=='published'),RoomMessage.sender_id,RoomMessage.created_at,[MessageAttachment.original_name,RoomMessage.body],[RoomGroup.name]),
+      ('task',RoomTask,select(RoomTask).where(RoomTask.room_id==room.id),RoomTask.creator_id,RoomTask.created_at,[RoomTask.title,RoomTask.description],[RoomTask.category]),
+      ('deadline',RoomDeadline,select(RoomDeadline).where(RoomDeadline.room_id==room.id),RoomDeadline.creator_id,RoomDeadline.created_at,[RoomDeadline.title,RoomDeadline.description],[]),
+      ('video-note',Note,select(Note).join(Recording).where(Recording.room_id==room.id,Note.parent_id.is_(None)),Note.author_id,Note.created_at,[Note.title,Note.content],[Recording.title]),
+      ('announcement',Announcements,select(Announcements).where(Announcements.room_id==room.id),Announcements.creator_id,Announcements.created_at,[Announcements.title,Announcements.announcement],[])]
+    if kind not in ('all',*(s[0] for s in specs)): raise RoomAccessError('Invalid content type.')
+    results=[]
+    for name,model,query,author_col,date_col,fields,topics in specs:
+        if kind not in ('all',name): continue
+        if term: query=query.where(or_(*(c.icontains(term,autoescape=True) for c in fields)))
+        if topic:
+            if not topics: continue
+            query=query.where(or_(*(c.icontains(topic,autoescape=True) for c in topics)))
+        if aid is not None: query=query.where(author_col==aid)
+        if start: query=query.where(date_col>=start)
+        if end: query=query.where(date_col<end+timedelta(days=1))
+        rows=db.session.execute(query.add_columns(author_col,date_col).order_by(date_col.desc(),model.id.desc()).limit(offset+51))
+        for row,author_id,created in rows:
+            user=db.session.get(User,author_id) if author_id else None
+            results.append({**source_data(room.token,name,row),'author':user.name if user else 'Deleted account','createdAt':created.isoformat()+'Z'})
+    results.sort(key=lambda x:(x['createdAt'],x['kind'],x['id']),reverse=True)
+    return {'items':results[offset:offset+50],'nextOffset':offset+50 if len(results)>offset+50 else None}
+
+@rooms_bp.get('/<token>/activity')
+def activity(token):
+    room,_,_=require_room(token=token)
+    try:
+        before=int(request.args.get('before',2147483647))
+        if before<1: raise ValueError()
+    except ValueError: raise RoomAccessError('Invalid activity page.') from None
+    allowed=('resource.upload','resource.edit','resource.approve','file.upload','submission.approve','task.create','task.edit','task.assign','deadline.create','deadline.edit')
+    rows=db.session.scalars(select(RoomAudit).where(RoomAudit.room_id==room.id,RoomAudit.id<before,RoomAudit.action.in_(allowed)).order_by(RoomAudit.id.desc()).limit(201)).all()
+    items=[]
+    for row in rows[:200]:
+        source=resolve_source(room,{'kind':row.target_type,'id':row.target_id})
+        if source: items.append({'id':row.id,'action':row.action,'actor':row.actor.name if row.actor else 'Deleted account','createdAt':row.created_at.isoformat()+'Z','source':source})
+    return {'items':items,'nextCursor':rows[199].id if len(rows)>200 else None}

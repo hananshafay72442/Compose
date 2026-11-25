@@ -9,6 +9,7 @@ from ..extensions import db
 from ..models.deadlines import RoomDeadline
 from ..models.messaging import utc_now
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
+from ..rooms.moderation_services import record_action
 
 
 def deadline_data(row, user_id, role):
@@ -119,6 +120,8 @@ def create_deadline(room_id):
         raise RoomAccessError('Only room admins can create deadlines here.', 403)
     row = RoomDeadline(room_id=room.id, creator_id=member.user_id, **validate(payload()))
     db.session.add(row)
+    db.session.flush()
+    record_action(room.id, member.user_id, 'deadline.create', 'deadline', row.id, 'Deadline created.')
     db.session.commit()
     return deadline_data(row, member.user_id, role), 201
 
@@ -138,6 +141,7 @@ def update_deadline(room_id, deadline_id):
     row = editable(room.id, deadline_id, member.user_id, role)
     for key, value in validate(payload(), row).items():
         setattr(row, key, value)
+    record_action(room.id, member.user_id, 'deadline.edit', 'deadline', row.id, 'Deadline updated.')
     db.session.commit()
     return deadline_data(row, member.user_id, role)
 

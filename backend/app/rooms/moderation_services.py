@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 
 from ..extensions import db
-from ..models import MessageAttachment, RoomAccessRequest, RoomAudit, RoomMessage
+from ..models import MessageAttachment, RoomAccessRequest, RoomAudit, RoomMessage, Resource
 from .permissions import RoomAccessError
 
 MEBIBYTE = 1024 * 1024
@@ -26,7 +26,7 @@ def access_request(room_id, user_id):
 
 def storage_used(room_id):
     # Lock matching rows on writes so a waiting transaction reads the latest usage.
-    return sum(db.session.scalars(
+    return sum(db.session.scalars(select(Resource.size_bytes).where(Resource.room_id == room_id).with_for_update())) + sum(db.session.scalars(
         select(MessageAttachment.size_bytes).join(RoomMessage).where(
             RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None),
             RoomMessage.review_status.in_(("published", "pending"))
@@ -35,6 +35,6 @@ def storage_used(room_id):
 
 
 def storage_total(room_id):
-    return db.session.scalar(select(func.coalesce(func.sum(MessageAttachment.size_bytes), 0))
+    return db.session.scalar(select(func.coalesce(func.sum(Resource.size_bytes), 0)).where(Resource.room_id == room_id)) + db.session.scalar(select(func.coalesce(func.sum(MessageAttachment.size_bytes), 0))
         .join(RoomMessage).where(RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None),
             RoomMessage.review_status.in_(("published", "pending"))))

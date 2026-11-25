@@ -15,3 +15,5 @@ from .moderation import RoomAccessRequest, RoomAudit, RoomReport
 from .workspace import RoomAlert, RoomAlertSetting, RoomTask
 
 from .calendar import CalendarSubscription
+
+from .library import Resource, ResourceFolder, ResourceChunk, ResourceBookmark

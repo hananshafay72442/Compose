@@ -89,6 +89,8 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body, reply
         )
         db.session.add(message)
         db.session.flush()
+        from ..rooms.moderation_services import record_action
+        record_action(room_id, user_id, 'file.upload', 'file', message.attachment.id, 'File uploaded.')
         alerts = message_alerts(message) if not pending else ()
         payload = message.to_dict()
         db.session.commit()

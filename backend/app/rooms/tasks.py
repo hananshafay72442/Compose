@@ -8,6 +8,7 @@ from . import rooms_bp
 from .permissions import MODERATORS, RoomAccessError, require_room
 from .work_sources import available_work, resolve_source, validate_source
 from .workspace_routes import payload
+from .moderation_services import record_action
 from ..extensions import db
 from ..models import RoomDeadline, RoomMember, RoomTask
 from ..models.messaging import utc_now
@@ -91,6 +92,7 @@ def task_for(room, task_id):
 
 
 def save_task(room, member, role, row, values):
+    new = row.id is None
     previous = row.assignee_id
     for key, value in values.items():
         setattr(row, key, value)
@@ -101,6 +103,9 @@ def save_task(room, member, role, row, values):
         if enqueue(room.id, target, f"assignment:{row.id}:{utc_now().isoformat()}",
                    "assignment", f"task:{row.id}", row.title, {"kind": "task", "id": row.id}):
             changed.add(target)
+    record_action(room.id, member.user_id, 'task.create' if new else 'task.edit', 'task', row.id, 'Task saved.')
+    if target != previous:
+        record_action(room.id, member.user_id, 'task.assign', 'task', row.id, 'Assignment changed.')
     db.session.commit()
     invalidate(changed)
     return task_data(row, room, member, role)

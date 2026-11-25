@@ -1,0 +1,209 @@
+import io, json
+from urllib.parse import urlsplit
+from flask import request, send_file
+from sqlalchemy import select, or_
+from sqlalchemy.exc import IntegrityError
+from werkzeug.utils import secure_filename
+from . import rooms_bp
+from .permissions import require_room, require_admin, MODERATORS, RoomAccessError
+from .moderation_services import record_action, reason_text, storage_used
+from .work_sources import validate_source, resolve_source
+from ..extensions import db
+from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, User
+from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
+from ..notifications.room_alerts import enqueue, invalidate
+
+def clean(value, limit, required=False):
+    if not isinstance(value,str) or len(value.strip()) > limit or (required and not value.strip()):
+        raise RoomAccessError(f'Enter text of up to {limit} characters.')
+    return value.strip()
+
+def body():
+    if request.mimetype == 'multipart/form-data':
+        try: value = json.loads(request.form.get('metadata','{}'))
+        except (ValueError,TypeError): raise RoomAccessError('Invalid metadata.') from None
+    else: value = request.get_json(silent=True)
+    if not isinstance(value,dict): raise RoomAccessError('Send resource metadata.')
+    return value
+
+def get_resource(room, member, role, rid):
+    row = db.session.get(Resource,rid)
+    if not row or row.room_id != room.id or (row.status != 'published' and row.author_id != member.user_id and role not in MODERATORS):
+        raise RoomAccessError('Resource not found.',404)
+    return row
+
+def serialize(row,room,member,role):
+    user = db.session.get(User,row.author_id) if row.author_id else None
+    return {'id':row.id,'title':row.title,'description':row.description,'kind':row.kind,
+            'content':row.content,'folderId':row.folder_id,'tags':row.tags,'version':row.version,
+            'pinned':row.pinned,'status':row.status,'reason':row.reason,'author':user.name if user else 'Deleted account',
+            'authorId':row.author_id,'createdAt':row.created_at.isoformat()+'Z',
+            'source':resolve_source(room,row.source),'fileName':row.file_name,'size':row.size_bytes,
+            'downloadUrl':f'/api/room/{room.token}/resources/{row.id}/file' if row.file_name and row.status!='rejected' else None,
+            'bookmarked':db.session.get(ResourceBookmark,(row.id,member.user_id)) is not None,
+            'canEdit':not room.archived_at and (row.author_id==member.user_id or role in MODERATORS)}
+
+def metadata(room,row,data,role):
+    row.title=clean(data.get('title',row.title or ''),150,True)
+    row.description=clean(data.get('description',row.description or ''),3000)
+    row.version=clean(data.get('version',row.version or '1'),40,True)
+    tags=data.get('tags',row.tags or [])
+    if not isinstance(tags,list) or len(tags)>12: raise RoomAccessError('Use up to 12 tags.')
+    row.tags=list(dict.fromkeys(clean(tag,40,True) for tag in tags))
+    if 'folderId' in data:
+        fid=data['folderId']
+        folder=db.session.get(ResourceFolder,fid) if type(fid) is int else None
+        if fid is not None and (not folder or folder.room_id!=room.id): raise RoomAccessError('Choose a room folder.')
+        row.folder_id=fid
+    if 'source' in data: row.source=validate_source(room,data['source'])
+    if 'pinned' in data:
+        if type(data['pinned']) is not bool: raise RoomAccessError('Invalid pin setting.')
+        require_admin(role)
+        row.pinned=data['pinned']
+    if row.kind in ('note','link'):
+        row.content=clean(data.get('content',row.content or ''),12000 if row.kind=='note' else 2000,True)
+        if row.kind=='link':
+            try:
+                url=urlsplit(row.content)
+                if url.scheme not in ('https','http') or not url.hostname or url.username or url.password: raise ValueError()
+            except ValueError: raise RoomAccessError('Use a valid HTTP or HTTPS link.') from None
+
+@rooms_bp.get('/<token>/resources')
+def resources(token):
+    room,member,role=require_room(token=token)
+    query=select(Resource).where(Resource.room_id==room.id)
+    if role not in MODERATORS: query=query.where(or_(Resource.status=='published',Resource.author_id==member.user_id))
+    try:
+        offset=int(request.args.get('offset',0))
+        if not 0<=offset<=100000: raise ValueError()
+    except ValueError: raise RoomAccessError('Invalid page.') from None
+    rows=db.session.scalars(query.order_by(Resource.pinned.desc(),Resource.id.desc()).offset(offset).limit(51)).all()
+    folders=db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id==room.id).order_by(ResourceFolder.name)).all()
+    return {'resources':[serialize(r,room,member,role) for r in rows[:50]],
+            'folders':[{'id':r.id,'name':r.name,'description':r.description} for r in folders],
+            'nextOffset':offset+50 if len(rows)>50 else None,'admin':role in MODERATORS}
+
+@rooms_bp.get('/<token>/resources/<int:rid>')
+def resource_detail(token,rid):
+    room,member,role=require_room(token=token)
+    return serialize(get_resource(room,member,role,rid),room,member,role)
+
+@rooms_bp.post('/<token>/resource-folders')
+def create_folder(token):
+    room,member,role=require_room(token=token)
+    data=body()
+    row=ResourceFolder(room_id=room.id,name=clean(data.get('name',''),100,True),description=clean(data.get('description',''),1000))
+    db.session.add(row)
+    try: db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise RoomAccessError('A folder with this name already exists.',409) from None
+    return {'id':row.id,'name':row.name},201
+
+@rooms_bp.post('/<token>/resources')
+def create_resource(token):
+    room,member,role=require_room(token=token)
+    request.max_content_length=MAX_FILE_BYTES+65536
+    data=body()
+    kind=data.get('kind')
+    if kind not in ('note','link','file'): raise RoomAccessError('Choose a note, link or file.')
+    row=Resource(room_id=room.id,author_id=member.user_id,kind=kind,content='',title='',description='',version='1',tags=[],
+                 status='pending' if room.require_upload_approval and role not in MODERATORS else 'published')
+    metadata(room,row,data,role)
+    db.session.add(row)
+    db.session.flush()
+    if kind=='file':
+        if not room.allow_uploads: raise RoomAccessError('File sharing is disabled.',403)
+        upload=request.files.get('file')
+        if not upload or not upload.filename: raise RoomAccessError('Choose a file.')
+        stem,dot,ext=upload.filename.rpartition('.')
+        ext=ext.lower()
+        if not dot or ext not in FILE_TYPES: raise RoomAccessError('This file type is not allowed.')
+        row.file_name=(secure_filename(stem)[:240] or 'file')+'.'+ext
+        row.mime_type=FILE_TYPES[ext]
+        if ext=='pdf':
+            if upload.stream.read(4)!=b'%PDF': raise RoomAccessError('Invalid PDF.')
+            upload.stream.seek(0)
+        remaining=room.upload_limit_bytes-storage_used(room.id) if room.upload_limit_bytes is not None else MAX_FILE_BYTES
+        size=0
+        i=0
+        while chunk:=upload.stream.read(512*1024):
+            size+=len(chunk)
+            if size>min(MAX_FILE_BYTES,remaining): raise RoomAccessError('File exceeds the room limit.',413)
+            db.session.add(ResourceChunk(resource_id=row.id,number=i,data=chunk))
+            i+=1
+        if not size: raise RoomAccessError('File is empty.')
+        row.size_bytes=size
+    record_action(room.id,member.user_id,'resource.upload','resource',row.id,'Resource created.')
+    db.session.commit()
+    return serialize(row,room,member,role),201
+
+@rooms_bp.patch('/<token>/resources/<int:rid>')
+def edit_resource(token,rid):
+    room,member,role=require_room(token=token)
+    row=get_resource(room,member,role,rid)
+    if row.author_id!=member.user_id and role not in MODERATORS: raise RoomAccessError('Cannot edit this resource.',403)
+    data=body()
+    metadata(room,row,data,role)
+    if room.require_upload_approval and role not in MODERATORS:
+        row.status='pending'
+        row.reason=None
+    record_action(room.id,member.user_id,'resource.edit','resource',rid,'Resource updated.')
+    db.session.commit()
+    return serialize(row,room,member,role)
+
+@rooms_bp.patch('/<token>/resources/<int:rid>/review')
+def review_resource(token,rid):
+    room,member,role=require_room(token=token)
+    require_admin(role)
+    row=get_resource(room,member,role,rid)
+    data=body()
+    decision=data.get('decision')
+    if row.status!='pending' or decision not in ('approve','reject'): raise RoomAccessError('Choose a pending submission and decision.',409)
+    row.reason=reason_text(data,'Approved for the room.' if decision=='approve' else None)
+    row.status='published' if decision=='approve' else 'rejected'
+    record_action(room.id,member.user_id,'resource.'+decision,'resource',rid,row.reason)
+    users=set()
+    if row.author_id and enqueue(room.id,row.author_id,f'resource-review:{rid}:{row.updated_at.isoformat()}','approval','resource',f'Resource {row.status}',{'kind':'resource','id':rid}):
+        users.add(row.author_id)
+    db.session.commit()
+    invalidate(users)
+    return serialize(row,room,member,role)
+
+@rooms_bp.put('/<token>/resources/<int:rid>/bookmark')
+def bookmark(token,rid):
+    room,member,role=require_room(token=token,allow_archived=True)
+    row=get_resource(room,member,role,rid)
+    if row.status!='published': raise RoomAccessError('Only published resources can be bookmarked.')
+    value=body().get('bookmarked')
+    if type(value) is not bool: raise RoomAccessError('Choose bookmark state.')
+    saved=db.session.get(ResourceBookmark,(rid,member.user_id))
+    if value and not saved: db.session.add(ResourceBookmark(resource_id=rid,user_id=member.user_id))
+    elif saved and not value: db.session.delete(saved)
+    db.session.commit()
+    return {'bookmarked':value}
+
+@rooms_bp.delete('/<token>/resources/<int:rid>')
+def delete_resource(token,rid):
+    room,member,role=require_room(token=token)
+    row=get_resource(room,member,role,rid)
+    if row.author_id!=member.user_id and role not in MODERATORS: raise RoomAccessError('Cannot remove this resource.',403)
+    reason=reason_text(body(),'Removed by author.')
+    record_action(room.id,member.user_id,'resource.remove','resource',rid,reason)
+    db.session.execute(db.delete(ResourceChunk).where(ResourceChunk.resource_id==rid))
+    db.session.execute(db.delete(ResourceBookmark).where(ResourceBookmark.resource_id==rid))
+    db.session.delete(row)
+    db.session.commit()
+    return {'ok':True}
+
+@rooms_bp.get('/<token>/resources/<int:rid>/file')
+def resource_file(token,rid):
+    room,member,role=require_room(token=token)
+    row=get_resource(room,member,role,rid)
+    if not row.file_name or row.status=='rejected': raise RoomAccessError('File not available.',404)
+    chunks=db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.resource_id==rid).order_by(ResourceChunk.number))
+    data=io.BytesIO(b''.join(chunks))
+    if data.getbuffer().nbytes!=row.size_bytes: raise RoomAccessError('File is incomplete.',503)
+    response=send_file(data,as_attachment=True,download_name=row.file_name,mimetype=row.mime_type)
+    response.headers['X-Content-Type-Options']='nosniff'
+    return response
