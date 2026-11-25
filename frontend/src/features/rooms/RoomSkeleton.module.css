@@ -1,10 +1,4 @@
 .navItem { display: flex; align-items: center; gap: 9px; padding: 7px; }
-.tabItem { display: flex; align-items: center; }
-.content { overflow: hidden; }
-
-.content { display: flex; flex-direction: column; }
-.chatHeader { display: flex; align-items: center; gap: 10px; padding: 16px var(--room-space); border-bottom: 1px solid var(--border); }
-.chatRows { display: grid; flex: 1; align-content: end; gap: 20px; padding: var(--room-space); }
-.chatRow { display: flex; }
-.chatRow[data-mine='true'] { justify-content: end; }
-.chatComposer { padding: 12px var(--room-space); border-top: 1px solid var(--border); }
+.shortcut { display: grid; align-items: center; justify-items: start; min-height: 44px; padding-inline: 10px; }
+.title { margin-bottom: 18px; }
+@media (max-width: 800px) { .shortcut { justify-items: center; } }
