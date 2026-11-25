@@ -1,3 +1,4 @@
+import ThemeToggle from '../../components/ThemeToggle';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
@@ -259,6 +260,7 @@ export default function DashboardPage() {
                 </div>
             </div>
         </div>
+        <ThemeToggle />
     </section>;
 }
 

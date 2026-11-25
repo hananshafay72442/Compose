@@ -67,7 +67,7 @@ def pulse(token):
             'repository':settings.repository if settings else None,'canManage':role in MODERATORS and not room.archived_at}
 
 @rooms_bp.put('/<token>/pulse/settings')
-def settings(token):
+def pulse_settings(token):
     room,_,role=require_room(token=token)
     require_admin(role)
     data=request.get_json(silent=True)

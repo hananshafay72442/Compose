@@ -20,7 +20,7 @@ def valid_endpoint(endpoint):
             raise ValueError()
         url = urlsplit(endpoint)
         host = url.hostname or ''
-        allowed = host in {'fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'} or host.endswith('.notify.windows.com')
+        allowed = host in {'fcm.googleapis.com', 'updates.push.services.mozilla.com'} or host.endswith(('.push.apple.com', '.notify.windows.com'))
         if url.scheme != 'https' or not allowed or url.username or url.password or url.port not in (None, 443) or url.fragment:
             raise ValueError()
     except ValueError:
@@ -93,8 +93,9 @@ def mark_read():
 
 @notifications_bp.get('/push-config')
 def push_config():
+    from .room_push import push_configured
     current_user()
-    configured = bool(current_app.config.get('VAPID_PUBLIC_KEY') and current_app.config.get('VAPID_PRIVATE_KEY') and current_app.config.get('VAPID_SUBJECT'))
+    configured = push_configured()
     return {'configured': configured, 'publicKey': current_app.config.get('VAPID_PUBLIC_KEY') if configured else None}
 
 

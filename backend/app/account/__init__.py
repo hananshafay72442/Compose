@@ -3,8 +3,9 @@ from sqlalchemy import select, func
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from ..extensions import db
 from ..auth.services import hash_password, recently_authenticated, start_user_session, verify_password
-from ..models import User, RoomMember
-from ..models.notifications import UserSettings
+from ..models import RoomAlert, RoomMember, User
+from ..models.messaging import utc_now
+from ..models.notifications import DEFAULT_DEADLINE_REMINDER_MINUTES, RoomPushDelivery, UserSettings
 from ..rooms.permissions import RoomAccessError
 from .deletion import delete_account, disconnect_account
 
@@ -39,6 +40,7 @@ def settings_data(user_id):
     row = db.session.get(UserSettings, user_id)
     return {'notificationsEnabled': row.notifications_enabled if row else True,
             'reminderMinutes': row.reminder_minutes if row else 30,
+            'deadlineReminderMinutes': row.deadline_reminder_minutes if row else DEFAULT_DEADLINE_REMINDER_MINUTES,
             'timezone': row.timezone if row else None,
             'pushEnabled': row.push_enabled if row else False}
 
@@ -132,6 +134,19 @@ def settings():
             setattr(row, column, data[key])
     if 'reminderMinutes' in data:
         row.reminder_minutes = reminder_minutes(data['reminderMinutes'])
+    if 'deadlineReminderMinutes' in data:
+        minutes = data['deadlineReminderMinutes']
+        if type(minutes) is not int or minutes not in REMINDER_MINUTES | {0}:
+            raise RoomAccessError('Choose a valid deadline reminder time.')
+        if minutes != row.deadline_reminder_minutes:
+            now = utc_now()
+            # Let the worker recalculate reminders deferred by a previous preference.
+            due_alerts = select(RoomAlert.id).where(RoomAlert.user_id == user.id, RoomAlert.kind == 'due')
+            db.session.execute(db.update(RoomPushDelivery).where(
+                RoomPushDelivery.alert_id.in_(due_alerts), RoomPushDelivery.sent_at.is_(None),
+                RoomPushDelivery.attempts == 0, RoomPushDelivery.available_at > now,
+            ).values(available_at=now))
+        row.deadline_reminder_minutes = minutes
     if 'timezone' in data:
         zone = data['timezone']
         try:

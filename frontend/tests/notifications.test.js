@@ -40,12 +40,21 @@ test('push uses stable tags, refreshes open tabs, and rejects external destinati
     const state = worker([{}]);
     await push(state, { title: 'Planning', body: 'Starts soon', tag: 'event-1', url: 'https://other.example/login' });
     assert.equal(state.shown[0].tag, 'event-1');
-    assert.equal(state.shown[0].data.url, '/dashboard/events');
+    assert.equal(state.shown[0].data.url, '/dashboard/deadlines');
     assert.equal(state.messages[0].type, 'compose-notification');
     await push(state, { title: 'Planning', body: 'Starts soon', tag: 'event-1', url: '/dashboard/events?event=12' });
     assert.equal(state.shown[1].data.url, '/dashboard/events?event=12');
     await push(state, { title: 13, body: 'Invalid' });
     assert.equal(state.shown.length, 2);
+});
+
+test('push shows a deadline notification with no Compose window open', async () => {
+    const state = worker();
+    const url = '/dashboard/rooms/123456?view=deadlines&deadline=12';
+    await push(state, { title: 'Compose · Deadline reminder', body: 'Open Compose to view this notification.', tag: 'compose-room-12', url });
+    assert.equal(state.shown.length, 1);
+    assert.equal(state.shown[0].data.url, url);
+    assert.equal(state.messages.length, 0);
 });
 
 test('clicking a reminder focuses the existing tab or opens Compose', async () => {

@@ -1,3 +1,4 @@
+import ThemeToggle from '../../components/ThemeToggle';
 import { useLoaderData } from 'react-router';
 import Navbar from '../../layouts/public/Navbar';
 import Footer from '../../layouts/public/Footer';
@@ -22,6 +23,7 @@ export default function HomePage() {
                 <GettingStarted signedIn={Boolean(user)} />
             </main>
             <Footer signedIn={Boolean(user)} />
+            <ThemeToggle />
         </div>
     );
 }

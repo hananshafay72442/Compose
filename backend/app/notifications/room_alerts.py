@@ -6,6 +6,11 @@ from sqlalchemy.exc import IntegrityError
 from ..extensions import db, socketio
 from ..models import Room, RoomAlert, RoomAlertSetting, RoomDeadline, RoomMember, RoomTask, PushSubscription, UserSettings, RoomPushDelivery
 from ..models.messaging import utc_now
+from ..models.notifications import DEFAULT_DEADLINE_REMINDER_MINUTES
+
+
+def deadline_reminder_minutes(settings):
+    return settings.deadline_reminder_minutes if settings else DEFAULT_DEADLINE_REMINDER_MINUTES
 
 
 def enqueue(room_id, user, key, kind, group, title, source):
@@ -31,13 +36,16 @@ def invalidate(users):
         socketio.emit("notifications:changed", {}, to=f"user:{user}")
 
 
-def generate_deadline_alerts(user):
-    now = utc_now()
-    for model, kind in ((RoomDeadline, "deadline"), (RoomTask, "task")):
+def generate_deadline_alerts(user, now=None):
+    now = now or utc_now()
+    minutes = deadline_reminder_minutes(db.session.get(UserSettings, user))
+    for model, kind, lead in ((RoomDeadline, "deadline", minutes), (RoomTask, "task", 1440)):
+        if not lead:
+            continue
         query = select(model).join(Room, model.room_id == Room.id).join(RoomMember,
             (RoomMember.room_id == Room.id) & (RoomMember.user_id == user))
         query = query.where(Room.archived_at.is_(None), model.due_at > now,
-                            model.due_at <= now + timedelta(hours=24))
+                            model.due_at <= now + timedelta(minutes=lead))
         query = query.where(RoomDeadline.completed_at.is_(None)) if kind == "deadline" else query.where(
             RoomTask.assignee_id == user, RoomTask.status != "completed")
         for row in db.session.scalars(query):

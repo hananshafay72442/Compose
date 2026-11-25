@@ -5,11 +5,16 @@ from ..extensions import db
 from .messaging import utc_now
 
 
+DEFAULT_DEADLINE_REMINDER_MINUTES = 1440
+
+
 class UserSettings(db.Model):
     __tablename__ = 'user_settings'
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     reminder_minutes: Mapped[int] = mapped_column(default=30)
+    deadline_reminder_minutes: Mapped[int] = mapped_column(
+        default=DEFAULT_DEADLINE_REMINDER_MINUTES, server_default=str(DEFAULT_DEADLINE_REMINDER_MINUTES))
     timezone: Mapped[str] = mapped_column(String(64), default='UTC')
     push_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
 

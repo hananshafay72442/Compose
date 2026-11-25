@@ -142,7 +142,10 @@
     .layout { grid-template-columns: 0 minmax(0, 1fr); transition: none; }
     .layout:not(.focused) .main,
     .layout:not(.focused) .main.dashboardHome {
-        padding: 76px 16px calc(var(--mobile-nav-height, 68px) + var(--theme-toggle-clearance));
+        padding: 76px 16px calc(var(--mobile-nav-height, 68px) + 16px);
+    }
+    .layout:not(.focused) .main.dashboardHome {
+        padding-bottom: calc(var(--mobile-nav-height, 68px) + var(--theme-toggle-clearance));
     }
     .mobileHeader {
         position: absolute;

@@ -1,8 +1,12 @@
+import json
 import unittest
+from datetime import timedelta
+from unittest.mock import patch
 from app.extensions import db
-from app.models import UserSettings,PushSubscription,RoomPushDelivery
+from app.models import RoomAlert, RoomDeadline, UserSettings, PushSubscription, RoomPushDelivery
+from app.models.messaging import utc_now
 from app.notifications.room_alerts import enqueue
-from app.notifications.room_push import deliver_room_push
+from app.notifications.room_push import deliver_room_push, generate_offline_deadlines
 from sqlalchemy import select
 import test_messaging as fixtures
 
@@ -41,3 +45,40 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(deliver_room_push(sender=lambda **kw:delivered.append(kw)),1)
         self.assertEqual(deliver_room_push(sender=lambda **kw:delivered.append(kw)),0)
         self.assertEqual(len(delivered),1)
+
+    def test_offline_deadlines_use_each_members_saved_preference(self):
+        self.app.config.update(VAPID_PRIVATE_KEY='test', VAPID_PUBLIC_KEY='test', VAPID_SUBJECT='mailto:test@example.com')
+        self.assertEqual(self.client.get('/api/account').json['settings']['deadlineReminderMinutes'], 1440)
+        for uid, minutes in [(1, 15), (2, 10080), (4, 0)]:
+            self.sign_in(uid)
+            result = self.write('/api/account/settings', {'deadlineReminderMinutes': minutes, 'pushEnabled': True}, 'PATCH')
+            self.assertEqual(result.json['settings']['deadlineReminderMinutes'], minutes)
+            db.session.add(PushSubscription(user_id=uid, endpoint_hash=str(uid) * 64,
+                endpoint=f'https://fcm.googleapis.com/fcm/send/test-{uid}', p256dh='test', auth='test'))
+            db.session.commit()
+        self.assertEqual(self.write('/api/account/settings', {'deadlineReminderMinutes': True}, 'PATCH').status_code, 400)
+        now = utc_now() + timedelta(seconds=1)
+        deadline = RoomDeadline(room_id=self.room_id, creator_id=1, title='Final handoff', due_at=now + timedelta(days=5))
+        db.session.add(deadline)
+        db.session.commit()
+        self.sign_in(None)
+
+        sent = []
+        def send(**request):
+            sent.append(request)
+
+        with patch('app.notifications.room_push.utc_now', return_value=now), \
+                patch('pywebpush.webpush', side_effect=send):
+            output = self.app.test_cli_runner().invoke(args=['dispatch-reminders'])
+        self.assertEqual(output.exit_code, 0, output.exception)
+        self.assertEqual(db.session.scalars(select(RoomAlert.user_id).where(RoomAlert.kind == 'due')).all(), [2])
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0]['subscription_info']['endpoint'].endswith('test-2'))
+        self.assertIn(f'view=deadlines&deadline={deadline.id}', json.loads(sent[0]['data'])['url'])
+
+        owner_due = deadline.due_at - timedelta(minutes=15)
+        for tick, count in [(owner_due - timedelta(seconds=1), 0), (owner_due, 1), (owner_due, 0)]:
+            generate_offline_deadlines(now=tick)
+            self.assertEqual(deliver_room_push(now=tick, sender=send), count)
+        self.assertTrue(sent[-1]['subscription_info']['endpoint'].endswith('test-1'))
+        self.assertEqual(sent[-1]['ttl'], 900)
