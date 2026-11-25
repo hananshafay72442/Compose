@@ -7,7 +7,7 @@ import Skeleton from "../../../components/Skeleton";
 
 export default function MessageList({
   messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canRetry, onOpenMenu, onDownload, onReply, onJump, onReact,
-  hasMore, loadingOlder, onLoadOlder,
+  hasMore, loadingOlder, onLoadOlder, selection, onSelect, selectionDisabled, jumpToId, jumpRequest,
 }) {
   const list = useRef(null);
   const newestId = messages.at(-1)?.id;
@@ -21,6 +21,7 @@ export default function MessageList({
     return row ? row.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop : null;
   }
   const nearBottom = useRef(true);
+  const lastJump = useRef(null);
   useLayoutEffect(() => {
     const element = list.current;
     const observer = new ResizeObserver(() => {
@@ -44,6 +45,23 @@ export default function MessageList({
     lastScrollTop.current = element.scrollTop;
     previous.current = { oldestId, oldestTop: oldestId ? contentTop(element, oldestId) : null, pending: pending.length };
   }, [newestId, oldestId, pending.length, hasMore, loadingOlder]);
+
+  useLayoutEffect(() => {
+    const key = `${jumpToId}:${jumpRequest}`;
+    if (!jumpToId || lastJump.current === key) return;
+    const element = list.current;
+    const target = element.querySelector(`#message-${jumpToId}`);
+    if (!target) return;
+    lastJump.current = key;
+    nearBottom.current = false;
+    const top = target.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop
+      - (element.clientHeight - target.clientHeight) / 2;
+    element.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    target.focus({ preventScroll: true });
+    target.classList.remove('rm-message--jumped');
+    void target.offsetWidth;
+    target.classList.add('rm-message--jumped');
+  }, [jumpToId, jumpRequest, messages]);
 
   return (
     <div className="rm-timeline" ref={list} onScroll={() => {
@@ -83,7 +101,7 @@ export default function MessageList({
             {day.toDateString() !== previousDay && <li className="rm-message-day">
               <time dateTime={message.createdAt}>{day.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
             </li>}
-            <MessageItem {...{ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact }} />
+            <MessageItem {...{ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact, selection, onSelect, selectionDisabled }} />
           </Fragment>;
         })}
         {pending.map(({ clientId, body, state, context = {}, error: sendError }) => (

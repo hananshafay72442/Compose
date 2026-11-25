@@ -98,7 +98,7 @@
 .rm-composer { flex-shrink: 0; }
 
 .rm-message[tabindex]:focus-visible { border-radius:8px; }
-.rm-message-menu { position:fixed; z-index:1100; width:190px; max-width:calc(100vw - 16px); padding:6px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); font-family:var(--font-body); }
+.rm-message-menu { position:relative; width:190px; max-width:calc(100vw - 16px); padding:6px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); font-family:var(--font-body); }
 .rm-message-menu button { display:block; width:100%; min-height:36px; padding:8px 12px; border:0; border-radius:6px; background:transparent; color:inherit; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
 .rm-message-menu button:hover:not(:disabled),.rm-message-menu button:focus-visible { background:var(--accent-selection); outline:none; }
 .rm-message-menu button:disabled { opacity:.5; cursor:default; }
@@ -140,7 +140,6 @@
   .rm-header { gap: 3px; }
 }
 .rm-work-link { display: block; margin-top: 6px; text-decoration: underline; }
-.rm-focused { padding: 8px 14px; max-height: 30%; overflow: auto; background: var(--surface-soft); border-bottom: 1px solid var(--border); }
 .rm-work-form { display: grid; gap: 12px; }
 .rm-work-form label { display: grid; gap: 5px; }
 .rm-work-form :is(select, button) { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--surface); color: var(--text); }
@@ -168,9 +167,11 @@
   background: var(--surface); color: var(--text); font-size: .76rem;
 }
 .room-messaging .rm-reaction[aria-pressed='true'] { border-color: var(--accent-border); background: var(--accent-soft); }
-.rm-message-menu { max-height: calc(100dvh - 16px); overflow-y: auto; }
-.rm-reaction-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--border); }
-.rm-reaction-picker button { text-align: center; padding: 4px; font-size: 1.1rem; }
+.rm-message-menu { max-height: calc(100dvh - 80px); overflow-y: auto; }
+.rm-message-popover { position: fixed; z-index: 1100; display: grid; justify-items: end; gap: 7px; width: 276px; max-width: calc(100vw - 16px); }
+.rm-reaction-picker { box-sizing: border-box; display: flex; width: 100%; padding: 4px; border: 1px solid var(--border); border-radius: 28px; background: var(--surface); box-shadow: var(--card-shadow); }
+.rm-reaction-picker button { flex: 1; min-width: 0; min-height: 42px; border: 0; border-radius: 50%; background: transparent; text-align: center; padding: 3px; font-size: 1.2rem; cursor: pointer; }
+.rm-reaction-picker button:is(:hover, :focus-visible) { background: var(--accent-soft); outline: 2px solid var(--accent-border); outline-offset: -2px; }
 .rm-dialog, .rm-dialog label { display: grid; min-width: 0; gap: 8px; }
 .rm-dialog { gap: 13px; }
 .rm-dialog label { font-size: .86rem; font-weight: 650; }
@@ -196,4 +197,21 @@
 }
 @media (pointer: coarse) {
   .room-messaging .rm-reaction { min-height: 34px; }
+}
+
+.rm-selection-bar { display: flex; align-items: center; flex: none; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--border); background: var(--surface); }
+.rm-selection-bar strong { flex: 1; font-size: .85rem; white-space: nowrap; }
+.rm-selection-bar button { min-height: 44px; border: 0; border-radius: 8px; padding: 7px 12px; background: transparent; color: var(--text); font-size: .85rem; }
+.rm-selection-bar button:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-soft); }
+.rm-selection-bar button:disabled { opacity: .45; }
+.rm-selection-bar .rm-menu-delete, .rm-dialog .rm-menu-delete { color: var(--message-error); }
+.rm-select-message { flex: none; width: 22px; height: 22px; margin: 10px 0; accent-color: var(--action); cursor: pointer; }
+.rm-message:has(.rm-select-message) { cursor: pointer; border-radius: 10px; }
+.rm-message--selected { background: var(--accent-soft); outline: 5px solid var(--accent-soft); }
+.rm-message--jumped { animation: rm-message-highlight 2.2s ease-out; border-radius: 10px; }
+@keyframes rm-message-highlight { 0%, 30% { box-shadow: 0 0 0 7px var(--accent-highlight); background: var(--accent-highlight); } 100% { box-shadow: 0 0 0 7px transparent; background: transparent; } }
+@media (max-width: 480px) {
+  .rm-selection-bar { gap: 2px; padding: 6px 8px; }
+  .rm-selection-bar button { padding-inline: 8px; }
+  .rm-message:has(.rm-select-message) { max-width: 96%; }
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
 import WorkSourcePicker from '../rooms/WorkSourcePicker';
-import MessageItem from './components/MessageItem';
+import SelectedMessagesDialog from './components/SelectedMessagesDialog';
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
 import MessageContextMenu from './components/MessageContextMenu';
@@ -29,6 +29,9 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   const [editing, setEditing] = useState(null);
   const [forwarding, setForwarding] = useState(null);
   const [notice, setNotice] = useState('');
+  const [selection, setSelection] = useState(null);
+  const [batch, setBatch] = useState(null);
+  const [jumpRequest, setJumpRequest] = useState(0);
   const [params, setParams] = useSearchParams();
   const focus = params.get('message');
   const [fetched, setFetched] = useState(null);
@@ -39,7 +42,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   const root = `/rooms/${room.id}/groups/${group.id}/messages`;
   const inTimeline = chat.messages.find(message => String(message.id) === focus);
   const hasFocusedMessage = Boolean(inTimeline);
-  const focused = inTimeline || (String(fetched?.id) === focus ? fetched : null);
+  const selectedMessages = chat.messages.filter(message => selection?.includes(message.id));
   useEffect(() => {
     if (!/^\d{1,10}$/.test(focus || '') || hasFocusedMessage) return;
     const controller = new AbortController();
@@ -52,7 +55,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   }, [focus, root, hasFocusedMessage]);
   const closeMenu = useCallback(() => setMenu(null), []);
   const openMenu = useCallback((message, anchor, x, y) => setMenu({ message, anchor, x, y, openedAt: Date.now() }), []);
-  const showMenu = menu && (focused?.id === menu.message.id || chat.messages.some(message => message.id === menu.message.id));
+  const showMenu = menu && !selection && chat.messages.some(message => message.id === menu.message.id);
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = [room.settings.messagingMode, group.messagingMode];
   const canSend = !room.archived && room.canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins'));
@@ -66,7 +69,24 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
     && menu.openedAt - Date.parse(menu.message.createdAt) < 15 * 60000;
   const reply = canInteract ? setReplyTo : undefined;
 
+  const { hasMore, loadingOlder, loading, loadOlder, actionError } = chat;
+  useEffect(() => {
+    if (String(fetched?.id) === focus && !hasFocusedMessage && hasMore && !loadingOlder && !loading && !actionError) loadOlder();
+  }, [focus, fetched, hasFocusedMessage, hasMore, loadingOlder, loading, loadOlder, actionError]);
+
+  useEffect(() => {
+    if (!selection || batch) return;
+    const cancel = event => { if (event.key === 'Escape') setSelection(null); };
+    document.addEventListener('keydown', cancel);
+    return () => document.removeEventListener('keydown', cancel);
+  }, [selection, batch]);
+
+  function toggleSelected(message) {
+    setSelection(current => current?.includes(message.id) ? current.filter(id => id !== message.id) : [...(current || []), message.id]);
+  }
+
   function focusMessage(id) {
+    setJumpRequest(current => current + 1);
     setSearch(false);
     setDiscussionError('');
     setParams(current => {
@@ -89,7 +109,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   }
 
   async function copy(text) {
-    try { await navigator.clipboard.writeText(text); setNotice('Message copied.'); }
+    try { await navigator.clipboard.writeText(text); setNotice(selection ? 'Selected messages copied.' : 'Message copied.'); }
     catch { setDiscussionError('Could not copy the message.'); }
   }
 
@@ -141,33 +161,51 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
       {notice && <p className="rm-notice" role="status">{notice} <button type="button" onClick={() => setNotice('')} aria-label="Dismiss message notice">×</button></p>}
       {chat.actionNotice && <p className="rm-notice" role="status">{chat.actionNotice}</p>}
       {discussionError && !linkEditor && <p className="rm-error" role="alert">{discussionError}</p>}
-      {focused && <aside className="rm-focused" aria-label="Linked message">
-        <button type="button" className="rm-text-button" onClick={() => setParams(current => {
-          current.delete('message'); return current;
-        }, { replace: true })}>Close linked message</button>
-        <ol className="rm-message-list"><MessageItem message={focused} userId={room.userId} onOpenMenu={openMenu}
-          onDownload={chat.downloadFile} onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} idPrefix="linked-message" /></ol>
-      </aside>}
+      {selection && <div className="rm-selection-bar" role="toolbar" aria-label="Selected message actions">
+        <button type="button" aria-label="Cancel message selection" disabled={Boolean(batch)} onClick={() => setSelection(null)}>×</button>
+        <strong aria-live="polite">{selectedMessages.length} selected</strong>
+        <button type="button" disabled={!selectedMessages.length || Boolean(batch)} onClick={() => copy(selectedMessages.map(message =>
+          `${message.senderName} · ${new Date(message.createdAt).toLocaleString()}\n${message.body || message.attachment?.name || ''}`).join('\n\n'))}>Copy</button>
+        <button type="button" disabled={!canInteract || !selectedMessages.length || groups.length < 2 || selectedMessages.some(message => message.kind !== 'text') || Boolean(batch)}
+          title={selectedMessages.some(message => message.kind !== 'text') ? 'Choose text messages to forward' : undefined}
+          onClick={() => setBatch({ action: 'forward', messages: selectedMessages })}>Forward</button>
+        <button type="button" className="rm-menu-delete" disabled={room.archived || !selectedMessages.length || selectedMessages.some(message => !admin && message.senderId !== room.userId) || Boolean(batch)}
+          title={!admin && selectedMessages.some(message => message.senderId !== room.userId) ? 'You can delete your own messages' : undefined}
+          onClick={() => setBatch({ action: 'delete', messages: selectedMessages })}>Delete</button>
+      </div>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
         error={chat.error} userId={room.userId} currentUserName={account?.user?.name} currentUserAvatar={account?.user?.avatar}
+        selection={selection} onSelect={toggleSelected} selectionDisabled={Boolean(batch)} jumpToId={focus} jumpRequest={jumpRequest}
         onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
         canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
         onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
-      <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
+      {!selection && <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
         allowUploads={room.settings.allowUploads} members={members} replyTo={replyTo}
         onClearReply={() => setReplyTo(null)} onReplyUsed={id => setReplyTo(current => current?.id === id ? null : current)}
         onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}
-        scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />
+        scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />}
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
         canReport={!room.archived && menu.message.senderId !== room.userId}
         canReply={canInteract} onClose={closeMenu} onReply={reply}
+        onSelect={message => { setSelection([message.id]); setReplyTo(null); }}
         onEdit={canEdit ? setEditing : undefined} onReact={canInteract ? react : undefined}
         onCopy={copy} onForward={canInteract && groups.length > 1 ? setForwarding : undefined}
         canManage={!room.archived && (admin || menu.message.senderId === room.userId)}
         onQuestion={message => updateDiscussion(message, message.question ? { resolved: !message.resolved } : { question: true }).catch(() => {})}
         onLink={message => { setDiscussionError(''); setSource(message.source); setLinkEditor(message); }}
         onReport={message => setDecision({ id: message.id, report: true })} onDelete={remove} />}
+      {batch && <SelectedMessagesDialog {...batch} groups={groups.filter(item => item.id !== group.id)} userId={room.userId}
+        onClose={complete => { setBatch(null); if (complete === true) setSelection(null); }}
+        onComplete={id => setSelection(current => current?.filter(value => value !== id) || null)}
+        onProcess={async (message, groupId, clientId, reason) => {
+          if (batch.action === 'forward') {
+            await api(`${root}/${message.id}/forward`, { method: 'POST', body: { groupId, clientId } });
+          } else {
+            await chat.deleteMessage(message.id, reason || 'Removed by the author.');
+          }
+          onWorkspaceChange?.();
+        }} />}
       {search && <SearchMessagesDialog root={root} onSelect={focusMessage} onClose={() => setSearch(false)} />}
       {editing && <EditMessageDialog message={editing} onClose={() => setEditing(null)} onSave={async body => {
         updateInChat(await api(`${root}/${editing.id}`, { method: 'PATCH', body: { body } }));
