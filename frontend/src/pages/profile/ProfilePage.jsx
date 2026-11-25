@@ -7,10 +7,12 @@ import { signOut } from '../../features/notifications/browserPush';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
+import AccountNavigation from '../../features/account/AccountNavigation';
 
 export default function ProfilePage() {
     const account = useAccount();
     return <section className={styles.page}><header className={styles.heading}><h1>Your profile</h1><p>The name your teammates see across Compose.</p></header>
+        <AccountNavigation />
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
         {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} reload={account.retry} />}
     </section>;

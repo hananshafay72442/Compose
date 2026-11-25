@@ -29,3 +29,25 @@
 :global(:root:has([data-theme-control])) .toast { bottom:var(--theme-toggle-clearance); }
 :global(:root:has([data-theme-control][data-open="true"])) .toast { bottom:calc(var(--theme-toggle-clearance) + 100px); }
 .markUnread { border: 0; background: transparent; color: var(--accent-quiet); font: inherit; font-size: .72rem; padding: 0 0 8px 12px; }
+
+/* The mobile tab opens the existing inbox upward, without covering the bar. */
+.bottomBellWrap { min-width: 0; display: flex; }
+.bottomBell {
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 4px; width: 100%; min-width: 0; min-height: 52px; padding: 0 1px;
+    border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+    font-family: var(--font-body); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bottomIcon { position: relative; display: grid; place-items: center; width: min(100%, 54px); height: 30px; border-radius: 999px; }
+.bottomIcon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.bottomBadge { position: absolute; top: -4px; right: 0; min-width: 17px; padding: 2px 3px; border: 2px solid var(--surface); border-radius: 999px; background: var(--action); color: var(--text-on-accent); font-size: 9px; line-height: 1; font-weight: 750; }
+.bottomLabel { font-size: clamp(9px, 2.65vw, 12px); line-height: 1.2; font-weight: 650; white-space: nowrap; letter-spacing: -.15px; }
+.bottomBell[aria-expanded='true'] { color: var(--accent-strong); }
+.bottomBell[aria-expanded='true'] .bottomIcon { background: var(--accent-selection); }
+.bottomBell[aria-expanded='true'] .bottomLabel { font-weight: 800; }
+.bottomBell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-sm); }
+.bottomInbox { position: fixed; top: auto; right: 12px; bottom: calc(var(--mobile-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 8px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - var(--mobile-nav-height, 68px) - env(safe-area-inset-bottom, 0px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 760px) {
+    :global(:root:has([data-mobile-bottom-nav])) .toast { bottom: calc(var(--theme-toggle-clearance) + var(--mobile-nav-height, 68px)); }
+    :global(:root:has([data-mobile-bottom-nav]):has([data-theme-control][data-open="true"])) .toast { bottom: calc(var(--theme-toggle-clearance) + var(--mobile-nav-height, 68px) + 100px); }
+}

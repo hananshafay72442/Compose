@@ -42,7 +42,7 @@ function DashboardShell() {
     return (
         <div className={`${styles.layout} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''}`}
             data-sidebar-expanded={sidebarExpanded}>
-            {!focused && (mobile ? <Link className={styles.mobileBrand} to="/dashboard" aria-label="Compose dashboard"><ComposeLogo palette="theme" width={140} label="" /></Link> : <>
+            {!focused && (mobile ? <MobileHeader /> : <>
                 <div className={styles.sidebarControls}>
                     <DashboardBrand />
                     <button className={styles.control} type="button" aria-controls="dashboard-sidebar"
@@ -56,7 +56,7 @@ function DashboardShell() {
                 </div>
             </>)}
 
-            {!focused && (mobile || !dashboardHome) && <div className={styles.notifications}><NotificationBell /></div>}
+            {!focused && !mobile && !dashboardHome && <div className={styles.notifications}><NotificationBell /></div>}
             <main className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
                 {!focused && !dashboardHome && <Topbar />}
                 <Outlet />
@@ -72,4 +72,22 @@ function DashboardBrand() {
             <ComposeIcon />
         </Link>
     );
+}
+
+function MobileHeader() {
+    return <header className={styles.mobileHeader}>
+        <Link className={styles.mobileBrand} to="/dashboard" aria-label="Compose dashboard">
+            <ComposeLogo palette="theme" width={140} label="" />
+        </Link>
+        <div className={styles.mobileActions}>
+            <Link className={styles.mobileNew} to="/dashboard/rooms/new" aria-label="Create room">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 7v10M7 12h10" /></svg>
+                <span>New</span>
+            </Link>
+            <Link className={styles.mobileJoin} to="/dashboard/rooms/join" aria-label="Join room">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" /></svg>
+                <span>Join</span>
+            </Link>
+        </div>
+    </header>;
 }

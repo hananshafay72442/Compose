@@ -33,3 +33,10 @@
 .page :focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
 @media(max-width:600px) { .field input,.field textarea,.field select { font-size:16px; } .heading h1 { font-size:28px; } .avatar { width:58px; height:58px; border-radius:var(--radius-lg); } }
 
+
+.accountNavigation { display: none; }
+@media (max-width: 760px) {
+    .accountNavigation { display: flex; gap: 5px; margin: -10px 0 22px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+    .accountNavigation a { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: 13px; font-weight: 650; text-decoration: none; }
+    .accountNavigation a[aria-current='page'] { background: var(--accent-selection); color: var(--accent-strong); }
+}

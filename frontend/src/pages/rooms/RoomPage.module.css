@@ -37,3 +37,6 @@
 @media (max-width: 600px) { .actions { width: 100%; } .actions a { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .card, .actions a { transition: none; } }
 
+
+/* Mobile room actions are in the shared header, not duplicated in the page. */
+@media (max-width: 760px) { .actions { display: none; } }

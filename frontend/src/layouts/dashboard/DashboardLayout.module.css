@@ -144,21 +144,37 @@
     .layout:not(.focused) .main.dashboardHome {
         padding: 76px 16px calc(var(--mobile-nav-height, 68px) + var(--theme-toggle-clearance));
     }
-    .mobileBrand {
+    .mobileHeader {
         position: absolute;
-        top: 12px;
-        left: 16px;
+        inset: 12px 12px auto 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+    }
+    .mobileBrand {
         display: flex;
         align-items: center;
         min-height: 44px;
-        max-width: calc(100% - 88px);
+        min-width: 0;
+        flex: 0 1 140px;
         text-decoration: none;
         border-radius: var(--radius-sm);
     }
-    .mobileBrand:focus-visible {
-        outline: 2px solid var(--focus-ring);
-        outline-offset: 3px;
+    .mobileActions { display: flex; align-items: center; gap: 6px; flex: none; }
+    .mobileActions a {
+        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        min-height: 44px; padding: 0 11px; border-radius: 24px;
+        font: 650 12px/1 var(--font-body); text-decoration: none; white-space: nowrap;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     }
+    .mobileActions svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .mobileNew { color: var(--accent-strong); background: var(--accent-highlight); }
+    .mobileJoin { color: var(--text-on-accent); background: var(--action); }
+    .mobileNew:active { background: var(--accent-highlight-hover); }
+    .mobileJoin:active { background: var(--action-hover); }
+    .mobileHeader a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
     .notifications { top: 16px; right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

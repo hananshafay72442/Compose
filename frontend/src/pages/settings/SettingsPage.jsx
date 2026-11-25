@@ -6,10 +6,12 @@ import { REMINDERS, timeZone } from '../../features/events/eventTime';
 import { enableBrowserPush, disableBrowserPush, pushSupported } from '../../features/notifications/browserPush';
 import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
+import AccountNavigation from '../../features/account/AccountNavigation';
 
 export default function SettingsPage() {
     const account = useAccount();
     return <section className={styles.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
+        <AccountNavigation />
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
         {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <Preferences settings={account.settings} saveSettings={account.saveSettings} />}
     </section>;

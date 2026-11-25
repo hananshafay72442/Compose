@@ -94,3 +94,6 @@
 
 
 .emptyStateArt > svg { display: block; width: 100%; height: auto; max-height: inherit; }
+
+/* Mobile room actions are in the shared header, not duplicated in the page. */
+@media (max-width: 760px) { .actions { display: none; } }

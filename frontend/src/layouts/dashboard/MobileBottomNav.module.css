@@ -61,3 +61,5 @@
     .tab, .icon { transition: none; }
     .tab:active .icon { transform: none; }
 }
+
+.bar:has([data-bottom-notifications] button[aria-expanded='true']) { z-index: 95; }
