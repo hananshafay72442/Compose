@@ -10,7 +10,7 @@ const endpoints = ['/notifications', '/notifications/room-activity'];
 const emptyPage = { notifications: [], unread: 0, nextCursor: null };
 const emptyInbox = [emptyPage, emptyPage];
 const order = (a, b) => b.createdAt.localeCompare(a.createdAt) || Math.abs(b.id) - Math.abs(a.id);
-const labels = {hour: 'Room reminder', personal: 'Your reminder', mention: 'Mention', reply: 'Reply',
+const labels = {hour: 'Room reminder', personal: 'Your reminder', message: 'New message', mention: 'Mention', reply: 'Reply',
     approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
 
 export function NotificationProvider({ children }) {

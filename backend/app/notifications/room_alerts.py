@@ -86,15 +86,41 @@ def alert_data(row, room):
 
 
 def message_alerts(message):
-    recipients = {entry["userId"]: "mention" for entry in message.mentions or []}
-    if message.reply_to:
-        recipients.setdefault(message.reply_to.sender_id, "reply")
-    recipients.pop(message.sender_id, None)
-    changed = set()
-    for user, kind in recipients.items():
-        if (db.session.get(RoomMember, (message.room_id, user)) and
-                enqueue(message.room_id, user, f"message:{message.id}", kind, f"chat:{message.group_id}",
-                        f"{message.sender.name} {'mentioned you' if kind == 'mention' else 'replied to you'}",
-                        {"kind": "message", "id": message.id})):
-            changed.add(user)
-    return changed
+    """Queue one alert per eligible recipient, without calling the push provider."""
+    if message.review_status != 'published' or message.deleted_at is not None:
+        return set()
+    # A write holds the room row lock (require_room). Batch the fan-out instead
+    # of running membership/settings/subscription queries for each recipient.
+    key = f"message:{message.id}"
+    recipients = db.session.scalars(select(RoomMember.user_id)
+        .outerjoin(RoomAlertSetting, (RoomAlertSetting.room_id == RoomMember.room_id)
+                   & (RoomAlertSetting.user_id == RoomMember.user_id))
+        .where(RoomMember.room_id == message.room_id, RoomMember.user_id != message.sender_id,
+               RoomAlertSetting.user_id.is_(None))).all()
+    if not recipients:
+        return set()
+    existing = set(db.session.scalars(select(RoomAlert.user_id).where(
+        RoomAlert.room_id == message.room_id, RoomAlert.event_key == key)).all())
+    mentions = {entry["userId"] for entry in message.mentions or []}
+    reply_to = message.reply_to.sender_id if message.reply_to else None
+    sender = message.sender.name
+    alerts = {}
+    for user in recipients:
+        if user in existing:
+            continue
+        kind = 'mention' if user in mentions else 'reply' if user == reply_to else 'message'
+        text = {'mention':'mentioned you','reply':'replied to you','message':'sent a message'}[kind]
+        alerts[user] = RoomAlert(room_id=message.room_id, user_id=user, kind=kind, event_key=key,
+            group_key=f'chat:{message.group_id}', title=f'{sender} {text}'[:150],
+            source={'kind':'message','id':message.id})
+    if not alerts:
+        return set()
+    db.session.add_all(alerts.values())
+    db.session.flush()
+    subscriptions = db.session.execute(select(PushSubscription.id, PushSubscription.user_id)
+        .join(UserSettings, UserSettings.user_id == PushSubscription.user_id)
+        .where(PushSubscription.user_id.in_(list(alerts)), UserSettings.notifications_enabled.is_(True),
+               UserSettings.push_enabled.is_(True))).all()
+    db.session.add_all(RoomPushDelivery(alert_id=alerts[uid].id,subscription_id=sid)
+                       for sid, uid in subscriptions)
+    return set(alerts)

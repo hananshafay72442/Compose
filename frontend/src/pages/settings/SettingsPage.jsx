@@ -41,7 +41,7 @@ function Preferences({ settings, saveSettings }) {
         setPushBusy(true); setError(''); setStatus('');
         try {
             if(enable) {
-                await enableBrowserPush(pushConfig);
+                await enableBrowserPush(pushConfig, { reconnect: deviceEnabled });
                 await saveSettings({pushEnabled:true,notificationsEnabled:true});
                 setValues(current => ({...current,notificationsEnabled:true})); setDeviceEnabled(true);
             } else {
@@ -57,7 +57,7 @@ function Preferences({ settings, saveSettings }) {
         catch(err){setError(err.message);}finally{setPushBusy(false);}
     }
     return <><form className={styles.card} onSubmit={save}><h2>Notifications & reminders</h2>
-        <label className={styles.toggle}><span><strong>Room notifications</strong><small>Receive deadline reminders, mentions, replies, assignments and review decisions. The Compose inbox remains available.</small></span><input type="checkbox" checked={values.notificationsEnabled} onChange={event => change('notificationsEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
+        <label className={styles.toggle}><span><strong>Room notifications</strong><small>Receive new chat messages, deadline reminders, mentions, replies, assignments and review decisions. The Compose inbox remains available.</small></span><input type="checkbox" checked={values.notificationsEnabled} onChange={event => change('notificationsEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
         <label className={styles.field}>Deadline reminder<select value={values.deadlineReminderMinutes} onChange={event => change('deadlineReminderMinutes', Number(event.target.value))} disabled={busy || pushBusy}><option value={0}>Off</option>{REMINDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small className={styles.hint}>Choose when Compose reminds you about deadlines in your rooms.</small></label>
         <label className={styles.field}>Display time zone<select value={values.timezone} onChange={event => change('timezone',event.target.value)} disabled={busy || pushBusy}>{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}</select><small className={styles.hint}>Deadlines are shown in this time zone. New due times are entered in your device’s time zone.</small></label>
         <button className={styles.primary} type="submit" disabled={busy || pushBusy}>{busy ? 'Saving…' : 'Save settings'}</button>

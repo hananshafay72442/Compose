@@ -6,10 +6,10 @@ from sqlalchemy import select,update
 from ..extensions import db
 from ..models import (Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,RoomTask,
                       RoomPushDelivery,PushDelivery,PushSubscription,UserSettings)
-from ..models.messaging import utc_now
+from ..models.messaging import RoomMessage, utc_now
 from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts
 
-LABELS={'due':'Deadline reminder','mention':'New mention','reply':'New reply',
+LABELS={'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
         'assignment':'Task assignment','approval':'Review decision'}
 
 def push_configured():
@@ -28,7 +28,11 @@ def generate_offline_deadlines(now=None):
         generate_deadline_alerts(uid, now=now)
 
 def delivery_window(alert, sub, now):
-    if not alert or not sub or sub.user_id != alert.user_id or alert.read_at:
+    if not alert or not sub or sub.user_id != alert.user_id:
+        return None
+    # Chat pushes are per-message, even if an in-app alert was opened before
+    # the worker delivered it. Other alert types retain read suppression.
+    if alert.read_at and alert.kind not in ('message','mention','reply'):
         return None
     if alert.kind != 'due' and alert.created_at < now - timedelta(days=1):
         return None
@@ -37,6 +41,10 @@ def delivery_window(alert, sub, now):
     if (not room or room.archived_at or not settings or not settings.notifications_enabled or not settings.push_enabled
         or not db.session.get(RoomMember,(alert.room_id,alert.user_id)) or db.session.get(RoomAlertSetting,(alert.room_id,alert.user_id))):
         return None
+    if alert.kind in ('message','mention','reply') and alert.source.get('kind') == 'message':
+        message = db.session.get(RoomMessage, alert.source.get('id'))
+        if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':
+            return None
     ready_at = now
     expires_at = None
     if alert.kind=='due':

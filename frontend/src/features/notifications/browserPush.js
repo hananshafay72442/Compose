@@ -2,7 +2,7 @@ import { api } from '../../api';
 export function pushSupported() {
     return window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
 }
-export async function enableBrowserPush(config) {
+export async function enableBrowserPush(config, { reconnect = false } = {}) {
     if (!pushSupported()) throw new Error('Browser alerts need a supported browser and HTTPS (or localhost).');
     if (!config?.configured) throw new Error('Browser alerts are not available yet. Your Compose inbox still works.');
     const permission = await Notification.requestPermission();
@@ -13,7 +13,7 @@ export async function enableBrowserPush(config) {
     const key = Uint8Array.from(atob(text + '='.repeat((4 - text.length % 4) % 4)), char => char.charCodeAt(0));
     let subscription = await registration.pushManager.getSubscription();
     const existingKey = subscription?.options?.applicationServerKey;
-    if (subscription && (!existingKey || !equalBytes(new Uint8Array(existingKey), key))) {
+    if (subscription && (reconnect || !existingKey || !equalBytes(new Uint8Array(existingKey), key))) {
         await api('/notifications/subscriptions', { method:'DELETE', body:{endpoint:subscription.endpoint} });
         await subscription.unsubscribe();
         subscription = null;

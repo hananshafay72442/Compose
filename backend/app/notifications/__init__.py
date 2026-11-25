@@ -31,13 +31,16 @@ def register_commands(app):
         from ..extensions import db
         from .room_push import generate_offline_deadlines, deliver_room_push, push_configured
         click.echo('Reminder worker started. Browser push ' + ('enabled.' if push_configured() else 'disabled: VAPID settings are missing.'))
+        next_deadline_scan = 0.0
         while True:
             try:
-                generate_offline_deadlines()
+                if time.monotonic() >= next_deadline_scan:
+                    next_deadline_scan = time.monotonic() + 30
+                    generate_offline_deadlines()
                 deliver_room_push()
             except Exception:
                 db.session.rollback()
                 app.logger.exception('Reminder worker iteration failed')
             finally:
                 db.session.remove()
-            time.sleep(30)
+            time.sleep(10 if push_configured() else 30)

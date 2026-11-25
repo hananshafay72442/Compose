@@ -97,3 +97,36 @@ class PushCollaborationTest(unittest.TestCase):
             sender.assert_called_once()
         self.sign_in(1)
         self.assertIn(self.write('/api/notifications/test',{'endpoint':endpoint}).status_code,(404,409))
+
+    def test_every_published_message_queues_once_for_each_unmuted_recipient(self):
+        from uuid import uuid4
+        from app.models import RoomAlertSetting
+        self.app.config.update(VAPID_PRIVATE_KEY='test',VAPID_PUBLIC_KEY='test',VAPID_SUBJECT='mailto:test@example.com')
+        for uid in (1,2,3,4):
+            self.sign_in(uid)
+            self.write('/api/account/settings',{'notificationsEnabled':True,'pushEnabled':True},'PATCH')
+            db.session.add(PushSubscription(user_id=uid,endpoint_hash=str(uid)*64,
+                endpoint=f'https://fcm.googleapis.com/fcm/send/test-{uid}',p256dh='test',auth='test'))
+            db.session.commit()
+        self.sign_in(1)
+        root=f'/api/rooms/{self.room_id}/groups/{self.group_id}/messages'
+        body={'body':'Hello everyone','clientId':str(uuid4())}
+        first=self.write(root,body)
+        self.assertEqual(first.status_code,201,first.json)
+        self.assertEqual(self.write(root,body).status_code,201)
+        rows=db.session.scalars(select(RoomAlert).where(RoomAlert.event_key==f"message:{first.json['id']}")).all()
+        self.assertEqual({(r.user_id,r.kind) for r in rows},{(2,'message'),(4,'message')})
+        jobs=db.session.scalars(select(RoomPushDelivery).where(RoomPushDelivery.alert_id.in_([r.id for r in rows]))).all()
+        self.assertEqual(len(jobs),2)
+        deliveries=[]
+        self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),2)
+        self.assertEqual({json.loads(p['data'])['title'] for p in deliveries},{'Compose · New message'})
+        self.sign_in(4)
+        self.assertEqual(self.write(self.base+'/notification-preferences',{'muted':True},'PUT').status_code,200)
+        self.sign_in(1)
+        second=self.write(root,{'body':'@Member next update','mentionIds':[2],'clientId':str(uuid4())})
+        self.assertEqual(second.status_code,201,second.json)
+        rows=db.session.scalars(select(RoomAlert).where(RoomAlert.event_key==f"message:{second.json['id']}")).all()
+        self.assertEqual([(r.user_id,r.kind) for r in rows],[(2,'mention')])
+        self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),1)
+        self.assertEqual(json.loads(deliveries[-1]['data'])['title'],'Compose · New mention')

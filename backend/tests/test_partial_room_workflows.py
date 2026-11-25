@@ -89,8 +89,8 @@ class RoomWorkflowTest(TestCase):
         self.assertEqual(self.write(item_path, {"title": "Changing title"}, "PATCH").status_code, 403)
         self.assertEqual(self.write(item_path, {"status": "in_progress"}, "PATCH").json["status"], "in_progress")
         notices = self.client.get("/api/notifications/room-activity").json["notifications"]
-        self.assertEqual({notice["kind"] for notice in notices}, {"assignment", "due"})
-        self.assertTrue(all(f"&task={item['id']}" in notice["url"] for notice in notices))
+        self.assertEqual({notice["kind"] for notice in notices}, {"assignment", "due", "message"})
+        self.assertTrue(all(f"&task={item['id']}" in notice["url"] for notice in notices if notice['kind'] != 'message'))
         calendar = self.client.get(self.base + "/calendar?month=" + due.strftime("%Y-%m")).json["items"]
         self.assertEqual(calendar[0]["title"], "Coursework")
         self.sign_in(3)
