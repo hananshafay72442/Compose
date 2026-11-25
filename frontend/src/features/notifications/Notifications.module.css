@@ -28,3 +28,4 @@
 @media(max-width:600px) { .toast { right:16px; bottom:16px; } }
 :global(:root:has([data-theme-control])) .toast { bottom:var(--theme-toggle-clearance); }
 :global(:root:has([data-theme-control][data-open="true"])) .toast { bottom:calc(var(--theme-toggle-clearance) + 100px); }
+.markUnread { border: 0; background: transparent; color: var(--accent-quiet); font: inherit; font-size: .72rem; padding: 0 0 8px 12px; }

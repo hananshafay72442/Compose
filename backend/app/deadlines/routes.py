@@ -117,6 +117,15 @@ def create_deadline(room_id):
     return deadline_data(row, member.user_id, role), 201
 
 
+@deadlines_bp.get('/<int:deadline_id>')
+def get_deadline(room_id, deadline_id):
+    room, member, role = require_room(room_id=room_id)
+    row = db.session.get(RoomDeadline, deadline_id) if 0 < deadline_id <= 2147483647 else None
+    if row is None or row.room_id != room.id:
+        raise RoomAccessError("Deadline not found.", 404)
+    return deadline_data(row, member.user_id, role)
+
+
 @deadlines_bp.patch('/<int:deadline_id>')
 def update_deadline(room_id, deadline_id):
     room, member, role = require_room(room_id=room_id)

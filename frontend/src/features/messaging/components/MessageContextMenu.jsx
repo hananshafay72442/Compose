@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function MessageContextMenu({ menu, canDelete, canReply, canReport, onClose, onReply, onDelete, onReport }) {
+export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink }) {
   const ref = useRef(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -46,6 +46,12 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
     style={position} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()}>
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
     {canReport && <button type="button" role="menuitem" onClick={() => { onReport(menu.message); onClose(); }}>Report</button>}
+    {canManage && <>
+      <button type="button" role="menuitem" onClick={() => { onQuestion(menu.message); onClose(); }}>
+        {menu.message.question ? (menu.message.resolved ? 'Reopen question' : 'Resolve question') : 'Mark as question'}
+      </button>
+      <button type="button" role="menuitem" onClick={() => { onLink(menu.message); onClose(); }}>Link to room work</button>
+    </>}
     {canDelete && <button type="button" role="menuitem" className="rm-menu-delete" onClick={() => { onDelete(menu.message.id); onClose(); }}>Delete</button>}
   </div>, document.body);
 }

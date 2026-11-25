@@ -53,13 +53,16 @@ export default function BoardThreads({ threads, positions, firstPin, looseEnd })
     const draft = start && looseEnd && Math.hypot(looseEnd.x - start.x, looseEnd.y - start.y) > 18;
     const ties = new Map();
     const strands = [];
-    for (const { id, pinIds: [a, b] } of threads) {
+    for (const { id, label, pinIds: [a, b] } of threads) {
         if (!heads.has(a) || !heads.has(b)) continue;
         const from = shank(heads.get(a));
         const to = shank(heads.get(b));
         ties.set(a, from);
         ties.set(b, to);
-        strands.push({ id, path: threadPath(knotCenter(from), knotCenter(to)) });
+        const distance = Math.hypot(to.x - from.x, to.y - from.y);
+        strands.push({ id, label, x: (from.x + to.x) / 2 + 1.5,
+            y: (from.y + to.y) / 2 + 1.4 + Math.min(82, distance * .18) / 2,
+            path: threadPath(knotCenter(from), knotCenter(to)) });
     }
     if (!strands.length && !draft) return null;
 
@@ -79,5 +82,7 @@ export default function BoardThreads({ threads, positions, firstPin, looseEnd })
             </g>}
             {[...ties].map(([id, at]) => <Knot key={id} at={at} />)}
         </g>
+        {strands.filter(item => item.label).map(item => <text className={styles.threadLabel} key={item.id}
+            x={item.x} y={item.y - 7} textAnchor="middle">{item.label}</text>)}
     </svg>;
 }

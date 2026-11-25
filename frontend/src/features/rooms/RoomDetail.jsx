@@ -19,6 +19,7 @@ const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const RoomEvents = lazy(() => import('../events/EventsPanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
+const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
 const tools = [
     ['overview', 'Overview', 'overview'],
@@ -27,6 +28,8 @@ const tools = [
     ['videos', 'Video Workbench', 'video'],
     ['events', 'Events', 'calendar'],
     ['deadlines', 'Deadlines', 'deadlines'],
+    ['tasks', 'Tasks', 'tasks'],
+    ['calendar', 'Calendar', 'calendar'],
 ];
 
 function BackToRooms() {
@@ -142,6 +145,9 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id, create = false) {
         const search = new URLSearchParams(params);
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote']) {
+            search.delete(key);
+        }
         if (next === 'overview') search.delete('view');
         else search.set('view', next);
         if (id) search.set('group', id);
@@ -223,6 +229,7 @@ function RoomWorkspace({ token }) {
                             : view === 'board' ? <RoomWhiteboard room={room} />
                             : view === 'events' ? <div className={styles.events}><RoomEvents key={createEvent ? 'new' : 'list'} roomToken={token} startCreating={createEvent} /></div>
                             : view === 'deadlines' ? <RoomDeadlines key={roomId} roomId={roomId} readOnly={room.archived} />
+                            : view === 'tasks' || view === 'calendar' ? <RoomTasks key={view} room={room} members={workspace.members} calendar={view === 'calendar'} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members}
                                 backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} onWorkspaceChange={refreshActivity} />

@@ -40,22 +40,22 @@ def revoke_room_access(room_id, user_id):
     for sid, _ in list(socketio.server.manager.get_participants("/", f"user:{user_id}")):
         for name in rooms:
             socketio.server.leave_room(sid, name, namespace="/")
+    from ..whiteboard.events import presence
+    presence(room_id)
 
 
 def connect(auth=None):
-    from ..extensions import db
-    from ..models import User
-    from flask import session
     if not isinstance(auth, dict) or not isinstance(auth.get("csrfToken"), str):
         return False
     try:
         validate_csrf(auth["csrfToken"])
     except ValidationError:
         return False
-    user_id = session.get("user_id")
-    if user_id is None or db.session.get(User, user_id) is None:
+    from ..auth.services import session_user
+    user = session_user()
+    if user is None:
         return False
-    join_room(f"user:{user_id}")
+    join_room(f"user:{user.id}")
 
 
 def join(payload):

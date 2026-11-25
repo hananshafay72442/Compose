@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from flask import Blueprint, current_app, jsonify, request, g
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 from ...rooms.permissions import RoomAccessError as ApiError
+from ...rooms.work_sources import validate_source
+from ...models import RoomMember, User
+from ...notifications.room_alerts import enqueue, invalidate
 from ...extensions import db
 from ...models.video_workbench import (
     NOTE_KINDS,
@@ -94,7 +97,26 @@ def _create_note(
     )
     recording.updated_at = utcnow()
     db.session.add(note)
+    db.session.flush()
+    original = parent or note
+    recipients = {}
+    mentioned = extract_mentions(content)
+    if mentioned:
+        members = db.session.scalars(select(User).join(RoomMember).where(RoomMember.room_id == recording.room_id)).all()
+        for handle in mentioned[:20]:
+            matches = [user.id for user in members if handle.casefold() in {
+                user.name.casefold(), user.name.split()[0].casefold() if user.name.split() else ""
+            }]
+            if len(matches) == 1:
+                recipients[matches[0]] = "mention"
+    if parent and parent.author_id and db.session.get(RoomMember, (recording.room_id, parent.author_id)):
+        recipients.setdefault(parent.author_id, "reply")
+    alerts = {user for user, event in recipients.items() if user != author_id and enqueue(
+        recording.room_id, user, f"video-note:{note.id}", event, f"video-note:{original.id}",
+        f"{author} {'mentioned you' if event == 'mention' else 'replied to you'} in a video discussion",
+        {"kind": "video-note", "id": original.id})}
     db.session.commit()
+    invalidate(alerts)
     db.session.refresh(note)
     return note
 
@@ -359,6 +381,13 @@ def link_document(note_id: int):
     data = json_body()
     document_id = clean_text(data.get("document_id"), "document_id", max_length=128)
     document_label = clean_text(data.get("document_label"), "document_label", max_length=255)
+    if "attachment_id" in data:
+        attachment_id = data["attachment_id"]
+        validate_source(g.video_room, {"kind": "file", "id": attachment_id})
+        document_id = f"file:{attachment_id}"
+        document_label = None
+    elif document_id and document_id.startswith("file:"):
+        raise ApiError("Select a shared room file.")
 
     if not document_id and not document_label:
         raise ApiError("Provide 'document_id' or 'document_label'.")

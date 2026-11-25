@@ -22,8 +22,16 @@ export default function NotificationBell() {
         <button ref={trigger} type="button" className={styles.bell} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open} aria-controls="notification-inbox" onClick={() => { setOpen(value => !value); if (!open) refresh(); }}><NotificationIcon />{unread > 0 && <span>{unread > 99 ? '99+' : unread}</span>}</button>
         {open && <section className={styles.inbox} id="notification-inbox" aria-label="Notification inbox"><header><h2>Your notifications</h2><button type="button" onClick={() => read()} disabled={!unread}>Mark all read</button></header>
             {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
-            {loading ? <p className={styles.empty}>Loading reminders…</p> : !notifications.length ? <p className={styles.empty}>You’re all caught up. Event reminders will appear here.</p> : <ul>{notifications.map(row => <li key={row.id} data-unread={!row.read}><Link to={row.url} onClick={() => { read(row.id); setOpen(false); }}><strong>{row.title}</strong><span>{row.kind === 'hour' ? 'Room reminder' : 'Your reminder'} · {row.roomName}</span><time dateTime={row.startsAt}>{formatEventTime(row.startsAt, settings?.timezone)}</time></Link></li>)}</ul>}
-            {nextCursor && <button type="button" className={styles.loadMore} onClick={more}>Earlier reminders</button>}
+            {loading ? <p className={styles.empty}>Loading notifications…</p> : !notifications.length ? <p className={styles.empty}>You’re all caught up.</p> : <ul>{notifications.map(row => <li key={row.id} data-unread={!row.read}>
+                <Link to={row.url} onClick={() => { read(row.id); setOpen(false); }}>
+                    <strong>{row.title}{row.count > 1 ? ` · +${row.count - 1}` : ''}</strong>
+                    <span>{row.label} · {row.roomName}</span>
+                    <time dateTime={row.startsAt || row.createdAt}>{formatEventTime(row.startsAt || row.createdAt, settings?.timezone)}</time>
+                </Link>
+                {row.read && <button type="button" className={styles.markUnread} onClick={() => read(row.id, false)}
+                    aria-label={`Mark ${row.title} as unread`}>Mark unread</button>}
+            </li>)}</ul>}
+            {nextCursor && <button type="button" className={styles.loadMore} onClick={more}>Earlier notifications</button>}
             <footer><Link to="/dashboard/settings" onClick={() => setOpen(false)}>Notification settings ↗</Link></footer>
         </section>}
     </div>;

@@ -15,6 +15,7 @@ class Announcements(db.Model):
 
     room_id: Mapped[int] = mapped_column()
     creator_id: Mapped[int] = mapped_column()
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,

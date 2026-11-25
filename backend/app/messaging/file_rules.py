@@ -7,6 +7,7 @@ from werkzeug.utils import secure_filename
 from ..extensions import db
 from ..models.messaging import MessageAttachment, RoomMessage
 from .services import MessagingError
+from ..notifications.room_alerts import invalidate, message_alerts
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 FILE_TYPES = {
@@ -88,6 +89,7 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body, reply
         )
         db.session.add(message)
         db.session.flush()
+        alerts = message_alerts(message) if not pending else ()
         payload = message.to_dict()
         db.session.commit()
     except Exception:
@@ -95,5 +97,6 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body, reply
         if created:
             path.unlink(missing_ok=True)
         raise
+    invalidate(alerts)
     return payload
 

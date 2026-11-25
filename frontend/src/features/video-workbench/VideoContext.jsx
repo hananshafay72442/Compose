@@ -14,7 +14,7 @@ export function VideoProvider({ room, children }) {
   }, [room.token]);
   const admin = ['owner', 'admin'].includes(room.role);
   const canDiscuss = !room.archived && room.canMessage && room.settings.messagingMode !== 'disabled' && (admin || room.settings.messagingMode !== 'admins');
-  const value = useMemo(() => ({ api, userId: room.userId, admin, canDiscuss, revision }), [api, room.userId, admin, canDiscuss, revision]);
+  const value = useMemo(() => ({ api, token: room.token, userId: room.userId, admin, canDiscuss, revision }), [api, room.token, room.userId, admin, canDiscuss, revision]);
   return <VideoContext.Provider value={value}>{children}</VideoContext.Provider>;
 }
 // Context hooks share their provider module.

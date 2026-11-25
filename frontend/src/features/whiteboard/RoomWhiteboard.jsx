@@ -53,7 +53,7 @@ function ShareButton() {
 }
 
 function BoardHeader() {
-  const { board, connection } = useBoard();
+  const { board, connection, people } = useBoard();
   const live = connection === 'live';
   return (
     <header className="board-header">
@@ -71,6 +71,9 @@ function BoardHeader() {
           <span aria-hidden="true" />
           {live ? 'Connected' : board ? 'Reconnecting…' : 'Connecting…'}
         </span>
+        {live && <span className="board-people" title={people.join(', ')} aria-label={`On the board: ${people.join(', ')}`}>
+          {people.length} online
+        </span>}
         {board && <ShareButton />}
       </div>
     </header>

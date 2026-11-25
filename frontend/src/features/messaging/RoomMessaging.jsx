@@ -1,6 +1,10 @@
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { MemberCount, RoomIcon, RoomMark } from '../rooms/RoomIdentity';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { api } from '../../api';
+import Modal from '../../components/Modal';
+import WorkSourcePicker from '../rooms/WorkSourcePicker';
+import MessageItem from './components/MessageItem';
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
 import MessageContextMenu from './components/MessageContextMenu';
@@ -20,9 +24,30 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
   const [replyTo, setReplyTo] = useState(null);
   const [menu, setMenu] = useState(null);
   const [decision, setDecision] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const focus = params.get('message');
+  const [fetched, setFetched] = useState(null);
+  const [discussionError, setDiscussionError] = useState('');
+  const [linkEditor, setLinkEditor] = useState(null);
+  const [source, setSource] = useState(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const root = `/rooms/${room.id}/groups/${group.id}/messages`;
+  const inTimeline = chat.messages.find(message => String(message.id) === focus);
+  const hasFocusedMessage = Boolean(inTimeline);
+  const focused = inTimeline || (String(fetched?.id) === focus ? fetched : null);
+  useEffect(() => {
+    if (!/^\d{1,10}$/.test(focus || '') || hasFocusedMessage) return;
+    const controller = new AbortController();
+    api(`${root}/${focus}`, { signal: controller.signal }).then(result => {
+      if (!controller.signal.aborted) setFetched(result);
+    }).catch(error => {
+      if (!controller.signal.aborted) { setFetched(null); setDiscussionError(error.message); }
+    });
+    return () => controller.abort();
+  }, [focus, root, hasFocusedMessage]);
   const closeMenu = useCallback(() => setMenu(null), []);
   const openMenu = useCallback((message, anchor, x, y) => setMenu({ message, anchor, x, y }), []);
-  const showMenu = menu && chat.messages.some(message => message.id === menu.message.id);
+  const showMenu = menu && (focused?.id === menu.message.id || chat.messages.some(message => message.id === menu.message.id));
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = [room.settings.messagingMode, group.messagingMode];
   const canSend = !room.archived && room.canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins'));
@@ -32,8 +57,33 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
     : 'Only room admins can send messages here.';
 
   function remove(id) {
-    if (chat.messages.find(message => message.id === id)?.senderId === room.userId) chat.deleteMessage(id);
+    if (menu?.message.senderId === room.userId) {
+      chat.deleteMessage(id);
+      setFetched(current => current?.id === id ? null : current);
+    }
     else setDecision({ id, report: false });
+  }
+
+  async function updateDiscussion(message, body) {
+    setDiscussionError('');
+    try {
+      const item = await api(`${root}/${message.id}/discussion`, { method: 'PATCH', body });
+      setFetched(current => current?.id === item.id ? item : current);
+      chat.replaceMessage(item);
+    } catch (err) {
+      setDiscussionError(err.message);
+      throw err;
+    }
+  }
+
+  async function saveLink(event) {
+    event.preventDefault();
+    setLinkBusy(true);
+    try {
+      await updateDiscussion(linkEditor, { source: source ? { kind: source.kind, id: source.id } : null });
+      setLinkEditor(null);
+    } catch { /* The editor displays the error. */ }
+    finally { setLinkBusy(false); }
   }
 
   const label = decision?.report ? 'Report message' : 'Remove message';
@@ -52,6 +102,14 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
       {chat.error && <p className="rm-error" role="alert">{chat.error}</p>}
       {chat.actionError && <p className="rm-error" role="alert">{chat.actionError}</p>}
       {chat.actionNotice && <p className="rm-notice" role="status">{chat.actionNotice}</p>}
+      {discussionError && !linkEditor && <p className="rm-error" role="alert">{discussionError}</p>}
+      {focused && <aside className="rm-focused" aria-label="Linked message">
+        <button type="button" className="rm-text-button" onClick={() => setParams(current => {
+          current.delete('message'); return current;
+        }, { replace: true })}>Close linked message</button>
+        <ol className="rm-message-list"><MessageItem message={focused} userId={room.userId} onOpenMenu={openMenu}
+          onDownload={chat.downloadFile} idPrefix="linked-message" /></ol>
+      </aside>}
       {chat.hasMore && <button type="button" className="rm-text-button rm-history" disabled={chat.loadingOlder}
         onClick={chat.loadOlder}>{chat.loadingOlder ? 'Loading…' : 'Load earlier messages'}</button>}
       <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
@@ -66,11 +124,23 @@ function RoomChat({ room, group, members, onWorkspaceChange, onGroupInfo, backTo
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
         canReport={!room.archived && menu.message.senderId !== room.userId}
         canReply={canSend && !chat.error} onClose={closeMenu} onReply={message => setReplyTo({ ...message })}
+        canManage={!room.archived && (admin || menu.message.senderId === room.userId)}
+        onQuestion={message => updateDiscussion(message, message.question ? { resolved: !message.resolved } : { question: true }).catch(() => {})}
+        onLink={message => { setDiscussionError(''); setSource(message.source); setLinkEditor(message); }}
         onReport={message => setDecision({ id: message.id, report: true })} onDelete={remove} />}
+      {linkEditor && !room.archived && <Modal title="Link to room work" busy={linkBusy} onClose={() => setLinkEditor(null)}>
+        <form className="rm-work-form" onSubmit={saveLink}>
+          <WorkSourcePicker token={room.token} value={source} onChange={setSource} disabled={linkBusy} />
+          {discussionError && <p role="alert">{discussionError}</p>}
+          <button type="submit" disabled={linkBusy}>Save link</button>
+        </form>
+      </Modal>}
       {decision && <ReasonDialog title={label} confirm={label}
         detail={decision.report ? 'Room admins will review your report.' : 'This message will be hidden from the room.'}
         onClose={() => setDecision(null)} onSubmit={reason => decision.report
-          ? chat.reportMessage(decision.id, reason) : chat.deleteMessage(decision.id, reason)} />}
+          ? chat.reportMessage(decision.id, reason) : chat.deleteMessage(decision.id, reason).then(() => {
+            setFetched(current => current?.id === decision.id ? null : current);
+          })} />}
     </section>
   );
 }

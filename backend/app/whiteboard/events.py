@@ -24,6 +24,12 @@ def channel(room_id):
     return f"whiteboard:{room_id}"
 
 
+def presence(room_id):
+    participants = socketio.server.manager.get_participants("/", channel(room_id))
+    people = {info[2]: info[3] for sid, _ in participants if (info := _joined.get(sid))}
+    socketio.emit("board:presence", {"people": list(people.values())}, to=channel(room_id))
+
+
 def action_key(value):
     try:
         return str(UUID(value))
@@ -40,7 +46,7 @@ def normalize(element):
         if not isinstance(targets, list) or not 1 <= len(targets) <= 5000 or any(type(x) is not int or not 0 < x <= 2147483647 for x in targets):
             raise RoomAccessError("Choose valid strokes to erase.")
         return {"tool": tool, "color": "transparent", "strokeWidth": 1, "points": [], "targets": list(dict.fromkeys(targets))}
-    if tool not in {"pen", "eraser", "rectangle", "ellipse", "line", "arrow"}:
+    if tool not in {"pen", "eraser", "rectangle", "ellipse", "line", "arrow", "text"}:
         raise RoomAccessError("Unknown drawing tool.")
     color, width, points = element.get("color"), element.get("strokeWidth"), element.get("points")
     if not isinstance(color, str) or not (color == "transparent" or re.fullmatch(r"#(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})", color)):
@@ -54,11 +60,18 @@ def normalize(element):
         if not isinstance(point, dict) or any(type(point.get(k)) not in (float, int) or not math.isfinite(point[k]) or abs(point[k]) > 1e9 for k in ("x", "y")):
             raise RoomAccessError("Invalid drawing coordinates.")
         cleaned.append({k: round(point[k] * 2) / 2 for k in ("x", "y")})
-    return {"tool": tool, "color": color, "strokeWidth": width, "points": cleaned}
+    result = {"tool": tool, "color": color, "strokeWidth": width, "points": cleaned}
+    if tool == "text":
+        text = element.get("text")
+        if not isinstance(text, str) or not 1 <= len(text.strip()) <= 160 or len(points) != 1 or len(text.splitlines()) != 1:
+            raise RoomAccessError("Enter a line of text of up to 160 characters.")
+        result["text"] = text.strip()
+    return result
 
 
 def access(token=None, *, writing=False, lock=True):
-    token = token or _joined.get(request.sid)
+    previous = _joined.get(request.sid)
+    token = token or (previous[0] if previous else None)
     if not isinstance(token, str):
         raise RoomAccessError("Open a room's whiteboard first.", 404)
     room, member, role = require_room(token=token, writing=writing, lock=lock)
@@ -91,15 +104,13 @@ def answer(fn):
 def join(token):
     room, member, role = access(token)
     previous = _joined.get(request.sid)
-    if previous and previous != token:
-        # Joining another board remains possible if access to the previous one was revoked.
-        try:
-            old_room, _, _ = require_room(token=previous)
-            leave_room(channel(old_room.id))
-        except RoomAccessError:
-            pass
-    _joined[request.sid] = token
+    if previous and previous[1] != room.id:
+        leave_room(channel(previous[1]))
+        presence(previous[1])
+    from ..auth.services import session_user
+    _joined[request.sid] = (token, room.id, member.user_id, session_user().name)
     join_room(channel(room.id))
+    presence(room.id)
     rows = db.session.scalars(select(BoardElement).where(BoardElement.room_id == room.id).order_by(BoardElement.id)).all()
     return {"board": {"publicId": token, "title": "Whiteboard", "elements": [row.to_dict() for row in rows],
                       "viewport": {"x": 0, "y": 0, "zoom": 1}}}
@@ -157,14 +168,12 @@ def preview(payload):
 
 
 def disconnect(*_args):
-    token = _joined.pop(request.sid, None)
-    _preview_times.pop(request.sid, None)
-    if token:
-        try:
-            room, _, _ = require_room(token=token)
-            socketio.emit("board:peer-left", {"peer": request.sid}, to=channel(room.id))
-        except RoomAccessError:
-            pass
+    with _order:
+        info = _joined.pop(request.sid, None)
+        _preview_times.pop(request.sid, None)
+        if info:
+            socketio.emit("board:peer-left", {"peer": request.sid}, to=channel(info[1]))
+            presence(info[1])
 
 
 def register_board_events():

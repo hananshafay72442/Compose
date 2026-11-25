@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
@@ -12,10 +12,10 @@ export default function ProfilePage() {
     const account = useAccount();
     return <section className={styles.page}><header className={styles.heading}><h1>Your profile</h1><p>The name your teammates see across Compose.</p></header>
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
-        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} />}
+        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} reload={account.retry} />}
     </section>;
 }
-function ProfileForm({ user, saveProfile }) {
+function ProfileForm({ user, saveProfile, reload }) {
     const [name,setName] = useState(user.name);
     const [bio,setBio] = useState(user.bio || '');
     const [busy,setBusy] = useState(false), [status,setStatus] = useState(''), [error,setError] = useState('');
@@ -37,9 +37,79 @@ function ProfileForm({ user, saveProfile }) {
             <div className={styles.actions}><button className={styles.primary} type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save profile'}</button>{status && <p className={styles.status} role="status">{status}</p>}</div>
         </form>
         <GoogleLink linked={user.googleLinked} className={styles.card} />
+        <GitHubLink user={user} reload={reload} />
+        {user.hasPassword && <PasswordForm />}
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
         <DeleteAccount user={user} />
     </>;
+}
+
+function PasswordForm() {
+    const [busy, setBusy] = useState(false);
+    const [state, setState] = useState(null);
+    async function submit(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const body = Object.fromEntries(new FormData(form));
+        setBusy(true);
+        setState(null);
+        try {
+            await api('/account/password', { method: 'PUT', body });
+            form.reset();
+            setState({ message: 'Password changed. Your other sessions have been signed out.' });
+        } catch (err) { setState({ error: err.message }); }
+        finally { setBusy(false); }
+    }
+    return <form className={styles.card} onSubmit={submit}>
+        <h2>Change password</h2>
+        <label className={styles.field}>Current password<input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required disabled={busy} /></label>
+        <label className={styles.field}>New password<input name="newPassword" type="password" autoComplete="new-password" minLength={15} maxLength={128} required disabled={busy} /></label>
+        <label className={styles.field}>Confirm new password<input name="confirmPassword" type="password" autoComplete="new-password" minLength={15} maxLength={128} required disabled={busy} /></label>
+        {state?.error && <p role="alert" className={styles.error}>{state.error}</p>}
+        {state?.message && <p role="status">{state.message}</p>}
+        <button className={styles.primary} disabled={busy} type="submit">{busy ? 'Saving…' : 'Change password'}</button>
+    </form>;
+}
+
+const githubResults = {
+    linked: 'GitHub account verified.', expired: 'The linking request expired. Start again from this page.',
+    failed: 'GitHub could not verify the account.', conflict: 'This GitHub identity could not be linked to your profile.',
+};
+
+function GitHubLink({ user, reload }) {
+    const [params] = useSearchParams();
+    const [enabled, setEnabled] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        const controller = new AbortController();
+        api('/auth/github/status', { signal: controller.signal }).then(data => {
+            if (!controller.signal.aborted) setEnabled(data.enabled);
+        }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
+        return () => controller.abort();
+    }, []);
+    async function change() {
+        setBusy(true); setError('');
+        try {
+            if (user.githubLogin) {
+                await api('/auth/github/link', { method: 'DELETE' });
+                reload();
+            } else {
+                const data = await api('/auth/github/link', { method: 'POST' });
+                window.location.assign(data.url);
+            }
+        } catch (err) { setError(err.message); }
+        finally { setBusy(false); }
+    }
+    return <section className={styles.card}>
+        <h2>GitHub identity</h2>
+        {user.githubLogin && <p>Verified as @{user.githubLogin}</p>}
+        {githubResults[params.get('github')] && <p role="status">{githubResults[params.get('github')]}</p>}
+        {enabled === false && !user.githubLogin && <p className={styles.hint}>GitHub linking is currently unavailable.</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {(enabled || user.githubLogin) && <button className={styles.quiet} type="button" disabled={busy}
+            onClick={change}>{user.githubLogin ? 'Disconnect GitHub' : 'Connect GitHub'}</button>}
+    </section>;
 }
 
 function DeleteAccount({ user }) {

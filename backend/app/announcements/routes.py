@@ -2,6 +2,11 @@ from flask import Blueprint, request
 
 from .services import create_announcement, get_announcements, delete_announcement
 from ..rooms.permissions import require_room, RoomAccessError
+from ..rooms.permissions import MODERATORS
+from ..extensions import db
+from ..models import Announcements
+from ..models.messaging import utc_now
+from .services import announcement_data
 
 announcement_bp = Blueprint("announcements", __name__)
 
@@ -39,3 +44,19 @@ def list_announcements(room_id):
 def remove_announcement(room_id, announcement_id):
     room, member, role = require_room(room_id=room_id)
     return delete_announcement(room.id, announcement_id, member.user_id, role)
+
+
+@announcement_bp.patch("/api/rooms/<int:room_id>/announcements/<int:announcement_id>/pin")
+def pin_announcement(room_id, announcement_id):
+    room, member, role = require_room(room_id=room_id)
+    row = db.session.get(Announcements, announcement_id) if 0 < announcement_id <= 2147483647 else None
+    if row is None or row.room_id != room.id:
+        raise RoomAccessError("Announcement not found.", 404)
+    if row.creator_id != member.user_id and role not in MODERATORS:
+        raise RoomAccessError("Only the author or a room admin can pin this announcement.", 403)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get("pinned")) is not bool:
+        raise RoomAccessError("Choose whether to pin this announcement.")
+    row.pinned_at = utc_now() if data["pinned"] else None
+    db.session.commit()
+    return announcement_data(row, member.user_id, role)

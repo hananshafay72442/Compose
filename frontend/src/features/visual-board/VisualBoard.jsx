@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import Modal from '../../components/Modal';
 import { api } from '../../api';
 import BoardThreads from './BoardThreads';
 import FeltSurface from './FeltSurface';
@@ -20,13 +22,13 @@ const filters = [
 const matchesFilter = (pin, filter) => {
     if (filter === 'all') return true;
     if (filter === 'files') return ['file', 'link'].includes(pin.kind);
-    if (filter === 'updates') return ['announcement', 'event', 'deadline'].includes(pin.kind);
+    if (filter === 'updates') return ['announcement', 'event', 'deadline', 'task', 'video-note'].includes(pin.kind);
     return pin.kind === filter;
 };
 const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onOpen, onEdit, onRemove, onCheck,
-    onConnect, selected, removableThreads, onRemoveThread }) {
+    onConnect, selected, removableThreads, onRemoveThread, onLabelThread }) {
     const menu = useRef(null);
     const assignees = (pin.assigneeIds || []).map(id => members.find(member => member.id === id)).filter(Boolean);
     const canCheck = !room.archived && (pin.canEdit || assignees.some(member => member.id === room.userId));
@@ -72,14 +74,17 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
                     <button type="button" disabled={busy} onClick={() => action(onEdit)}>Edit pin</button>
                     <button type="button" disabled={busy} onClick={() => action(onRemove)}>Unpin</button>
                 </>}
-                {removableThreads?.map(({ id, title }) => <button key={id} type="button" disabled={busy}
+                {removableThreads?.map(({ id, title, label }) => <div key={id}>
+                    <button type="button" disabled={busy}
+                        onClick={() => action(() => onLabelThread({ id, title, label }))}>Label thread to {title}</button>
+                    <button type="button" disabled={busy}
                     onClick={() => {
                         action(() => onRemoveThread(id));
                         menu.current.querySelector('summary').focus();
-                    }}>Remove thread to {title}</button>)}
+                    }}>Remove thread to {title}</button></div>)}
             </div>
         </details>}
-        {!heading && <span className={styles.kind}>{kinds[pin.kind]}</span>}
+        {!heading && <span className={styles.kind}>{kinds[pin.kind]}{pin.group && ` · ${pin.group}`}</span>}
         {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy" draggable={false}
             onError={event => { event.currentTarget.hidden = true; }} />}
         <h3>{heading && !onConnect ? title : <button type="button" onClick={onConnect || onOpen}>{title}</button>}</h3>
@@ -111,6 +116,8 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
 const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export default function VisualBoard({ room, members, revision }) {
+    const [params, setParams] = useSearchParams();
+    const focusedId = Number(params.get('pin'));
     const path = `/rooms/${room.id}/visual-board`;
     const { result, error: loadError, refresh } = useBoardData(path, revision);
     const viewport = useRef(null);
@@ -119,6 +126,9 @@ export default function VisualBoard({ room, members, revision }) {
     const gesture = useRef(null);
     const draggedPin = useRef(null);
     const [filter, setFilter] = useState('all');
+    const [search, setSearch] = useState('');
+    const [group, setGroup] = useState('');
+    const [labelEditor, setLabelEditor] = useState(null);
     const [editor, setEditor] = useState(null);
     const [openId, setOpenId] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -131,17 +141,21 @@ export default function VisualBoard({ room, members, revision }) {
     const threadTool = useRef(null);
     const pins = result?.pins || [];
     const threads = result?.threads || [];
-    const opened = pins.find(pin => pin.id === openId);
+    const opened = pins.find(pin => pin.id === (openId || focusedId));
     const startPin = pins.find(pin => pin.id === startId);
-    const visible = pins.filter(pin => matchesFilter(pin, filter));
+    const groups = [...new Set(pins.map(pin => pin.group).filter(Boolean))].sort();
+    const term = search.trim().toLocaleLowerCase();
+    const visible = pins.filter(pin => matchesFilter(pin, filter) && (!group || pin.group === group)
+        && (!term || [pinTitle(pin), pin.body, pin.group, ...(pin.tasks || []).map(task => task.text)]
+            .filter(Boolean).join(' ').toLocaleLowerCase().includes(term)));
     const positions = new Map(visible.map(pin => [pin.id, movement?.id === pin.id ? movement : pinPosition(pin)]));
     const titles = new Map(pins.map(pin => [pin.id, pinTitle(pin)]));
     const removable = new Map();
-    for (const { id, pinIds: [a, b], canRemove } of threads) {
+    for (const { id, label, pinIds: [a, b], canRemove } of threads) {
         if (!canRemove || !titles.has(a) || !titles.has(b)) continue;
         for (const [pinId, otherId] of [[a, b], [b, a]]) {
             if (!removable.has(pinId)) removable.set(pinId, []);
-            removable.get(pinId).push({ id, title: titles.get(otherId) });
+            removable.get(pinId).push({ id, label, title: titles.get(otherId) });
         }
     }
     const { fitAll, view } = camera;
@@ -307,6 +321,16 @@ export default function VisualBoard({ room, members, revision }) {
                     <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={room.archived || !result} onClick={newPin}>+ Pin something</button>
                 </div>
             </div>
+            <details className={styles.boardSearch}>
+                <summary>Find pins</summary>
+                <label>Search pins<input type="search" value={search} onChange={event => {
+                    stopThread(); setSearch(event.target.value);
+                }} /></label>
+                <label>Group<select value={group} onChange={event => {
+                    stopThread(); setGroup(event.target.value);
+                }}><option value="">All groups</option>{groups.map(name => <option key={name}>{name}</option>)}</select></label>
+                <button type="button" onClick={() => fitAll(viewport.current)}>Fit results</button>
+            </details>
             {threading && <p className={styles.threadStatus} role="status">
                 {startPin ? `Choose a second pushpin to connect to ${pinTitle(startPin)}.` : 'Choose the first pushpin.'}
             </p>}
@@ -334,6 +358,7 @@ export default function VisualBoard({ room, members, revision }) {
                         onConnect={threading ? () => connectPin(pin.id) : undefined} selected={startPin?.id === pin.id}
                         removableThreads={removable.get(pin.id)}
                         onRemoveThread={id => updateBoard(`/threads/${id}`, 'DELETE')}
+                        onLabelThread={setLabelEditor}
                         onOpen={() => setOpenId(pin.id)} onEdit={() => setEditor({ pin })}
                         onRemove={() => {
                             const prompt = pin.commentCount
@@ -381,7 +406,21 @@ export default function VisualBoard({ room, members, revision }) {
                 setEditor(null);
                 refresh();
             }} />}
+        {labelEditor && !room.archived && <Modal title="Label thread" busy={busy} onClose={() => setLabelEditor(null)}>
+            <form className={styles.editor} onSubmit={async event => {
+                event.preventDefault();
+                const label = new FormData(event.currentTarget).get('label');
+                if (await updateBoard(`/threads/${labelEditor.id}`, 'PATCH', { label })) setLabelEditor(null);
+            }}>
+                <label>Connection to {labelEditor.title}<input name="label" maxLength={60} defaultValue={labelEditor.label || ''} /></label>
+                {actionError && <p role="alert">{actionError}</p>}
+                <button type="submit" className={styles.primary} disabled={busy}>Save label</button>
+            </form>
+        </Modal>}
         {opened && <PinDiscussion key={opened.id} pin={opened} room={room} members={members} revision={revision}
-            path={path} onClose={() => setOpenId(null)} onChanged={refresh} />}
+            path={path} onClose={() => {
+                setOpenId(null);
+                if (focusedId) setParams(current => { current.delete('pin'); return current; }, { replace: true });
+            }} onChanged={refresh} />}
     </section>;
 }

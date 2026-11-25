@@ -209,6 +209,10 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
   const visibleMessages = [...new Map([...messages, ...pending.filter(item => item.state === 'sent').map(item => item.message)]
     .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id);
   return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), status, loading, error, actionError, actionNotice, uploading, hasMore, loadingOlder,
-    sendMessage, deleteMessage, reportMessage, uploadFile, downloadFile, loadOlder };
+    sendMessage, deleteMessage, reportMessage, uploadFile, downloadFile, loadOlder,
+    replaceMessage(item) {
+      revision.current += 1;
+      setMessages(current => current.map(message => message.id === item.id ? item : message));
+    } };
 }
 

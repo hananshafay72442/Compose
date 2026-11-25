@@ -142,3 +142,8 @@
   .room-messaging .rm-attach-button { max-width: 66px; overflow: hidden; }
   .rm-header { gap: 3px; }
 }
+.rm-work-link { display: block; margin-top: 6px; text-decoration: underline; }
+.rm-focused { padding: 8px 14px; max-height: 30%; overflow: auto; background: var(--surface-soft); border-bottom: 1px solid var(--border); }
+.rm-work-form { display: grid; gap: 12px; }
+.rm-work-form label { display: grid; gap: 5px; }
+.rm-work-form :is(select, button) { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--surface); color: var(--text); }

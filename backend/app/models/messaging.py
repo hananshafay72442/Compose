@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -27,6 +27,9 @@ class RoomMessage(db.Model):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     review_status: Mapped[str] = mapped_column(String(12), default="published", server_default="published")
     review_reason: Mapped[str | None] = mapped_column(String(500))
+    is_question: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    work_source: Mapped[dict | None] = mapped_column(JSON)
     client_id: Mapped[str | None] = mapped_column(String(36))
     reply_to_id: Mapped[int | None] = mapped_column(ForeignKey('room_messages.id', ondelete='SET NULL'), index=True)
     mentions: Mapped[list[dict] | None] = mapped_column(JSON, default=list)
@@ -49,6 +52,8 @@ class RoomMessage(db.Model):
             "createdAt": self.created_at.isoformat() + "Z",
             "attachment": self.attachment.to_dict() if self.attachment else None,
             'replyTo': reply, 'mentions': self.mentions or [],
+            "question": self.is_question, "resolved": self.resolved_at is not None,
+            "source": self.work_source,
         }
 
 

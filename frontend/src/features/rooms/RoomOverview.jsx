@@ -23,7 +23,8 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onOp
     const description = room.description?.trim();
     const showDescription = description && description.toLowerCase() !== room.roomName.trim().toLowerCase();
     const [copyFeedback, setCopyFeedback] = useState(null);
-    const inviteUrl = window.location.origin + "/dashboard/rooms/join?token=" + encodeURIComponent(roomToken);
+    const inviteCode = room.inviteCode || roomToken;
+    const inviteUrl = window.location.origin + "/dashboard/rooms/join?token=" + encodeURIComponent(inviteCode);
 
     useEffect(() => {
         let active = true;
@@ -64,7 +65,7 @@ export default function RoomOverview({ room, onOpenEvents, onOpenDeadlines, onOp
                     <div className={styles.overviewIdentity}>
                         <h1>{room.roomName}</h1>
                         <button type="button" className={styles.roomCode} title="Copy room code"
-                            aria-label={`Copy room code ${roomToken}`} onClick={() => copyText(roomToken, "Room code")}>{roomToken}</button>
+                            aria-label={`Copy room code ${inviteCode}`} onClick={() => copyText(inviteCode, "Room code")}>{inviteCode}</button>
                         <button type="button" className={styles.inviteButton}
                             onClick={() => copyText(inviteUrl, "Invite link")}>Copy invite link</button>
                     </div>

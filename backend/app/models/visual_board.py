@@ -17,6 +17,7 @@ class VisualPin(db.Model):
     position: Mapped[int] = mapped_column()
     canvas_x: Mapped[int | None] = mapped_column()
     canvas_y: Mapped[int | None] = mapped_column()
+    group_name: Mapped[str | None] = mapped_column(String(60))
     source_id: Mapped[int | None] = mapped_column()
     content: Mapped[dict] = mapped_column(JSON)
     creator: Mapped['User | None'] = relationship()
@@ -39,6 +40,7 @@ class VisualThread(db.Model):
     __table_args__ = (UniqueConstraint('room_id', 'pin_a_id', 'pin_b_id', name='uq_visual_threads_pair'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    label: Mapped[str | None] = mapped_column(String(60))
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
     pin_a_id: Mapped[int] = mapped_column(ForeignKey('visual_pins.id', ondelete='CASCADE'))
     pin_b_id: Mapped[int] = mapped_column(ForeignKey('visual_pins.id', ondelete='CASCADE'))

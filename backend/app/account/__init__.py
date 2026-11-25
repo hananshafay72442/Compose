@@ -2,7 +2,7 @@ from flask import Blueprint, session, request
 from sqlalchemy import select, func
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from ..extensions import db
-from ..auth.services import recently_authenticated
+from ..auth.services import hash_password, recently_authenticated, start_user_session, verify_password
 from ..models import User, RoomMember
 from ..models.notifications import UserSettings
 from ..rooms.permissions import RoomAccessError
@@ -46,6 +46,7 @@ def settings_data(user_id):
 def profile_data(user):
     return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio,
             'googleLinked': user.google_sub is not None,
+            'githubLogin': user.github_login, 'hasPassword': user.password_hash is not None,
             'recentlyAuthenticated': recently_authenticated(),
             'roomCount': db.session.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.user_id == user.id))}
 
@@ -95,6 +96,26 @@ def remove_account():
     session.clear()
     disconnect_account(user_id)
     return {'deleted': True}
+
+
+@account_bp.put('/password')
+def change_password():
+    user, data = current_user(lock=True), payload()
+    current, new = data.get("currentPassword"), data.get("newPassword")
+    if user.password_hash is None:
+        raise RoomAccessError("This account signs in with Google.", 409)
+    if not isinstance(current, str) or len(current) > 128 or not verify_password(user.password_hash, current):
+        raise RoomAccessError("The current password is incorrect.", 403)
+    if not isinstance(new, str) or not 15 <= len(new) <= 128 or not new.strip():
+        raise RoomAccessError("Use a password between 15 and 128 characters.")
+    if new == current or new != data.get("confirmPassword"):
+        raise RoomAccessError("Choose a different password and confirm it.")
+    user.password_hash = hash_password(new)
+    user.session_version += 1
+    db.session.commit()
+    start_user_session(user)
+    disconnect_account(user.id)
+    return {"ok": True}
 
 
 @account_bp.patch('/settings')

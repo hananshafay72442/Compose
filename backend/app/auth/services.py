@@ -1,7 +1,7 @@
 from time import time
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from flask import session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -12,15 +12,22 @@ from ..models.messaging import utc_now
 password_hasher = PasswordHasher()
 RECENT_SIGN_IN_SECONDS = 600
 
-def start_user_session(user_id):
+def start_user_session(user):
     session.clear()
     session.permanent = True
-    session["user_id"] = user_id
+    session["user_id"] = user.id
+    session["version"] = user.session_version
     session["authenticated_at"] = int(time())
 
 def recently_authenticated():
     signed_in_at = session.get("authenticated_at")
     return isinstance(signed_in_at, int) and 0 <= time() - signed_in_at < RECENT_SIGN_IN_SECONDS
+
+
+def session_user():
+    user_id = session.get("user_id")
+    user = db.session.get(User, user_id) if user_id else None
+    return user if user and user.session_version == session.get("version", 0) else None
 
 def hash_password(password):
     return password_hasher.hash(password)
@@ -30,7 +37,7 @@ def verify_password(password_hash, password):
         return False
     try:
         password_hasher.verify(password_hash, password)
-    except VerifyMismatchError:
+    except (VerificationError, InvalidHashError):
         return False
 
     return True

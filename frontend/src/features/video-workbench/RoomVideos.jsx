@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { VideoProvider, useVideo } from './VideoContext';
 import Workbench from './Workbench';
 import Skeleton from '../../components/Skeleton';
@@ -13,6 +14,9 @@ function VideoLibrary({ room, currentUser }) {
   const { api, admin, revision } = useVideo();
   const [recordings, setRecordings] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const linkedId = Number(params.get('recording'));
+  const [linkedRecording, setLinkedRecording] = useState(null);
   const [link, setLink] = useState('');
   const [version, setVersion] = useState(1);
   const [title, setTitle] = useState('');
@@ -32,7 +36,20 @@ function VideoLibrary({ room, currentUser }) {
     poll();
     return () => { stopped = true; clearTimeout(timer); };
   }, [api, revision]);
-  const selected = recordings?.find(item => item.id === selectedId) || recordings?.[0];
+  useEffect(() => {
+    if (!Number.isInteger(linkedId) || linkedId < 1 || linkedId > 2147483647) return;
+    let active = true;
+    api.getRecording(linkedId).then(result => { if (active) setLinkedRecording(result.recording); })
+      .catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [api, linkedId]);
+  const available = linkedRecording?.id === linkedId && !recordings?.some(item => item.id === linkedId)
+    ? [linkedRecording, ...(recordings || [])] : recordings;
+  const selected = available?.find(item => item.id === (linkedId || selectedId)) || available?.[0];
+  function chooseRecording(id) {
+    setSelectedId(id);
+    if (linkedId) setParams(current => { current.delete('recording'); current.delete('note'); return current; });
+  }
   async function share(event) {
     event.preventDefault();
     const videoId = getYoutubeId(link.trim());
@@ -41,7 +58,7 @@ function VideoLibrary({ room, currentUser }) {
     try {
       const { recording } = await api.resolveRecording({ external_id: videoId, source_url: link.trim(), version: Number(version), title: title.trim() });
       setRecordings(items => [recording, ...(items || []).filter(item => item.id !== recording.id)]);
-      setSelectedId(recording.id); setLink(''); setTitle('');
+      chooseRecording(recording.id); setLink(''); setTitle('');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -56,8 +73,9 @@ function VideoLibrary({ room, currentUser }) {
     </form> : <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Room admins can share videos here.'} You can watch shared recordings below.</p>}
     {error && <p className="wb-inline-error" role="alert">{error}</p>}
     {!recordings ? <Skeleton kind="workspace" /> : !recordings.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
-      <label className="wb-field wb-library-select"><span>Shared recording</span><select value={selected?.id || ''} onChange={event => setSelectedId(Number(event.target.value))}>{recordings.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} · Version {item.version}</option>)}</select></label>
-      {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser} />}
+      <label className="wb-field wb-library-select"><span>Shared recording</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} · Version {item.version}</option>)}</select></label>
+      {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
+        focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}
     </>}
   </div>;
 }

@@ -24,6 +24,7 @@ def room_data(room, user_id, *, workspace=False):
         member = db.session.get(RoomMember, (room.id, user_id))
         data.update({
             "id": room.id, "userId": user_id,
+            "inviteCode": room.invite_code or room.token,
             "role": "owner" if room.owner_id == user_id else member.role,
             "canMessage": member.can_message,
             "settings": {

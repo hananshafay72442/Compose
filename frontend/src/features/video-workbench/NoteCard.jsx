@@ -1,4 +1,6 @@
 import { Fragment, useState } from "react";
+import { Link } from "react-router";
+import WorkSourcePicker from "../rooms/WorkSourcePicker";
 import { useVideo } from "./VideoContext";
 import { formatTime } from "./utils/time";
 
@@ -43,7 +45,7 @@ export default function NoteCard({
   onSeek,
   onRefresh,
 }) {
-  const { api, canDiscuss, userId, admin } = useVideo();
+  const { api, token, canDiscuss, userId, admin } = useVideo();
   const canEdit = canDiscuss && (admin || note.author_id === userId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -54,6 +56,7 @@ export default function NoteCard({
   const [showLink, setShowLink] = useState(false);
   const [documentLabel, setDocumentLabel] = useState("");
   const [documentId, setDocumentId] = useState("");
+  const [shared, setShared] = useState(null);
 
   const [showTask, setShowTask] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -100,17 +103,19 @@ export default function NoteCard({
 
   function handleLinkDocument(event) {
     event.preventDefault();
-    if (!documentLabel.trim() && !documentId.trim()) {
+    if (!shared && !documentLabel.trim() && !documentId.trim()) {
       setError("Add a document name or id.");
       return;
     }
     run(
       () =>
         api.linkDocument(note.id, {
+          ...(shared && { attachment_id: shared.id }),
           document_label: documentLabel.trim() || documentId.trim(),
           document_id: documentId.trim() || null,
         }),
       () => {
+        setShared(null);
         setDocumentLabel("");
         setDocumentId("");
         setShowLink(false);
@@ -150,10 +155,11 @@ export default function NoteCard({
     );
   }
 
-  const documentHref =
+  const externalHref =
     note.document?.id && /^https?:\/\//i.test(note.document.id)
       ? note.document.id
       : null;
+  const documentHref = note.document?.url || externalHref;
 
   return (
     <article
@@ -334,6 +340,7 @@ export default function NoteCard({
 
       {showLink && (
         <form className="wb-inline-form" onSubmit={handleLinkDocument}>
+          <WorkSourcePicker token={token} value={shared} onChange={setShared} kinds={["file"]} disabled={busy} />
           <div className="wb-inline-row">
             <input
               className="wb-small-input"
@@ -364,6 +371,7 @@ export default function NoteCard({
 
       {showTask && (
         <form className="wb-inline-form" onSubmit={handleCreateTask}>
+          {!note.parent_id && <Link to={`/dashboard/rooms/${token}?view=tasks&create=1&videoNote=${note.id}`}>Create a room task</Link>}
           <div className="wb-inline-row">
             <input
               className="wb-small-input"

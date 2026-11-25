@@ -6,14 +6,20 @@ import { roomSocket } from '../rooms/roomSocket';
 import { formatEventTime } from '../events/eventTime';
 import styles from './Notifications.module.css';
 const NotificationContext = createContext(null);
+const endpoints = ['/notifications', '/notifications/room-activity'];
+const emptyPage = { notifications: [], unread: 0, nextCursor: null };
+const emptyInbox = [emptyPage, emptyPage];
+const order = (a, b) => b.createdAt.localeCompare(a.createdAt) || Math.abs(b.id) - Math.abs(a.id);
+const labels = {hour: 'Room reminder', personal: 'Your reminder', mention: 'Mention', reply: 'Reply',
+    approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
 
 export function NotificationProvider({ children }) {
     const { user, settings } = useAccount();
-    const [inbox, setInbox] = useState({ notifications: [], unread: 0, nextCursor: null });
+    const [inbox, setInbox] = useState(emptyInbox);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [toast, setToast] = useState(null);
-    const latest = useRef(0);
+    const latest = useRef([0, 0]);
     const writes = useRef(0), revision = useRef(0);
     const started = useRef(0);
     const refreshRef = useRef(null);
@@ -29,11 +35,16 @@ export function NotificationProvider({ children }) {
             busy = true;
             const version = revision.current;
             try {
-                const data = await api('/notifications', { signal: controller.signal });
+                const data = await Promise.all(endpoints.map(path => api(path, { signal: controller.signal })));
                 if (controller.signal.aborted || revision.current !== version) return;
-                const newest = data.notifications[0];
-                if (newest && newest.id > latest.current && Date.parse(newest.createdAt) >= started.current - 1000 && notify.current) setToast(newest);
-                latest.current = Math.max(latest.current, newest?.id || 0);
+                const recent = [];
+                data.forEach((page, index) => {
+                    const newest = page.notifications[0];
+                    if (newest && !newest.read && Math.abs(newest.id) > latest.current[index]
+                        && Date.parse(newest.createdAt) >= started.current - 1000) recent.push(newest);
+                    latest.current[index] = Math.max(latest.current[index], Math.abs(newest?.id || 0));
+                });
+                if (recent.length && notify.current) setToast(recent.sort(order)[0]);
                 setInbox(data); setError('');
             } catch (err) { if (!controller.signal.aborted) setError(err.message); }
             finally {
@@ -64,24 +75,39 @@ export function NotificationProvider({ children }) {
         return () => clearTimeout(timeout);
     }, [toast]);
     const refresh = useCallback(() => refreshRef.current?.(), []);
-    async function read(id) {
+    async function read(id, value = true) {
         writes.current += 1; revision.current += 1;
-        setInbox(current => ({ ...current, unread: id ? Math.max(0, current.unread - (current.notifications.find(row => row.id === id)?.read ? 0 : 1)) : 0,
-            notifications: current.notifications.map(row => !id || row.id === id ? { ...row, read: true } : row) }));
-        try { await api('/notifications/read', { method: 'POST', body: id ? {id} : {all:true} }); }
+        try {
+            const targets = id ? [endpoints[id < 0 ? 1 : 0]] : endpoints;
+            await Promise.all(targets.map(path => api(path + '/read', { method: 'POST', body: id ? { id, read: value } : {all:true} })));
+        }
         catch (err) { setError(err.message); }
         finally { writes.current -= 1; refresh(); }
     }
     async function more() {
-        if (!inbox.nextCursor) return;
         try {
-            const data = await api('/notifications?before=' + inbox.nextCursor);
-            setInbox(current => ({ ...data, notifications: [...new Map([...current.notifications, ...data.notifications].map(row => [row.id,row])).values()] }));
+            const data = await Promise.all(inbox.map((page, index) => page.nextCursor
+                ? api(endpoints[index] + '?before=' + page.nextCursor) : null));
+            setInbox(current => current.map((page, index) => data[index] && page.nextCursor === inbox[index].nextCursor
+                ? { ...data[index], notifications: [...new Map([...page.notifications, ...data[index].notifications].map(row => [row.id, row])).values()] }
+                : page));
         } catch (err) { setError(err.message); }
     }
-    return <NotificationContext.Provider value={{...inbox, loading, error, refresh, read, more}}>
+    const grouped = new Map();
+    for (const row of inbox.flatMap(page => page.notifications).sort(order)) {
+        const key = row.groupKey || row.id;
+        const group = grouped.get(key);
+        if (group) {
+            group.count += 1;
+            group.read &&= row.read;
+        } else grouped.set(key, { ...row, count: 1, label: labels[row.kind] });
+    }
+    const notifications = [...grouped.values()];
+    const unread = inbox.reduce((total, page) => total + page.unread, 0);
+    const nextCursor = inbox.some(page => page.nextCursor);
+    return <NotificationContext.Provider value={{notifications, unread, nextCursor, loading, error, refresh, read, more}}>
         {children}
-        {toast && <aside className={styles.toast} role="status"><div><span>Event reminder</span><Link to={toast.url} onClick={() => { read(toast.id); setToast(null); }}>{toast.title}</Link><p>{formatEventTime(toast.startsAt, settings?.timezone)} · {toast.roomName}</p></div><button type="button" aria-label="Dismiss reminder" onClick={() => setToast(null)}>×</button></aside>}
+        {toast && <aside className={styles.toast} role="status"><div><span>{labels[toast.kind]}</span><Link to={toast.url} onClick={() => { read(toast.id); setToast(null); }}>{toast.title}</Link><p>{toast.startsAt && `${formatEventTime(toast.startsAt, settings?.timezone)} · `}{toast.roomName}</p></div><button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></aside>}
     </NotificationContext.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components

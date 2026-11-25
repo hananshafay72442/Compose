@@ -5,7 +5,7 @@ from sqlalchemy import select, and_, update
 from sqlalchemy.exc import IntegrityError
 from flask import current_app
 from ..extensions import db, socketio
-from ..models import RoomMember
+from ..models import RoomAlertSetting, RoomMember
 from ..models.events import RoomEvent, EventReminderPreference
 from ..models.notifications import UserSettings, EventNotification, PushSubscription, PushDelivery
 from ..models.messaging import utc_now
@@ -21,7 +21,9 @@ def notification_data(row):
 
 def notification_query(user_id=None):
     query = select(EventNotification).join(RoomEvent).join(RoomMember, and_(RoomMember.room_id == RoomEvent.room_id, RoomMember.user_id == EventNotification.user_id)).where(
-        RoomEvent.cancelled_at.is_(None), EventNotification.event_version == RoomEvent.version)
+        RoomEvent.cancelled_at.is_(None), EventNotification.event_version == RoomEvent.version,
+        ~select(RoomAlertSetting.room_id).where(RoomAlertSetting.room_id == RoomEvent.room_id,
+            RoomAlertSetting.user_id == EventNotification.user_id).exists())
     return query.where(EventNotification.user_id == user_id) if user_id is not None else query
 
 
@@ -29,7 +31,9 @@ def generate_due(now=None, user_id=None):
     now = now or utc_now()
     query = select(RoomEvent, RoomMember, UserSettings, EventReminderPreference).join(RoomMember, RoomMember.room_id == RoomEvent.room_id).outerjoin(
         UserSettings, UserSettings.user_id == RoomMember.user_id).outerjoin(EventReminderPreference, and_(EventReminderPreference.user_id == RoomMember.user_id, EventReminderPreference.event_id == RoomEvent.id)).where(
-        RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at > now, RoomEvent.starts_at <= now + timedelta(days=7))
+        RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at > now, RoomEvent.starts_at <= now + timedelta(days=7),
+        ~select(RoomAlertSetting.room_id).where(RoomAlertSetting.room_id == RoomEvent.room_id,
+            RoomAlertSetting.user_id == RoomMember.user_id).exists())
     if user_id is not None:
         query = query.where(RoomMember.user_id == user_id)
     inserted, affected = 0, set()
@@ -108,7 +112,8 @@ def deliver_push(now=None, sender=None):
         member = db.session.get(RoomMember, (event.room_id, note.user_id))
         if (subscription is None or subscription.user_id != note.user_id or member is None or event.cancelled_at
                 or note.event_version != event.version or event.starts_at <= now or settings is None
-                or not settings.notifications_enabled or not settings.push_enabled):
+                or not settings.notifications_enabled or not settings.push_enabled
+                or db.session.get(RoomAlertSetting, (event.room_id, note.user_id))):
             delivery.sent_at = now  # Suppressed permanently; this is no longer an eligible delivery.
             db.session.commit()
             continue

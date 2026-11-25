@@ -14,6 +14,7 @@ const paths = {
     video: 'M4 6h16v12H4zm6 3 5 3-5 3Z',
     calendar: 'M4 6h16v14H4zM4 10h16M8 4v4m8-4v4',
     deadlines: 'M9 5H5v15h14V5h-4m-6 0a3 3 0 0 1 6 0v2H9Zm0 8 2 2 4-4',
+    tasks: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
 };
 export function RoomIcon({ name, size = 20 }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"

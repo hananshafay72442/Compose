@@ -16,7 +16,7 @@ import "./workbench.css";
  *   - the current playback time so matching notes can be highlighted,
  *   - the member name used for new notes and replies.
  */
-export default function Workbench({ initialRecording, currentUser = null }) {
+export default function Workbench({ initialRecording, currentUser = null, focusedNote = null }) {
   const { api, canDiscuss, revision } = useVideo();
   const playerRef = useRef(null);
 
@@ -79,9 +79,14 @@ export default function Workbench({ initialRecording, currentUser = null }) {
     () => notes.filter((note) => !note.resolved).length,
     [notes]
   );
+  const linked = focusedNote ? allNotes.find(note => note.id === focusedNote) : null;
 
   return (
     <div className="video-workbench">
+      {linked && <button className="wb-text-button" type="button" onClick={() => {
+        handleSeek(linked.time);
+        document.querySelector(`[data-note-id="${linked.id}"]`)?.scrollIntoView({ block: 'nearest' });
+      }}>Jump to linked note{linked.title ? ` · ${linked.title}` : ''}</button>}
       <header className="wb-header">
         <div className="wb-header-copy">
           <p className="wb-eyebrow">Review together</p>

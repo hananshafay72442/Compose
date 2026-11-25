@@ -1,8 +1,9 @@
-from flask import request, session
+from flask import request
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Room, RoomGroup, RoomMember, User
+from ..models import Room, RoomGroup, RoomMember
+from ..auth.services import session_user
 
 MODERATORS = {"owner", "admin"}
 MODES = {"all", "admins", "disabled"}
@@ -15,8 +16,7 @@ class RoomAccessError(Exception):
 
 
 def require_room(*, room_id=None, token=None, writing=None, allow_archived=False, lock=True):
-    user_id = session.get("user_id")
-    user = db.session.get(User, user_id) if user_id else None
+    user = session_user()
     if user is None:
         raise RoomAccessError("Please sign in to use rooms.", 401)
     if writing is None:

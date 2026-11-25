@@ -11,6 +11,7 @@ class Room(db.Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(String(6), unique=True)
+    invite_code: Mapped[str | None] = mapped_column(String(16), unique=True)
     room_name: Mapped[str] = mapped_column(String(60))
     description: Mapped[str] = mapped_column(String(200), default="")
     preset: Mapped[str] = mapped_column(String(16), default="university")

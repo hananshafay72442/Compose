@@ -32,17 +32,18 @@ export default function PinEditor({ pin, position, path, members, onClose, onSav
             content.assigneeIds = fields.getAll('assignee').map(Number);
         }
         const color = fields.get('color');
+        const group = fields.get('group').trim();
         setBusy(true);
         setError('');
         try {
             if (pin) {
                 await api(`${path}/${pin.id}`, {
-                    method: 'PATCH', body: isSource ? { color } : { color, content },
+                    method: 'PATCH', body: isSource ? { color, group } : { color, group, content },
                 });
             } else {
                 await api(path, {
                     method: 'POST',
-                    body: { kind, color, ...position, ...content, sourceId: isSource ? Number(fields.get('source')) : null },
+                    body: { kind, color, group, ...position, ...content, sourceId: isSource ? Number(fields.get('source')) : null },
                 });
             }
             onSaved();
@@ -95,6 +96,7 @@ export default function PinEditor({ pin, position, path, members, onClose, onSav
                         </div>
                     </details>
                 </div>}
+                <label>Group name<input name="group" defaultValue={pin?.group ?? ''} maxLength={60} placeholder="Optional" /></label>
                 <label>Paper color<select name="color" defaultValue={pin?.color || (kind === 'heading' ? 'paper' : 'lavender')}>
                     {colors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select></label>

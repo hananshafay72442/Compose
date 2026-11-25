@@ -227,6 +227,11 @@
 .threadYarn { stroke: #c93442; stroke-width: 2.8; }
 .threadHighlight { stroke: #ff9a79; stroke-width: .75; opacity: .8; transform: translateY(-.55px); }
 .threadFibers { stroke: #811a29; stroke-width: 2.1; stroke-dasharray: .18 2.55; opacity: .57; }
+.threadLabel { fill: #fff2df; stroke: #3d2628; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; font-size: 12px; font-weight: 650; }
+.boardSearch { pointer-events: auto; width: max-content; max-width: 100%; padding: 5px 9px; margin-top: 6px; background: var(--felt-control); border-radius: 6px; font-size: 12px; }
+.boardSearch summary { cursor: pointer; }
+.boardSearch label { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.boardSearch :is(input, select, button) { max-width: 170px; padding: 4px; color: #fffaf0; background: #163c2c; border: 1px solid var(--felt-control-edge); border-radius: 4px; }
 .threadKnot .threadShadow { stroke-width: 2.8; transform: translate(.6px, 1px); }
 .threadKnot .threadEdge { stroke-width: 2.9; }
 .threadKnot .threadYarn { stroke-width: 1.9; }

@@ -68,6 +68,12 @@ class Config:
     GMAIL_SENDER_EMAIL = os.getenv("GMAIL_SENDER_EMAIL", "")
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
     GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "")
+    GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "")
+    GITHUB_REDIRECT_URI = os.getenv("GITHUB_REDIRECT_URI") or (
+        (os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173").rstrip("/")
+        + "/api/auth/github/callback"
+    )
     GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI") or (
         (os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173").rstrip("/")
         + "/api/auth/google/callback"

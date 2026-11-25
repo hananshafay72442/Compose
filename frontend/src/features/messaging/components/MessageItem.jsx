@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import MessageAvatar from './MessageAvatar';
 import MessageText from './MessageText';
 import ReplyPreview from './ReplyPreview';
+import { Link } from 'react-router';
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export default function MessageItem({ message, userId, currentUserName, onOpenMenu, onDownload }) {
+export default function MessageItem({ message, userId, currentUserName, onOpenMenu, onDownload, idPrefix = 'message' }) {
   const mine = message.senderId === userId;
   const sent = new Date(message.createdAt);
   const { attachment } = message;
@@ -31,7 +32,7 @@ export default function MessageItem({ message, userId, currentUserName, onOpenMe
     }, 550);
   }
 
-  return <li id={`message-${message.id}`} className={`rm-message${mine ? ' rm-message--mine' : ''}`} tabIndex={0} aria-haspopup="menu"
+  return <li id={`${idPrefix}-${message.id}`} className={`rm-message${mine ? ' rm-message--mine' : ''}`} tabIndex={0} aria-haspopup="menu"
     onContextMenu={openMenu} onKeyDown={event => {
       if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
         event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect();
@@ -47,6 +48,7 @@ export default function MessageItem({ message, userId, currentUserName, onOpenMe
         <strong>{mine ? 'You' : message.senderName}</strong>
         <time dateTime={message.createdAt} title={sent.toLocaleString()}>{timeFormat.format(sent)}</time>
         {mine && <span className="rm-sent">Sent</span>}
+        {message.question && <span className="rm-sent">{message.resolved ? 'Resolved question' : 'Open question'}</span>}
         <button className="rm-message-actions" type="button" aria-label={`Message actions for ${mine ? 'your message' : message.senderName}`}
           aria-haspopup="menu" onClick={event => {
             const anchor = event.currentTarget;
@@ -61,6 +63,7 @@ export default function MessageItem({ message, userId, currentUserName, onOpenMe
           <span><strong>{attachment.name}</strong><small>{formatBytes(attachment.size)} · Download</small></span>
         </button>}
         <MessageText body={message.body} mentions={message.mentions} userId={userId} />
+        {message.source?.url && <Link className="rm-work-link" to={message.source.url}>Linked work · {message.source.title}</Link>}
       </div>
     </div>
   </li>;

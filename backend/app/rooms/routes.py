@@ -1,8 +1,9 @@
 from flask import g, request, session
+import re
 from sqlalchemy import select
 
 from . import rooms_bp
-from .forms import CreateRoomForm, JoinRoomForm
+from .forms import CreateRoomForm
 from .moderation_services import access_request
 from .permissions import RoomAccessError
 from .services import create_room, join_room, list_rooms, room_data
@@ -67,15 +68,18 @@ def post_join():
     payload, error = text_payload(("token",))
     if error:
         return error
-    form = JoinRoomForm(data=payload)
-    if not form.validate():
-        return form_error(form)
+    code = payload.get("token", "").strip()
+    if not re.fullmatch(r"(?:[0-9]{6}|[A-Fa-f0-9]{16})", code):
+        raise RoomAccessError("Enter the invitation code shared by your room.")
     # Serialize joining with owner succession when the current owner deletes their account.
-    room = db.session.scalar(select(Room).where(Room.token == form.token.data).with_for_update())
+    condition = Room.token == code if len(code) == 6 else Room.invite_code == code.lower()
+    room = db.session.scalar(select(Room).where(condition).with_for_update())
     if room is None:
         return {"error": "Room not found. Check the token and try again."}, 404
     if db.session.get(RoomMember, (room.id, g.user.id), with_for_update=True):
         return room_data(room, g.user.id)
+    if len(code) == 6 and room.invite_code:
+        raise RoomAccessError("This invitation expired. Ask a room admin for the current code.", 404)
     if not room.allow_joining or room.archived_at is not None:
         raise RoomAccessError("This room is not accepting new members.", 403)
     existing = access_request(room.id, g.user.id)

@@ -6,6 +6,9 @@ from datetime import date, datetime
 from typing import Any
 
 from ..models.video_workbench import Note, Recording, Task
+from ..models import MessageAttachment, RoomMessage
+from ..extensions import db
+from sqlalchemy import select
 
 
 def _iso(value: datetime | date | None) -> str | None:
@@ -37,6 +40,18 @@ def note_to_dict(note: Note, *, include_replies: bool = True) -> dict[str, Any]:
     document = None
     if note.document_id or note.document_label:
         document = {"id": note.document_id, "label": note.document_label}
+        if note.document_id and note.document_id.startswith("file:"):
+            _, _, value = note.document_id.partition(":")
+            item = db.session.execute(select(MessageAttachment, RoomMessage).join(RoomMessage).where(
+                MessageAttachment.id == int(value), RoomMessage.room_id == note.recording.room_id,
+                RoomMessage.review_status == "published", RoomMessage.deleted_at.is_(None))).first() if (
+                    value.isascii() and value.isdecimal() and len(value) <= 10 and 0 < int(value) <= 2147483647) else None
+            if item:
+                attachment, message = item
+                document.update(label=attachment.original_name,
+                    url=f"/api/rooms/{message.room_id}/groups/{message.group_id}/messages/files/{attachment.id}")
+            else:
+                document.update(label="Shared document unavailable")
 
     data: dict[str, Any] = {
         "id": note.id,

@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from flask import Flask
+from flask import Flask, session
 from .extensions import db, csrf, migrate, socketio
 
 
@@ -26,8 +26,15 @@ def create_app(config_class=None):
 
     from .auth import auth_bp
     from .auth.google import oauth
+    from .auth import github
+    from .auth.services import session_user
     oauth.init_app(app)
     app.register_blueprint(auth_bp)
+
+    @app.before_request
+    def validate_session_version():
+        if session.get("user_id") and session_user() is None:
+            session.clear()
 
     from .rooms import rooms_bp
     app.register_blueprint(rooms_bp)

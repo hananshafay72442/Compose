@@ -201,5 +201,5 @@ def google_callback():
         return finish("failed", destination, linking)
     if linking:
         return finish("linked", destination, linking)
-    start_user_session(user.id)
+    start_user_session(user)
     return private(redirect(destination))

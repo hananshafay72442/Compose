@@ -1,4 +1,5 @@
 from flask import request
+from secrets import token_hex
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
@@ -9,8 +10,9 @@ from .workspace_routes import payload
 from ..extensions import db
 from ..messaging.events import changed, revoke_room_access, room_changed
 from ..messaging.file_rules import discard_file, download_attachment
-from ..models import RoomAccessRequest, RoomAudit, RoomMember, RoomMessage, RoomReport
+from ..models import RoomAccessRequest, RoomAudit, RoomMember, RoomMessage, RoomReport, RoomTask
 from ..models.messaging import utc_now
+from ..notifications.room_alerts import enqueue, invalidate, message_alerts
 
 
 def admin_room(token):
@@ -87,6 +89,17 @@ def audit_log(token):
                          "reason": row.reason, "createdAt": timestamp(row.created_at)} for row in rows[:50]]}
 
 
+@rooms_bp.put("/<token>/administration/invite")
+def rotate_invitation(token):
+    room, member, _ = admin_room(token)
+    reason = reason_text(payload())
+    room.invite_code = token_hex(8)
+    record_action(room.id, member.user_id, "room.invite", "room", room.id, reason)
+    db.session.commit()
+    room_changed(room.id)
+    return {"inviteCode": room.invite_code}
+
+
 @rooms_bp.patch("/<token>/administration/requests/<int:request_id>")
 def review_join(token, request_id):
     room, member, _ = admin_room(token)
@@ -104,7 +117,12 @@ def review_join(token, request_id):
                 db.session.add(RoomMember(room_id=room.id, user_id=row.user_id))
         db.session.delete(row)
     record_action(room.id, member.user_id, "access." + decision, "member", row.user_id, reason)
+    users = set()
+    if decision == "approve" and enqueue(room.id, row.user_id, f"join:{row.id}:{row.created_at.isoformat()}",
+            "approval", "join", "Your join request was approved", {"kind": "room", "id": room.id}):
+        users.add(row.user_id)
     db.session.commit()
+    invalidate(users)
     room_changed(room.id)
     return {"ok": True}
 
@@ -124,6 +142,8 @@ def remove_member(token, user_id):
         db.session.add(row)
     row.status, row.reason = "removed", reason
     db.session.delete(target)
+    db.session.execute(db.update(RoomTask).where(
+        RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
     record_action(room.id, member.user_id, "member.remove", "member", user_id, reason)
     db.session.commit()
     revoke_room_access(room.id, user_id)
@@ -193,7 +213,13 @@ def review_upload(token, message_id):
     message.review_status = "published" if decision == "approve" else "rejected"
     message.review_reason = reason
     record_action(room.id, member.user_id, "submission." + decision, "message", message.id, reason)
+    users = message_alerts(message) if decision == "approve" else set()
+    if message.sender_id != member.user_id and enqueue(room.id, message.sender_id, f"file-review:{message.id}",
+            "approval", "submissions", f"File submission {'approved' if decision == 'approve' else 'rejected'}",
+            {"kind": "submissions", "id": message.id}):
+        users.add(message.sender_id)
     db.session.commit()
+    invalidate(users)
     if decision == "reject":
         discard_file(message.attachment)
     changed(room.id, message.group_id)

@@ -11,6 +11,7 @@ from ..messaging.services import message_context
 from ..models import Room, RoomMember, VisualComment, VisualPin, VisualThread
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 from ..rooms.moderation_services import record_action
+from ..notifications.room_alerts import enqueue, invalidate
 
 visual_board_bp = Blueprint('visual_board', __name__, url_prefix='/api/rooms/<int:room_id>/visual-board')
 LANES = ('ideas', 'progress', 'updates')
@@ -150,6 +151,7 @@ def pin_data(pin, member, role, sources, comment_counts):
         **(source or pin.content),
         'id': pin.id, 'kind': pin.kind, 'lane': pin.lane, 'color': pin.color,
         'position': pin.position, 'x': pin.canvas_x, 'y': pin.canvas_y,
+        'group': pin.group_name,
         'sourceId': pin.source_id, 'creatorName': pin.creator.name if pin.creator else None,
         'unavailable': pin.kind in SOURCES and source is None,
         'canEdit': can_edit(pin, member, role), 'commentCount': comment_counts.get(pin.id, 0),
@@ -160,6 +162,7 @@ def thread_data(thread, member, role):
     return {
         'id': thread.id, 'pinIds': [thread.pin_a_id, thread.pin_b_id],
         'canRemove': can_edit(thread, member, role),
+        'label': thread.label,
     }
 
 
@@ -197,7 +200,8 @@ def add_thread(room_id):
     if existing is not None:
         raise RoomAccessError('These pins are already connected.', 409)
 
-    thread = VisualThread(**pair, creator_id=member.user_id)
+    thread = VisualThread(**pair, creator_id=member.user_id,
+                          label=text_field(data.get('label', ''), 'a relationship label', 60) or None)
     db.session.add(thread)
     db.session.flush()
     response = thread_data(thread, member, role)
@@ -205,14 +209,29 @@ def add_thread(room_id):
     return response, 201
 
 
-@visual_board_bp.delete('/threads/<int:thread_id>')
-def remove_thread(room_id, thread_id):
-    _, member, role = member_access(room_id, write=True)
+def editable_thread(room_id, thread_id, member, role):
     thread = db.session.get(VisualThread, thread_id, with_for_update=True) if integer_id(thread_id) else None
     if thread is None or thread.room_id != room_id:
         raise RoomAccessError('Thread not found.', 404)
     if not can_edit(thread, member, role):
-        raise RoomAccessError('Only the creator or a room admin can remove this thread.', 403)
+        raise RoomAccessError('Only the creator or a room admin can change this thread.', 403)
+    return thread
+
+
+@visual_board_bp.patch('/threads/<int:thread_id>')
+def label_thread(room_id, thread_id):
+    _, member, role = member_access(room_id, write=True)
+    thread = editable_thread(room_id, thread_id, member, role)
+    thread.label = text_field(payload().get('label'), 'a relationship label', 60) or None
+    result = thread_data(thread, member, role)
+    changed(room_id)
+    return result
+
+
+@visual_board_bp.delete('/threads/<int:thread_id>')
+def remove_thread(room_id, thread_id):
+    _, member, role = member_access(room_id, write=True)
+    thread = editable_thread(room_id, thread_id, member, role)
     if thread.creator_id != member.user_id:
         record_action(room_id, member.user_id, "thread.remove", "thread", thread.id, "Removed by a room moderator.")
     db.session.delete(thread)
@@ -248,6 +267,7 @@ def add_pin(room_id):
             raise RoomAccessError('That item is already pinned.', 409)
     position = max((pin.position for pin in pins if pin.lane == lane), default=-1) + 1
     pin = VisualPin(room_id=room_id, creator_id=member.user_id, kind=kind, lane=lane, color=color,
+                    group_name=text_field(data.get('group', ''), 'a group name', 60) or None,
                     canvas_x=x, canvas_y=y,
                     source_id=source_id, position=position, content=content_for(room, kind, data))
     db.session.add(pin)
@@ -282,6 +302,8 @@ def edit_pin(room_id, pin_id):
         pin.content = content_for(room, pin.kind, data['content'], pin.content)
     if 'color' in data:
         pin.color = choices(data['color'], COLORS, 'Choose a paper color.')
+    if 'group' in data:
+        pin.group_name = text_field(data['group'], 'a group name', 60) or None
     if 'x' in data or 'y' in data:
         pin.canvas_x, pin.canvas_y = coordinates(data)
     if lane != pin.lane or 'beforeId' in data:
@@ -349,6 +371,13 @@ def add_comment(room_id, pin_id):
     data = payload()
     body = text_field(data.get('body'), 'a comment', 2000, required=True)
     context = message_context(room_id, None, body, mention_ids=data.get('mentionIds'))
-    db.session.add(VisualComment(pin_id=pin_id, author_id=member.user_id, body=body, mentions=context['mentions']))
+    comment = VisualComment(pin_id=pin_id, author_id=member.user_id, body=body, mentions=context['mentions'])
+    db.session.add(comment)
+    db.session.flush()
+    users = {entry["userId"] for entry in comment.mentions if entry["userId"] != member.user_id}
+    alerts = {user for user in users if enqueue(room.id, user, f"pin-comment:{comment.id}", "mention",
+                                               f"pin:{pin_id}", "You were mentioned on a Visual Board pin",
+                                               {"kind": "pin", "id": pin_id})}
     changed(room_id)
+    invalidate(alerts)
     return {'ok': True}, 201

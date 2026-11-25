@@ -95,7 +95,7 @@ def login():
     except InvalidCredentialsError as error:
         return {"error": str(error)}, 401
 
-    start_user_session(user.id)
+    start_user_session(user)
 
     response = jsonify({
         "message": "Logged in.",

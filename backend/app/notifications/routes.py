@@ -76,14 +76,17 @@ def inbox():
 @notifications_bp.post('/read')
 def mark_read():
     user, data = current_user(), payload()
-    query = db.update(EventNotification).where(EventNotification.user_id == user.id, EventNotification.read_at.is_(None))
+    read = data.get('read', True)
+    if type(read) is not bool or (not read and 'id' not in data):
+        raise RoomAccessError('Choose a valid notification status.')
+    query = db.update(EventNotification).where(EventNotification.user_id == user.id)
     if 'id' in data:
         if type(data['id']) is not int:
             raise RoomAccessError('Choose a valid notification.')
         query = query.where(EventNotification.id == data['id'])
     elif data.get('all') is not True:
         raise RoomAccessError('Choose a notification to mark read.')
-    db.session.execute(query.values(read_at=utc_now()))
+    db.session.execute(query.values(read_at=utc_now() if read else None))
     db.session.commit()
     return {'ok': True}
 
@@ -132,4 +135,50 @@ def unsubscribe():
         db.session.execute(db.delete(PushDelivery).where(PushDelivery.subscription_id == row.id))
         db.session.delete(row)
         db.session.commit()
+    return {'ok': True}
+
+
+@notifications_bp.get('/room-activity')
+def room_activity():
+    from .room_alerts import alert_data, generate_deadline_alerts, room_alert_query
+    from ..models import RoomAlert
+
+    user = current_user()
+    if not request.args.get('before'):
+        generate_deadline_alerts(user.id)
+    query = room_alert_query(user.id)
+    unread = db.session.scalar(select(func.count()).select_from(
+        query.where(RoomAlert.read_at.is_(None)).subquery()))
+    before = request.args.get('before')
+    if before:
+        if not before.isascii() or len(before) > 10 or not before.isdecimal() or not 0 < int(before) <= 2147483647:
+            raise RoomAccessError('Invalid notification cursor.')
+        query = query.where(RoomAlert.id < int(before))
+    rows = db.session.execute(query.order_by(RoomAlert.id.desc()).limit(31)).all()
+    return {'notifications': [alert_data(row, room) for row, room in rows[:30]],
+            'unread': unread, 'nextCursor': rows[29][0].id if len(rows) > 30 else None}
+
+
+@notifications_bp.post('/room-activity/read')
+def read_room_activity():
+    from ..models import RoomAlert
+
+    user, data = current_user(), payload()
+    read = data.get('read', True)
+    if type(read) is not bool or (not read and 'id' not in data):
+        raise RoomAccessError('Choose a valid notification status.')
+    query = db.update(RoomAlert).where(RoomAlert.user_id == user.id)
+    if data.get('all') is not True:
+        item = data.get('id')
+        if type(item) is not int or not -2147483647 <= item < 0:
+            raise RoomAccessError('Choose a notification.')
+        row = db.session.get(RoomAlert, -item)
+        if row is None or row.user_id != user.id:
+            raise RoomAccessError('Notification not found.', 404)
+        if read:
+            query = query.where(RoomAlert.room_id == row.room_id, RoomAlert.group_key == row.group_key, RoomAlert.id <= row.id)
+        else:
+            query = query.where(RoomAlert.id == row.id)
+    db.session.execute(query.values(read_at=utc_now() if read else None))
+    db.session.commit()
     return {'ok': True}

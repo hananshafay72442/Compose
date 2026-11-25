@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import Modal from '../../components/Modal';
 import { useBoard } from './context/BoardContext.jsx';
 import { useTool } from './context/ToolContext.jsx';
-import { createStrokeHitTest, drawBoard, newActionKey } from './canvas/drawing.js';
+import { createStrokeHitTest, drawBoard, elementBounds, newActionKey } from './canvas/drawing.js';
 
 const MAX_POINTS = 5000;
 const BRUSH_RADIUS = { partial: 12, full: 7 };
@@ -31,6 +32,9 @@ export default function WhiteboardV2() {
   const frame = useRef(0);
   const holdingSpace = useRef(false);
   const scene = useRef(null);
+  const [textAt, setTextAt] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const selected = settings.tool === 'select' ? board.elements.find(item => item.id === selectedId && item.active !== false) : null;
 
   const paint = useCallback(() => {
     const surface = canvas.current;
@@ -49,6 +53,13 @@ export default function WhiteboardV2() {
     ];
     if (gesture.current?.element) drafts.push(gesture.current.element);
     drawBoard(ctx, elements, drafts);
+    if (current.selected) {
+      const { left, right, top, bottom } = elementBounds(current.selected);
+      const margin = 4 / camera.zoom;
+      ctx.lineWidth = 1.5 / camera.zoom;
+      ctx.strokeStyle = '#5579e2';
+      ctx.strokeRect(left - margin, top - margin, right - left + 2 * margin, bottom - top + 2 * margin);
+    }
   }, []);
 
   const requestPaint = useCallback(() => {
@@ -60,9 +71,9 @@ export default function WhiteboardV2() {
   }, [paint]);
 
   useLayoutEffect(() => {
-    scene.current = board;
+    scene.current = { ...board, selected };
     requestPaint();
-  }, [board, requestPaint]);
+  }, [board, selected, requestPaint]);
 
   useLayoutEffect(() => {
     const surface = canvas.current;
@@ -138,7 +149,20 @@ export default function WhiteboardV2() {
   function pointerDown(event) {
     if (gesture.current || (event.button !== 0 && event.button !== 1)) return;
     const pan = event.button === 1 || settings.tool === 'pan' || holdingSpace.current;
+    const rect = canvas.current.getBoundingClientRect();
+    const point = pointAt(event, rect, board.camera);
+    if (!pan && settings.tool === 'select') {
+      hitTest.current ??= createStrokeHitTest();
+      const hits = new Set();
+      hitTest.current(board.elements, hits, point, point, 9 / board.camera.zoom);
+      setSelectedId(hits.values().next().value ?? null);
+      return;
+    }
     if (!pan && (board.connection !== 'live' || board.readOnly)) return;
+    if (!pan && settings.tool === 'text') {
+      setTextAt(point);
+      return;
+    }
 
     event.preventDefault();
     canvas.current.setPointerCapture(event.pointerId);
@@ -150,7 +174,6 @@ export default function WhiteboardV2() {
       return;
     }
 
-    const point = pointAt(event, canvas.current.getBoundingClientRect(), board.camera);
     const isShape = settings.tool === 'shape';
     const isEraser = settings.tool === 'eraser';
     const fullErase = isEraser && settings.eraserMode === 'full';
@@ -210,6 +233,44 @@ export default function WhiteboardV2() {
     requestPaint();
   }
 
+  function removeSelected() {
+    if (!selected || board.readOnly || board.connection !== 'live') return;
+    board.commit(newActionKey(), { tool: 'stroke-erase', targets: [selected.id] });
+    setSelectedId(null);
+  }
+
+  function saveText(event) {
+    event.preventDefault();
+    const text = new FormData(event.currentTarget).get('label').trim();
+    if (!text || board.readOnly || board.connection !== 'live') return;
+    board.commit(newActionKey(), { tool: 'text', color: settings.color,
+      strokeWidth: settings.strokeWidth, points: [textAt], text });
+    setTextAt(null);
+  }
+
+  function snapshot() {
+    const surface = canvas.current;
+    const image = document.createElement('canvas');
+    image.width = surface.width;
+    image.height = surface.height;
+    const ctx = image.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, image.width, image.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const { zoom, x, y } = board.camera;
+    const ink = document.createElement('canvas');
+    ink.width = image.width;
+    ink.height = image.height;
+    const paint = ink.getContext('2d');
+    paint.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * x, dpr * y);
+    drawBoard(paint, board.elements, []);
+    ctx.drawImage(ink, 0, 0);
+    const link = document.createElement('a');
+    link.download = 'compose-whiteboard.png';
+    link.href = image.toDataURL('image/png');
+    link.click();
+  }
+
   const wheel = useEffectEvent((event) => {
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) {
@@ -234,7 +295,9 @@ export default function WhiteboardV2() {
       return;
     }
 
-    const tool = { p: 'pen', e: 'eraser', s: 'shape', v: 'pan' }[key];
+    if (key === 'escape') setSelectedId(null);
+    if (key === 'delete') removeSelected();
+    const tool = { p: 'pen', e: 'eraser', s: 'shape', v: 'pan', a: 'select', t: 'text' }[key];
     if (tool) settings.setTool(tool);
     if (key === '+' || key === '=') board.zoomAt(1.2);
     if (key === '-') board.zoomAt(1 / 1.2);
@@ -288,6 +351,16 @@ export default function WhiteboardV2() {
         aria-hidden="true"
         hidden
       />
+      <div className="board-selection">
+        {selected && !board.readOnly && <button type="button" onClick={removeSelected}>Remove selected</button>}
+        <button type="button" onClick={snapshot}>Save PNG</button>
+      </div>
+      {textAt && <Modal title="Add whiteboard text" onClose={() => setTextAt(null)}>
+        <form className="board-text-form" onSubmit={saveText}>
+          <label>Text<input name="label" required maxLength={160} autoFocus /></label>
+          <button type="submit" disabled={board.readOnly || board.connection !== 'live'}>Add text</button>
+        </form>
+      </Modal>}
     </section>
   );
 }

@@ -66,6 +66,10 @@ export default function Menu() {
           style={{ color: settings.color }}>
           <PenIcon />
         </ToolButton>
+        <ToolButton title="Select (A)" label="Select object" selected={settings.tool === 'select'} onClick={() => select('select')}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 4v15l5-5 5 6 2-2-5-6 7-2z" /></svg>
+        </ToolButton>
+        <ToolButton title="Text (T)" label="Text" selected={settings.tool === 'text'} onClick={() => select('text')}>T</ToolButton>
         <ToolButton label="Shapes" title="Shapes (S)" selected={settings.tool === 'shape'} expanded={panel === 'shape'}
           onClick={() => { settings.setTool('shape'); toggle('shape'); }}>
           <ToolIcon name={settings.shape} />

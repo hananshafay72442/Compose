@@ -65,6 +65,12 @@ function drawElement(ctx, element, cache = true) {
   ctx.fillStyle = ctx.strokeStyle;
   ctx.lineWidth = lineWidth(element);
 
+  if (tool === 'text') {
+    ctx.font = `${Math.max(16, element.strokeWidth * 6)}px system-ui`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(element.text, points[0].x, points[0].y);
+    return;
+  }
   if (points.length === 1) {
     ctx.beginPath();
     ctx.arc(points[0].x, points[0].y, Math.max(ctx.lineWidth / 2, 1), 0, Math.PI * 2);
@@ -115,10 +121,17 @@ function getBounds(points, margin) {
   return { left: left - margin, top: top - margin, right: right + margin, bottom: bottom + margin };
 }
 
-function elementBounds(element) {
+export function elementBounds(element) {
   if (!boundsCache.has(element)) {
-    const points = element.tool === 'arrow'
+    let points = element.tool === 'arrow'
       ? [...element.points, ...arrowHead(...element.points)] : element.points;
+    if (element.tool === 'text') {
+      const [start] = points;
+      const size = Math.max(16, element.strokeWidth * 6);
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = `${size}px system-ui`;
+      points = [start, { x: start.x + ctx.measureText(element.text).width, y: start.y + size * 1.25 }];
+    }
     boundsCache.set(element, getBounds(points, Math.max(lineWidth(element) / 2, 1)));
   }
   return boundsCache.get(element);

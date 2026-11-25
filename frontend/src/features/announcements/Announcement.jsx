@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { apiRequest } from "../../api";
 import styles from "./Announcement.module.css";
 import Modal from "../../components/Modal";
@@ -17,6 +18,8 @@ function displayDate(value) {
 }
 
 export default function Announcement({ roomId, readOnly = false }) {
+    const [params] = useSearchParams();
+    const focus = Number(params.get("announcement"));
     const [values, setValues] = useState({ title: "", announcement: "" });
     const [announcements, setAnnouncements] = useState([]);
     const [showForm, setShowForm] = useState(false);
@@ -26,6 +29,7 @@ export default function Announcement({ roomId, readOnly = false }) {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(null);
     const [error, setError] = useState("");
+    const [pinning, setPinning] = useState(null);
 
     useEffect(() => {
         if (!roomId) return;
@@ -79,7 +83,7 @@ export default function Announcement({ roomId, readOnly = false }) {
                 method: "POST", body: { title, announcement },
             });
             const data = await response.json();
-            setAnnouncements(previous => [data, ...previous]);
+            setAnnouncements(previous => [...previous.filter(item => item.pinned), data, ...previous.filter(item => !item.pinned)]);
             setValues({ title: "", announcement: "" });
             setShowForm(false);
         } catch (err) {
@@ -108,7 +112,22 @@ export default function Announcement({ roomId, readOnly = false }) {
             ? previous.filter(value => value !== id) : [...previous, id]);
     }
 
-    const shown = showAll ? announcements : announcements.slice(0, 3);
+    async function togglePinned(item) {
+        setPinning(item.id);
+        setError("");
+        try {
+            const response = await apiRequest(`/rooms/${roomId}/announcements/${item.id}/pin`, {
+                method: "PATCH", body: { pinned: !item.pinned },
+            });
+            const saved = await response.json();
+            setAnnouncements(previous => [saved, ...previous.filter(row => row.id !== saved.id)]
+                .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (!a.pinned ? b.id - a.id : 0)));
+        } catch (err) { setError(err.message); }
+        finally { setPinning(null); }
+    }
+    const selected = announcements.find(item => item.id === focus);
+    const shown = showAll ? announcements : selected
+        ? [selected, ...announcements.filter(item => item.id !== focus)].slice(0, 3) : announcements.slice(0, 3);
 
     return (
         <section className={styles.panel} aria-labelledby={`announcements-heading-${roomId}`}>
@@ -162,11 +181,11 @@ export default function Announcement({ roomId, readOnly = false }) {
                 {shown.map(item => {
                     const date = displayDate(item.createdAt);
                     const long = item.announcement.length > 180 || item.announcement.split("\n").length > 3;
-                    const open = expanded.includes(item.id);
+                    const open = expanded.includes(item.id) || item.id === focus;
                     return (
                         <article className={styles.card} key={item.id}>
                             <div className={styles.cardContent}>
-                                <h3>{item.title}</h3>
+                                <h3>{item.title}{item.pinned && <small className={styles.pinned}> Pinned</small>}</h3>
                                 {date && <time className={styles.date} dateTime={item.createdAt}>{date}</time>}
                                 <p className={`${styles.body} ${long && !open ? styles.clamped : ""}`}>
                                     {item.announcement}
@@ -176,6 +195,9 @@ export default function Announcement({ roomId, readOnly = false }) {
                                     {open ? "Show less" : "Read more"}
                                 </button>}
                             </div>
+                            <div className={styles.cardTools}>
+                            {!readOnly && item.canPin && <button type="button" className={styles.readMore} disabled={pinning !== null}
+                                onClick={() => togglePinned(item)}>{item.pinned ? "Unpin" : "Pin"}</button>}
                             {!readOnly && item.canDelete && <button type="button" className={styles.deleteButton}
                                 onPointerEnter={startDeleteRipple}
                                 disabled={deleting !== null} onClick={() => handleDelete(item.id)}
@@ -184,6 +206,7 @@ export default function Announcement({ roomId, readOnly = false }) {
                                     {deleting === item.id ? "Deleting…" : "Delete"}
                                 </span>
                             </button>}
+                            </div>
                         </article>
                     );
                 })}

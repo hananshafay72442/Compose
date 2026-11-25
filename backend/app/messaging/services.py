@@ -9,6 +9,7 @@ from ..extensions import db
 from ..models.messaging import RoomMessage
 from ..models import RoomMember, User
 from ..rooms.permissions import RoomAccessError as MessagingError, require_group
+from ..notifications.room_alerts import invalidate, message_alerts
 
 def validate_body(body, *, optional=False):
     if optional and body is None:
@@ -55,7 +56,7 @@ def message_context(room_id, group_id, body, reply_to_id=None, mention_ids=None)
     return {'reply_to_id': reply_to_id, 'mentions': mentions}
 
 
-def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, mention_ids=None):
+def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, mention_ids=None, question=False):
     body = validate_body(body)
     try:
         client_id = str(UUID(client_id))
@@ -67,9 +68,11 @@ def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, men
         return existing.to_dict()
     context = message_context(room_id, group_id, body, reply_to_id, mention_ids)
     message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id,
-                          kind="text", body=body, client_id=client_id, **context)
+                          kind="text", body=body, client_id=client_id, is_question=question, **context)
     db.session.add(message)
     try:
+        db.session.flush()
+        recipients = message_alerts(message)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -77,5 +80,7 @@ def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, men
             RoomMessage.sender_id == user_id, RoomMessage.client_id == client_id))
         if message is None:
             raise MessagingError("This message could not be sent. It may have been deleted.", 409)
+        recipients = ()
+    invalidate(recipients)
     return message.to_dict()
 

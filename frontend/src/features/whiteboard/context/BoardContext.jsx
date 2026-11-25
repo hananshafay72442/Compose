@@ -30,7 +30,7 @@ export function BoardProvider({ children, room }) {
   const [pending, setPending] = useState([]);
   const [busy, setBusy] = useState(false);
   const [connection, setConnection] = useState('joining');
-  const [onlineCount, setOnlineCount] = useState(0);
+  const [people, setPeople] = useState([]);
   const [problem, setProblem] = useState(null);
   const [fatalError, setFatalError] = useState(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
@@ -135,11 +135,12 @@ export function BoardProvider({ children, room }) {
       resetRetry();
       if (disposed) return;
       setConnection(opened ? 'offline' : 'joining');
-      setOnlineCount(0);
+      setPeople([]);
       setPreviews({});
     }
 
     socket.on('disconnect', disconnected);
+    socket.on('board:presence', ({ people }) => setPeople(people));
     socket.on('connect_error', () => setConnection('offline'));
     socket.on('board:peer-left', ({ peer }) => setPreviews(current => {
       const next = { ...current }; delete next[peer]; return next;
@@ -235,7 +236,7 @@ export function BoardProvider({ children, room }) {
   const readOnly = room.archived || room.settings.whiteboardMode === 'disabled' || (room.settings.whiteboardMode === 'admins' && !['owner', 'admin'].includes(room.role));
   return (
     <BoardContext.Provider value={{
-      board, elements, previews, pending, connection, onlineCount, problem, fatalError, camera,
+      board, elements, previews, pending, connection, people, problem, fatalError, camera,
       readOnly,
       preview, zoomAt,
       canUndo: !readOnly && connection === 'live' && !busy && history.undo.length > 0,

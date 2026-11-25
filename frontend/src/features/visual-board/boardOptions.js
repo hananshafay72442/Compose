@@ -13,8 +13,10 @@ export const kinds = {
     announcement: 'Announcement',
     event: 'Event',
     deadline: 'Deadline',
+    task: 'Room task',
+    'video-note': 'Video note',
 };
-export const sourceKinds = ['file', 'announcement', 'event', 'deadline'];
+export const sourceKinds = ['file', 'announcement', 'event', 'deadline', 'task', 'video-note'];
 
 export function pinTitle(pin) {
     return pin.title || `${kinds[pin.kind]} unavailable`;

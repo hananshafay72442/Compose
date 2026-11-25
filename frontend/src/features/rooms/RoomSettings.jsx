@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { api } from '../../api';
 import { roomRequest } from './workspaceApi';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
 import ReasonDialog from './ReasonDialog';
@@ -16,9 +18,15 @@ function MessagingOptions({ inherit = false }) {
 
 export default function RoomSettings({ room, group, members, onRefresh }) {
     const admin = room.role === 'owner' || room.role === 'admin';
-    const [tab, setTab] = useState('general');
+    const [params] = useSearchParams();
+    const [selected, setSelected] = useState(null);
+    const sectionParam = params.get('section');
+    const selectedTab = selected?.sectionParam === sectionParam ? selected.tab
+        : sectionParam === 'submissions' ? 'submissions' : 'general';
+    const setTab = tab => setSelected({ tab, sectionParam });
     const [archive, setArchive] = useState(false);
-    const section = tab === 'moderation' && !admin ? 'general' : tab;
+    const [rotate, setRotate] = useState(false);
+    const section = selectedTab === 'moderation' && !admin ? 'general' : selectedTab;
     const archiveLabel = room.archived ? 'Restore room' : 'Archive room';
     async function changeArchive(reason) {
         await roomRequest(`/room/${room.token}/administration/archive`, {
@@ -35,6 +43,12 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
             <button type="button" aria-pressed={section === 'submissions'} onClick={() => setTab('submissions')}>My submissions</button>
         </div>
         {section === 'general' && <>
+            <RoomNotificationPreference token={room.token} />
+            {admin && !room.archived && <div className={styles.settingBlock}>
+                <h3>Room invitation</h3>
+                <p>Current code <strong>{room.inviteCode || room.token}</strong></p>
+                <button type="button" className={styles.outline} onClick={() => setRotate(true)}>Rotate invitation code</button>
+            </div>}
             {admin && !room.archived ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
                 <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
                 <p>Messaging: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
@@ -54,7 +68,43 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         {section === 'submissions' && <MySubmissions room={room} />}
         {archive && <ReasonDialog title={archiveLabel} detail={room.roomName} confirm={archiveLabel}
             onSubmit={changeArchive} onClose={() => setArchive(false)} />}
+        {rotate && !room.archived && <ReasonDialog title="Rotate invitation code" confirm="Rotate code"
+            detail="The previous code and invite link will expire. Current members will keep access."
+            onSubmit={async reason => {
+                await api(`/room/${room.token}/administration/invite`, { method: 'PUT', body: { reason } });
+                await onRefresh().catch(() => {});
+            }} onClose={() => setRotate(false)} />}
     </section>;
+}
+
+function RoomNotificationPreference({ token }) {
+    const [muted, setMuted] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const path = `/room/${token}/notification-preferences`;
+    useEffect(() => {
+        const controller = new AbortController();
+        api(path, { signal: controller.signal }).then(result => {
+            if (!controller.signal.aborted) setMuted(result.muted);
+        }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
+        return () => controller.abort();
+    }, [path]);
+    async function change(event) {
+        setBusy(true);
+        setError('');
+        try {
+            const result = await api(path, { method: 'PUT', body: { muted: event.target.checked } });
+            setMuted(result.muted);
+        } catch (err) { setError(err.message); }
+        finally { setBusy(false); }
+    }
+    return <div className={styles.settingBlock}>
+        <label className={styles.toggle}><span><strong>Mute room notifications</strong>
+            <small>Hide alerts and pause reminders for this room.</small></span>
+            <input type="checkbox" checked={muted === true} disabled={muted === null || busy} onChange={change} />
+        </label>
+        {error && <p role="alert">{error}</p>}
+    </div>;
 }
 
 function RoomPermissions({ room, onRefresh }) {

@@ -153,3 +153,5 @@
 .panel .cancelButton { padding:10px 14px; min-height:42px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--text-label); font:inherit; font-size:12px; cursor:pointer; }
 .cancelButton:hover:not(:disabled) { background:var(--surface-soft); }
 
+.cardTools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pinned { margin-left: 6px; color: var(--accent-quiet); font-size: .65rem; }

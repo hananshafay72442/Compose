@@ -14,6 +14,7 @@ const activity = {
     'member.remove': 'Removed member', 'member.permissions': 'Updated member permissions',
     'room.transfer': 'Transferred ownership', 'room.archive': 'Archived room',
     'room.restore': 'Restored room', 'room.settings': 'Updated room settings',
+    'room.invite': 'Rotated room invitation',
     'submission.approve': 'Approved file', 'submission.reject': 'Rejected file',
     'report.remove': 'Removed reported message', 'report.dismiss': 'Dismissed report',
     'message.remove': 'Removed message',

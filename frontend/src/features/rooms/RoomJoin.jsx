@@ -35,14 +35,14 @@ export default function RoomJoin() {
                 <header className={styles.roomHeader}>
                     <p className={styles.roomEyebrow}>Your team is waiting</p>
                     <h1>Join a room</h1>
-                    <p className={styles.roomMuted}>Enter the 6-digit token shared by your teammate.</p>
+                    <p className={styles.roomMuted}>Enter the invitation code shared by your teammate.</p>
                 </header>
                 <form onSubmit={handleSubmit} className={styles.roomForm} aria-busy={isSubmitting}>
                     <label className={styles.roomField} htmlFor="room-token">
                         <span>Room token</span>
                         <input id="room-token" value={token}
                             onChange={event => { setToken(event.target.value); setPending(false); }}
-                            inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6}
+                            pattern="([0-9]{6}|[A-Fa-f0-9]{16})" minLength={6} maxLength={16}
                             autoComplete="off" placeholder="e.g. 482913" required />
                     </label>
                     {error && <p className={styles.roomAlert} role="alert">{error}</p>}

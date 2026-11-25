@@ -19,6 +19,8 @@ def announcement_data(record, user_id, role):
         "title": record.title,
         "announcement": record.announcement,
         "createdAt": created,
+        "pinned": record.pinned_at is not None,
+        "canPin": record.creator_id == user_id or role in ("owner", "admin"),
         "canDelete": record.creator_id == user_id or role in ("owner", "admin"),
     }
 
@@ -50,7 +52,7 @@ def get_announcements(room_id, user_id, role):
     records = db.session.scalars(
         select(Announcements)
         .where(Announcements.room_id == room_id)
-        .order_by(Announcements.id.desc())
+        .order_by(Announcements.pinned_at.desc(), Announcements.id.desc())
     ).all()
     return {"announcements": [announcement_data(record, user_id, role) for record in records]}
 

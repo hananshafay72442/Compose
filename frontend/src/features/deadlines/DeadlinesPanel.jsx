@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { useAccount } from '../account/AccountContext';
 import { formatEventTime, localDateTime, timeZone } from '../events/eventTime';
@@ -7,6 +8,9 @@ import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 
 export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false }) {
+    const [params] = useSearchParams();
+    const focusedId = params.get('deadline');
+    const [focused, setFocused] = useState(null);
     const { settings } = useAccount();
     const [state, setState] = useState({ key: '', data: null });
     const [completed, setCompleted] = useState(false);
@@ -50,6 +54,15 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         };
     }, [load]);
 
+    useEffect(() => {
+        if (compact || !/^\d{1,10}$/.test(focusedId || '')) return;
+        const controller = new AbortController();
+        api(`${root}/${focusedId}`, { signal: controller.signal }).then(item => {
+            if (!controller.signal.aborted) setFocused(item);
+        }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
+        return () => controller.abort();
+    }, [compact, focusedId, root]);
+
     function openEditor(row = {}) {
         setValues({ title: row.title || '', description: row.description || '',
             dueAt: row.dueAt ? localDateTime(row.dueAt) : '' });
@@ -69,7 +82,8 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         setBusy(true);
         setError('');
         try {
-            await api(path, { method, body });
+            const result = await api(path, { method, body });
+            if (focused && path.endsWith(`/${focused.id}`)) setFocused(method === 'DELETE' ? null : result);
             await load();
             setEditor(null);
             return true;
@@ -109,6 +123,9 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         setLoadingMore(false);
     }
 
+    const rows = data?.deadlines || [];
+    const linked = !compact && String(focused?.id) === focusedId ? focused : null;
+    const displayed = linked ? [rows.find(row => row.id === linked.id) || linked, ...rows.filter(row => row.id !== linked.id)] : rows;
     return <section className={`${styles.panel} ${compact ? styles.compact : ''}`} aria-label="Room deadlines">
         <div className={styles.heading}>
             <div>
@@ -163,9 +180,9 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         </p>}
 
         <div className={styles.list}>
-            {data?.deadlines.map(row => {
+            {displayed.map(row => {
                 const overdue = !row.completed && Date.parse(row.dueAt) < state.receivedAt;
-                return <details key={row.id} className={styles.card}>
+                return <details key={row.id} className={styles.card} open={String(row.id) === focusedId || undefined}>
                     <summary>
                         <span className={styles.marker} aria-hidden="true">{row.completed ? '✓' : ''}</span>
                         <strong>{row.title}</strong>

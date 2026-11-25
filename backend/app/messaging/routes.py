@@ -8,6 +8,7 @@ from .file_rules import MAX_FILE_BYTES, discard_file, download_attachment, save_
 from .services import MessagingError, message_context, message_query, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
+from ..rooms.work_sources import resolve_source, validate_source
 from ..extensions import db
 from ..models import RoomReport
 from ..models.messaging import MessageAttachment, RoomMessage, utc_now
@@ -42,7 +43,7 @@ ROOT = "/rooms/<int:room_id>/groups/<int:group_id>/messages"
 
 @messaging_bp.get(ROOT)
 def history(room_id, group_id):
-    require_group(room_id, group_id)
+    room, _, _, _ = require_group(room_id, group_id)
     query = message_query(room_id, group_id)
     before = request.args.get("before")
     if before is not None:
@@ -50,15 +51,64 @@ def history(room_id, group_id):
             raise MessagingError("Invalid history cursor.")
         query = query.where(RoomMessage.id < int(before))
     rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(51)).all()
-    return {"messages": [row.to_dict() for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+    return {"messages": [discussion_data(room, row) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+
+
+def discussion_data(room, row):
+    return {**row.to_dict(), "source": resolve_source(room, row.work_source)}
+
+
+@messaging_bp.get(ROOT + "/<int:message_id>")
+def get_message(room_id, group_id, message_id):
+    room, _, _, _ = require_group(room_id, group_id)
+    row = read_message(room_id, group_id, message_id)
+    return discussion_data(room, row)
+
+
+def read_message(room_id, group_id, message_id):
+    row = db.session.scalar(message_query(room_id, group_id).where(RoomMessage.id == message_id)) if 0 < message_id <= 2147483647 else None
+    if row is None:
+        raise MessagingError("Message not found.", 404)
+    return row
+
+
+@messaging_bp.patch(ROOT + "/<int:message_id>/discussion")
+def update_discussion(room_id, group_id, message_id):
+    room, member, role, _ = require_group(room_id, group_id)
+    row = read_message(room_id, group_id, message_id)
+    if row.sender_id != member.user_id and role not in MODERATORS:
+        raise MessagingError("Only the author or a moderator can update this discussion.", 403)
+    data = payload()
+    for field in ("question", "resolved"):
+        if field in data and type(data[field]) is not bool:
+            raise MessagingError("Choose a valid discussion status.")
+    if "question" in data:
+        row.is_question = data["question"]
+        if not row.is_question:
+            row.resolved_at = None
+    if "resolved" in data:
+        if not row.is_question:
+            raise MessagingError("Mark this discussion as a question first.")
+        row.resolved_at = utc_now() if data["resolved"] else None
+    if "source" in data:
+        source = validate_source(room, data["source"])
+        if source == {"kind": "message", "id": row.id}:
+            raise MessagingError("Choose a different room item.")
+        row.work_source = source
+    db.session.commit()
+    changed(room_id, group_id)
+    return discussion_data(room, row)
 
 
 @messaging_bp.post(ROOT)
 def send(room_id, group_id):
     room, member, role, group = require_group(room_id, group_id, writing=True)
     data = payload()
+    question = data.get("question", False)
+    if type(question) is not bool:
+        raise MessagingError("Choose a valid discussion type.")
     message = save_text(room_id, group_id, member.user_id, data.get("body"), data.get("clientId"),
-                        data.get('replyToId'), data.get('mentionIds'))
+                        data.get('replyToId'), data.get('mentionIds'), question=question)
     changed(room_id, group_id)
     return message, 201
 
