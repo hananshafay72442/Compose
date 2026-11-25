@@ -21,7 +21,6 @@ def register_commands(app):
     @app.cli.command('dispatch-reminders')
     def dispatch():
         """Dispatch due event reminders once (for a minutely cron job)."""
-        from .services import generate_due, deliver_push
         from .room_push import generate_offline_deadlines, deliver_room_push
         generate_offline_deadlines()
         click.echo(f'Sent {deliver_room_push()} room pushes.')

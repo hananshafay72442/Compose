@@ -21,6 +21,7 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app/backend
 
 COPY backend/requirements.txt ./
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir -r requirements.txt
 
 RUN useradd --create-home compose && install -d -o compose -g compose /app/backend/instance

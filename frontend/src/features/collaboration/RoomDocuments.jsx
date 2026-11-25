@@ -23,11 +23,11 @@ function EditableBlock({block,readOnly,change,remove,comment}){
 }
 function useCollaboration(endpoint,id){
     const live=useRef(null);
-    const [state,setState]=useState({ready:false,blocks:[],people:[],status:'Connecting',pending:false});
+    const [state,setState]=useState({ready:false,initialized:false,blocks:[],people:[],status:'Connecting',pending:false});
     useEffect(()=>{
         if(!id)return;
         let cancelled=false,provider,doc;
-        setState({ready:false,blocks:[],people:[],status:'Connecting',pending:false});
+        setState({ready:false,initialized:false,blocks:[],people:[],status:'Connecting',pending:false});
         async function connect(){
             try{
                 const lib=await import(/* @vite-ignore */ '/compose-collaboration.js');
@@ -46,7 +46,7 @@ function useCollaboration(endpoint,id){
                 const url=(location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/collab';
                 provider=new lib.HocuspocusProvider({url,name:ticket.name,document:doc,
                     token:async()=>(await api(endpoint+'/collaboration-ticket',{method:'POST',body:{}})).token,
-                    onSynced:({state:synced})=>{if(!cancelled){setState(old=>({...old,ready:synced!==false,status:'Connected'}));refresh();}},
+                    onSynced:({state:synced})=>{if(!cancelled){setState(old=>({...old,ready:synced!==false,initialized:synced!==false||old.initialized,status:'Connected'}));refresh();}},
                     onStatus:({status})=>{if(!cancelled)setState(old=>({...old,status,ready:status==='connected'?old.ready:false}));},
                     onAuthenticationFailed:()=>{if(!cancelled)setState(old=>({...old,ready:false,status:'Access denied'}));},
                     onAwarenessUpdate:refresh,onUnsyncedChanges:refresh});
@@ -90,7 +90,7 @@ export default function RoomDocuments({room,revision}){
     const persisted=Boolean(data&&data.id===id&&JSON.stringify(data.blocks.map(({id,kind,text})=>({id,kind,text})))===JSON.stringify(collab.blocks));
     const update=useCallback(result=>{if(route.current===result.id)setData(old=>!old||old.id!==result.id||old.revision<=result.revision?result:old);},[]);
     const mark=useCallback((key,value)=>setDirty(old=>{if(Boolean(old[key])===value)return old;const next={...old};if(value)next[key]=true;else delete next[key];return next;}),[]);
-    const unsaved=Boolean(id&&(collab.pending||collab.ready&&!persisted));
+    const unsaved=Boolean(id&&(collab.pending||collab.initialized&&!persisted));
     dirtyRef.current=unsaved?{pending:true}:{};
     useEffect(()=>{const before=e=>{if(Object.keys(dirtyRef.current).length){e.preventDefault();e.returnValue='';}};const change=()=>setOnline(navigator.onLine);window.addEventListener('beforeunload',before);window.addEventListener('online',change);window.addEventListener('offline',change);return()=>{window.removeEventListener('beforeunload',before);window.removeEventListener('online',change);window.removeEventListener('offline',change);};},[]);
     const loadList=useCallback(async()=>{try{const r=await api(root);setList(r.documents);}catch(e){setError(e.message);}},[root]);
@@ -112,14 +112,14 @@ export default function RoomDocuments({room,revision}){
     }
     function print(){const w=window.open('','_blank');if(!w){setError('Allow popups to print this document.');return;}w.opener=null;const d=w.document;d.title=current.title;const style=d.createElement('style');style.textContent='body{font:12pt system-ui,sans-serif;max-width:760px;margin:40px auto;padding:20px;color:#111}h1{font-size:24pt}p,li{white-space:pre-wrap}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px}@media print{body{margin:0;padding:0}}';d.head.append(style);
         const h=d.createElement('h1');h.textContent=current.title;d.body.append(h);
-        for(const b of (collab.ready?collab.blocks:current.blocks)){if(b.kind==='table'){const t=d.createElement('table');b.text.split('\n').forEach((line,i)=>{const row=t.insertRow();line.split('|').forEach(c=>{const cell=d.createElement(i?'td':'th');cell.textContent=c.trim();row.append(cell);});});d.body.append(t);}else if(b.kind==='list'){const ul=d.createElement('ul');for(const line of b.text.split('\n').filter(Boolean)){const li=d.createElement('li');li.textContent=line;ul.append(li);}d.body.append(ul);}else{const el=d.createElement(b.kind==='heading'?'h2':'p');el.textContent=b.text;d.body.append(el);}}w.focus();w.print();}
+        for(const b of (collab.initialized?collab.blocks:current.blocks)){if(b.kind==='table'){const t=d.createElement('table');b.text.split('\n').forEach((line,i)=>{const row=t.insertRow();line.split('|').forEach(c=>{const cell=d.createElement(i?'td':'th');cell.textContent=c.trim();row.append(cell);});});d.body.append(t);}else if(b.kind==='list'){const ul=d.createElement('ul');for(const line of b.text.split('\n').filter(Boolean)){const li=d.createElement('li');li.textContent=line;ul.append(li);}d.body.append(ul);}else{const el=d.createElement(b.kind==='heading'?'h2':'p');el.textContent=b.text;d.body.append(el);}}w.focus();w.print();}
     return <section className={styles.page}><header className={styles.header}><div><h1>{current?current.title:'Documents'}</h1><p>{current?current.topic||'Shared room document':'Write and review together.'}</p></div><div className={styles.actions}>{id?<button onClick={()=>open(0)}>All documents</button>:!readOnly&&<button className={styles.primary} onClick={()=>setDialog({type:'create',title:'',topic:'',template:'blank'})}>+ Document</button>}</div></header>
         {error&&!dialog&&<p className={styles.error} role="alert">{error}</p>}
         {!id&&<div className={styles.cards}>{list.map(d=><button className={styles.card} key={d.id} onClick={()=>open(d.id)}><strong>{d.title}</strong><small>{d.topic||'No topic'} · Revision {d.revision}</small></button>)}{!list.length&&<p>No shared documents yet.</p>}</div>}
         {id&&!current&&!error&&<p role="status">Loading document…</p>}
         {current&&<><div className={styles.actions}><span role="status">{!collab.ready?'Collaboration: '+collab.status:unsaved?'Syncing / saving…':'Synced and saved'} · Rev {current.revision}</span><span className={styles.muted}>Active: {collab.people.map(p=>p.name).join(', ')||'No active participants'}</span></div>
             <div className={styles.actions}>{!readOnly&&<><button onClick={()=>setDialog({type:'metadata',title:current.title,topic:current.topic,revision:current.revision})}>Rename / topic</button><button disabled={!collab.ready||unsaved||busy} onClick={()=>setDialog({type:'checkpoint',name:''})}>Save checkpoint</button></>}<button disabled={unsaved} onClick={print}>Print / Save PDF</button></div>
-            <div className={styles.editor}>{(collab.ready?collab.blocks:current.blocks).map(b=><EditableBlock key={b.id} block={b} readOnly={readOnly||!collab.ready} change={collab.change} remove={row=>{if(window.confirm('Remove this block?'))collab.remove(row.id);}} comment={(blockId,quote)=>setDialog({type:'comment',blockId,quote,body:''})}/>)}</div>
+            <div className={styles.editor}>{(collab.initialized?collab.blocks:current.blocks).map(b=><EditableBlock key={b.id} block={b} readOnly={readOnly||!collab.ready} change={collab.change} remove={row=>{if(window.confirm('Remove this block?'))collab.remove(row.id);}} comment={(blockId,quote)=>setDialog({type:'comment',blockId,quote,body:''})}/>)}</div>
             {!readOnly&&<div className={styles.actions}>{types.map(([kind,label])=><button disabled={busy||!collab.ready} key={kind} onClick={()=>add(kind)}>+ {label}</button>)}</div>}
             <h2>Review comments</h2>{current.comments.filter(c=>!c.parentId).map(c=><article className={styles.card} key={c.id}><strong>{c.author} · {c.resolved?'Resolved':'Open'}</strong>{c.quote&&<blockquote>{c.quote}</blockquote>}<p>{c.body}</p>{!current.blocks.some(b=>b.id===c.blockId)&&<small>Original block removed</small>}{current.comments.filter(r=>r.parentId===c.id).map(r=><p key={r.id}><strong>{r.author}:</strong> {r.body}</p>)}
                 {!readOnly&&<div className={styles.actions}>{!c.resolved&&<button onClick={()=>setDialog({type:'comment',parentId:c.id,body:''})}>Reply</button>}{(canRestore||c.authorId===room.userId)&&<button onClick={()=>action(()=>api(endpoint+'/comments/'+c.id,{method:'PATCH',body:{resolved:!c.resolved}}))}>{c.resolved?'Reopen':'Resolve'}</button>}</div>}</article>)}

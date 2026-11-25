@@ -181,3 +181,6 @@ cython_debug/
 .cursorindexingignore
 
 desktop.ini
+# Generated local collaboration build
+collaboration/node_modules/
+frontend/public/compose-collaboration.js
