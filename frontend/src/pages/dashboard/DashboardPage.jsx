@@ -126,7 +126,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             setDragOffset(0);
             if (Math.abs(distance) >= Math.min(48, gesture.width * 0.35)) {
                 const direction = Math.sign(distance);
-                browse(direction);
+                browse(-direction);
                 setSettleFrom(`calc(${-direction * 100}% + ${distance}px)`);
             } else {
                 setSettleFrom(`${distance}px`);
@@ -165,8 +165,8 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
         </div> : !item ? <p className={styles.empty}>{empty}</p> : <div
             ref={gestureArea} className={`${styles.previewRow} ${items.length > 1 ? styles.swipeable : ''}`}
             onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
-            onPointerLeave={() => { if (pointer.current?.axis !== 'x') pointer.current = null; }}
-            onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
+            onPointerLeave={event => { if (event.pointerType === 'mouse' && pointer.current?.axis !== 'x') pointer.current = null; }}
+            onPointerCancel={cancelDrag} onLostPointerCapture={event => { if (event.target === event.currentTarget) cancelDrag(event); }}
             onClickCapture={preventDragClick} onDragStart={event => { if (items.length > 1) event.preventDefault(); }}>
             {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
@@ -177,13 +177,13 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
                     style={{ '--drag-offset': moving ? `${dragOffset}px` : undefined, '--settle-from': settleFrom ?? undefined }}
                     onAnimationEnd={() => setSettleFrom(null)}>
                     {moving && <div className={`${styles.activityLink} ${styles.slideNeighbor} ${styles.slideLeft}`} aria-hidden="true">
-                        <ActivitySummary item={items[(index + 1) % items.length]} kind={kind} zone={zone} decorative />
+                        <ActivitySummary item={items[(index - 1 + items.length) % items.length]} kind={kind} zone={zone} decorative />
                     </div>}
                     <div aria-live="polite" aria-atomic="true">
                         <Link className={styles.activityLink} to={target}><ActivitySummary item={item} kind={kind} zone={zone} /></Link>
                     </div>
                     {moving && <div className={`${styles.activityLink} ${styles.slideNeighbor} ${styles.slideRight}`} aria-hidden="true">
-                        <ActivitySummary item={items[(index - 1 + items.length) % items.length]} kind={kind} zone={zone} decorative />
+                        <ActivitySummary item={items[(index + 1) % items.length]} kind={kind} zone={zone} decorative />
                     </div>}
                 </div>
             </div>

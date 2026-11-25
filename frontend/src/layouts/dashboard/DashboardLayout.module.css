@@ -150,8 +150,16 @@
     .layout:not(.focused) .main.dashboardHome {
         padding: 76px 16px calc(var(--mobile-nav-height, 68px) + 16px);
     }
+    .layout.dashboardViewport {
+        height: 100dvh;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+    }
     .layout:not(.focused) .main.dashboardHome {
-        padding-bottom: calc(var(--mobile-nav-height, 68px) + var(--theme-toggle-clearance));
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding-bottom: calc(var(--mobile-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 12px);
     }
     .mobileHeader {
         position: absolute;
