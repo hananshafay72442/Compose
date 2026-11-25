@@ -75,6 +75,10 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(len(sent), 1)
         self.assertTrue(sent[0]['subscription_info']['endpoint'].endswith('test-2'))
         self.assertIn(f'view=deadlines&deadline={deadline.id}', json.loads(sent[0]['data'])['url'])
+        content=json.loads(sent[0]['data'])
+        self.assertEqual(content['title'],'Compose · Deadline reminder')
+        self.assertIn('Final handoff',content['body'])
+        self.assertIn('Due:',content['body'])
 
         owner_due = deadline.due_at - timedelta(minutes=15)
         for tick, count in [(owner_due - timedelta(seconds=1), 0), (owner_due, 1), (owner_due, 0)]:
@@ -121,6 +125,11 @@ class PushCollaborationTest(unittest.TestCase):
         deliveries=[]
         self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),2)
         self.assertEqual({json.loads(p['data'])['title'] for p in deliveries},{'Compose · New message'})
+        for delivery in deliveries:
+            content=json.loads(delivery['data'])
+            self.assertIn('Owner: Hello everyone',content['body'])
+            self.assertIn('Team',content['body'])
+            self.assertIn(f'&message={first.json["id"]}',content['url'])
         self.sign_in(4)
         self.assertEqual(self.write(self.base+'/notification-preferences',{'muted':True},'PUT').status_code,200)
         self.sign_in(1)
@@ -130,3 +139,4 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual([(r.user_id,r.kind) for r in rows],[(2,'mention')])
         self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),1)
         self.assertEqual(json.loads(deliveries[-1]['data'])['title'],'Compose · New mention')
+        self.assertIn('Owner: @Member next update',json.loads(deliveries[-1]['data'])['body'])

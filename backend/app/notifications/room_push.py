@@ -1,11 +1,12 @@
 """Deliver room activity to opted-in devices independently of open tabs."""
 import json
-from datetime import timedelta
+from datetime import timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import current_app
 from sqlalchemy import select,update
 from ..extensions import db
 from ..models import (Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,RoomTask,
-                      RoomPushDelivery,PushDelivery,PushSubscription,UserSettings)
+                      RoomPushDelivery,PushDelivery,PushSubscription,UserSettings,RoomGroup,Resource,Note)
 from ..models.messaging import RoomMessage, utc_now
 from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts
 
@@ -65,6 +66,108 @@ def delivery_window(alert, sub, now):
         expires_at = row.due_at
     return ready_at, expires_at
 
+def preview(value, limit=240):
+    """Plain-text, bounded notification previews (including Unicode)."""
+    value = ' '.join((value or '').split())
+    return value if len(value) <= limit else value[:limit-1] + '…'
+
+
+def due_label(value, settings):
+    if value is None:
+        return None
+    try:
+        zone = ZoneInfo(settings.timezone if settings else 'UTC')
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
+        zone = timezone.utc
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(zone).strftime('%d %b %Y, %I:%M %p %Z')
+
+
+def push_content(alert, room):
+    """Resolve the live, authorized source, not a potentially stale preview.
+
+    The worker has already rechecked subscription ownership, room membership,
+    user preferences, mute state and deadline eligibility. Each alert keeps a
+    unique tag and its existing source URL.
+    """
+    source = alert.source or {}
+    kind = source.get('kind')
+    item_id = source.get('id')
+    label = LABELS.get(alert.kind, 'Room activity')
+    context = preview(room.room_name, 60)
+    body = None
+    if kind == 'message' and alert.kind in ('message', 'mention', 'reply'):
+        message = db.session.get(RoomMessage, item_id)
+        if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':
+            return None
+        group = db.session.get(RoomGroup, message.group_id)
+        if group and group.room_id == room.id:
+            context += ' · ' + preview(group.name, 60)
+        text = preview(message.body)
+        if message.attachment:
+            filename = preview(message.attachment.original_name, 100)
+            if alert.kind == 'message':
+                label = 'New attachment'
+            text = f'File: {filename}' + (f' — {text}' if text else '')
+        sender = preview(message.sender.name, 80)
+        body = f'{sender}: {text or "Shared a message"}'
+    elif kind in ('deadline','task'):
+        model = RoomDeadline if kind == 'deadline' else RoomTask
+        item = db.session.get(model, item_id)
+        if not item or item.room_id != room.id:
+            return None
+        if kind == 'task' and (item.assignee_id != alert.user_id or item.status == 'completed'):
+            return None
+        if kind == 'task' and alert.kind == 'due':
+            label = 'Task reminder'
+        settings = db.session.get(UserSettings, alert.user_id)
+        due = due_label(item.due_at, settings)
+        body = preview(item.title, 150)
+        if due:
+            body += '\\nDue: ' + due
+    elif kind == 'submissions':
+        message = db.session.get(RoomMessage, item_id)
+        if not message or message.room_id != room.id or message.sender_id != alert.user_id or message.deleted_at:
+            return None
+        if message.review_status not in ('published','rejected'):
+            return None
+        label = 'File approved' if message.review_status == 'published' else 'File rejected'
+        body = preview(message.attachment.original_name, 150) if message.attachment else 'Your file submission'
+        if message.review_reason:
+            body += '\\n' + preview(message.review_reason, 120)
+    elif kind == 'resource' and alert.kind == 'approval':
+        resource = db.session.get(Resource, item_id)
+        if not resource or resource.room_id != room.id or resource.author_id != alert.user_id:
+            return None
+        if resource.status not in ('published','rejected'):
+            return None
+        label = 'Resource approved' if resource.status == 'published' else 'Resource rejected'
+        body = preview(resource.title, 150)
+        if resource.reason:
+            body += '\\n' + preview(resource.reason, 120)
+    elif kind == 'video-note':
+        # The link targets the root discussion; the event key identifies the
+        # actual note or reply that caused this notification.
+        prefix, _, raw_id = alert.event_key.partition(':')
+        if prefix != 'video-note' or not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id)>10:
+            return None
+        note = db.session.get(Note, int(raw_id))
+        if not note or note.recording.room_id != room.id or (note.parent_id or note.id) != item_id:
+            return None
+        label = 'Video mention' if alert.kind == 'mention' else 'Video reply'
+        body = f'{preview(note.author_name,80)}: {preview(note.content)}'
+        context += ' · ' + preview(note.recording.title or 'Video discussion',80)
+    elif kind == 'room' and alert.kind == 'approval':
+        label = 'Room access approved'
+        body = preview(alert.title,150)
+    else:
+        body = preview(alert.title,150) or 'Room activity'
+    content = alert_data(alert, room)
+    return {'title':'Compose · '+label, 'body': context + '\\n' + body,
+            'url':content['url'],'tag':f'compose-room-{alert.id}','notificationId':-alert.id}
+
+
 def deliver_room_push(now=None,sender=None):
     from pywebpush import webpush,WebPushException
     from .routes import valid_endpoint
@@ -97,10 +200,11 @@ def deliver_room_push(now=None,sender=None):
             db.session.commit()
             continue
         ttl = max(1, min(3600, int((expires_at - now).total_seconds()))) if expires_at else 3600
-        content=alert_data(alert,db.session.get(Room,alert.room_id))
-        # Do not reveal private room names or message contents on a lock screen.
-        payload={'title':'Compose · '+LABELS.get(alert.kind,'Room activity'),'body':'Open Compose to view this notification.',
-                 'url':content['url'],'tag':f'compose-room-{alert.id}','notificationId':-alert.id}
+        payload=push_content(alert,db.session.get(Room,alert.room_id))
+        if payload is None:
+            job.sent_at=now
+            db.session.commit()
+            continue
         try:
             valid_endpoint(sub.endpoint)
             sender(subscription_info={'endpoint':sub.endpoint,'keys':{'p256dh':sub.p256dh,'auth':sub.auth}},data=json.dumps(payload),
