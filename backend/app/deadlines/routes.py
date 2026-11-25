@@ -21,6 +21,10 @@ def deadline_data(row, user_id, role):
     }
 
 
+def can_create(room, role):
+    return room.archived_at is None and (room.event_creation_mode != 'admins' or role in MODERATORS)
+
+
 def payload():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -105,12 +109,14 @@ def list_deadlines(room_id):
     query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true' else RoomDeadline.completed_at.is_(None))
     rows = db.session.scalars(query.order_by(RoomDeadline.due_at, RoomDeadline.id).offset(offset).limit(limit + 1)).all()
     return {'deadlines': [deadline_data(row, member.user_id, role) for row in rows[:limit]],
-            'nextOffset': offset + limit if len(rows) > limit else None, 'canCreate': True}
+            'nextOffset': offset + limit if len(rows) > limit else None, 'canCreate': can_create(room, role)}
 
 
 @deadlines_bp.post('')
 def create_deadline(room_id):
     room, member, role = require_room(room_id=room_id)
+    if not can_create(room, role):
+        raise RoomAccessError('Only room admins can create deadlines here.', 403)
     row = RoomDeadline(room_id=room.id, creator_id=member.user_id, **validate(payload()))
     db.session.add(row)
     db.session.commit()

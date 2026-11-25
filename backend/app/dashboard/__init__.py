@@ -1,6 +1,6 @@
 from datetime import timezone
 
-from flask import Blueprint
+from flask import Blueprint, request
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -11,7 +11,8 @@ from ..models.announcements import Announcements
 from ..models.deadlines import RoomDeadline
 from ..models.events import RoomEvent
 from ..models.messaging import utc_now
-from ..rooms.permissions import RoomAccessError
+from ..rooms.permissions import RoomAccessError, MODERATORS
+from ..deadlines.routes import deadline_data
 
 dashboard_bp = Blueprint('dashboard', __name__, url_prefix='/api/dashboard')
 PREVIEW_LIMIT = 5
@@ -78,3 +79,46 @@ def overview():
         'deadlines': [{**room_item(row, room), 'dueAt': timestamp(row.due_at),
                        'overdue': row.due_at < now} for row, room in deadlines],
     }
+
+
+@dashboard_bp.get('/deadlines')
+def deadlines():
+    user = current_user()
+    memberships = db.session.execute(
+        select(Room, RoomMember).join(RoomMember, RoomMember.room_id == Room.id)
+        .where(RoomMember.user_id == user.id).order_by(Room.room_name, Room.id)
+    ).all()
+    rooms = {room.id: room for room, _ in memberships}
+    roles = {room.id: 'owner' if room.owner_id == user.id else member.role
+             for room, member in memberships}
+    completed = request.args.get('completed', 'false')
+    try:
+        limit = int(request.args.get('limit', 50))
+        offset = int(request.args.get('offset', 0))
+        room_id = int(request.args['roomId']) if request.args.get('roomId') else None
+        if completed not in ('true', 'false') or not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+            raise ValueError()
+    except ValueError:
+        raise RoomAccessError('Invalid deadline page.') from None
+    if room_id is not None and room_id not in rooms:
+        raise RoomAccessError('Room not found, or you have not joined it yet.', 404)
+    ids = [room_id] if room_id is not None else list(rooms)
+    query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
+    query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true'
+                        else RoomDeadline.completed_at.is_(None))
+    rows = db.session.scalars(query.order_by(RoomDeadline.due_at, RoomDeadline.id)
+                              .offset(offset).limit(limit + 1)).all()
+    def room_info(room):
+        return {'id': room.id, 'token': room.token, 'name': room.room_name,
+                'archived': room.archived_at is not None,
+                'canCreate': room.archived_at is None and
+                (room.event_creation_mode != 'admins' or roles[room.id] in MODERATORS)}
+    choices = [room_info(room) for room in rooms.values()]
+    return {'deadlines': [{**deadline_data(row, user.id, roles[row.room_id]),
+                           'roomName': rooms[row.room_id].room_name,
+                           'canEdit': rooms[row.room_id].archived_at is None and
+                           (row.creator_id == user.id or roles[row.room_id] in MODERATORS)}
+                          for row in rows[:limit]],
+            'rooms': choices,
+            'canCreate': any(room['canCreate'] and room['id'] in ids for room in choices),
+            'nextOffset': offset + limit if len(rows) > limit else None}

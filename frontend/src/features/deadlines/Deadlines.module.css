@@ -49,3 +49,10 @@
 .panel .cancelButton { padding:10px 13px; border:1px solid var(--border-field); border-radius:var(--radius-control); background:var(--surface); color:var(--text-label); font:inherit; font-size:12px; cursor:pointer; }
 .cancelButton:hover:not(:disabled) { background:var(--surface-soft); }
 
+
+.roomFilter { display:flex; align-items:center; gap:8px; color:var(--text-muted); font-size:12px; }
+.roomFilter select,.editor select { min-width:0; max-width:200px; padding:10px; color:var(--text); background:var(--surface); border:1px solid var(--border-field); border-radius:var(--radius-field); font:inherit; }
+.editor select { max-width:none; width:100%; }
+.calendarLink { color:var(--accent); font-size:12px; align-self:center; }
+.roomName { display:block; color:var(--text-muted); font-size:11px; font-weight:400; margin-top:4px; }
+.tabs { flex-wrap:wrap; align-items:center; }

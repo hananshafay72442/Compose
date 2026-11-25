@@ -129,7 +129,7 @@ function RoomPermissions({ room, onRefresh }) {
         <label className={styles.field}>Who can send messages?
             <select value={settings.messagingMode} disabled={busy} onChange={event => update('messagingMode', event.target.value)}>
                 <MessagingOptions /></select></label>
-        <label className={styles.field}>Who can create events?
+        <label className={styles.field}>Who can create deadlines?
             <select value={settings.eventCreationMode || 'all'} disabled={busy} onChange={event => update('eventCreationMode', event.target.value)}>
                 <option value="all">All members</option><option value="admins">Admins only</option>
             </select></label>

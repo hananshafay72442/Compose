@@ -42,6 +42,24 @@ class DeadlinesTest(unittest.TestCase):
         self.write(f'{self.url}/{created.json["id"]}', method='DELETE')
         self.assertEqual(len(self.client.get('/api/events').json['events']), 1)
 
+    def test_shared_deadline_calendar_and_dashboard(self):
+        created = self.create()
+        self.assertEqual(created.status_code, 201)
+        row = created.json
+        month = self.due.strftime('%Y-%m')
+        calendar = f'/api/room/{self.token}/calendar?month={month}&zone=UTC'
+        self.assertEqual(self.client.get(calendar).json['items'][0]['id'], row['id'])
+        self.assertEqual(self.client.get('/api/dashboard/deadlines').json['deadlines'][0]['id'], row['id'])
+        self.write(f'{self.url}/{row["id"]}', {'completed': True}, 'PATCH')
+        self.assertTrue(self.client.get(calendar).json['items'][0]['completed'])
+        self.assertEqual(self.client.get('/api/dashboard/deadlines').json['deadlines'], [])
+        self.assertEqual(self.client.get('/api/dashboard/deadlines?completed=true').json['deadlines'][0]['id'], row['id'])
+        self.sign_in(3)
+        self.assertEqual(self.client.get('/api/dashboard/deadlines').json['deadlines'], [])
+        self.sign_in(1)
+        self.write(f'{self.url}/{row["id"]}', method='DELETE')
+        self.assertEqual(self.client.get(calendar).json['items'], [])
+
     def test_create_edit_complete_reopen_delete(self):
         row = self.create().json
         path = f'{self.url}/{row["id"]}'
@@ -88,11 +106,13 @@ class DeadlinesTest(unittest.TestCase):
         self.sign_in(1)
         self.assertEqual(self.write(path, method='DELETE').status_code, 200)
 
-    def test_event_creation_restrictions_do_not_merge_the_two_features(self):
+    def test_deadline_creation_respects_room_policy(self):
         self.settings(eventCreationMode='admins')
         self.sign_in(2)
         self.assertEqual(self.write('/api/events', {'roomToken': self.token, 'title': 'Meeting',
             'startsAt': self.due.isoformat(), 'durationMinutes': 30}).status_code, 403)
+        self.assertEqual(self.create().status_code, 403)
+        self.sign_in(1)
         self.assertEqual(self.create().status_code, 201)
 
     def test_validation_timezone_and_protected_fields(self):
@@ -142,3 +162,4 @@ class DeadlinesTest(unittest.TestCase):
         self.assertIn('room_deadlines', inspect(db.engine).get_table_names())
         self.assertEqual(self.client.get(self.url).json['deadlines'], [])
         self.assertEqual(self.create().status_code, 201)
+

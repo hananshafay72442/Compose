@@ -189,10 +189,20 @@ function RoomCalendar({ room }) {
     useEffect(() => {
         const controller = new AbortController();
         const query = new URLSearchParams({month, zone});
-        api(`/room/${room.token}/calendar?${query}`, { signal: controller.signal }).then(data => {
-            if (!controller.signal.aborted) setState({ month, items: data.items });
-        }).catch(error => { if (!controller.signal.aborted) setState({ month, error: error.message, items: [] }); });
-        return () => controller.abort();
+        let running = false;
+        async function refresh() {
+            if (running || controller.signal.aborted) return;
+            running = true;
+            try {
+                const data = await api(`/room/${room.token}/calendar?${query}`, { signal: controller.signal });
+                if (!controller.signal.aborted) setState({ month, items: data.items });
+            } catch (error) { if (!controller.signal.aborted) setState({ month, error: error.message, items: [] }); }
+            finally { running = false; }
+        }
+        refresh();
+        const timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+        window.addEventListener('compose:deadlines-changed', refresh);
+        return () => { controller.abort(); clearInterval(timer); window.removeEventListener('compose:deadlines-changed', refresh); };
     }, [room.token, month, zone]);
 
     function move(by) {
@@ -233,10 +243,10 @@ function RoomCalendar({ room }) {
             })}
         </div>
         {!loaded ? <p role="status">Loading calendar…</p> : loaded.error ? <p role="alert">{loaded.error}</p>
-            : !grouped.size ? <p>No events or due dates {selectedDay ? 'on this day' : 'this month'}.</p> : [...grouped.entries()].map(([day, items]) => <section key={day} className={styles.calendarDay}>
+            : !grouped.size ? <p>No deadlines or task due dates {selectedDay ? 'on this day' : 'this month'}.</p> : [...grouped.entries()].map(([day, items]) => <section key={day} className={styles.calendarDay}>
                 <h3>{day}</h3><ul>{items.map(item => <li key={item.kind + item.id}>
                     <Link to={item.url}>{item.title}</Link>
-                    <span>{labels[item.category] || (item.kind === 'event' ? 'Event' : 'Deadline')}</span>
+                    <span>{labels[item.category] || 'Deadline'}{item.completed ? ' · Completed' : ''}</span>
                     <time dateTime={item.at}>{new Date(item.at).toLocaleTimeString(undefined, { timeStyle: 'short' })}</time>
                 </li>)}</ul>
             </section>)}

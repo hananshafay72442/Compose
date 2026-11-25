@@ -9,7 +9,7 @@ from .permissions import MODERATORS, RoomAccessError, require_room
 from .work_sources import available_work, resolve_source, validate_source
 from .workspace_routes import payload
 from ..extensions import db
-from ..models import RoomDeadline, RoomEvent, RoomMember, RoomTask
+from ..models import RoomDeadline, RoomMember, RoomTask
 from ..models.messaging import utc_now
 from ..notifications.room_alerts import enqueue, invalidate
 
@@ -184,16 +184,14 @@ def calendar(token):
     start, end = [boundary.replace(tzinfo=zone).astimezone(timezone.utc).replace(tzinfo=None)
                   for boundary in (start, end)]
     entries = []
-    for model, time, kind in ((RoomEvent, RoomEvent.starts_at, "event"),
-                              (RoomTask, RoomTask.due_at, "task"),
+    for model, time, kind in ((RoomTask, RoomTask.due_at, "task"),
                               (RoomDeadline, RoomDeadline.due_at, "deadline")):
         query = select(model).where(model.room_id == room.id, time >= start, time < end)
-        if kind == "event":
-            query = query.where(RoomEvent.cancelled_at.is_(None))
         for row in db.session.scalars(query.order_by(time, model.id)):
-            suffix = f"view=events&event={row.id}" if kind == "event" else f"view={kind}s&{kind}={row.id}"
+            suffix = f"view={kind}s&{kind}={row.id}"
             entries.append({"id": row.id, "kind": kind, "title": row.title, "category": getattr(row, "category", kind),
                             "at": getattr(row, time.key).isoformat() + "Z",
+                            "completed": row.completed_at is not None if kind == "deadline" else row.status == "completed",
                             "url": f"/dashboard/rooms/{token}?{suffix}"})
     return {"items": sorted(entries, key=lambda row: row["at"])}
 
