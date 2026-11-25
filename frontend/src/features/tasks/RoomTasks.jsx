@@ -5,6 +5,7 @@ import Modal from '../../components/Modal';
 import WorkSourcePicker from '../rooms/WorkSourcePicker';
 import { localDateTime } from '../events/eventTime';
 import styles from './RoomTasks.module.css';
+import CalendarSubscription from './CalendarSubscription';
 
 const statuses = [['todo', 'To do'], ['in_progress', 'In progress'], ['completed', 'Completed']];
 const categories = [['task', 'Task'], ['milestone', 'Milestone'], ['assignment', 'Assignment'], ['quiz', 'Quiz']];
@@ -185,6 +186,7 @@ function RoomCalendar({ room }) {
     const [month, setMonth] = useState(() => localDateTime(new Date()).slice(0, 7));
     const [state, setState] = useState(null);
     const [selection, setSelection] = useState(null);
+    const [syncOpen, setSyncOpen] = useState(false);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     useEffect(() => {
         const controller = new AbortController();
@@ -221,10 +223,21 @@ function RoomCalendar({ room }) {
     const first = new Date(year, currentMonth - 1, 1);
     const days = new Date(year, currentMonth, 0).getDate();
     const selectedDay = selection?.month === month ? selection.day : null;
-    const grouped = Map.groupBy(selectedDay ? byDay.get(selectedDay) || [] : items,
-        item => new Date(item.at).toLocaleDateString(undefined, { dateStyle: 'full' }));
+    const grouped = new Map();
+    for (const item of items) {
+        const label = new Date(item.at).toLocaleDateString(undefined, { dateStyle: 'full' });
+        grouped.set(label, [...(grouped.get(label) || []), item]);
+    }
+    const dayItems = byDay.get(selectedDay) || [];
+    const dayTitle = selectedDay ? new Date(year, currentMonth - 1, selectedDay).toLocaleDateString(undefined, {dateStyle:'full'}) : '';
+    const renderItems = rows => <ul>{rows.map(item => <li key={item.kind + item.id}>
+        <Link to={item.url} onClick={() => setSelection(null)}>{item.title}</Link>
+        <span>{labels[item.category] || 'Deadline'}{item.completed ? ' · Completed' : ''}</span>
+        <time dateTime={item.at}>{new Date(item.at).toLocaleTimeString(undefined, {timeStyle:'short'})}</time>
+    </li>)}</ul>;
     return <section className={styles.page} aria-label="Shared calendar">
         <header className={styles.header}><h2>Calendar</h2><div className={styles.actions}>
+            <button type="button" onClick={() => setSyncOpen(true)}>Sync with Google Calendar</button>
             <button type="button" aria-label="Previous month" onClick={() => move(-1)}>←</button>
             <label>Month <input type="month" value={month} aria-label="Month" onChange={event => { if (event.target.value) setMonth(event.target.value); }} /></label>
             <button type="button" aria-label="Next month" onClick={() => move(1)}>→</button>
@@ -237,18 +250,21 @@ function RoomCalendar({ room }) {
                 const count = byDay.get(day)?.length ?? 0;
                 return <button type="button" key={day} aria-pressed={selectedDay === day}
                     aria-label={`${day} ${first.toLocaleDateString(undefined, { month: 'long' })}, ${count} items`}
-                    onClick={() => setSelection(selectedDay === day ? null : { month, day })}>
+                    aria-haspopup="dialog" onClick={() => setSelection({ month, day })}>
                     {day}{count > 0 && <small>{count}</small>}
                 </button>;
             })}
         </div>
         {!loaded ? <p role="status">Loading calendar…</p> : loaded.error ? <p role="alert">{loaded.error}</p>
-            : !grouped.size ? <p>No deadlines or task due dates {selectedDay ? 'on this day' : 'this month'}.</p> : [...grouped.entries()].map(([day, items]) => <section key={day} className={styles.calendarDay}>
-                <h3>{day}</h3><ul>{items.map(item => <li key={item.kind + item.id}>
-                    <Link to={item.url}>{item.title}</Link>
-                    <span>{labels[item.category] || 'Deadline'}{item.completed ? ' · Completed' : ''}</span>
-                    <time dateTime={item.at}>{new Date(item.at).toLocaleTimeString(undefined, { timeStyle: 'short' })}</time>
-                </li>)}</ul>
+            : !grouped.size ? <p>No deadlines or task due dates this month.</p> : [...grouped.entries()].map(([day, items]) => <section key={day} className={styles.calendarDay}>
+                <h3>{day}</h3>{renderItems(items)}
             </section>)}
+        {selectedDay && <Modal title={dayTitle} onClose={() => setSelection(null)} focusField={false}>
+            <section className={styles.calendarDay}>
+                {!loaded ? <p role="status">Loading deadlines…</p> : loaded.error ? <p role="alert">{loaded.error}</p>
+                    : !dayItems.length ? <p>No deadlines or task due dates on this day.</p> : renderItems(dayItems)}
+            </section>
+        </Modal>}
+        {syncOpen && <CalendarSubscription room={room} onClose={() => setSyncOpen(false)} />}
     </section>;
 }

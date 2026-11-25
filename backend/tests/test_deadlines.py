@@ -42,6 +42,32 @@ class DeadlinesTest(unittest.TestCase):
         self.write(f'{self.url}/{created.json["id"]}', method='DELETE')
         self.assertEqual(len(self.client.get('/api/events').json['events']), 1)
 
+    def test_private_calendar_subscription(self):
+        from urllib.parse import urlsplit
+        from app.models import CalendarSubscription
+        self.create(title='Report, part; one')
+        path = f'/api/calendar/rooms/{self.token}/subscription'
+        self.assertFalse(self.client.get(path).json['enabled'])
+        self.sign_in(3)
+        self.assertEqual(self.write(path, {}).status_code, 404)
+        self.sign_in(1)
+        result = self.write(path, {})
+        self.assertEqual(result.status_code, 200, result.json)
+        feed_path = urlsplit(result.json['url']).path
+        record = db.session.get(CalendarSubscription, (self.room_id, 1))
+        self.assertNotIn(record.token_hash, feed_path)
+        self.sign_in(None)
+        feed = self.client.get(feed_path)
+        self.assertEqual(feed.status_code, 200)
+        self.assertIn('text/calendar', feed.content_type)
+        self.assertIn(r'SUMMARY:Report\, part\; one', feed.get_data(as_text=True))
+        self.sign_in(1)
+        replacement = urlsplit(self.write(path, {}).json['url']).path
+        self.assertEqual(self.client.get(feed_path).status_code, 404)
+        self.assertEqual(self.client.get(replacement).status_code, 200)
+        self.write(path, method='DELETE')
+        self.assertEqual(self.client.get(replacement).status_code, 404)
+
     def test_shared_deadline_calendar_and_dashboard(self):
         created = self.create()
         self.assertEqual(created.status_code, 201)

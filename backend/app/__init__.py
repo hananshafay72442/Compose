@@ -70,6 +70,9 @@ def create_app(config_class=None):
     from .dashboard import dashboard_bp
     app.register_blueprint(dashboard_bp)
 
+    from .calendar_feed import calendar_bp
+    app.register_blueprint(calendar_bp)
+
     from .visual_board import visual_board_bp
     app.register_blueprint(visual_board_bp)
 

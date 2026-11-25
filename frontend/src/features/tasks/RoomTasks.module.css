@@ -35,3 +35,13 @@
 .monthGrid small { min-width: 16px; border-radius: 20px; background: var(--accent-soft); color: var(--accent-strong); font-size: .68rem; }
 @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
 @media (max-width: 420px) { .fields, .calendarDay li { grid-template-columns: 1fr; } }
+
+.syncPanel { display:grid; gap:14px; color:var(--text); font:13px/1.7 var(--font-body); }
+.syncPanel p { color:var(--text-secondary); }
+.syncPanel label { display:grid; gap:6px; }
+.syncPanel input { min-width:0; width:100%; padding:12px; border:1px solid var(--border-field); border-radius:var(--radius-field); background:var(--surface-soft); color:var(--text); font:inherit; }
+.syncPanel button { min-height:44px; padding:9px 13px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--text); cursor:pointer; font:inherit; }
+.syncPanel .syncPrimary { background:var(--action); color:var(--text-on-accent); border-color:var(--action); }
+.syncPanel a { color:var(--accent); }
+.syncButtons { display:flex; flex-wrap:wrap; gap:8px; }
+.syncPanel :focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }

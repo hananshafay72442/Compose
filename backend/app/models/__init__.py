@@ -13,3 +13,5 @@ from .deadlines import RoomDeadline
 from .visual_board import VisualPin, VisualComment, VisualThread
 from .moderation import RoomAccessRequest, RoomAudit, RoomReport
 from .workspace import RoomAlert, RoomAlertSetting, RoomTask
+
+from .calendar import CalendarSubscription
