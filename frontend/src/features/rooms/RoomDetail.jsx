@@ -172,7 +172,7 @@ function RoomWorkspace({ token }) {
         navigate({ search: next.toString() }, { replace: true, preventScrollReset: true });
     }, [workspace, legacyEntry, params, view, navigate]);
 
-    const sidebarOpen = sidebar?.view === view ? sidebar.open : ['tools', 'groups', 'chat'].includes(view);
+    const sidebarOpen = sidebar?.view === view ? sidebar.open : view === 'chat' || navigation.some(([id]) => id === view);
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
     const createDeadline = params.get('create') === '1';
@@ -234,16 +234,17 @@ function RoomWorkspace({ token }) {
         {!workspace ? !error && <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell}>
             <header className={styles.workspaceHeader}>
                 <BackToRooms />
+                <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
+                    aria-controls="room-sidebar" aria-expanded={sidebarOpen}
+                    onClick={() => setSidebar({ view, open: !sidebarOpen })}>
+                    <RoomIcon name="sidebar" size={18} />
+                    <span>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</span>
+                </button>
                 <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" title="Room info" onClick={() => setDialog('members')}>
                     <RoomMark name={room.roomName} icon="room" />
                     <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
                 </button>
                 <div className={styles.roomControls}>
-                    <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
-                        aria-controls="room-sidebar" aria-expanded={sidebarOpen}
-                        aria-label={sidebarOpen ? 'Hide room sidebar' : 'Show room sidebar'}
-                        title={sidebarOpen ? 'Hide room sidebar' : 'Show room sidebar'}
-                        onClick={() => setSidebar({ view, open: !sidebarOpen })}><RoomIcon name="sidebar" /></button>
                     <button type="button" className={styles.inviteButton} aria-label="Invite to room"
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>

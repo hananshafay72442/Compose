@@ -22,6 +22,14 @@
     cursor: pointer; text-decoration: none;
 }
 .iconButton:hover, .iconButton[aria-current='page'], .roomIdentity:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.desktopSidebarToggle {
+    gap: 7px; min-width: 122px; padding-inline: 10px; white-space: nowrap;
+    font: 650 .82rem/1 var(--font-body);
+}
+.desktopSidebarToggle[aria-expanded='false'] {
+    border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-strong);
+}
+.desktopSidebarToggle[aria-expanded='false']:hover { background: var(--accent-selection); }
 .roomIdentity {
     flex: 0 1 auto; justify-content: start; min-width: 0; gap: 8px; padding: 2px 8px 2px 2px;
     border-color: transparent; color: var(--text); text-align: left; font: inherit;
