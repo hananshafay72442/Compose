@@ -4,7 +4,7 @@ import styles from './Sidebar.module.css';
 import DashboardIcon from '../../components/icons/DashboardIcon.jsx';
 import RoomsIcon from '../../components/icons/RoomsIcon.jsx'
 import SettingsIcon from '../../components/icons/SettingsIcon.jsx';
-import supportGuide from '../../pages/support/support-guide.webp';
+import SupportGuide from '../../pages/support/SupportGuide';
 import SupportIcon from '../../components/icons/SupportIcon.jsx';
 import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
@@ -36,7 +36,7 @@ export default function Sidebar({ user, className = '', children }) {
 
             <nav className={styles.bottomNavigation} aria-label="Account navigation">
                 <NavLink to="/dashboard/support" className={styles.supportCard}>
-                    <img src={supportGuide} alt="" className={styles.supportArt} />
+                    <SupportGuide className={styles.supportArt} />
                     <span className={styles.supportButton}><SupportIcon /><span>Support</span><span aria-hidden="true">→</span></span>
                 </NavLink>
 

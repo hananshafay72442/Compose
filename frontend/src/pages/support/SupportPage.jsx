@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { Link } from 'react-router';
 import AccountNavigation from '../../features/account/AccountNavigation';
-import guide from './support-guide.webp';
+import SupportGuide from './SupportGuide';
 import styles from './SupportPage.module.css';
 
 const answers = [
@@ -26,11 +26,11 @@ export default function SupportPage() {
     return <section className={styles.page}>
         <AccountNavigation />
         <header className={styles.hero}>
-            <div><p className={styles.eyebrow}>Compose support</p><h1>How can we help?</h1><p>Find an answer or tell us what went wrong.</p>
+            <div className={styles.heroCopy}><p className={styles.eyebrow}>Compose support</p><h1>How can we help?</h1><p>Find an answer or tell us what went wrong.</p></div>
                 <label className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
                     <input type="search" aria-label="Search help" placeholder="Search rooms, messages, notifications…" value={query} onChange={event => setQuery(event.target.value)} />
                 </label>
-            </div><img src={guide} alt="" className={styles.heroArt} />
+            <SupportGuide facing="left" className={styles.heroArt} />
         </header>
         <div className={styles.layout}>
             <section className={styles.help} aria-label="Help articles">

@@ -1,0 +1,19 @@
+.guide { display:block; height:auto; overflow:visible; pointer-events:none; }
+.person { transform-origin:240px 422px; animation:guideBreathe 6s ease-in-out infinite; }
+.question { transform-origin:306px 111px; animation:guideQuestion 9s ease-in-out infinite; }
+.message { transform-origin:292px 207px; animation:guideReply 9s ease-in-out infinite; }
+@keyframes guideBreathe { 50% { transform:scaleY(1.006); } }
+@keyframes guideQuestion {
+    0%,25%,100% { opacity:1; transform:translateY(0) scale(1); }
+    37%,82% { opacity:0; transform:translateY(3px) scale(.92); }
+    92% { opacity:1; transform:translateY(-2px) scale(1.02); }
+}
+@keyframes guideReply {
+    0%,12%,83%,100% { opacity:0; transform:translateY(4px) scale(.92); }
+    26%,65% { opacity:1; transform:translateY(0) scale(1); }
+    44% { opacity:1; transform:translateY(-2px) scale(1); }
+}
+.guide[data-paused='true'] :is(.person,.question,.message) { animation-play-state:paused; }
+@media(prefers-reduced-motion:reduce) {
+    .person,.question,.message { animation:none; opacity:1; transform:none; }
+}

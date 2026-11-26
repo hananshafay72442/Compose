@@ -1,11 +1,11 @@
 .page { max-width: 1120px; margin: 0 auto; color: var(--text); font-family: var(--font-body); }
-.hero { position: relative; display: flex; align-items: center; gap: 24px; min-height: 250px; margin-bottom: 34px; padding: 30px clamp(20px,4vw,40px); border: 1px solid var(--border); border-radius: 24px; background: var(--surface-tinted); overflow: hidden; }
-.hero > div { flex: 1; max-width: calc(100% - 300px); min-width: 0; position: relative; z-index: 1; }
+.hero { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 280px; align-items: center; gap: 0 24px; min-height: 270px; margin-bottom: 34px; padding: 30px clamp(20px,4vw,40px); border: 1px solid var(--border); border-radius: 24px; background: var(--surface-tinted); overflow: hidden; }
+.heroCopy { grid-area: 1 / 1; min-width: 0; position: relative; z-index: 1; }
 .eyebrow { margin: 0 0 10px; color: var(--accent-strong); font-size: 12px; font-weight: 650; }
 .hero h1 { margin: 0; font: 600 clamp(28px,4vw,42px)/1.15 var(--font-display); letter-spacing: -1.3px; }
 .hero p:not(.eyebrow) { color: var(--text-muted); font-size: 14px; line-height: 1.7; margin: 12px 0 22px; }
-.heroArt { position: absolute; right: clamp(20px,3vw,40px); bottom: -12px; width: 280px; height: auto; object-fit: contain; pointer-events: none; }
-.search { display: flex; align-items: center; gap: 10px; max-width: 540px; border: 1px solid var(--border-field); border-radius: 12px; background: var(--surface); padding: 0 14px; }
+.heroArt { position: absolute; right: clamp(20px,3vw,40px); bottom: 0; width: 280px; height: auto; object-fit: contain; pointer-events: none; }
+.search { grid-area: 2 / 1; position:relative; z-index:1; display: flex; align-items: center; gap: 10px; max-width: 540px; border: 1px solid var(--border-field); border-radius: 12px; background: var(--surface); padding: 0 14px; }
 .search svg { flex: none; width: 19px; height: 19px; fill: none; stroke: var(--text-muted); stroke-width: 1.7; }
 .search input { width: 100%; min-width: 0; min-height: 50px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; outline: none; }
 .search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -39,9 +39,9 @@
 .noResults h2 { font-size: 18px; }
 .noResults button { margin-top: 18px; }
 .page :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-@media(max-width:1100px) { .layout { grid-template-columns: minmax(0,1fr); gap: 28px; } .heroArt { width: 220px; bottom: -9px; } .hero > div { max-width: calc(100% - 230px); } }
-@media(min-width:601px) and (max-width:900px) { .heroArt { width: 170px; bottom: -7px; right: 16px; } .hero > div { max-width: calc(100% - 170px); } }
-@media(max-width:600px) { .hero { min-height: 0; padding: 24px 18px; margin-bottom: 24px; } .heroArt { display: none; } .hero > div { max-width: none; } .hero h1 { letter-spacing: -.8px; } .report { padding: 20px; } .report input,.report select,.report textarea,.search input { font-size: 16px; } .topics button { font-size: 11px; padding-inline: 9px; } }
+@media(max-width:1100px) { .layout { grid-template-columns: minmax(0,1fr); gap: 28px; } .heroArt { width: 220px; bottom: 0; } .hero { grid-template-columns:minmax(0,1fr) 220px; } }
+@media(min-width:601px) and (max-width:900px) { .heroArt { width: 170px; bottom: 0; right: 16px; } .hero { grid-template-columns:minmax(0,1fr) 170px; } }
+@media(max-width:600px) { .hero { grid-template-columns:minmax(0,1fr) 112px; gap:18px 8px; min-height:0; padding:24px 18px 18px; margin-bottom:24px; } .heroArt { display:block; position:static; grid-area:1 / 2; width:100%; align-self:end; } .search { grid-column:1 / -1; max-width:none; } .hero p:not(.eyebrow) { font-size:12px; margin-bottom:0; } .hero h1 { letter-spacing: -.8px; } .report { padding: 20px; } .report input,.report select,.report textarea,.search input { font-size: 16px; } .topics button { font-size: 11px; padding-inline: 9px; } }
 @media(prefers-reduced-motion:reduce) { .questions summary span { transition: none; } }
 
 .primary:disabled { opacity: .6; cursor: wait; }
@@ -53,3 +53,5 @@
 .ticketList small { color: var(--text-muted); font-size: 10px; }
 .ticketList strong { display: block; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .ticketStatus { flex: none; font-size: 11px; color: var(--accent-strong); }
+
+@media(max-width:380px) { .hero { grid-template-columns:minmax(0,1fr) 90px; } .hero h1 { font-size:27px; } }
