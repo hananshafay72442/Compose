@@ -82,10 +82,11 @@ export default function MoellimPage() {
                         {mode === 'token' ? <label className={styles.field}>Moodle API token<input name="token" type="password" autoComplete="off" required maxLength={256} disabled={busy} /></label>
                             : <><label className={styles.field}>Moodle username<input name="username" required maxLength={254} autoComplete="off" disabled={busy} /></label>
                                 <label className={styles.field}>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="off" disabled={busy} /></label></>}
-                        <p className={styles.hint}>{mode === 'token' ? 'Use a token authorized for the Moodle mobile web service. Your university must enable API access.' : 'Your credentials are exchanged directly with Moellim for an API token. Compose stores the encrypted token.'}</p>
+                        <p className={styles.hint}>{mode === 'token' ? 'Use a token authorized for the Moodle mobile web service. Your university must enable API access.' : 'Compose tries an API token first, then a university web session if the API service is disabled. The token or session is encrypted on the server; your password is never saved.'}</p>
                         <button className={styles.primary} disabled={busy || !data.configured}>{busy ? 'Connecting…' : 'Connect Moellim'}</button>
                     </form>
                 </> : <>
+                    {data.authMethod === 'web' && <p className={styles.hint}>Connected through Moellim’s web dashboard. This connection synchronizes your course list only. Assignments, quizzes, announcements and deadlines require authorized API access. If your university session expires, disconnect and reconnect here.</p>}
                     <p className={styles.hint}>The worker checks every 5 minutes while synchronization and the server are running, including when Compose is closed. The first sync imports existing activities silently.</p>
                     <label className={styles.toggle}><span>Automatic synchronization</span><input type="checkbox" checked={data.enabled} disabled={busy}
                         onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
@@ -103,7 +104,13 @@ export default function MoellimPage() {
                 </>}
                 <p className={styles.hint}>For alerts while Compose is closed, enable device notifications in <Link to="/dashboard/settings">Settings</Link>.</p>
             </section>
-            {data.connected && <section aria-label="Moellim activities" className={local.activities}>
+            {data.connected && <section className={local.activities} aria-label="Your Moellim courses"><h2>Your courses <small>{data.courses?.length || 0}</small></h2>
+                {!data.courses?.length && <p className={styles.hint}>Your enrolled courses will appear after synchronization.</p>}
+                <div className={local.courseGrid}>{data.courses?.map(course => <a className={local.courseCard} key={course.id} href={course.url} target="_blank" rel="noreferrer">
+                    <small>{course.course || 'Moellim course'}</small><h3>{course.title}</h3><span>Open course <span aria-hidden="true">↗</span></span>
+                </a>)}</div>
+            </section>}
+            {data.connected && data.authMethod !== 'web' && <section aria-label="Moellim activities" className={local.activities}>
                 <h2>Course activity</h2>
                 {!data.activities.length && <p className={styles.hint}>Synchronized assignments, quizzes, announcements and course activities will appear here.</p>}
                 {data.activities.map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={styles.card} data-selected={String(item.id) === selected}>

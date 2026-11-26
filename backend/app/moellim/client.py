@@ -12,6 +12,10 @@ class MoodleError(RoomAccessError):
     pass
 
 
+class MoodleAPIUnavailable(MoodleError):
+    pass
+
+
 def cipher():
     try:
         return Fernet(current_app.config.get('MOODLE_TOKEN_KEY', '').encode())
@@ -54,7 +58,8 @@ def post(path, data, *, json_body=False):
         code = result.get('errorcode', '')
         message = ERROR_MESSAGES.get(code, 'Moellim could not complete this request. Check the account’s API access with the university LMS administrator.')
         current_app.logger.info('Moellim request rejected (%s).', code if code in ERROR_MESSAGES else 'unrecognized_error')
-        raise MoodleError(message, 400)
+        error_type = MoodleAPIUnavailable if code in ('servicenotavailable', 'enablewsdescription', 'webservicenotenabled', 'cannotcreatetoken', 'cannotcreatetokenforuser') else MoodleError
+        raise error_type(message, 400)
     return result
 
 
@@ -69,7 +74,7 @@ def token_from_credentials(username, password):
         if isinstance(config, list) and config and not config[0].get('error'):
             enabled = config[0].get('data', {}).get('enablemobilewebservice')
             if enabled in (0, False, '0'):
-                raise MoodleError('Moellim has disabled its mobile API service. University credentials cannot issue a token for this service until the Riphah LMS administrator enables it. You can also use an authorized token for another enabled service.')
+                raise MoodleAPIUnavailable('Moellim has disabled its mobile API service. University credentials cannot issue a token for this service until the Riphah LMS administrator enables it. You can also use an authorized token for another enabled service.')
     result = post('/login/token.php', {'username': username, 'password': password,
                                      'service': service})
     token = result.get('token') if isinstance(result, dict) else None
@@ -114,7 +119,10 @@ class Client:
         courses = self.call('core_enrol_get_users_courses', userid=user_id)
         names = {course['id']: plain(course['fullname']) for course in courses}
         params = {f'courseids[{i}]': course['id'] for i, course in enumerate(courses)}
-        rows = []
+        rows = [{'source_key': f"course:{int(c['id'])}", 'kind': 'course',
+                 'title': plain(c['fullname'])[:250], 'course': plain(c.get('shortname'))[:250],
+                 'description': plain(c.get('summary')), 'url': base_url() + f"/course/view.php?id={int(c['id'])}",
+                 'due_at': None} for c in courses]
         def add(key, kind, title, course_id, description, path, due=None):
             rows.append({'source_key': key, 'kind': kind, 'title': plain(title)[:250],
                          'course': names.get(course_id, 'Moellim')[:250], 'description': plain(description),

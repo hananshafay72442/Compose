@@ -1,0 +1,122 @@
+"""Moodle dashboard session fallback when the university disables token issuance.
+
+Only session cookies are retained, encrypted by the connection layer. Passwords
+are used for login once. This method imports courses, not the full REST feed.
+"""
+import json
+import re
+from html import unescape
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
+import requests
+from .client import MoodleError, base_url, plain
+
+PREFIX = 'web-session:'
+
+
+class LoginForm(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.token = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'input' and attrs.get('name') == 'logintoken':
+            self.token = attrs.get('value')
+
+
+class WebClient:
+    def __init__(self, secret=None):
+        self.session = requests.Session()
+        self.session.headers['User-Agent'] = 'Compose Moellim Integration'
+        self.sesskey = None
+        self.username = None
+        if secret:
+            data = json.loads(secret.removeprefix(PREFIX))
+            self.sesskey, self.username = data['sesskey'], data['username']
+            for cookie in data['cookies']:
+                self.session.cookies.set(cookie['name'], cookie['value'], domain=cookie['domain'], path=cookie['path'], secure=True)
+
+    def request(self, method, path, **kwargs):
+        # Follow only same-origin HTTPS redirects; never forward login/session
+        # material to a different host or downgrade to HTTP.
+        url = base_url() + path
+        origin = urlsplit(base_url())
+        try:
+            for _ in range(6):
+                response = self.session.request(method, url, timeout=(5, 20), allow_redirects=False, **kwargs)
+                if response.status_code in (301, 302, 303, 307, 308):
+                    url = urljoin(url, response.headers.get('Location', ''))
+                    target = urlsplit(url)
+                    if (target.scheme, target.netloc) != (origin.scheme, origin.netloc):
+                        raise MoodleError('Moellim redirected to an external sign-in service. Use an authorized API token instead.')
+                    if response.status_code in (301, 302, 303):
+                        method, kwargs = 'GET', {}
+                    continue
+                if response.status_code != 200 or len(response.content) > 10_000_000:
+                    raise ValueError()
+                return response
+            raise ValueError()
+        except (requests.RequestException, ValueError):
+            raise MoodleError('Moellim could not be reached. Please try again.', 502) from None
+
+    def login(self, username, password):
+        parser = LoginForm()
+        parser.feed(self.request('GET', '/login/index.php').text)
+        form = {'username': username, 'password': password}
+        if parser.token:
+            form['logintoken'] = parser.token
+        self.request('POST', '/login/index.php', data=form)
+        dashboard = self.request('GET', '/my/').text
+        key = re.search(r'"sesskey"\s*:\s*"([\w]+)"', dashboard)
+        # A login page may contain a guest sesskey too. Course AJAX validation
+        # below is required before this session can be saved.
+        if not key or re.search(r'name=[\"\']password[\"\']', dashboard):
+            raise MoodleError('Moellim sign-in failed. Check your credentials; CAPTCHA or additional sign-in steps must be completed on Moellim.')
+        self.sesskey, self.username = key.group(1), username.strip().casefold()
+        courses = self.courses()
+        name = re.search(r'class=[\"\']usertext[^\"\']*[\"\'][^>]*>(.*?)<', dashboard, re.S)
+        uid = re.search(r'"userid"\s*:\s*(\d+)', dashboard)
+        return {'userid': int(uid.group(1)) if uid else 0,
+                'fullname': plain(unescape(name.group(1))) if name else username.strip()}, courses
+
+    def secret(self):
+        host = urlsplit(base_url()).hostname
+        cookies = [{'name': c.name, 'value': c.value, 'domain': c.domain, 'path': c.path}
+                   for c in self.session.cookies if c.domain.lstrip('.') == host]
+        if not cookies:
+            raise MoodleError('Moellim did not establish a reusable session. Use an API token instead.')
+        return PREFIX + json.dumps({'sesskey': self.sesskey, 'username': self.username, 'cookies': cookies})
+
+    def courses(self):
+        method = 'core_course_get_enrolled_courses_by_timeline_classification'
+        result = []
+        for page in range(100):
+            response = self.request('POST', '/lib/ajax/service.php',
+                params={'sesskey': self.sesskey, 'info': method},
+                json=[{'index': 0, 'methodname': method, 'args': {
+                    'classification': 'all', 'limit': 100, 'offset': page * 100, 'sort': 'fullname'}}])
+            try:
+                payload = response.json()
+                if not isinstance(payload, list) or len(payload) != 1 or payload[0].get('error'):
+                    raise ValueError()
+                courses = payload[0]['data']['courses']
+                if not isinstance(courses, list):
+                    raise ValueError()
+                for course in courses:
+                    cid = int(course['id'])
+                    result.append({'source_key': f'course:{cid}', 'kind': 'course',
+                        'title': plain(course['fullname'])[:250], 'course': plain(course.get('shortname'))[:250],
+                        'description': plain(course.get('summary')), 'due_at': None,
+                        'url': base_url() + f'/course/view.php?id={cid}'})
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise MoodleError('Moellim could not load courses. Your university session may have expired. Disconnect and reconnect with University Credentials.') from None
+            if len(courses) < 100:
+                return result
+        raise MoodleError('Moellim returned too many courses to synchronize in one run.')
+
+    def activities(self, user_id):
+        return self.courses()
+
+    def close(self):
+        self.session.close()

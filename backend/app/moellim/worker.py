@@ -9,6 +9,7 @@ from ..models.notifications import PushSubscription, UserSettings
 from ..notifications.room_push import push_configured
 from .models import MoodleConnection, MoodleActivity, MoodlePush
 from .client import Client, cipher, MoodleError
+from .web import WebClient, PREFIX
 
 
 def synchronize_due(now=None):
@@ -28,7 +29,13 @@ def synchronize_due(now=None):
         encrypted, remote_id = row.token_ciphertext, row.remote_user_id
         try:
             token = cipher().decrypt(encrypted.encode()).decode()
-            rows = Client(token).activities(remote_id)
+            client = WebClient(token) if token.startswith(PREFIX) else Client(token)
+            try:
+                rows = client.activities(remote_id)
+                updated_token = client.secret() if isinstance(client, WebClient) else token
+            finally:
+                if isinstance(client, WebClient):
+                    client.close()
             db.session.rollback()
             row = db.session.get(MoodleConnection, uid, with_for_update=True)
             if not row or row.token_ciphertext != encrypted or not row.enabled:
@@ -38,6 +45,7 @@ def synchronize_due(now=None):
                 else:
                     db.session.rollback()
                 continue
+            row.token_ciphertext = cipher().encrypt(updated_token.encode()).decode()
             first = row.last_sync_at is None
             preferences = db.session.get(UserSettings, uid)
             for item in rows:
@@ -53,6 +61,11 @@ def synchronize_due(now=None):
                 if activity.notified and preferences and preferences.push_enabled:
                     for sub_id in db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id == uid)):
                         db.session.add(MoodlePush(activity_id=activity.id, subscription_id=sub_id))
+            course_keys = [item['source_key'] for item in rows if item['kind'] == 'course']
+            removed = select(MoodleActivity.id).where(MoodleActivity.user_id == uid,
+                MoodleActivity.kind == 'course', MoodleActivity.source_key.not_in(course_keys))
+            db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(removed)))
+            db.session.execute(db.delete(MoodleActivity).where(MoodleActivity.id.in_(removed)))
             row.last_sync_at, row.next_sync_at, row.lease_until, row.error = utc_now(), utc_now() + timedelta(minutes=5), None, None
             db.session.commit()
             socketio.emit('notifications:changed', {}, to=f'user:{uid}')

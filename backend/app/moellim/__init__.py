@@ -7,7 +7,8 @@ from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError
 from ..account import current_user, payload
 from .models import MoodleConnection, MoodleActivity, MoodlePush
-from .client import Client, cipher, base_url, token_from_credentials
+from .client import Client, cipher, base_url, token_from_credentials, MoodleAPIUnavailable
+from .web import WebClient, PREFIX
 
 moellim_bp = Blueprint('moellim', __name__, url_prefix='/api/moellim')
 
@@ -15,6 +16,7 @@ moellim_bp = Blueprint('moellim', __name__, url_prefix='/api/moellim')
 def connection_data(row):
     return {'connected': row is not None, 'configured': bool(current_app.config.get('MOODLE_TOKEN_KEY')),
             'siteUrl': base_url(), 'displayName': row.display_name if row else None,
+            'authMethod': ('web' if cipher().decrypt(row.token_ciphertext.encode()).decode().startswith(PREFIX) else 'api') if row else None,
             'enabled': row.enabled if row else True, 'notify': row.notify if row else True,
             'lastSyncAt': row.last_sync_at.isoformat() + 'Z' if row and row.last_sync_at else None,
             'nextSyncAt': row.next_sync_at.isoformat() + 'Z' if row else None,
@@ -38,11 +40,13 @@ def status():
     user = current_user()
     from flask import request
     before = request.args.get('before', type=int)
-    query = select(MoodleActivity).where(MoodleActivity.user_id == user.id)
+    query = select(MoodleActivity).where(MoodleActivity.user_id == user.id, MoodleActivity.kind != 'course')
     if before:
         query = query.where(MoodleActivity.id < before)
     rows = db.session.scalars(query.order_by(MoodleActivity.id.desc()).limit(51)).all()
     return {**connection_data(db.session.get(MoodleConnection, user.id)),
+            'courses': [activity_data(course) for course in db.session.scalars(select(MoodleActivity).where(
+                MoodleActivity.user_id == user.id, MoodleActivity.kind == 'course').order_by(MoodleActivity.title))],
             'activities': [activity_data(row) for row in rows[:50]], 'nextCursor': rows[49].id if len(rows) > 50 else None}
 
 
@@ -58,19 +62,34 @@ def connect():
     user, data = current_user(), payload()
     encryption = cipher()
     token = data.get('token')
+    courses = []
+    info = None
     if not token:
         username, password = data.get('username'), data.get('password')
         if not isinstance(username, str) or not 1 <= len(username) <= 254 or not isinstance(password, str) or not 1 <= len(password) <= 1024:
             raise RoomAccessError('Enter an API token or your Moodle username and password.')
-        token = token_from_credentials(username, password)
-    if not isinstance(token, str) or not 10 <= len(token.strip()) <= 256:
+        try:
+            token = token_from_credentials(username, password)
+        except MoodleAPIUnavailable:
+            web = WebClient()
+            try:
+                info, courses = web.login(username, password)
+                token = web.secret()
+            finally:
+                web.close()
+    if not isinstance(token, str) or not 10 <= len(token.strip()) <= (50000 if info else 256):
         raise RoomAccessError('Enter a valid Moodle API token.')
     token = token.strip()
-    info = Client(token).call('core_webservice_get_site_info')
+    info = info or Client(token).call('core_webservice_get_site_info')
     if not isinstance(info, dict) or type(info.get('userid')) is not int:
         raise RoomAccessError('Moellim did not return a valid account.')
     row = db.session.get(MoodleConnection, user.id, with_for_update=True)
-    if row and row.remote_user_id != info['userid']:
+    old_secret = encryption.decrypt(row.token_ciphertext.encode()).decode() if row else ''
+    different_web_user = False
+    if row and old_secret.startswith(PREFIX):
+        import json
+        different_web_user = not token.startswith(PREFIX) or json.loads(old_secret[len(PREFIX):])['username'] != json.loads(token[len(PREFIX):])['username']
+    if row and (different_web_user or (not old_secret.startswith(PREFIX) and row.remote_user_id != info['userid'])):
         raise RoomAccessError('Disconnect the current Moellim account before connecting a different account.', 409)
     if row is None:
         row = MoodleConnection(user_id=user.id, remote_user_id=info['userid'])
@@ -78,6 +97,15 @@ def connect():
     row.token_ciphertext = encryption.encrypt(token.encode()).decode()
     row.display_name = str(info.get('fullname') or 'Moellim account')[:200]
     row.enabled, row.next_sync_at, row.error = True, utc_now(), None
+    # Show courses immediately, even while the independent worker is starting.
+    for item in courses:
+        activity = db.session.scalar(select(MoodleActivity).where(MoodleActivity.user_id == user.id,
+            MoodleActivity.source_key == item['source_key']))
+        if activity:
+            for key, value in item.items():
+                setattr(activity, key, value)
+        else:
+            db.session.add(MoodleActivity(user_id=user.id, **item))
     db.session.commit()
     return connection_data(row), 201
 

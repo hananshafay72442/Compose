@@ -20,3 +20,11 @@
 .retryButton:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-border); }
 .retryButton:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .retryButton:disabled { opacity: .6; cursor: wait; }
+
+.courseGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 14px; }
+.activities .courseCard { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); text-decoration: none; justify-self: stretch; transition: border-color 160ms ease, background 160ms ease; }
+.courseCard:hover { border-color: var(--accent-border); background: var(--surface-tinted); }
+.courseCard h3 { flex: 1; }
+.courseCard > span { color: var(--accent-strong); font-size: 12px; margin-top: 8px; }
+.courseCard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+@media(prefers-reduced-motion:reduce) { .activities .courseCard { transition: none; } }

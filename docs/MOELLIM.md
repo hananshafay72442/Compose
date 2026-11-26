@@ -1,6 +1,6 @@
 # Moellim integration
 
-Compose connects to https://moellim.riphah.edu.pk using Moodle REST web services. Users can supply a Moodle mobile-service token or exchange their university credentials for a token. Passwords are used only for the HTTPS token exchange. Responses, logs and activity URLs exclude tokens. Tokens are encrypted with Fernet before database storage.
+Compose connects to https://moellim.riphah.edu.pk using Moodle REST web services. Users can supply a Moodle mobile-service token or exchange their university credentials for a token. If token issuance is disabled, University Credentials can establish a limited course-only web session instead. Passwords are used only during HTTPS sign-in and are never saved. Tokens and session secrets are encrypted with Fernet before database storage and are excluded from API responses, logs and activity URLs.
 
 ## Server configuration
 
@@ -36,3 +36,11 @@ Automated tests mock Moodle responses to verify encrypted persistence, private A
 ## Connection troubleshooting
 
 A site's public configuration can report `enablewebservices=1` and `enablemobilewebservice=0`. General web-service support alone does not enable the `moodle_mobile_app` service used by university-credential connections. Compose checks this setting before submitting credentials and reports the restriction directly. The university LMS administrator must enable the mobile service or authorize a separate service/token. A server-configured `MOODLE_SERVICE` can select an enabled custom service. Invalid credentials, expired tokens, disabled services and access restrictions have separate safe error messages.
+
+## University web-session fallback
+
+When token issuance is explicitly disabled or refused by Moodle service configuration, University Credentials uses the normal login form (including its logintoken) and the dashboard’s `core_course_get_enrolled_courses_by_timeline_classification` AJAX method. Invalid credentials and network failures do not trigger a second login attempt.
+
+This fallback synchronizes **courses only**, immediately on connection and every five minutes through the existing worker. Full assignment, quiz, announcement and deadline feeds remain available through authorized REST tokens. The UI identifies this limitation. Course links are constructed on the trusted Moodle host.
+
+Session cookies, sesskey and the account identifier are encrypted with `MOODLE_TOKEN_KEY` in the existing credential column. Passwords are never retained. Only same-origin HTTPS redirects are followed. Sessions can expire or be revoked by Moellim: the worker keeps imported courses, reports the failure, and the user must reconnect. No attempt is made to bypass CAPTCHA, MFA or university API permissions. Disconnecting removes the encrypted session and imports from Compose; it does not log the user out of their separate university browser session.

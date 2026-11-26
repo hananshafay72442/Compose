@@ -116,7 +116,7 @@ class MoellimTest(fixtures.MessagingTest):
         }
         with patch.object(Client, 'call', side_effect=lambda name, **params: responses[name]):
             rows = Client(self.token_value).activities(42)
-        self.assertEqual({row['kind'] for row in rows}, {'assignment','quiz','announcement','activity','deadline'})
+        self.assertEqual({row['kind'] for row in rows}, {'course','assignment','quiz','announcement','activity','deadline'})
         self.assertEqual(next(row['description'] for row in rows if row['kind']=='announcement'), 'Hello')
         self.assertTrue(all(row['url'].startswith('https://moellim.riphah.edu.pk/') for row in rows))
 
