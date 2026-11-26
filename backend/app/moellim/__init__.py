@@ -1,4 +1,5 @@
 import time
+import json
 import click
 from flask import Blueprint, current_app
 from sqlalchemy import select, func
@@ -14,9 +15,13 @@ moellim_bp = Blueprint('moellim', __name__, url_prefix='/api/moellim')
 
 
 def connection_data(row):
+    secret = cipher().decrypt(row.token_ciphertext.encode()).decode() if row else ''
+    web = secret.startswith(PREFIX)
+    username = (row.remote_username or (json.loads(secret[len(PREFIX):]).get('username') if web else None)) if row else None
     return {'connected': row is not None, 'configured': bool(current_app.config.get('MOODLE_TOKEN_KEY')),
             'siteUrl': base_url(), 'displayName': row.display_name if row else None,
-            'authMethod': ('web' if cipher().decrypt(row.token_ciphertext.encode()).decode().startswith(PREFIX) else 'api') if row else None,
+            'authMethod': ('web' if web else 'api') if row else None,
+            'username': username,
             'enabled': row.enabled if row else True, 'notify': row.notify if row else True,
             'lastSyncAt': row.last_sync_at.isoformat() + 'Z' if row and row.last_sync_at else None,
             'nextSyncAt': row.next_sync_at.isoformat() + 'Z' if row else None,
@@ -103,6 +108,7 @@ def connect():
         row = MoodleConnection(user_id=user.id, remote_user_id=info['userid'])
         db.session.add(row)
     row.token_ciphertext = encryption.encrypt(token.encode()).decode()
+    row.remote_username = str(info['username'])[:254] if info.get('username') else (data.get('username') or row.remote_username)
     row.display_name = str(info.get('fullname') or 'Moellim account')[:200]
     row.enabled, row.next_sync_at, row.error = True, utc_now(), None
     # Show courses immediately, even while the independent worker is starting.

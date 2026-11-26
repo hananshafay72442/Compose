@@ -81,3 +81,28 @@ class WebSessionTest(unittest.TestCase):
                 web.courses()
             self.assertNotIn('private-cookie', str(caught.exception))
         web.close()
+
+    def test_profile_name_fallback_and_legacy_identity_refresh(self):
+        web = WebClient()
+        replies = [Mock(text='<input name="logintoken" value="csrf">'), Mock(),
+                   Mock(text='<script>{"sesskey":"secret","userid":42}</script>'),
+                   Mock(json=lambda: [{'error': False, 'data': {'courses': []}}]),
+                   Mock(text='<div class="page-header-headings"><img src="x"/><h1><span>Hanan</span> Shafay</h1></div>')]
+        with patch.object(web, 'request', side_effect=replies):
+            info, courses = web.login('72442', 'not-retained')
+        self.assertEqual(info['fullname'], 'Hanan Shafay')
+        self.assertEqual(info['username'], '72442')
+        self.app.config['MOODLE_TOKEN_KEY'] = Fernet.generate_key().decode()
+        secret = PREFIX + json.dumps({'sesskey': 'private-key', 'username': '72442', 'cookies': [
+            {'name': 'MoodleSession', 'value': 'private-cookie', 'domain': 'moellim.riphah.edu.pk', 'path': '/'}]})
+        db.session.add(MoodleConnection(user_id=1, remote_user_id=42, display_name='72442',
+            token_ciphertext=Fernet(self.app.config['MOODLE_TOKEN_KEY']).encrypt(secret.encode()).decode()))
+        db.session.commit()
+        with patch.object(WebClient, 'activities', return_value=[]), patch.object(WebClient, 'profile_name', return_value='Hanan Shafay'):
+            synchronize_due()
+        status = self.client.get('/api/moellim').json
+        self.assertEqual(status['displayName'], 'Hanan Shafay')
+        self.assertEqual(status['username'], '72442')
+        self.assertNotIn('private-cookie', json.dumps(status))
+        self.assertNotIn('private-key', json.dumps(status))
+        web.close()

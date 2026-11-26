@@ -26,6 +26,38 @@ class LoginForm(HTMLParser):
             self.token = attrs.get('value')
 
 
+class ProfileName(HTMLParser):
+    """Read the heading of the authenticated user's own Moodle profile."""
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.header_depth = None
+        self.heading_depth = None
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('img', 'meta', 'link', 'input', 'br', 'hr', 'source', 'wbr'):
+            return
+        self.depth += 1
+        if 'page-header-headings' in dict(attrs).get('class', '').split():
+            self.header_depth = self.depth
+        if tag == 'h1' and self.header_depth is not None:
+            self.heading_depth = self.depth
+
+    def handle_endtag(self, tag):
+        if tag in ('img', 'meta', 'link', 'input', 'br', 'hr', 'source', 'wbr'):
+            return
+        if self.depth == self.heading_depth:
+            self.heading_depth = None
+        if self.depth == self.header_depth:
+            self.header_depth = None
+        self.depth = max(0, self.depth - 1)
+
+    def handle_data(self, data):
+        if self.heading_depth is not None:
+            self.parts.append(data)
+
+
 class WebClient:
     def __init__(self, secret=None):
         self.session = requests.Session()
@@ -79,7 +111,19 @@ class WebClient:
         name = re.search(r'class=[\"\']usertext[^\"\']*[\"\'][^>]*>(.*?)<', dashboard, re.S)
         uid = re.search(r'"userid"\s*:\s*(\d+)', dashboard)
         return {'userid': int(uid.group(1)) if uid else 0,
-                'fullname': plain(unescape(name.group(1))) if name else username.strip()}, courses
+                'username': username.strip(),
+                'fullname': (plain(unescape(name.group(1))) if name else self.profile_name()) or username.strip()}, courses
+
+    def profile_name(self):
+        try:
+            parser = ProfileName()
+            parser.feed(self.request('GET', '/user/profile.php').text)
+            name = plain(' '.join(parser.parts))[:200]
+            if name and name.casefold() not in ('profile', 'dashboard', 'log in', 'login', (self.username or '').casefold()):
+                return name
+        except MoodleError:
+            pass  # Missing profile metadata must not break an otherwise valid sync.
+        return None
 
     def secret(self):
         host = urlsplit(base_url()).hostname

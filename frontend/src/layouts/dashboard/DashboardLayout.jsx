@@ -81,6 +81,7 @@ function MobileHeader() {
             <ComposeLogo palette="theme" width={140} label="" />
         </Link>
         <div className={styles.mobileActions}>
+            <NotificationBell />
             <Link className={styles.mobileNew} to="/dashboard/rooms/new" aria-label="Create room">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 7v10M7 12h10" /></svg>
                 <span>New</span>

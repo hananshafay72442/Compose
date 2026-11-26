@@ -109,6 +109,7 @@ class Client:
                     'moodlewsrestformat': 'json', **params})
     def activities(self, user_id):
         info = self.call('core_webservice_get_site_info')
+        self.identity = info
         functions = {entry['name'] for entry in info.get('functions', [])}
         required = {'core_enrol_get_users_courses', 'core_course_get_contents',
                     'mod_assign_get_assignments', 'mod_quiz_get_quizzes_by_courses',

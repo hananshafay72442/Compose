@@ -10,6 +10,7 @@ class MoodleConnection(db.Model):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
     token_ciphertext: Mapped[str] = mapped_column(Text)
     remote_user_id: Mapped[int] = mapped_column()
+    remote_username: Mapped[str | None] = mapped_column(String(254))
     display_name: Mapped[str] = mapped_column(String(200))
     enabled: Mapped[bool] = mapped_column(default=True)
     notify: Mapped[bool] = mapped_column(default=True)

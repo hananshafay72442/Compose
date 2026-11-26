@@ -35,6 +35,13 @@ def synchronize_due(now=None, user_id=None):
             client = WebClient(token) if token.startswith(PREFIX) else Client(token)
             try:
                 rows = client.activities(remote_id)
+                identity = {}
+                if isinstance(client, WebClient):
+                    identity['username'] = client.username
+                    if row.display_name == client.username:
+                        identity['fullname'] = client.profile_name()
+                else:
+                    identity = getattr(client, 'identity', {})
                 updated_token = client.secret() if isinstance(client, WebClient) else token
             finally:
                 if isinstance(client, WebClient):
@@ -49,6 +56,10 @@ def synchronize_due(now=None, user_id=None):
                     db.session.rollback()
                 continue
             row.token_ciphertext = cipher().encrypt(updated_token.encode()).decode()
+            if identity.get('username'):
+                row.remote_username = str(identity['username'])[:254]
+            if identity.get('fullname'):
+                row.display_name = str(identity['fullname'])[:200]
             first = row.last_sync_at is None
             preferences = db.session.get(UserSettings, uid)
             for item in rows:

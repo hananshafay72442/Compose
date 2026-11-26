@@ -202,3 +202,15 @@
 
 /* Content can grow on short screens without moving the sidebar or bottom nav. */
 .layout .main.dashboardHome { overflow-y:auto; overscroll-behavior-y:contain; }
+
+@media(max-width:760px) {
+ .mobileActions > div { flex:none; }
+ .mobileActions > div a { width:40px; min-height:40px; padding:0; border-radius:12px; }
+ .mobileActions > div svg { width:20px; height:20px; }
+}
+@media(max-width:380px) {
+ .mobileActions { gap:4px; }
+ .mobileActions > a { padding-inline:9px; }
+ .mobileNew > span,.mobileJoin > span { display:none; }
+ .mobileActions > a > svg { width:19px; height:19px; }
+}
