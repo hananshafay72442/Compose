@@ -47,6 +47,9 @@ export default function HeroVisual() {
             if (settled) Object.assign(current, target);
             backdrop.style.translate = `${current.x.toFixed(2)}px ${current.y.toFixed(2)}px`;
             artwork.style.translate = `${(current.x * .24).toFixed(2)}px ${(current.y * .24).toFixed(2)}px`;
+            layer.style.setProperty('--hero-tilt-x', `${(-current.y * .065).toFixed(3)}deg`);
+            layer.style.setProperty('--hero-tilt-y', `${(current.x * .065).toFixed(3)}deg`);
+            layer.style.setProperty('--hero-tilt-z', `${(current.x * .018).toFixed(3)}deg`);
             lastFrame = settled ? 0 : time;
             if (!settled) frame = requestAnimationFrame(draw);
         }
@@ -77,6 +80,7 @@ export default function HeroVisual() {
             Object.assign(target, current);
             backdrop.style.removeProperty('translate');
             artwork.style.removeProperty('translate');
+            for (const axis of ['x', 'y', 'z']) layer.style.removeProperty(`--hero-tilt-${axis}`);
         }
 
         function updateVisibility() {
@@ -182,7 +186,7 @@ export default function HeroVisual() {
                     fill="var(--hero-sleeve-line)" />
                 <path d="M155 254c13 3 26 15 42 16 14 1 29-11 40-12m-48 16-2 22m24-23 5 19"
                     stroke="var(--brand-base)" strokeOpacity=".8" strokeWidth="1.6" strokeLinecap="round" />
-                <path d="M140 178c2-27 27-47 53-42 26 5 33 23 36 45l3 10c7 5 10 8 8 11-1 2-6 3-10 3l-2 14c-1 7-7 14-15 17l-13 4c-10 1-24-6-36-18-13-11-24-25-24-44Z"
+                <path d="M140 178c2-27 27-47 53-42 26 5 33 23 36 45 0 5 0 9 1 12 1 3 4 5 3 7-.5 1-2 1.5-4 1.5l-1 15.5c-1 9-8 16-16 19l-12 4c-10 1-24-6-36-18-13-11-24-25-24-44Z"
                     fill="#d49b7c" />
                 <path d="M163 220c11 10 24 16 35 16 13-1 22-7 29-15-3 8-8 13-14 15l-13 4c-11 1-25-6-37-20Z" fill="#b97d63" opacity=".5" />
                 <path d="M150 206c-12-6-18-16-21-27-6-22 5-43 23-53 11-13 34-17 55-10 10 3 18 7 27 6-1 16-8 25-21 27-10 2-22-2-34-5-3 13-10 23-20 28l-1 17-6 18Z"
@@ -193,7 +197,7 @@ export default function HeroVisual() {
                 <path d="M153 188c3-1 6 1 7 5" stroke="#9b6252" strokeWidth="1.3" strokeLinecap="round" />
                 <path d="M201 176c6-3 12-3 17-1m-10 40c5 2 11 1 15-1" stroke="#65413d"
                     strokeWidth="1.8" strokeLinecap="round" />
-                <path d="m227 191 2 9-4 2" stroke="#b4775e" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M227 196c-1 2-.5 4 1.5 4.5" stroke="#9f6651" strokeOpacity=".4" strokeWidth="1" strokeLinecap="round" />
                 <path className={styles.leftEye} d="M213 186v2" stroke="#26243b" strokeWidth="2.7" strokeLinecap="round" />
                 <path d="m159 183 41-2m1 0 24-1-1 10c-.5 5-4 7-11 7-7 0-11-2-11-7Z"
                     stroke="#373044" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
@@ -210,15 +214,14 @@ export default function HeroVisual() {
                 <path d="M443 253c9 16 25 19 41 8" stroke="var(--hero-shirt-detail)" strokeOpacity=".35" strokeWidth="1" strokeLinecap="round" />
                 <path d="M475 284h22v13c-6 7-16 7-22 0Z" stroke="var(--hero-shirt-detail)"
                     strokeWidth="1.5" strokeLinejoin="round" opacity=".65" />
-                <path d="M419 178c5-29 32-49 58-34 19 10 24 29 16 56-8 26-29 40-48 38-21-2-30-34-26-60Z" fill="#be8965" />
+                <path d="M419 178c5-29 32-49 58-34 19 10 24 29 16 56-8 26-29 40-48 38-13-1-21-16-25-28-1-3-1-5-2-8-2 0-4-1-4-3s3-5 4-8c0-4 0-9 1-13Z" fill="#be8965" />
                 <path d="M426 221c7 10 13 14 22 14 15 1 29-9 39-24-10 19-25 29-42 27-7-1-13-7-19-17Z" fill="#a97151" opacity=".45" />
-                <path d="M422 183c-3 7-13 13-12 16 0 3 6 5 10 4" fill="#be8965" />
                 <path d="M481 194c-3-15-7-30-16-36-13 6-39 10-48 0-6-7-4-16 2-22-1-8 5-17 15-18 7-8 19-8 26-3 10-5 23 1 26 7 23 5 28 33 16 50-3 12-11 27-19 30Z" fill="#332b30" />
                 <path d="M425 145c7 7 22 6 32 1m13-19c11-2 21 6 23 13" stroke="#6f5553" strokeWidth="1.7" strokeLinecap="round" />
                 <path d="M481 186c15-8 17 11 5 16l-6 2" fill="#be8965" />
                 <path d="M486 190c-3-1-6 1-7 5" stroke="#8c523c" strokeWidth="1.3" strokeLinecap="round" />
                 <path d="M425 178c5-2 10-1 14 1m-12 34c4 2 8 2 12-1" stroke="#654035" strokeWidth="1.7" strokeLinecap="round" />
-                <path d="m420 194-2 7 5 1" stroke="#a66c4c" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M421 196c-1.5 2-2 4 0 4.5" stroke="#8f583f" strokeOpacity=".4" strokeWidth="1" strokeLinecap="round" />
                 <path className={styles.rightEye} d="M431 188v2" stroke="#332b30" strokeWidth="2.7" strokeLinecap="round" />
 
                 {/* Tabletop and the objects shared between them. */}
@@ -281,19 +284,20 @@ export default function HeroVisual() {
 
                 <g strokeLinejoin="round">
                     <ellipse cx="367" cy="405" rx="95" ry="4" fill="var(--hero-device-outline)" opacity=".18" />
-                    <path d="M310 389h139l18 10v3c0 2-2 4-5 4H301c-4 0-6-2-6-5v-2Z"
+                    <path d="M302 390h147l10 8v4c0 2-2 3-5 3H299c-3 0-5-1-5-4v-3Z"
                         fill="var(--hero-device-edge)" stroke="var(--hero-device-outline)" />
-                    <path d="M310 389h139l18 10H295Z" fill="var(--hero-device)" stroke="var(--hero-device-outline)" />
-                    <path d="M292 315c-1-6 3-11 9-11l127-3c6 0 10 4 11 10l11 77-6 5H302Z"
+                    <path d="M302 390h147l10 8H294Z" fill="var(--hero-device)" stroke="var(--hero-device-outline)" />
+                    <path d="M292 315c-1-6 3-11 9-11l127-3c6 0 10 4 11 10l12 81-5 3H302Z"
                         fill="var(--hero-device-edge)" stroke="var(--hero-device-outline)" />
-                    <path d="M287 315c-1-6 3-10 9-10l128-3c6 0 10 4 11 10l11 79-145 2Z"
+                    <path d="M287 315c-1-6 3-10 9-10l128-3c6 0 10 4 11 10l12 82H301Z"
                         fill={`url(#${id}-laptop)`} stroke="var(--hero-device-outline)" strokeWidth="1.6" />
-                    <path d="M295 320c-1-5 1-8 6-8l120-3c5 0 7 3 8 8l9 68-132 2" stroke="var(--hero-device-highlight)"
+                    <path d="M295 320c-1-5 1-8 6-8l120-3c5 0 7 3 8 8l10 71H306" stroke="var(--hero-device-highlight)"
                         strokeWidth="1.2" strokeLinecap="round" />
-                    <path d="M309 394h17m96-1h17m-80 6 2 2h26l2-2" stroke="var(--hero-device-outline)"
+                    <path d="M302 394h144v2H302Z" fill="var(--hero-device-outline)" fillOpacity=".65" />
+                    <path d="m359 398 2 2h26l2-2" stroke="var(--hero-device-outline)"
                         strokeWidth="1.2" strokeLinecap="round" />
                     <path d="M300 401h52m40 0h45" stroke="var(--hero-device-highlight)" strokeWidth="1" strokeLinecap="round" />
-                    <path d="M448 403h4m4 0h3" stroke="var(--hero-device-outline)" strokeWidth="1.5" strokeLinecap="round" />
+                    <path d="M444 402h4m4 0h3" stroke="var(--hero-device-outline)" strokeWidth="1.5" strokeLinecap="round" />
                     {/* The same folded C as the navbar, scaled to fit the lid. */}
                     <g transform="translate(352 335) rotate(-2) scale(.28)">
                         <g className={styles.laptopMark}>

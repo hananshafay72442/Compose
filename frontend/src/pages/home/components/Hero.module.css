@@ -102,6 +102,7 @@
     margin-left: -5%;
     aspect-ratio: 640 / 510;
     touch-action: pan-y pinch-zoom;
+    transform: perspective(1000px) rotateX(var(--hero-tilt-x, 0deg)) rotateY(var(--hero-tilt-y, 0deg)) rotateZ(var(--hero-tilt-z, 0deg));
 }
 .blob {
     position: absolute;
@@ -266,6 +267,7 @@
     .hotspot[data-tool='board'] .hotspotInfo { bottom: auto; top: calc(100% + 1px); }
 }
 @media (prefers-reduced-motion: reduce) {
+    .visual { transform: none; }
     .copy, .copy h1 span::after,
     .blob::before, .board, .writingHand, .steam, .leftEye, .rightEye, .hotspotInfo { animation: none; }
     .visual[data-active-tool] :is(.boardPath, .laptopMark, .notebookLines) { animation: none; }
