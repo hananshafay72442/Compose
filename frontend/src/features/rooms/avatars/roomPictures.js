@@ -5,6 +5,6 @@ export const roomTypes = [
     { value: 'study', label: 'Study Group', description: 'Revise, share notes and prepare for exams.', picture: 'room-4' },
     { value: 'community', label: 'Community', description: 'Bring a club, interest group or community together.', picture: 'room-5' },
 ];
-export const roomPictures = ['Conversation', 'Campus', 'Rocket', 'Study notes', 'Growing together', 'Music', 'Code', 'Coffee', 'Outdoors']
+export const roomPictures = ['Conversation', 'Campus', 'Project plan', 'Study notes', 'Network', 'Music', 'Code', 'Coffee', 'Compass']
     .map((label, index) => ({ id: `room-${index + 1}`, label }));
 export function roomType(preset) { return roomTypes.find(type => type.value === preset) || roomTypes[0]; }

@@ -1,4 +1,6 @@
-.picture { display: inline-block; flex: none; width: 42px; height: 42px; border-radius: 12px; background-color: var(--surface-soft); background-repeat: no-repeat; overflow: hidden; }
+.picture { display:inline-grid; place-items:center; flex:none; width:42px; height:42px; border-radius:11px; color:var(--accent-strong); background:var(--accent-soft); border:1px solid var(--accent-border); overflow:hidden; }
+.picture > svg { width:58%; height:58%; }
+.picture[data-glyph='general'],.picture[data-glyph='community'],.picture[data-glyph='coffee'] { color:var(--text-label); background:var(--surface-soft); border-color:var(--border-field); }
 .picker { border: 0; padding: 0; margin: 0; min-width: 0; }
 .picker legend { font-size: 13px; font-weight: 650; margin-bottom: 12px; }
 .defaultChoice { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-control); font-size: 12px; cursor: pointer; }

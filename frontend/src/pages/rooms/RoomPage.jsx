@@ -4,13 +4,17 @@ import { listRooms } from '../../features/rooms/roomApi';
 import Skeleton from '../../components/Skeleton';
 import RoomDataError from '../../features/rooms/RoomDataError';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
-import { roomType } from '../../features/rooms/avatars/roomPictures';
+import { roomType, roomTypes } from '../../features/rooms/avatars/roomPictures';
 import RoomIllustration from '../../components/RoomIllustration';
 import styles from './RoomPage.module.css';
+import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
+import RoomsHeaderArt from './RoomsHeaderArt';
 
 export default function RoomPage() {
     const [rooms, setRooms] = useState(null);
     const [error, setError] = useState(null);
+    const [query, setQuery] = useState('');
+    const [type, setType] = useState('all');
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
@@ -20,13 +24,16 @@ export default function RoomPage() {
         return () => controller.abort();
     }, [attempt]);
 
+    const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+
     return (
         <section className={styles.page}>
             <header className={styles.heading}>
                 <div>
                     <h1>Your rooms</h1>
-                    <p>Bring your team, ideas, and work together.</p>
+                    <p>Your conversations, classes and projects. Each with its own space.</p>
                 </div>
+                <RoomsHeaderArt />
                 <div className={styles.actions}>
                     <Link to="/dashboard/rooms/new" className={styles.newButton}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -44,6 +51,10 @@ export default function RoomPage() {
                 </div>
             </header>
 
+            {rooms && rooms.length > 0 && <div className={styles.toolbar}>
+                <label className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg><input type="search" placeholder="Find a room…" aria-label="Find a room" value={query} onChange={event => setQuery(event.target.value)} /></label>
+                <div className={styles.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>
+            </div>}
             {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
             : !rooms ? <Skeleton /> : rooms.length === 0 ? (
                 <div className={styles.emptyState}>
@@ -53,22 +64,23 @@ export default function RoomPage() {
                 </div>
             ) : (
                 <div className={styles.grid} aria-label="Your rooms">
-                    {rooms.map(room => (
+                    {filtered.map(room => (
                         <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}>
-                            <div className={styles.cardTop}>
+                            <div className={styles.cardHeader}>
                                 <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.icon} />
-                                <span className={styles.badge}>{roomType(room.preset).label}</span>
+                                <div className={styles.cardTitle}><h2 title={room.roomName}>{room.roomName}</h2><span className={styles.badge}><RoomGlyph type={room.preset} />{roomType(room.preset).label}</span></div>
+                                <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg>
                             </div>
-                            <h2>{room.roomName}</h2>
-                            <p>{room.description || 'A shared space for your team.'}</p>
+                            <p>{room.description || roomType(room.preset).description}</p>
                             <div className={styles.meta}>
-                                <span>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                                <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
                                 <span>{room.isOwner ? 'Owner' : 'Member'}</span>
                             </div>
                         </Link>
                     ))}
                 </div>
             )}
+            {rooms?.length > 0 && filtered.length === 0 && <div className={styles.noResults}><h2>No matching rooms</h2><p>Try a different name or room type.</p><button onClick={() => {setQuery(''); setType('all');}}>Clear filters</button></div>}
         </section>
     );
 }
