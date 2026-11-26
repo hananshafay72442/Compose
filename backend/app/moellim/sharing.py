@@ -1,6 +1,6 @@
 """Explicit course-to-room sharing; tokens and submissions remain private."""
-from sqlalchemy import select
-from . import moellim_bp, activity_data
+from sqlalchemy import select, exists
+from . import moellim_bp
 from .models import MoodleConnection, MoodleActivity, UniversityRoomLink, UniversityRoomDeadline
 from ..account import current_user, payload
 from ..extensions import db
@@ -8,6 +8,20 @@ from ..models import Room, RoomMember, RoomDeadline
 from ..rooms.permissions import require_room, require_admin, RoomAccessError, MODERATORS
 from ..notifications.room_alerts import enqueue
 from .client import base_url
+
+
+def origin_key(connection, source_key):
+    import hashlib
+    return hashlib.sha256(f"{connection.provider}:{connection.site_url or base_url()}:{source_key}".encode()).hexdigest()
+
+
+def without_personal_copies(query, user_id):
+    # Compare identity and time, not titles: personalized dates remain distinct.
+    duplicate = select(UniversityRoomDeadline.id).join(MoodleActivity,
+        MoodleActivity.origin_key == UniversityRoomDeadline.source_key).where(
+        UniversityRoomDeadline.deadline_id == RoomDeadline.id,
+        MoodleActivity.user_id == user_id, MoodleActivity.due_at == RoomDeadline.due_at).correlate(RoomDeadline)
+    return query.where(~exists(duplicate))
 
 
 def share_deadlines(user_id, activities, connection):
@@ -18,10 +32,9 @@ def share_deadlines(user_id, activities, connection):
         if not room or room.archived_at or not member or (room.owner_id != user_id and member.role not in MODERATORS):
             continue
         for item in activities:
-            if item['course'] != link.course or not item.get('due_at') or item['kind'] == 'course':
+            if (link.course != '*' and item['course'] != link.course) or not item.get('due_at') or item['kind'] == 'course':
                 continue
-            import hashlib
-            key = hashlib.sha256(f"{connection.provider}:{connection.site_url or base_url()}:{item['source_key']}".encode()).hexdigest()
+            key = origin_key(connection, item['source_key'])
             mapping = db.session.scalar(select(UniversityRoomDeadline).where(UniversityRoomDeadline.room_id == room.id, UniversityRoomDeadline.source_key == key))
             deadline = db.session.get(RoomDeadline, mapping.deadline_id) if mapping else None
             fresh = deadline is None
@@ -36,7 +49,7 @@ def share_deadlines(user_id, activities, connection):
             changed = not fresh and deadline.due_at != item['due_at']
             deadline.title = (connection.provider.capitalize() + ' · ' + item['title'])[:150]
             # Share only the task and its public course context, never personal submission data.
-            deadline.description = f"University · {connection.provider.capitalize()} · {link.course}\n{item['url']}"[:3000]
+            deadline.description = f"University · {connection.provider.capitalize()} · {item['course']}\n{item['url']}"[:3000]
             deadline.due_at = item['due_at']
             if fresh or changed:
                 for uid in db.session.scalars(select(RoomMember.user_id).where(RoomMember.room_id == room.id)):
@@ -64,15 +77,18 @@ def connect_room():
         raise RoomAccessError('Choose a room.')
     room, member, role = require_room(room_id=room_id)
     require_admin(role)
-    existing = db.session.scalar(select(UniversityRoomLink).where(UniversityRoomLink.room_id == room.id))
-    if existing and existing.user_id != user.id:
+    links = db.session.scalars(select(UniversityRoomLink).where(UniversityRoomLink.room_id == room.id)).all()
+    if any(link.user_id != user.id for link in links):
         raise RoomAccessError('Another admin already connected this room. Ask them to disconnect it first.', 409)
     connection = db.session.get(MoodleConnection, user.id)
     course = data.get('course')
-    if not connection or not isinstance(course, str) or not db.session.scalar(select(MoodleActivity.id).where(MoodleActivity.user_id == user.id, MoodleActivity.course == course, MoodleActivity.due_at.is_not(None))):
-        raise RoomAccessError('Choose a synchronized course with deadlines.')
-    if existing and existing.course != course:
-        raise RoomAccessError('Disconnect the room before choosing a different course.', 409)
+    if not connection or not isinstance(course, str) or (course != '*' and not db.session.scalar(select(MoodleActivity.id).where(MoodleActivity.user_id == user.id, MoodleActivity.course == course, MoodleActivity.due_at.is_not(None)))):
+        raise RoomAccessError('Choose a synchronized course or all courses.')
+    existing = next((link for link in links if link.course in (course, '*')), None)
+    if course == '*':
+        for link in links:
+            if link.course != '*':
+                db.session.delete(link)
     if not existing:
         db.session.add(UniversityRoomLink(room_id=room.id, user_id=user.id, course=course))
     db.session.flush()

@@ -53,3 +53,48 @@ class UniversityTest(MoellimTest):
         self.assertEqual(rows[1]['kind'],'quiz')
         self.assertEqual(rows[1]['due_at'].hour,12)
         self.assertEqual(rows[1]['url'],'https://canvas.instructure.com/courses/3/assignments/8')
+
+    def test_multiple_courses_all_courses_and_combined_deadline_dedup(self):
+        self.connect_moodle()
+        other={**self.item,'source_key':'quiz:90','course':'Mathematics','title':'Quiz'}
+        self.sync([self.item,other])
+        for course in [self.item['course'],'Mathematics']:
+            self.assertEqual(self.write('/api/moellim/sharing',{'roomId':self.room_id,'course':course}).status_code,201)
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(UniversityRoomLink)),2)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),2)
+        self.assertEqual(len(self.client.get('/api/dashboard/overview').json['deadlines']),2)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines?source=room').json['deadlines']),2)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines?source=moellim').json['deadlines']),2)
+        self.assertEqual(len(self.client.get(f'/api/dashboard/deadlines?roomId={self.room_id}').json['deadlines']),2)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines?limit=1&offset=1').json['deadlines']),1)
+        self.sign_in(2)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),2)
+        self.sign_in(1)
+        self.assertEqual(self.write('/api/moellim/sharing',{'roomId':self.room_id,'course':'*'}).status_code,201)
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(UniversityRoomLink)),1)
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(RoomDeadline)),2)
+        future={**self.item,'source_key':'assign:123','course':'A future course','title':'Future report'}
+        self.sync([self.item,other,future])
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(RoomDeadline)),3)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),3)
+        # Personalized or edited dates must not be silently collapsed.
+        from datetime import timedelta
+        room_deadline=db.session.scalar(select(RoomDeadline))
+        room_deadline.due_at+=timedelta(hours=1)
+        db.session.commit()
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),4)
+
+    def test_existing_activity_identity_is_backfilled_by_migration(self):
+        from flask_migrate import upgrade,downgrade
+        from app.moellim.models import MoodleActivity
+        self.connect_moodle()
+        self.sync([self.item])
+        self.write('/api/moellim/sharing',{'roomId':self.room_id,'course':self.item['course']})
+        db.session.remove()
+        downgrade(directory=self.migrations,revision='b93f61ac2048')
+        upgrade(directory=self.migrations)
+        db.session.remove()
+        activity=db.session.scalar(select(MoodleActivity))
+        mapping=db.session.scalar(select(UniversityRoomDeadline))
+        self.assertEqual(activity.origin_key,mapping.source_key)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),1)

@@ -64,7 +64,9 @@ def synchronize_due(now=None, user_id=None):
                 row.display_name = str(identity['fullname'])[:200]
             first = row.last_sync_at is None
             preferences = db.session.get(UserSettings, uid)
+            from .sharing import origin_key
             for item in rows:
+                item = {**item, 'origin_key': origin_key(row, item['source_key'])}
                 activity = db.session.scalar(select(MoodleActivity).where(MoodleActivity.user_id == uid,
                     MoodleActivity.source_key == item['source_key']))
                 if activity:

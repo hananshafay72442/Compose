@@ -28,6 +28,7 @@ class MoodleActivity(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
     source_key: Mapped[str] = mapped_column(String(100))
+    origin_key: Mapped[str | None] = mapped_column(String(64), index=True)
     kind: Mapped[str] = mapped_column(String(30))
     title: Mapped[str] = mapped_column(String(250))
     course: Mapped[str] = mapped_column(String(250))
@@ -52,9 +53,10 @@ class MoodlePush(db.Model):
 
 class UniversityRoomLink(db.Model):
     __tablename__ = 'university_room_links'
+    __table_args__ = (UniqueConstraint('room_id', 'user_id', 'course', name='uq_university_room_course'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
-    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'), unique=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
     course: Mapped[str] = mapped_column(String(250))
 
 

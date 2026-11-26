@@ -11,6 +11,7 @@ from ..models.announcements import Announcements
 from ..models.deadlines import RoomDeadline
 from ..models.events import RoomEvent
 from ..moellim.models import MoodleActivity
+from ..moellim.sharing import without_personal_copies
 from ..moellim import deadline_data as moodle_deadline_data
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS
@@ -66,7 +67,7 @@ def overview():
     events = db.session.execute(visible(RoomEvent)
         .where(RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at >= now)
         .order_by(RoomEvent.starts_at, RoomEvent.id).limit(PREVIEW_LIMIT)).all()
-    deadlines = db.session.execute(visible(RoomDeadline)
+    deadlines = db.session.execute(without_personal_copies(visible(RoomDeadline), user.id)
         .where(RoomDeadline.completed_at.is_(None))
         .order_by(RoomDeadline.due_at, RoomDeadline.id).limit(PREVIEW_LIMIT)).all()
     room_count = db.session.scalar(select(func.count()).select_from(RoomMember)
@@ -114,6 +115,8 @@ def deadlines():
     query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
     query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true'
                         else RoomDeadline.completed_at.is_(None))
+    if source == 'all' and room_id is None and completed == 'false':
+        query = without_personal_copies(query, user.id)
     if source == 'moellim':
         query = query.where(literal(False))
     room_query = query.with_only_columns(literal('room').label('source'), RoomDeadline.id.label('id'),
