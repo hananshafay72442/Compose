@@ -40,15 +40,17 @@ export default function Sidebar({ user, className = '', children }) {
                     <span className={styles.supportButton}><SupportIcon /><span>Support</span><span aria-hidden="true">→</span></span>
                 </NavLink>
 
-                <NavLink to="/dashboard/settings" className={styles.link}>
-                    <SettingsIcon />
-                    <span>Settings</span>
-                </NavLink>
+                <div className={styles.accountLinks}>
+                    <NavLink to="/dashboard/settings" className={styles.link}>
+                        <SettingsIcon />
+                        <span>Settings</span>
+                    </NavLink>
 
-                <NavLink to="/dashboard/profile" className={styles.link}>
-                    <ProfileAvatar avatar={user.avatar} name={user.name} />
-                    <span>{user.name}</span>
-                </NavLink>
+                    <NavLink to="/dashboard/profile" className={styles.link}>
+                        <ProfileAvatar avatar={user.avatar} name={user.name} />
+                        <span>{user.name}</span>
+                    </NavLink>
+                </div>
             </nav>
         </aside>
     );

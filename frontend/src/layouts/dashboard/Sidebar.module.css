@@ -20,8 +20,8 @@
 
 .bottomNavigation {
     margin-top: auto;
-    padding-top: 15px;
-    border-top: 1px solid var(--sidebar-divider);
+    gap: 0;
+    padding-top: 12px;
 }
 
 .link {
@@ -77,12 +77,17 @@
     .link { transition: none; }
 }
 
-.supportCard { position: relative; display: grid; margin: 0 0 10px; padding: 108px 5px 0; color: var(--text-on-accent); text-decoration: none; border-radius: 14px; }
-.supportArt { position: absolute; right: 12px; bottom: 36px; display: block; width: 132px; height: auto; object-fit: contain; pointer-events: none; }
-.supportButton { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 13px; background: var(--action); border: 1px solid var(--accent-border); border-radius: 13px; font-weight: 600; box-shadow: 0 5px 12px var(--shadow-soft); transition: background 150ms ease; }
-.supportButton > svg { width: 23px; height: 23px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.supportButton > span:last-child { margin-left: auto; }
+.supportCard { position: relative; display: grid; margin: 0; padding: 100px 0 0; color: var(--text-on-accent); text-decoration: none; border-radius: 14px; }
+.supportArt { position: absolute; right: 18px; bottom: 36px; display: block; width: 124px; height: auto; object-fit: contain; pointer-events: none; }
+.supportButton { position: relative; z-index: 1; display: grid; grid-template-columns: 32px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; background: var(--action); border: 1px solid var(--accent-border); border-radius: 13px; font-weight: 600; box-shadow: 0 2px 6px var(--shadow-soft); transition: background 150ms ease; }
+.supportButton > svg { width: 20px; height: 20px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.supportButton > span:last-child { justify-self: end; }
 .supportCard:hover .supportButton,.supportCard[aria-current='page'] .supportButton { background: var(--action-hover); }
 .supportCard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 @media(max-height:650px) { .supportCard { padding-top: 78px; } .supportArt { width: 100px; } }
 @media(prefers-reduced-motion:reduce) { .supportButton { transition: none; } }
+
+.accountLinks { display: grid; gap: 4px; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--sidebar-divider); }
+.bottomNavigation .link { display: grid; grid-template-columns: 32px minmax(0,1fr); gap: 10px; min-height: 48px; padding: 8px 12px; font-size: 13px; }
+.bottomNavigation .link > svg { justify-self: center; }
+.accountLinks .link:last-child > span:first-child { width: 32px; height: 32px; justify-self: center; }
