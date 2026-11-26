@@ -15,6 +15,8 @@ export default function MoellimPage() {
     const [busy, setBusy] = useState(false);
     const [mode, setMode] = useState('credentials');
     const connectionForm = useRef(null);
+    const lastOpenCheck = useRef(0);
+    const [checking, setChecking] = useState(false);
     const [errorSource, setErrorSource] = useState('load');
     const [message, setMessage] = useState('');
     const [confirmDisconnect, setConfirmDisconnect] = useState(false);
@@ -22,11 +24,21 @@ export default function MoellimPage() {
         try { setData(await api('/moellim')); if (reportError) setError(''); }
         catch (err) { if (reportError) { setError(err.message); setErrorSource('load'); } }
     }, []);
-    useEffect(() => {
-        const initial = setTimeout(() => refresh(), 0);
-        const timer = setInterval(() => { if (!document.hidden) refresh(false); }, 15000);
-        return () => { clearTimeout(initial); clearInterval(timer); };
+    const checkOnOpen = useCallback(async () => {
+        if (Date.now() - lastOpenCheck.current < 60000) return;
+        lastOpenCheck.current = Date.now();
+        setChecking(true);
+        try { await api('/moellim/sync', { method: 'POST' }); await refresh(false); }
+        catch (err) { setError(err.message); setErrorSource('load'); }
+        finally { setChecking(false); }
     }, [refresh]);
+    useEffect(() => {
+        const initial = setTimeout(() => { refresh(); checkOnOpen(); }, 0);
+        const visible = () => { if (!document.hidden) { refresh(false); checkOnOpen(); } };
+        const timer = setInterval(() => { if (!document.hidden) refresh(false); }, 15000);
+        document.addEventListener('visibilitychange', visible);
+        return () => { clearTimeout(initial); clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
+    }, [refresh, checkOnOpen]);
     const selected = params.get('activity');
     const selectedPresent = data?.activities.some(item => String(item.id) === selected);
     useEffect(() => {
@@ -87,12 +99,12 @@ export default function MoellimPage() {
                     </form>
                 </> : <>
                     {data.authMethod === 'web' && <p className={styles.hint}>Connected through Moellim’s web dashboard. This connection synchronizes your courses and pending work from the Moodle dashboard timeline, including overdue items. Due dates also appear in Compose’s Deadlines. Full announcements and course-content feeds still require authorized API access. If your university session expires, disconnect and reconnect here.</p>}
-                    <p className={styles.hint}>The worker checks every 5 minutes while synchronization and the server are running, including when Compose is closed. The first sync imports existing activities silently.</p>
+                    <p className={styles.hint}>Compose checks for updates when you open or return to this page if a sync is due. The background worker also checks every 5 minutes while synchronization and the server are running, including when Compose is closed. The first sync imports existing activities silently.</p>
                     <label className={styles.toggle}><span>Automatic synchronization</span><input type="checkbox" checked={data.enabled} disabled={busy}
                         onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
                     <label className={styles.toggle}><span>Notify me about new activities</span><input type="checkbox" checked={data.notify} disabled={busy}
                         onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
-                    <p className={styles.hint}>{data.lastSyncAt ? `Last synchronized ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'Waiting for the first synchronization.'}</p>
+                    <p className={styles.hint}>{checking ? 'Checking for updates…' : data.lastSyncAt ? `Last synchronized ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'Waiting for the first synchronization.'}</p>
                     {data.error && <p role="alert" className={styles.error}>{data.error}</p>}
                     <div className={styles.actions}>
                         <button className={styles.primary} disabled={busy || !data.enabled} onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>Sync now</button>

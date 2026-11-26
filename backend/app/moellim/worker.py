@@ -12,11 +12,14 @@ from .client import Client, cipher, MoodleError
 from .web import WebClient, PREFIX
 
 
-def synchronize_due(now=None):
+def synchronize_due(now=None, user_id=None):
     now = now or utc_now()
     eligible = (MoodleConnection.enabled.is_(True), MoodleConnection.next_sync_at <= now,
                 or_(MoodleConnection.lease_until.is_(None), MoodleConnection.lease_until <= now))
-    ids = db.session.scalars(select(MoodleConnection.user_id).where(*eligible)).all()
+    query = select(MoodleConnection.user_id).where(*eligible)
+    if user_id is not None:
+        query = query.where(MoodleConnection.user_id == user_id)
+    ids = db.session.scalars(query).all()
     for uid in ids:
         claimed = db.session.execute(db.update(MoodleConnection).where(MoodleConnection.user_id == uid, *eligible)
             .values(lease_until=now + timedelta(minutes=30)))

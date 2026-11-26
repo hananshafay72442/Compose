@@ -87,3 +87,29 @@ class PendingWorkTest(unittest.TestCase):
         self.assertEqual(db.session.scalar(select(func.count()).select_from(MoodleActivity)), 1)
         sync([])
         self.assertEqual(db.session.scalar(select(func.count()).select_from(MoodleActivity)), 0)
+
+    def test_open_sync_is_private_due_only_and_respects_pause_and_lease(self):
+        self.app.config['MOODLE_TOKEN_KEY'] = Fernet.generate_key().decode()
+        encryption = Fernet(self.app.config['MOODLE_TOKEN_KEY'])
+        for uid in (1, 2):
+            db.session.add(MoodleConnection(user_id=uid, remote_user_id=40+uid, display_name='Student',
+                token_ciphertext=encryption.encrypt(b'a'*32).decode(), next_sync_at=utc_now()-timedelta(minutes=1)))
+        db.session.commit()
+        with patch('app.moellim.worker.Client.activities', return_value=[]) as fetch:
+            response = self.write('/api/moellim/sync', {})
+            self.assertEqual(response.status_code, 200, response.json)
+            fetch.assert_called_once_with(41)
+            fetch.reset_mock()
+            self.write('/api/moellim/sync', {})
+            fetch.assert_not_called()
+        self.assertIsNone(db.session.get(MoodleConnection,2).last_sync_at)
+        row = db.session.get(MoodleConnection,1)
+        row.next_sync_at = utc_now(); row.enabled = False; db.session.commit()
+        with patch('app.moellim.worker.Client.activities') as fetch:
+            self.write('/api/moellim/sync', {})
+            fetch.assert_not_called()
+            row.enabled = True; row.lease_until = utc_now()+timedelta(minutes=1); db.session.commit()
+            self.write('/api/moellim/sync', {})
+            fetch.assert_not_called()
+        self.sign_in(None)
+        self.assertEqual(self.write('/api/moellim/sync', {}).status_code, 401)

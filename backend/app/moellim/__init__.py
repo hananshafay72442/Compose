@@ -118,6 +118,16 @@ def connect():
     return connection_data(row), 201
 
 
+@moellim_bp.post('/sync')
+def sync_on_open():
+    user = current_user()
+    from .worker import synchronize_due
+    # Same five-minute schedule and database lease as the independent worker.
+    # A page visit can catch up after server sleep, without syncing other users.
+    synchronize_due(user_id=user.id)
+    return connection_data(db.session.get(MoodleConnection, user.id))
+
+
 @moellim_bp.patch('/connection')
 def settings():
     user, data = current_user(), payload()
