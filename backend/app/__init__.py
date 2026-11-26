@@ -81,6 +81,7 @@ def create_app(config_class=None):
     app.register_blueprint(visual_board_bp)
 
     from .moellim import moellim_bp, register_commands as register_moellim_commands
+    from .moellim import sharing  # Register university course-sharing routes.
     app.register_blueprint(moellim_bp)
     register_moellim_commands(app)
 

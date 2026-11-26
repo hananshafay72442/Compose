@@ -2,7 +2,7 @@ import RoomPicturePicker from './avatars/RoomPicturePicker';
 import { roomTypes, roomType } from './avatars/roomPictures';
 import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { roomRequest } from './workspaceApi';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
@@ -55,6 +55,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
                 <button type="button" className={styles.outline} onClick={() => setRotate(true)}>Rotate invitation code</button>
             </div>}
             {admin && !room.archived && <RoomAppearance room={room} onRefresh={onRefresh} />}
+            {admin && !room.archived && <div className={styles.settingBlock}><h3>University deadlines</h3><p>Connect a university course to share its deadlines with everyone in this room.</p><Link to="/dashboard/university">Manage university connection →</Link></div>}
             {admin && !room.archived ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
                 <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
                 <p>Messaging: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>

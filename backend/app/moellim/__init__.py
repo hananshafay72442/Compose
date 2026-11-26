@@ -18,8 +18,9 @@ def connection_data(row):
     secret = cipher().decrypt(row.token_ciphertext.encode()).decode() if row else ''
     web = secret.startswith(PREFIX)
     username = (row.remote_username or (json.loads(secret[len(PREFIX):]).get('username') if web else None)) if row else None
-    return {'connected': row is not None, 'configured': bool(current_app.config.get('MOODLE_TOKEN_KEY')),
-            'siteUrl': base_url(), 'displayName': row.display_name if row else None,
+    from .providers import sites
+    return {'provider': row.provider if row else None, 'platforms': sites(), 'connected': row is not None, 'configured': bool(current_app.config.get('MOODLE_TOKEN_KEY')),
+            'siteUrl': (row.site_url or base_url()) if row else base_url(), 'displayName': row.display_name if row else None,
             'authMethod': ('web' if web else 'api') if row else None,
             'username': username,
             'enabled': row.enabled if row else True, 'notify': row.notify if row else True,
@@ -63,8 +64,10 @@ def activity_data(row):
 
 
 def deadline_data(row):
+    connection = db.session.get(MoodleConnection, row.user_id)
+    brand = {'moellim': 'Moellim', 'moodle': 'Moodle', 'canvas': 'Canvas'}.get(connection.provider if connection else 'moellim', 'University')
     return {'id': f'moodle-{row.id}', 'source': 'moellim', 'title': row.title,
-            'roomName': 'Moellim · ' + row.course, 'description': row.description,
+            'roomName': brand + ' · ' + row.course, 'description': row.description,
             'dueAt': row.due_at.isoformat() + 'Z', 'completed': False, 'canEdit': False,
             'url': row.url, 'composeUrl': f'/dashboard/moellim?activity={row.id}',
             'overdue': row.due_at < utc_now()}
@@ -74,7 +77,12 @@ def deadline_data(row):
 def connect():
     user, data = current_user(), payload()
     encryption = cipher()
+    from .providers import approved_site, CanvasClient
+    provider = data.get('provider', 'moellim')
+    site = approved_site(provider, data.get('siteUrl'))
     token = data.get('token')
+    if provider != 'moellim' and not token:
+        raise RoomAccessError('Use an authorized API token for this platform.')
     courses = []
     info = None
     if not token:
@@ -93,10 +101,12 @@ def connect():
     if not isinstance(token, str) or not 10 <= len(token.strip()) <= (50000 if info else 256):
         raise RoomAccessError('Enter a valid Moodle API token.')
     token = token.strip()
-    info = info or Client(token).call('core_webservice_get_site_info')
+    info = info or (CanvasClient(token, site).profile() if provider == 'canvas' else (Client(token) if provider == 'moellim' else Client(token, site)).call('core_webservice_get_site_info'))
     if not isinstance(info, dict) or type(info.get('userid')) is not int:
         raise RoomAccessError('Moellim did not return a valid account.')
     row = db.session.get(MoodleConnection, user.id, with_for_update=True)
+    if row and (row.provider != provider or (row.site_url or base_url()) != site):
+        raise RoomAccessError('Disconnect your current university account before switching platforms.', 409)
     old_secret = encryption.decrypt(row.token_ciphertext.encode()).decode() if row else ''
     different_web_user = False
     if row and old_secret.startswith(PREFIX):
@@ -107,8 +117,9 @@ def connect():
     if row is None:
         row = MoodleConnection(user_id=user.id, remote_user_id=info['userid'])
         db.session.add(row)
+    row.provider, row.site_url = provider, site
     row.token_ciphertext = encryption.encrypt(token.encode()).decode()
-    row.remote_username = str(info['username'])[:254] if info.get('username') else (data.get('username') or row.remote_username)
+    row.remote_username = str(info['username'])[:254] if info.get('username') else (data.get('username') if isinstance(data.get('username'), str) else row.remote_username)
     row.display_name = str(info.get('fullname') or 'Moellim account')[:200]
     row.enabled, row.next_sync_at, row.error = True, utc_now(), None
     # Show courses immediately, even while the independent worker is starting.
@@ -152,6 +163,8 @@ def settings():
 
 
 def disconnect_user(user_id):
+    from .models import UniversityRoomLink
+    db.session.execute(db.delete(UniversityRoomLink).where(UniversityRoomLink.user_id == user_id))
     ids = select(MoodleActivity.id).where(MoodleActivity.user_id == user_id)
     db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(ids)))
     db.session.execute(db.delete(MoodleActivity).where(MoodleActivity.user_id == user_id))

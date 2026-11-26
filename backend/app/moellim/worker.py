@@ -32,7 +32,9 @@ def synchronize_due(now=None, user_id=None):
         encrypted, remote_id = row.token_ciphertext, row.remote_user_id
         try:
             token = cipher().decrypt(encrypted.encode()).decode()
-            client = WebClient(token) if token.startswith(PREFIX) else Client(token)
+            from .providers import CanvasClient, approved_site
+            site = approved_site(row.provider, row.site_url)
+            client = CanvasClient(token, site) if row.provider == 'canvas' else WebClient(token) if token.startswith(PREFIX) else Client(token, site)
             try:
                 rows = client.activities(remote_id)
                 identity = {}
@@ -91,9 +93,12 @@ def synchronize_due(now=None, user_id=None):
                 absent = select(MoodleActivity.id).where(*absent_filter)
                 db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(absent)))
                 db.session.execute(db.delete(MoodleActivity).where(*absent_filter))
+            from .sharing import share_deadlines
+            recipients = share_deadlines(uid, rows, row)
             row.last_sync_at, row.next_sync_at, row.lease_until, row.error = utc_now(), utc_now() + timedelta(minutes=5), None, None
             db.session.commit()
-            socketio.emit('notifications:changed', {}, to=f'user:{uid}')
+            for recipient in recipients | {uid}:
+                socketio.emit('notifications:changed', {}, to=f'user:{recipient}')
         except Exception as error:
             db.session.rollback()
             row = db.session.get(MoodleConnection, uid, with_for_update=True)

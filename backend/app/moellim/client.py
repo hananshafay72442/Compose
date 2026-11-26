@@ -45,9 +45,9 @@ ERROR_MESSAGES = {
 }
 
 
-def post(path, data, *, json_body=False):
+def post(path, data, *, json_body=False, site=None):
     try:
-        response = requests.post(base_url() + path, **({'json': data} if json_body else {'data': data}),
+        response = requests.post((site or base_url()) + path, **({'json': data} if json_body else {'data': data}),
                                  timeout=(5, 25), allow_redirects=False)
         if response.status_code != 200 or len(response.content) > 10_000_000:
             raise ValueError()
@@ -102,11 +102,12 @@ def timestamp(value):
 
 
 class Client:
-    def __init__(self, token):
+    def __init__(self, token, site=None):
         self.token = token
+        self.site = site or base_url()
     def call(self, function, **params):
         return post('/webservice/rest/server.php', {'wstoken': self.token, 'wsfunction': function,
-                    'moodlewsrestformat': 'json', **params})
+                    'moodlewsrestformat': 'json', **params}, site=self.site)
     def activities(self, user_id):
         info = self.call('core_webservice_get_site_info')
         self.identity = info
@@ -122,12 +123,12 @@ class Client:
         params = {f'courseids[{i}]': course['id'] for i, course in enumerate(courses)}
         rows = [{'source_key': f"course:{int(c['id'])}", 'kind': 'course',
                  'title': plain(c['fullname'])[:250], 'course': plain(c.get('shortname'))[:250],
-                 'description': plain(c.get('summary')), 'url': base_url() + f"/course/view.php?id={int(c['id'])}",
+                 'description': plain(c.get('summary')), 'url': self.site + f"/course/view.php?id={int(c['id'])}",
                  'due_at': None} for c in courses]
         def add(key, kind, title, course_id, description, path, due=None):
             rows.append({'source_key': key, 'kind': kind, 'title': plain(title)[:250],
                          'course': names.get(course_id, 'Moellim')[:250], 'description': plain(description),
-                         'url': base_url() + path, 'due_at': timestamp(due)})
+                         'url': self.site + path, 'due_at': timestamp(due)})
         if courses:
             for course in self.call('mod_assign_get_assignments', **params).get('courses', []):
                 for item in course.get('assignments', []):

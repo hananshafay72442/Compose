@@ -9,6 +9,8 @@ class MoodleConnection(db.Model):
     __tablename__ = 'moodle_connections'
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
     token_ciphertext: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(String(20), default="moellim", server_default="moellim")
+    site_url: Mapped[str | None] = mapped_column(String(500))
     remote_user_id: Mapped[int] = mapped_column()
     remote_username: Mapped[str | None] = mapped_column(String(254))
     display_name: Mapped[str] = mapped_column(String(200))
@@ -46,3 +48,20 @@ class MoodlePush(db.Model):
     attempts: Mapped[int] = mapped_column(default=0)
     available_at: Mapped[datetime] = mapped_column(default=utc_now, index=True)
     sent_at: Mapped[datetime | None] = mapped_column()
+
+
+class UniversityRoomLink(db.Model):
+    __tablename__ = 'university_room_links'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'), unique=True)
+    course: Mapped[str] = mapped_column(String(250))
+
+
+class UniversityRoomDeadline(db.Model):
+    __tablename__ = 'university_room_deadlines'
+    __table_args__ = (UniqueConstraint('room_id', 'source_key', name='uq_university_room_deadline'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
+    source_key: Mapped[str] = mapped_column(String(100))
+    deadline_id: Mapped[int] = mapped_column(ForeignKey('room_deadlines.id', ondelete='CASCADE'))

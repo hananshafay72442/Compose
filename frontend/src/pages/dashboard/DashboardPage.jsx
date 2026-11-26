@@ -26,7 +26,7 @@ function ActivitySummary({ item, kind, zone, decorative = false }) {
     const timing = kind === 'deadlines' ? deadlineTime(when, zone || timeZone(), Date.parse(when)) : null;
 
     return <>
-        <span className={styles.sourceLabel}>{kind === 'deadlines' && item.source === 'moellim' ? 'Moellim' : kind === 'deadlines' ? 'Room deadline' : 'Room update'}<span aria-hidden="true"> · </span>{item.roomName?.replace(/^Moellim · /, '')}</span>
+        <span className={styles.sourceLabel}>{kind === 'deadlines' && item.source === 'moellim' ? item.roomName?.split(' · ')[0] || 'University' : kind === 'deadlines' ? 'Room deadline' : 'Room update'}<span aria-hidden="true"> · </span>{item.roomName?.replace(/^Moellim · /, '')}</span>
         <div className={styles.itemHeading}>
             <Title className={styles.itemTitle} title={decorative ? undefined : item.title}>{item.title}</Title>
             {kind === 'deadlines' && item.overdue && <span className={styles.overdue}>Overdue</span>}
@@ -261,7 +261,7 @@ export default function DashboardPage() {
                 </div>
             </section>
             <nav className={styles.utilityLinks} aria-label="Dashboard shortcuts">
-                <Link to="/dashboard/moellim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /></svg><span><strong>University work</strong><small>Courses and Moellim sync</small></span><span aria-hidden="true">→</span></Link>
+                <Link to="/dashboard/university"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /></svg><span><strong>University work</strong><small>Courses and university sync</small></span><span aria-hidden="true">→</span></Link>
                 <Link to="/dashboard/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4M12 2v2" /></svg><span><strong>Your reminders</strong><small>Notifications, on your terms</small></span><span aria-hidden="true">→</span></Link>
             </nav>
         </div>

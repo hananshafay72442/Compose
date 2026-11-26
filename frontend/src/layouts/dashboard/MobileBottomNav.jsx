@@ -10,7 +10,7 @@ import { mobileTabs } from './mobileTabs';
 
 function MoellimIcon() { return <RoomGlyph type="university" />; }
 
-const icons = { Dashboard: DashboardIcon, Rooms: RoomsIcon, Deadlines: CalendarIcon, Moellim: MoellimIcon };
+const icons = { Dashboard: DashboardIcon, Rooms: RoomsIcon, Deadlines: CalendarIcon, University: MoellimIcon };
 
 export default function MobileBottomNav() {
     const account = useAccount();

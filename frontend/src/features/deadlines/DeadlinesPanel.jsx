@@ -164,13 +164,13 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                     onClick={() => { setEditor(null); setError(''); setCompleted(true); }}>Completed</button>
             </div>
             {global && <label className={styles.roomFilter}>Source<select aria-label="Deadline source" value={source} disabled={busy || loadingMore} onChange={event => { setSource(event.target.value); setSelectedRoom(''); }}>
-                <option value="all">All sources</option><option value="moellim">Moellim</option><option value="room">Rooms</option>
+                <option value="all">All sources</option><option value="moellim">University</option><option value="room">Rooms</option>
             </select></label>}
             {global && source !== 'moellim' && <label className={styles.roomFilter}>Room<select value={selectedRoom} disabled={busy || loadingMore} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
             {!global && <Link className={styles.calendarLink} to="?view=calendar">Calendar</Link>}
             <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
         </div>}
-        {global && completed && <p className={styles.statusNote}>Completed room deadlines appear here. Moellim work follows your university’s pending-work list.</p>}
+        {global && completed && <p className={styles.statusNote}>Completed room deadlines appear here. University work follows your university’s pending-work list.</p>}
 
 
         {editor && !readOnly && (editor.id || data?.canCreate) && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
@@ -201,7 +201,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         {error && !editor && <p role="alert" className={styles.error}>{error} <button
             type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
         {!data && !error && <Skeleton kind="deadline-rows" count={compact ? 2 : 3} />}
-        {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest Moellim sync.' : 'Room deadlines will appear here.'}</p>{global && <Link to="/dashboard/moellim">Open Moellim</Link>}</div>}
+        {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && <Link to="/dashboard/university">Open University</Link>}</div>}
 
         <div className={styles.list}>
             {displayed.map((row, index) => {
@@ -218,7 +218,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                         <span className={styles.itemContent}>
                             {global && <span className={styles.origin}><span className={styles.sourceBadge} data-source={moellim ? 'moellim' : 'room'}>
                                 <svg viewBox="0 0 24 24" aria-hidden="true">{moellim ? <path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /> : <path d="M3 7h7l2 2h9v11H3Zm0 0V4h7l2 3" />}</svg>
-                                {moellim ? 'Moellim' : 'Room'}</span><span className={styles.roomName}>{row.roomName?.replace(/^Moellim · /, '')}</span></span>}
+                                {moellim ? row.roomName?.split(' · ')[0] || 'University' : 'Room'}</span><span className={styles.roomName}>{row.roomName?.replace(/^Moellim · /, '')}</span></span>}
                             <strong>{row.title}</strong>
                             <span className={styles.itemStatus} data-overdue={timing.overdue && !row.completed}>{row.completed ? 'Completed' : timing.status}</span>
                         </span>
@@ -227,7 +227,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                     </summary>
                     <div className={styles.details}>
                         {row.description && <p>{row.description}</p>}
-                        {row.source === 'moellim' && <a className={styles.calendarLink} href={row.url} target="_blank" rel="noreferrer">Open in Moellim</a>}
+                        {row.source === 'moellim' && <a className={styles.calendarLink} href={row.url} target="_blank" rel="noreferrer">Open on university platform</a>}
                         {global && data?.rooms?.find(r => r.id === row.roomId) && <Link className={styles.calendarLink} to={`/dashboard/rooms/${data.rooms.find(r => r.id === row.roomId).token}?view=calendar`}>Open room calendar</Link>}
                         {!readOnly && row.canEdit && <div className={styles.cardActions}>
                             <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>

@@ -12,7 +12,7 @@ const emptyInbox = endpoints.map(() => emptyPage);
 const numericId = id => Number(String(id).replace('moodle-', ''));
 const order = (a, b) => b.createdAt.localeCompare(a.createdAt) || Math.abs(numericId(b.id)) - Math.abs(numericId(a.id));
 const labels = {hour: 'Room reminder', personal: 'Your reminder', message: 'New message', mention: 'Mention', reply: 'Reply',
-    moodle: 'Moellim activity', approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
+    moodle: 'University activity', approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon'};
 
 function isOpenConversation(url, location) {
     const [path, query] = url.split('?');
