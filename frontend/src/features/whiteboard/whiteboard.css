@@ -203,7 +203,7 @@
   .compose-whiteboard .tool-group { display: flex; gap: 2px; }
   .compose-whiteboard .tool-group + .tool-group { padding: 0 0 0 4px; border-top: 0; border-left: 1px solid var(--border); }
   .compose-whiteboard .tool-btn { width: clamp(31px, 10vw, 39px); height: 38px; }
-  .compose-whiteboard .tool-panel { top: auto; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); width: min(234px, calc(100vw - 24px)); max-height: min(400px, calc(100dvh - 210px)); }
+  .compose-whiteboard .tool-panel { top: auto; left: 0; width: min(234px, calc(100vw - 24px)); max-height: min(400px, calc(100dvh - 210px)); }
   .compose-whiteboard .zoom { bottom: 65px; right: 12px; }
   .compose-whiteboard .board-notice { bottom: 70px; left: 12px; max-width: 50vw; }
 }@media (max-width: 355px) {

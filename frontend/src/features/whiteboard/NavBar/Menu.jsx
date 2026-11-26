@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTool } from '../context/ToolContext.jsx';
 import { useBoard } from '../context/BoardContext.jsx';
 import { useClickOutside } from '../hooks/useClickOutside.js';
@@ -29,10 +29,10 @@ function ToolIcon({ name }) {
   );
 }
 
-function ToolButton({ title, label, selected, expanded, disabled, onClick, onPointerEnter, onPointerDown, children, style }) {
+function ToolButton({ title, label, selected, expanded, disabled, onClick, onPointerEnter, onPointerDown, panelName, children, style }) {
   return (
     <button type="button" className="tool-btn" aria-label={label ?? title} title={title} aria-pressed={selected}
-      aria-expanded={expanded} disabled={disabled} onClick={onClick} onPointerEnter={onPointerEnter} onPointerDown={onPointerDown} style={style}>
+      aria-expanded={expanded} data-panel-trigger={panelName} disabled={disabled} onClick={onClick} onPointerEnter={onPointerEnter} onPointerDown={onPointerDown} style={style}>
       {children}
     </button>
   );
@@ -52,6 +52,61 @@ export default function Menu() {
   }, [stopClose]);
   useClickOutside(rail, close, Boolean(panel));
   useEffect(() => () => stopClose(), [stopClose]);
+
+  useLayoutEffect(() => {
+    if (!panel) return;
+    const toolbar = rail.current;
+    const trigger = toolbar?.querySelector('[data-panel-trigger="' + panel + '"]');
+    const dropdown = toolbar?.querySelector('.tool-panel');
+    const app = toolbar?.closest('.app');
+    if (!trigger || !dropdown || !app) return;
+
+    const horizontal = window.matchMedia('(max-width: 600px), (max-height: 525px)');
+    const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+    function positionPanel() {
+      const railBox = toolbar.getBoundingClientRect();
+      const anchor = trigger.getBoundingClientRect();
+      const board = app.getBoundingClientRect();
+      const header = app.querySelector('.board-header')?.getBoundingClientRect();
+      const topEdge = Math.max(board.top, header?.bottom ?? board.top) + 8;
+      const bottomEdge = board.bottom - 8;
+      const rightEdge = board.right - 8;
+      const leftEdge = board.left + 8;
+      const gap = 6;
+      const above = horizontal.matches;
+      const panelRightStart = railBox.right + gap;
+      const maxWidth = above ? rightEdge - leftEdge : rightEdge - panelRightStart;
+      const maxHeight = (above ? railBox.top - gap : bottomEdge) - topEdge;
+
+      dropdown.style.maxWidth = Math.max(1, maxWidth) + 'px';
+      dropdown.style.maxHeight = Math.max(1, Math.min(400, maxHeight)) + 'px';
+      const { width, height } = dropdown.getBoundingClientRect();
+      const left = above
+        ? clamp(anchor.left + (anchor.width - width) / 2, leftEdge, rightEdge - width)
+        : panelRightStart;
+      // Center the dropdown on its own tool, clamping only at canvas edges.
+      const top = above
+        ? railBox.top - gap - height
+        : clamp(anchor.top + (anchor.height - height) / 2, topEdge, bottomEdge - height);
+
+      // Absolute positioning is relative to the toolbar's padding box.
+      dropdown.style.left = (left - railBox.left - toolbar.clientLeft) + 'px';
+      dropdown.style.top = (top - railBox.top - toolbar.clientTop) + 'px';
+    }
+
+    positionPanel();
+    const observer = new ResizeObserver(positionPanel);
+    observer.observe(app);
+    observer.observe(toolbar);
+    observer.observe(dropdown);
+    horizontal.addEventListener('change', positionPanel);
+    window.addEventListener('resize', positionPanel);
+    return () => {
+      observer.disconnect();
+      horizontal.removeEventListener('change', positionPanel);
+      window.removeEventListener('resize', positionPanel);
+    };
+  }, [panel]);
 
   function hover(event, name) {
     if (event.pointerType !== 'mouse') return;
@@ -73,6 +128,7 @@ export default function Menu() {
   function panelButton(name) {
     return {
       expanded: panel === name,
+      panelName: name,
       onPointerEnter: event => hover(event, name),
       onPointerDown: event => { pointerType.current = event.pointerType; },
       onClick: event => {
