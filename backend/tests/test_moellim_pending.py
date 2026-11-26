@@ -60,6 +60,11 @@ class PendingWorkTest(unittest.TestCase):
         self.assertTrue(page['deadlines'][0]['overdue'])
         self.assertTrue(page['deadlines'][0]['id'].startswith('moodle-'))
         self.assertEqual(page['nextOffset'], 1)
+        only_moellim = self.client.get('/api/dashboard/deadlines?source=moellim').json['deadlines']
+        self.assertEqual([row['title'] for row in only_moellim], ['University report'])
+        only_rooms = self.client.get('/api/dashboard/deadlines?source=room').json['deadlines']
+        self.assertEqual([row['title'] for row in only_rooms], ['Room deadline'])
+        self.assertEqual(self.client.get('/api/dashboard/deadlines?source=unknown').status_code, 400)
         page2 = self.client.get('/api/dashboard/deadlines?limit=1&offset=1').json
         self.assertEqual(page2['deadlines'][0]['title'], 'Room deadline')
         self.assertEqual(len(self.client.get(f'/api/dashboard/deadlines?roomId={self.room_id}').json['deadlines']), 1)

@@ -98,11 +98,12 @@ def deadlines():
     roles = {room.id: 'owner' if room.owner_id == user.id else member.role
              for room, member in memberships}
     completed = request.args.get('completed', 'false')
+    source = request.args.get('source', 'all')
     try:
         limit = int(request.args.get('limit', 50))
         offset = int(request.args.get('offset', 0))
         room_id = int(request.args['roomId']) if request.args.get('roomId') else None
-        if completed not in ('true', 'false') or not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+        if source not in ('all', 'room', 'moellim') or completed not in ('true', 'false') or not 1 <= limit <= 100 or not 0 <= offset <= 10000:
             raise ValueError()
     except ValueError:
         raise RoomAccessError('Invalid deadline page.') from None
@@ -112,12 +113,14 @@ def deadlines():
     query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
     query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true'
                         else RoomDeadline.completed_at.is_(None))
+    if source == 'moellim':
+        query = query.where(literal(False))
     room_query = query.with_only_columns(literal('room').label('source'), RoomDeadline.id.label('id'),
                                          RoomDeadline.due_at.label('due_at'))
     moodle_query = select(literal('moellim').label('source'), MoodleActivity.id.label('id'),
                           MoodleActivity.due_at.label('due_at')).where(
         MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None))
-    if completed == 'true' or room_id is not None:
+    if completed == 'true' or room_id is not None or source == 'room':
         moodle_query = moodle_query.where(literal(False))
     timeline = union_all(room_query, moodle_query).subquery()
     page = db.session.execute(select(timeline).order_by(timeline.c.due_at, timeline.c.source, timeline.c.id)
