@@ -137,7 +137,14 @@
 }
 .compose-whiteboard .current-ink, .compose-whiteboard .swatch { display: block; border-radius: 50%; background: var(--ink, var(--accent)); }
 .compose-whiteboard .current-ink { width: 19px; height: 19px; box-shadow: inset 0 0 0 1px var(--board-ink-outline); }
-.compose-whiteboard .tool-panel { position: absolute; left: calc(100% + 10px); top: 0; width: 234px; }
+.compose-whiteboard .tool-panel { position: absolute; left: calc(100% + 6px); top: 0; width: 234px; max-height: min(400px, 65dvh); overflow-y: auto; }
+.compose-whiteboard .pen-panel h3 { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+.compose-whiteboard .pen-panel .pen-width-heading { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.compose-whiteboard .pen-widths { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.compose-whiteboard .pen-widths .width-option { min-width: 0; min-height: 44px; padding: 5px 3px; display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 11px; }
+.compose-whiteboard .pen-widths .width-option span { width: auto; }
+.compose-whiteboard .pen-widths .width-option .width-sample { display: grid; place-items: center; width: 100%; height: 16px; }
+.compose-whiteboard .width-sample i { display: block; width: 100%; border-radius: 999px; }
 .compose-whiteboard .tool-panel h2 { margin: 0 0 11px; }
 .compose-whiteboard .panel-option {
   width: 100%;
@@ -196,7 +203,7 @@
   .compose-whiteboard .tool-group { display: flex; gap: 2px; }
   .compose-whiteboard .tool-group + .tool-group { padding: 0 0 0 4px; border-top: 0; border-left: 1px solid var(--border); }
   .compose-whiteboard .tool-btn { width: clamp(31px, 10vw, 39px); height: 38px; }
-  .compose-whiteboard .tool-panel { top: auto; left: 0; bottom: calc(100% + 8px); }
+  .compose-whiteboard .tool-panel { top: auto; left: 50%; transform: translateX(-50%); bottom: calc(100% + 6px); width: min(234px, calc(100vw - 24px)); max-height: min(400px, calc(100dvh - 210px)); }
   .compose-whiteboard .zoom { bottom: 65px; right: 12px; }
   .compose-whiteboard .board-notice { bottom: 70px; left: 12px; max-width: 50vw; }
 }@media (max-width: 355px) {

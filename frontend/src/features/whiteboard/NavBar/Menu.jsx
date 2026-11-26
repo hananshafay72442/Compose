@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTool } from '../context/ToolContext.jsx';
 import { useBoard } from '../context/BoardContext.jsx';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { EraserIcon, PenIcon, RedoIcon, StrokeWidthIcon, UndoIcon } from '../components/Icons.jsx';
+import { EraserIcon, PenIcon, RedoIcon, UndoIcon } from '../components/Icons.jsx';
 
 const COLORS = ['#24332e', '#245c55', '#3a63cc', '#7d4cd1', '#bb385e', '#d34837', '#a26013', '#197755'];
 const COLOR_NAMES = ['Charcoal', 'Teal', 'Blue', 'Purple', 'Rose', 'Red', 'Ochre', 'Green'];
@@ -29,10 +29,10 @@ function ToolIcon({ name }) {
   );
 }
 
-function ToolButton({ title, label, selected, expanded, disabled, onClick, children, style }) {
+function ToolButton({ title, label, selected, expanded, disabled, onClick, onPointerEnter, onPointerDown, children, style }) {
   return (
     <button type="button" className="tool-btn" aria-label={label ?? title} title={title} aria-pressed={selected}
-      aria-expanded={expanded} disabled={disabled} onClick={onClick} style={style}>
+      aria-expanded={expanded} disabled={disabled} onClick={onClick} onPointerEnter={onPointerEnter} onPointerDown={onPointerDown} style={style}>
       {children}
     </button>
   );
@@ -43,11 +43,47 @@ export default function Menu() {
   const { undo, redo, canUndo, canRedo } = useBoard();
   const [panel, setPanel] = useState('');
   const rail = useRef(null);
-  const close = useCallback(() => setPanel(''), []);
+  const closeTimer = useRef(null);
+  const pointerType = useRef('');
+  const stopClose = useCallback(() => clearTimeout(closeTimer.current), []);
+  const close = useCallback(() => {
+    stopClose();
+    setPanel('');
+  }, [stopClose]);
   useClickOutside(rail, close, Boolean(panel));
+  useEffect(() => () => stopClose(), [stopClose]);
 
-  function toggle(name) {
-    setPanel((current) => current === name ? '' : name);
+  function hover(event, name) {
+    if (event.pointerType !== 'mouse') return;
+    stopClose();
+    setPanel(name);
+  }
+
+  function leave(event) {
+    if (event.pointerType !== 'mouse') return;
+    stopClose();
+    // Leave a short grace period to cross the gap into the floating panel.
+    closeTimer.current = setTimeout(() => {
+      // Do not dismiss the native custom-color picker while it has focus.
+      if (rail.current?.contains(document.activeElement) && document.activeElement?.type === 'color') return;
+      close();
+    }, 250);
+  }
+
+  function panelButton(name) {
+    return {
+      expanded: panel === name,
+      onPointerEnter: event => hover(event, name),
+      onPointerDown: event => { pointerType.current = event.pointerType; },
+      onClick: event => {
+        stopClose();
+        settings.setTool(name);
+        // Hover already opened the panel for mouse users. Keyboard and touch
+        // users can toggle it explicitly without needing hover.
+        if (event.detail > 0 && pointerType.current === 'mouse') setPanel(name);
+        else setPanel(current => current === name ? '' : name);
+      },
+    };
   }
 
   function select(name) {
@@ -57,45 +93,36 @@ export default function Menu() {
 
   return (
     <aside className="toolbar" aria-label="Whiteboard tools" ref={rail}
+      onPointerEnter={stopClose} onPointerLeave={leave}
+      onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(); }}
       onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
       <div className="tool-group">
-        <ToolButton label="Pan" title="Pan (V, right-click drag, middle-click drag or Space + drag)" selected={settings.tool === 'pan'} onClick={() => select('pan')}>
+        <ToolButton label="Pan" title="Pan (V, right-click drag, middle-click drag or Space + drag)" selected={settings.tool === 'pan'} onPointerEnter={event => hover(event, '')} onClick={() => select('pan')}>
           <ToolIcon name="pan" />
         </ToolButton>
-        <ToolButton label="Pen" title="Pen (P)" selected={settings.tool === 'pen'} onClick={() => select('pen')}
+        <ToolButton label="Pen" title="Pen (P) · Color and stroke width" selected={settings.tool === 'pen'} {...panelButton('pen')}
           style={{ color: settings.color }}>
           <PenIcon />
         </ToolButton>
-        <ToolButton title="Select (A)" label="Select object" selected={settings.tool === 'select'} onClick={() => select('select')}>
+        <ToolButton title="Select (A)" label="Select object" selected={settings.tool === 'select'} onPointerEnter={event => hover(event, '')} onClick={() => select('select')}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 4v15l5-5 5 6 2-2-5-6 7-2z" /></svg>
         </ToolButton>
-        <ToolButton title="Text (T)" label="Text" selected={settings.tool === 'text'} onClick={() => select('text')}>T</ToolButton>
-        <ToolButton label="Shapes" title="Shapes (S)" selected={settings.tool === 'shape'} expanded={panel === 'shape'}
-          onClick={() => { settings.setTool('shape'); toggle('shape'); }}>
+        <ToolButton title="Text (T)" label="Text" selected={settings.tool === 'text'} onPointerEnter={event => hover(event, '')} onClick={() => select('text')}>T</ToolButton>
+        <ToolButton label="Shapes" title="Shapes (S)" selected={settings.tool === 'shape'} {...panelButton('shape')}>
           <ToolIcon name={settings.shape} />
         </ToolButton>
-        <ToolButton label="Eraser" title="Eraser (E)" selected={settings.tool === 'eraser'} expanded={panel === 'eraser'}
-          onClick={() => { settings.setTool('eraser'); toggle('eraser'); }}>
+        <ToolButton label="Eraser" title="Eraser (E)" selected={settings.tool === 'eraser'} {...panelButton('eraser')}>
           <EraserIcon />
         </ToolButton>
       </div>
 
-      <div className="tool-group">
-        <ToolButton title="Ink color" expanded={panel === 'color'} onClick={() => toggle('color')}>
-          <span className="current-ink" style={{ '--ink': settings.color }} />
-        </ToolButton>
-        <ToolButton title="Stroke width" expanded={panel === 'width'} onClick={() => toggle('width')}>
-          <StrokeWidthIcon />
-        </ToolButton>
-      </div>
-
       <div className="tool-group history-tools">
-        <ToolButton title="Undo" disabled={!canUndo} onClick={undo}><UndoIcon /></ToolButton>
-        <ToolButton title="Redo" disabled={!canRedo} onClick={redo}><RedoIcon /></ToolButton>
+        <ToolButton title="Undo" disabled={!canUndo} onPointerEnter={event => hover(event, '')} onClick={() => { close(); undo(); }}><UndoIcon /></ToolButton>
+        <ToolButton title="Redo" disabled={!canRedo} onPointerEnter={event => hover(event, '')} onClick={() => { close(); redo(); }}><RedoIcon /></ToolButton>
       </div>
 
       {panel === 'shape' && (
-        <section className="tool-panel" aria-label="Choose a shape">
+        <section className="tool-panel" aria-label="Choose a shape" onPointerEnter={stopClose}>
           <h2>Shapes</h2>
           <div className="shape-grid">
             {SHAPES.map(({ id, label }) => (
@@ -108,42 +135,42 @@ export default function Menu() {
         </section>
       )}
       {panel === 'eraser' && (
-        <section className="tool-panel" aria-label="Eraser mode">
+        <section className="tool-panel" aria-label="Eraser mode" onPointerEnter={stopClose}>
           <h2>Eraser mode</h2>
           <button type="button" className="panel-option eraser-option" aria-pressed={settings.eraserMode === 'partial'}
-            onClick={() => { settings.setEraserMode('partial'); close(); }}>
+            onClick={() => { settings.setEraserMode('partial'); select('eraser'); }}>
             <strong>Partial eraser</strong><span>Erase the area you brush over</span>
           </button>
           <button type="button" className="panel-option eraser-option" aria-pressed={settings.eraserMode === 'full'}
-            onClick={() => { settings.setEraserMode('full'); close(); }}>
+            onClick={() => { settings.setEraserMode('full'); select('eraser'); }}>
             <strong>Whole stroke</strong><span>Remove the stroke or shape you touch</span>
           </button>
         </section>
       )}
-      {panel === 'color' && (
-        <section className="tool-panel" aria-label="Ink colors">
-          <h2>Ink color</h2>
+      {panel === 'pen' && (
+        <section className="tool-panel pen-panel" aria-label="Pen settings" onPointerEnter={stopClose}>
+          <h2>Pen</h2>
+          <h3>Ink color</h3>
           <div className="palette">
             {COLORS.map((color, index) => (
               <button key={color} type="button" className="swatch" aria-label={COLOR_NAMES[index]}
                 aria-pressed={settings.color === color} title={COLOR_NAMES[index]} style={{ '--ink': color }}
-                onClick={() => { settings.setColor(color); close(); }} />
+                onClick={() => { settings.setTool('pen'); settings.setColor(color); }} />
             ))}
           </div>
           <label className="custom-color">Custom color<input type="color" value={settings.color}
-            onChange={(event) => settings.setColor(event.target.value)} /></label>
-        </section>
-      )}
-      {panel === 'width' && (
-        <section className="tool-panel" aria-label="Stroke widths">
-          <h2>Stroke width</h2>
-          {[2, 4, 6, 8, 12].map((width) => (
-            <button key={width} type="button" className="panel-option width-option"
-              aria-pressed={settings.strokeWidth === width}
-              onClick={() => { settings.setStrokeWidth(width); close(); }}>
-              <span style={{ height: width, backgroundColor: settings.color }} />{width} px
-            </button>
-          ))}
+            onChange={(event) => { settings.setTool('pen'); settings.setColor(event.target.value); }} /></label>
+          <h3 className="pen-width-heading">Stroke width</h3>
+          <div className="pen-widths" role="group" aria-label="Stroke width">
+            {[2, 4, 6, 8, 12].map(width => (
+              <button key={width} type="button" className="panel-option width-option"
+                aria-label={width + ' pixels'} aria-pressed={settings.strokeWidth === width}
+                onClick={() => { settings.setTool('pen'); settings.setStrokeWidth(width); }}>
+                <span className="width-sample"><i style={{ height: width, backgroundColor: settings.color }} /></span>
+                <span>{width}</span>
+              </button>
+            ))}
+          </div>
         </section>
       )}
     </aside>
