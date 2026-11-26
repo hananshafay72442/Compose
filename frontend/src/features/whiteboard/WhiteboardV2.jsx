@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import Modal from '../../components/Modal';
 import { useBoard } from './context/BoardContext.jsx';
 import { useTool } from './context/ToolContext.jsx';
-import { createStrokeHitTest, drawBoard, elementBounds, newActionKey } from './canvas/drawing.js';
+import { createStrokeHitTest, drawBoard, elementBounds, newActionKey, selectableElements, selectInArea, selectionBounds } from './canvas/drawing.js';
 
 const MAX_POINTS = 5000;
 const BRUSH_RADIUS = { partial: 12, full: 7 };
@@ -34,8 +34,9 @@ export default function WhiteboardV2() {
   const scene = useRef(null);
   const [textAt, setTextAt] = useState(null);
   const [panning, setPanning] = useState(false);
-  const [selectedId, setSelectedId] = useState(null);
-  const selected = settings.tool === 'select' ? board.elements.find(item => item.id === selectedId && item.active !== false) : null;
+  const [selectedIds, setSelectedIds] = useState([]);
+  const selected = settings.tool === 'select' && selectedIds.length
+    ? selectableElements(board.elements).filter(item => selectedIds.includes(item.id)) : [];
 
   const paint = useCallback(() => {
     const surface = canvas.current;
@@ -54,13 +55,26 @@ export default function WhiteboardV2() {
     ];
     if (gesture.current?.element) drafts.push(gesture.current.element);
     drawBoard(ctx, elements, drafts);
-    if (current.selected) {
-      const { left, right, top, bottom } = elementBounds(current.selected);
-      const margin = 4 / camera.zoom;
-      ctx.lineWidth = 1.5 / camera.zoom;
-      ctx.strokeStyle = getComputedStyle(surface).getPropertyValue('--board-selection-ink').trim() || '#5579e2';
+    const ink = getComputedStyle(surface).getPropertyValue('--board-selection-ink').trim() || '#5579e2';
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5 / camera.zoom;
+    const margin = 4 / camera.zoom;
+    for (const item of current.selected) {
+      const { left, right, top, bottom } = elementBounds(item);
       ctx.strokeRect(left - margin, top - margin, right - left + 2 * margin, bottom - top + 2 * margin);
     }
+    const marquee = gesture.current?.selection;
+    if (marquee && marquee.dragging) {
+      const { left, right, top, bottom } = selectionBounds(marquee.start, marquee.end);
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = 0.12;
+      ctx.fillRect(left, top, right - left, bottom - top);
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([5 / camera.zoom, 3 / camera.zoom]);
+      ctx.strokeRect(left, top, right - left, bottom - top);
+    }
+    ctx.restore();
   }, []);
 
   const requestPaint = useCallback(() => {
@@ -157,10 +171,17 @@ export default function WhiteboardV2() {
     const rect = canvas.current.getBoundingClientRect();
     const point = pointAt(event, rect, board.camera);
     if (!pan && settings.tool === 'select') {
-      hitTest.current ??= createStrokeHitTest();
-      const hits = new Set();
-      hitTest.current(board.elements, hits, point, point, 9 / board.camera.zoom);
-      setSelectedId(hits.values().next().value ?? null);
+      event.preventDefault();
+      canvas.current.setPointerCapture(event.pointerId);
+      gesture.current = {
+        pointerId: event.pointerId,
+        selection: {
+          start: point, end: point, dragging: false,
+          additive: event.shiftKey,
+        },
+      };
+      if (!event.shiftKey) setSelectedIds([]);
+      requestPaint();
       return;
     }
     if (!pan && (board.connection !== 'live' || board.readOnly)) return;
@@ -225,6 +246,13 @@ export default function WhiteboardV2() {
     }
 
     const rect = canvas.current.getBoundingClientRect();
+    if (current.selection) {
+      const selection = current.selection;
+      selection.end = pointAt(event, rect, board.camera);
+      if (Math.hypot(selection.end.x - selection.start.x, selection.end.y - selection.start.y) * board.camera.zoom >= 4) selection.dragging = true;
+      requestPaint();
+      return;
+    }
     const samples = current.shape ? [] : event.nativeEvent.getCoalescedEvents?.();
     for (const sample of samples?.length ? samples : [event]) addSample(current, pointAt(sample, rect, board.camera));
     broadcast(current);
@@ -241,6 +269,27 @@ export default function WhiteboardV2() {
       if (!cancel) board.panTo(event.clientX - current.pan.x, event.clientY - current.pan.y);
       return;
     }
+    if (current.selection) {
+      if (!cancel) {
+        const selection = current.selection;
+        const end = pointAt(event, canvas.current.getBoundingClientRect(), board.camera);
+        const dragged = selection.dragging || Math.hypot(end.x - selection.start.x, end.y - selection.start.y) * board.camera.zoom >= 4;
+        let ids;
+        if (dragged) {
+          ids = selectInArea(board.elements, selection.start, end).map(item => item.id);
+        } else {
+          hitTest.current ??= createStrokeHitTest();
+          const hits = new Set();
+          hitTest.current(board.elements, hits, end, end, 9 / board.camera.zoom);
+          const id = hits.values().next().value;
+          ids = id == null ? [] : [id];
+        }
+        setSelectedIds(previous => selection.additive
+          ? [...new Set([...previous, ...ids])] : ids);
+      }
+      requestPaint();
+      return;
+    }
     if (!current.element) return;
 
     if (!cancel) addSample(current, pointAt(event, canvas.current.getBoundingClientRect(), board.camera), true);
@@ -253,9 +302,9 @@ export default function WhiteboardV2() {
   }
 
   function removeSelected() {
-    if (!selected || board.readOnly || board.connection !== 'live') return;
-    board.commit(newActionKey(), { tool: 'stroke-erase', targets: [selected.id] });
-    setSelectedId(null);
+    if (!selected.length || board.readOnly || board.connection !== 'live') return;
+    board.commit(newActionKey(), { tool: 'stroke-erase', targets: selected.map(item => item.id) });
+    setSelectedIds([]);
   }
 
   function saveText(event) {
@@ -292,6 +341,7 @@ export default function WhiteboardV2() {
 
   const wheel = useEffectEvent((event) => {
     event.preventDefault();
+    if (gesture.current?.selection) return;
     if (event.ctrlKey || event.metaKey) {
       const rect = canvas.current.getBoundingClientRect();
       board.zoomAt(Math.exp(-event.deltaY * 0.002), { x: event.clientX - rect.left, y: event.clientY - rect.top });
@@ -314,10 +364,21 @@ export default function WhiteboardV2() {
       return;
     }
 
-    if (key === 'escape') setSelectedId(null);
+    if (key === 'escape') {
+      setSelectedIds([]);
+      const current = gesture.current;
+      if (current?.selection) {
+        gesture.current = null;
+        if (canvas.current.hasPointerCapture(current.pointerId)) canvas.current.releasePointerCapture(current.pointerId);
+        requestPaint();
+      }
+    }
     if (key === 'delete') removeSelected();
     const tool = { p: 'pen', e: 'eraser', s: 'shape', v: 'pan', a: 'select', t: 'text' }[key];
-    if (tool) settings.setTool(tool);
+    if (tool && !gesture.current) {
+      if (tool !== 'select') setSelectedIds([]);
+      settings.setTool(tool);
+    }
     if (key === '+' || key === '=') board.zoomAt(1.2);
     if (key === '-') board.zoomAt(1 / 1.2);
     if (key === '0') board.resetView();
@@ -373,7 +434,11 @@ export default function WhiteboardV2() {
         hidden
       />
       <div className="board-selection">
-        {selected && !board.readOnly && <button type="button" onClick={removeSelected}>Remove selected</button>}
+        {selected.length > 0 && <>
+          <span className="selection-count" role="status">{selected.length} selected</span>
+          {!board.readOnly && <button type="button" onClick={removeSelected} disabled={board.connection !== 'live'}>Remove selected</button>}
+          <button type="button" onClick={() => setSelectedIds([])}>Clear selection</button>
+        </>}
         <button type="button" onClick={snapshot}>Save PNG</button>
       </div>
       {textAt && <Modal title="Add whiteboard text" onClose={() => setTextAt(null)}>

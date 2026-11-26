@@ -141,6 +141,23 @@ function overlaps(a, b) {
   return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
 }
 
+// Marquee selection uses object bounds, including text and arrowheads. Hidden
+// strokes and eraser actions are not selectable drawing objects.
+export function selectableElements(elements) {
+  const hidden = hiddenTargets(elements);
+  return elements.filter(element => element.active !== false && element.points?.length
+    && element.tool !== 'eraser' && element.tool !== 'stroke-erase' && !hidden.has(element.id));
+}
+
+export function selectionBounds(from, to) {
+  return getBounds([from, to], 0);
+}
+
+export function selectInArea(elements, from, to) {
+  const region = selectionBounds(from, to);
+  return selectableElements(elements).filter(element => overlaps(region, elementBounds(element)));
+}
+
 // Test the same composited ink the user sees, including any earlier partial erasing.
 export function createStrokeHitTest() {
   const canvas = document.createElement('canvas');

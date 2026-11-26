@@ -160,7 +160,7 @@ export default function Menu() {
           style={{ color: settings.color }}>
           <PenIcon />
         </ToolButton>
-        <ToolButton title="Select (A)" label="Select object" selected={settings.tool === 'select'} onPointerEnter={event => hover(event, '')} onClick={() => select('select')}>
+        <ToolButton title="Select (A) · Drag to select an area · Shift to add" label="Select objects" selected={settings.tool === 'select'} onPointerEnter={event => hover(event, '')} onClick={() => select('select')}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 4v15l5-5 5 6 2-2-5-6 7-2z" /></svg>
         </ToolButton>
         <ToolButton title="Text (T)" label="Text" selected={settings.tool === 'text'} onPointerEnter={event => hover(event, '')} onClick={() => select('text')}>T</ToolButton>

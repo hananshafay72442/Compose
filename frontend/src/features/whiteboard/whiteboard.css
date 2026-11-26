@@ -13,7 +13,7 @@
 .compose-whiteboard .whiteboard--pan canvas { cursor: grab; }
 .compose-whiteboard .whiteboard--pan canvas:active { cursor: grabbing; }
 .compose-whiteboard .whiteboard--eraser canvas { cursor: none; }
-.compose-whiteboard .whiteboard--select canvas { cursor: default; }
+.compose-whiteboard .whiteboard--select canvas { cursor: crosshair; }
 .compose-whiteboard .whiteboard--text canvas { cursor: text; }
 .compose-whiteboard .whiteboard[data-panning='true'] canvas { cursor: grabbing; }
 .compose-whiteboard .whiteboard[data-panning='true'] .brush-cursor { display: none; }
@@ -215,3 +215,5 @@
 :root[data-theme="dark"] .compose-whiteboard .whiteboard {
   background-color: var(--board-canvas);
 }
+
+.compose-whiteboard .selection-count { display: inline-flex; align-items: center; padding: 4px 9px; border: 1px solid var(--accent-border); border-radius: 8px; background: var(--accent-soft); color: var(--accent-strong); font-size: .78rem; white-space: nowrap; }
