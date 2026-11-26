@@ -1,9 +1,10 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Link, Outlet, useLoaderData, useMatch } from 'react-router';
 import styles from './DashboardLayout.module.css';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
 import Topbar from './Topbar';
+import useMobileTabSwipe from './useMobileTabSwipe';
 import { AccountProvider, useAccount } from '../../features/account/AccountContext';
 import { NotificationProvider } from '../../features/notifications/NotificationProvider';
 import NotificationBell from '../../features/notifications/NotificationBell';
@@ -39,6 +40,8 @@ function DashboardShell() {
     const inbox = useMatch('/dashboard/notifications');
     const focused = Boolean(inbox || (roomMatch && !['new', 'join'].includes(roomMatch.params.token)));
     const sidebarExpanded = desktopExpanded && !mobile && !focused;
+    const main = useRef(null);
+    useMobileTabSwipe(main, mobile && !focused);
 
     return (
         <div className={`${styles.layout} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''}`}
@@ -58,7 +61,7 @@ function DashboardShell() {
             </>)}
 
             {!focused && !mobile && !dashboardHome && <div className={styles.notifications}><NotificationBell /></div>}
-            <main className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
+            <main ref={main} className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
                 {!focused && !dashboardHome && <Topbar />}
                 <Outlet />
             </main>

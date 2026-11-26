@@ -168,6 +168,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
         </div> : !item ? <p className={styles.empty}>{empty}</p> : <div
             onKeyDown={event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key) && !event.target.closest('button')) { event.preventDefault(); browse(event.key === 'ArrowLeft' ? -1 : 1); } }}
             ref={gestureArea} className={`${styles.previewRow} ${items.length > 1 ? styles.swipeable : ''}`}
+            data-tab-swipe-ignore={items.length > 1 ? '' : undefined}
             onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
             onPointerLeave={event => { if (event.pointerType === 'mouse' && pointer.current?.axis !== 'x') pointer.current = null; }}
             onPointerCancel={cancelDrag} onLostPointerCapture={event => { if (event.target === event.currentTarget) cancelDrag(event); }}

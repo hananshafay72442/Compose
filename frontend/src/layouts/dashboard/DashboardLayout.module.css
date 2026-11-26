@@ -203,6 +203,27 @@
 /* Content can grow on short screens without moving the sidebar or bottom nav. */
 .layout .main.dashboardHome { overflow-y:auto; overscroll-behavior-y:contain; }
 
+/* Only the page snapshot moves; the mobile header and tab bar stay in place. */
+:global(:root[data-mobile-tab-direction])::view-transition-old(root) { display:none; }
+:global(:root[data-mobile-tab-direction])::view-transition-new(root) { animation:none; }
+:global(:root[data-mobile-tab-direction])::view-transition-group(dashboard-tab) {
+    animation:none;
+}
+:global(:root[data-mobile-tab-direction])::view-transition-old(dashboard-tab),
+:global(:root[data-mobile-tab-direction])::view-transition-new(dashboard-tab) {
+    mix-blend-mode:normal;
+    animation-duration:240ms;
+    animation-timing-function:cubic-bezier(.22,.72,.2,1);
+}
+:global(:root[data-mobile-tab-direction='next'])::view-transition-old(dashboard-tab) { animation-name:tabExitLeft; }
+:global(:root[data-mobile-tab-direction='next'])::view-transition-new(dashboard-tab) { animation-name:tabEnterRight; }
+:global(:root[data-mobile-tab-direction='previous'])::view-transition-old(dashboard-tab) { animation-name:tabExitRight; }
+:global(:root[data-mobile-tab-direction='previous'])::view-transition-new(dashboard-tab) { animation-name:tabEnterLeft; }
+@keyframes tabExitLeft { to { transform:translateX(-18%); opacity:0; } }
+@keyframes tabEnterRight { from { transform:translateX(18%); opacity:0; } }
+@keyframes tabExitRight { to { transform:translateX(18%); opacity:0; } }
+@keyframes tabEnterLeft { from { transform:translateX(-18%); opacity:0; } }
+
 @media(max-width:760px) {
  .mobileActions > div { flex:none; }
  .mobileActions > div a { width:40px; min-height:40px; padding:0; border-radius:12px; }
