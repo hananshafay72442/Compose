@@ -62,10 +62,21 @@ def synchronize_due(now=None):
                     for sub_id in db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id == uid)):
                         db.session.add(MoodlePush(activity_id=activity.id, subscription_id=sub_id))
             course_keys = [item['source_key'] for item in rows if item['kind'] == 'course']
-            removed = select(MoodleActivity.id).where(MoodleActivity.user_id == uid,
+            removed_filter = (MoodleActivity.user_id == uid,
                 MoodleActivity.kind == 'course', MoodleActivity.source_key.not_in(course_keys))
+            removed = select(MoodleActivity.id).where(*removed_filter)
             db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(removed)))
-            db.session.execute(db.delete(MoodleActivity).where(MoodleActivity.id.in_(removed)))
+            db.session.execute(db.delete(MoodleActivity).where(*removed_filter))
+            if isinstance(client, WebClient):
+                # Only reconcile after a complete successful timeline fetch.
+                # An absent item may have been submitted, hidden or removed;
+                # it is no longer pending, rather than assumed completed.
+                pending_keys = [item['source_key'] for item in rows if item['source_key'].startswith('web-event:')]
+                absent_filter = (MoodleActivity.user_id == uid,
+                    MoodleActivity.source_key.startswith('web-event:'), MoodleActivity.source_key.not_in(pending_keys))
+                absent = select(MoodleActivity.id).where(*absent_filter)
+                db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(absent)))
+                db.session.execute(db.delete(MoodleActivity).where(*absent_filter))
             row.last_sync_at, row.next_sync_at, row.lease_until, row.error = utc_now(), utc_now() + timedelta(minutes=5), None, None
             db.session.commit()
             socketio.emit('notifications:changed', {}, to=f'user:{uid}')

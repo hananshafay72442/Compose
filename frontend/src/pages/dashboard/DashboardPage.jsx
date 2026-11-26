@@ -150,7 +150,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
         event.stopPropagation();
     }
 
-    const target = item && (kind === 'deadlines' ? `/dashboard/rooms/${encodeURIComponent(item.roomToken)}?view=deadlines&deadline=${item.id}` : `/dashboard/rooms/${encodeURIComponent(item.roomToken)}`);
+    const target = item && (item.composeUrl || (kind === 'deadlines' ? `/dashboard/rooms/${encodeURIComponent(item.roomToken)}?view=deadlines&deadline=${item.id}` : `/dashboard/rooms/${encodeURIComponent(item.roomToken)}`));
     const moving = items.length > 1 && (dragOffset !== 0 || settleFrom !== null);
 
     return <section className={styles.activitySection} aria-label={title}>

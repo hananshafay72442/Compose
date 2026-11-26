@@ -1,15 +1,16 @@
 """Moodle dashboard session fallback when the university disables token issuance.
 
 Only session cookies are retained, encrypted by the connection layer. Passwords
-are used for login once. This method imports courses, not the full REST feed.
+are used for login once. This method imports courses and the dashboard pending-work timeline.
 """
 import json
 import re
+from datetime import datetime, timezone
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 import requests
-from .client import MoodleError, base_url, plain
+from .client import MoodleError, base_url, plain, timestamp
 
 PREFIX = 'web-session:'
 
@@ -115,8 +116,60 @@ class WebClient:
                 return result
         raise MoodleError('Moellim returned too many courses to synchronize in one run.')
 
+    def pending_work(self):
+        method = 'core_calendar_get_action_events_by_timesort'
+        result, seen, cursor = [], set(), 0
+        end = int(datetime.now(timezone.utc).timestamp()) + 366 * 86400
+        for _ in range(100):
+            response = self.request('POST', '/lib/ajax/service.php',
+                params={'sesskey': self.sesskey, 'info': method},
+                json=[{'index': 0, 'methodname': method, 'args': {
+                    'timesortfrom': 0, 'timesortto': end, 'aftereventid': cursor,
+                    'limitnum': 50, 'limittononsuspendedevents': True}}])
+            try:
+                payload = response.json()
+                if not isinstance(payload, list) or len(payload) != 1 or payload[0].get('error'):
+                    raise ValueError()
+                data = payload[0]['data']
+                events = data['events']
+                if not isinstance(events, list):
+                    raise ValueError()
+                for event in events:
+                    event_id = int(event['id'])
+                    if event_id in seen:
+                        raise ValueError()
+                    seen.add(event_id)
+                    # Opening dates are not submission deadlines. Respect Moodle
+                    # visibility and the timeline's current-user action filter.
+                    if not event.get('visible', True) or event.get('eventtype') == 'open':
+                        continue
+                    due = timestamp(event.get('timestart'))
+                    if not due:
+                        continue
+                    module = event.get('modulename')
+                    kind = {'assign': 'assignment', 'quiz': 'quiz'}.get(module, 'deadline')
+                    course = event.get('course') or {}
+                    # Construct safe links; never store action/edit URLs, which
+                    # can include Moodle's sesskey or other private parameters.
+                    cmid = int(event.get('instance') or 0)
+                    path = (f'/mod/{module}/view.php?id={cmid}' if module in ('assign', 'quiz') and cmid
+                            else f'/calendar/view.php?view=day&time={int(event["timestart"])}')
+                    result.append({'source_key': f'web-event:{event_id}', 'kind': kind,
+                        'title': plain(event.get('activityname') or event['name'])[:250],
+                        'course': plain(course.get('fullname') or course.get('shortname') or 'Moellim')[:250],
+                        'description': plain(event.get('description')), 'url': base_url() + path, 'due_at': due})
+                if len(events) < 50:
+                    return result
+                next_cursor = int(data['lastid'])
+                if next_cursor == cursor or next_cursor not in seen:
+                    raise ValueError()
+                cursor = next_cursor
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError):
+                raise MoodleError('Moellim could not load pending work. Try Sync now; if this persists, reconnect your university account. Existing imports have been kept.') from None
+        raise MoodleError('Moellim returned too many pending activities. Existing imports have been kept.')
+
     def activities(self, user_id):
-        return self.courses()
+        return self.courses() + self.pending_work()
 
     def close(self):
         self.session.close()

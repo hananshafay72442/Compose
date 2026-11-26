@@ -86,7 +86,7 @@ export default function MoellimPage() {
                         <button className={styles.primary} disabled={busy || !data.configured}>{busy ? 'Connecting…' : 'Connect Moellim'}</button>
                     </form>
                 </> : <>
-                    {data.authMethod === 'web' && <p className={styles.hint}>Connected through Moellim’s web dashboard. This connection synchronizes your course list only. Assignments, quizzes, announcements and deadlines require authorized API access. If your university session expires, disconnect and reconnect here.</p>}
+                    {data.authMethod === 'web' && <p className={styles.hint}>Connected through Moellim’s web dashboard. This connection synchronizes your courses and pending work from the Moodle dashboard timeline, including overdue items. Due dates also appear in Compose’s Deadlines. Full announcements and course-content feeds still require authorized API access. If your university session expires, disconnect and reconnect here.</p>}
                     <p className={styles.hint}>The worker checks every 5 minutes while synchronization and the server are running, including when Compose is closed. The first sync imports existing activities silently.</p>
                     <label className={styles.toggle}><span>Automatic synchronization</span><input type="checkbox" checked={data.enabled} disabled={busy}
                         onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
@@ -110,9 +110,9 @@ export default function MoellimPage() {
                     <small>{course.course || 'Moellim course'}</small><h3>{course.title}</h3><span>Open course <span aria-hidden="true">↗</span></span>
                 </a>)}</div>
             </section>}
-            {data.connected && data.authMethod !== 'web' && <section aria-label="Moellim activities" className={local.activities}>
+            {data.connected && <section aria-label="Moellim activities" className={local.activities}>
                 <h2>Course activity</h2>
-                {!data.activities.length && <p className={styles.hint}>Synchronized assignments, quizzes, announcements and course activities will appear here.</p>}
+                {!data.activities.length && <p className={styles.hint}>No synchronized activities yet. Choose Sync now to check Moellim for pending work.</p>}
                 {data.activities.map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={styles.card} data-selected={String(item.id) === selected}>
                     <header><small>{item.kind} · {item.course}</small><h3>{item.title}</h3></header>
                     {item.description && <p>{item.description}</p>}

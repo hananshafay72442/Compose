@@ -1,7 +1,7 @@
 from datetime import timezone
 
 from flask import Blueprint, request
-from sqlalchemy import func, select
+from sqlalchemy import func, select, literal, union_all
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..account import current_user
@@ -10,6 +10,8 @@ from ..models import Room, RoomMember
 from ..models.announcements import Announcements
 from ..models.deadlines import RoomDeadline
 from ..models.events import RoomEvent
+from ..moellim.models import MoodleActivity
+from ..moellim import deadline_data as moodle_deadline_data
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS
 from ..deadlines.routes import deadline_data
@@ -76,8 +78,12 @@ def overview():
                            'createdAt': timestamp(row.created_at)} for row, room in announcements],
         'events': [{**room_item(row, room), 'startsAt': timestamp(row.starts_at),
                     'durationMinutes': row.duration_minutes} for row, room in events],
-        'deadlines': [{**room_item(row, room), 'dueAt': timestamp(row.due_at),
-                       'overdue': row.due_at < now} for row, room in deadlines],
+        'deadlines': sorted([{**room_item(row, room), 'dueAt': timestamp(row.due_at),
+                       'overdue': row.due_at < now} for row, room in deadlines] +
+                       [moodle_deadline_data(row) for row in db.session.scalars(select(MoodleActivity).where(
+                           MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None))
+                           .order_by(MoodleActivity.due_at, MoodleActivity.id).limit(PREVIEW_LIMIT))],
+                       key=lambda item: (item['dueAt'], str(item['id'])))[:PREVIEW_LIMIT],
     }
 
 
@@ -106,19 +112,35 @@ def deadlines():
     query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
     query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true'
                         else RoomDeadline.completed_at.is_(None))
-    rows = db.session.scalars(query.order_by(RoomDeadline.due_at, RoomDeadline.id)
+    room_query = query.with_only_columns(literal('room').label('source'), RoomDeadline.id.label('id'),
+                                         RoomDeadline.due_at.label('due_at'))
+    moodle_query = select(literal('moellim').label('source'), MoodleActivity.id.label('id'),
+                          MoodleActivity.due_at.label('due_at')).where(
+        MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None))
+    if completed == 'true' or room_id is not None:
+        moodle_query = moodle_query.where(literal(False))
+    timeline = union_all(room_query, moodle_query).subquery()
+    page = db.session.execute(select(timeline).order_by(timeline.c.due_at, timeline.c.source, timeline.c.id)
                               .offset(offset).limit(limit + 1)).all()
+    room_rows = {row.id: row for row in db.session.scalars(select(RoomDeadline).where(
+        RoomDeadline.id.in_([item.id for item in page if item.source == 'room'])))}
+    moodle_rows = {row.id: row for row in db.session.scalars(select(MoodleActivity).where(
+        MoodleActivity.id.in_([item.id for item in page if item.source == 'moellim'])))}
     def room_info(room):
         return {'id': room.id, 'token': room.token, 'name': room.room_name,
                 'archived': room.archived_at is not None,
                 'canCreate': room.archived_at is None and
                 (room.event_creation_mode != 'admins' or roles[room.id] in MODERATORS)}
     choices = [room_info(room) for room in rooms.values()]
-    return {'deadlines': [{**deadline_data(row, user.id, roles[row.room_id]),
-                           'roomName': rooms[row.room_id].room_name,
-                           'canEdit': rooms[row.room_id].archived_at is None and
-                           (row.creator_id == user.id or roles[row.room_id] in MODERATORS)}
-                          for row in rows[:limit]],
+    def serialize(item):
+        if item.source == 'moellim':
+            return moodle_deadline_data(moodle_rows[item.id])
+        row = room_rows[item.id]
+        return {**deadline_data(row, user.id, roles[row.room_id]),
+                'roomName': rooms[row.room_id].room_name,
+                'canEdit': rooms[row.room_id].archived_at is None and
+                (row.creator_id == user.id or roles[row.room_id] in MODERATORS)}
+    return {'deadlines': [serialize(item) for item in page[:limit]],
             'rooms': choices,
             'canCreate': any(room['canCreate'] and room['id'] in ids for room in choices),
-            'nextOffset': offset + limit if len(rows) > limit else None}
+            'nextOffset': offset + limit if len(page) > limit else None}

@@ -52,7 +52,7 @@ class WebSessionTest(unittest.TestCase):
         self.assertNotIn('private-key', json.dumps(status))
         row = db.session.get(MoodleConnection, 1)
         self.assertNotIn(secret, row.token_ciphertext)
-        with patch.object(WebClient, 'courses', return_value=[item]):
+        with patch.object(WebClient, 'courses', return_value=[item]), patch.object(WebClient, 'pending_work', return_value=[]):
             synchronize_due()
         self.assertEqual(len(self.client.get('/api/moellim').json['courses']), 1)
         self.assertIsNone(db.session.get(MoodleConnection, 1).error)

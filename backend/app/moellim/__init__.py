@@ -57,6 +57,14 @@ def activity_data(row):
             'createdAt': row.created_at.isoformat() + 'Z'}
 
 
+def deadline_data(row):
+    return {'id': f'moodle-{row.id}', 'source': 'moellim', 'title': row.title,
+            'roomName': 'Moellim · ' + row.course, 'description': row.description,
+            'dueAt': row.due_at.isoformat() + 'Z', 'completed': False, 'canEdit': False,
+            'url': row.url, 'composeUrl': f'/dashboard/moellim?activity={row.id}',
+            'overdue': row.due_at < utc_now()}
+
+
 @moellim_bp.post('/connection')
 def connect():
     user, data = current_user(), payload()

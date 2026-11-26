@@ -139,7 +139,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         <div className={styles.heading}>
             <div>
                 {compact || embedded ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
-                {!compact && <p>All deadlines automatically appear in their room calendar.</p>}
+                {!compact && <p>{global ? 'Room deadlines and your synchronized Moellim work, together.' : 'All deadlines automatically appear in their room calendar.'}</p>}
             </div>
             <div className={styles.headingActions}>
                 <button type="button" className={styles.addButton} disabled={readOnly || !data?.canCreate || busy}
@@ -188,7 +188,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
             type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
         {!data && !error && <Skeleton kind="deadline-rows" count={compact ? 2 : 3} />}
         {data && data.deadlines.length === 0 && <p className={styles.empty}>
-            {completed ? 'No completed deadlines yet.' : 'No active deadlines. Add a due date for your room.'}
+            {completed ? 'No completed deadlines yet.' : 'No active deadlines. Add a room deadline or synchronize Moellim.'}
         </p>}
 
         <div className={styles.list}>
@@ -205,6 +205,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                     </summary>
                     <div className={styles.details}>
                         {row.description && <p>{row.description}</p>}
+                        {row.source === 'moellim' && <a className={styles.calendarLink} href={row.url} target="_blank" rel="noreferrer">Open in Moellim</a>}
                         {global && data?.rooms?.find(r => r.id === row.roomId) && <Link className={styles.calendarLink} to={`/dashboard/rooms/${data.rooms.find(r => r.id === row.roomId).token}?view=calendar`}>Open room calendar</Link>}
                         {!readOnly && row.canEdit && <div className={styles.cardActions}>
                             <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
