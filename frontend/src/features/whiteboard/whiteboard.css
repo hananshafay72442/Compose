@@ -15,6 +15,8 @@
 .compose-whiteboard .whiteboard--eraser canvas { cursor: none; }
 .compose-whiteboard .whiteboard--select canvas { cursor: default; }
 .compose-whiteboard .whiteboard--text canvas { cursor: text; }
+.compose-whiteboard .whiteboard[data-panning='true'] canvas { cursor: grabbing; }
+.compose-whiteboard .whiteboard[data-panning='true'] .brush-cursor { display: none; }
 .compose-whiteboard .board-selection { position: absolute; right: 14px; top: 76px; display: flex; gap: 6px; }
 .compose-whiteboard .board-selection button, .board-text-form button {
   border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--surface); color: var(--text); font-size: .78rem;

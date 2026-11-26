@@ -33,6 +33,7 @@ export default function WhiteboardV2() {
   const holdingSpace = useRef(false);
   const scene = useRef(null);
   const [textAt, setTextAt] = useState(null);
+  const [panning, setPanning] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const selected = settings.tool === 'select' ? board.elements.find(item => item.id === selectedId && item.active !== false) : null;
 
@@ -101,7 +102,7 @@ export default function WhiteboardV2() {
   }, [requestPaint]);
 
   function updateEraserCursor(event) {
-    const canShow = event.pointerType !== 'touch' && settings.tool === 'eraser' && !holdingSpace.current;
+    const canShow = event.pointerType !== 'touch' && settings.tool === 'eraser' && !holdingSpace.current && !gesture.current?.pan;
     cursor.current.hidden = !canShow;
     if (canShow) {
       const rect = canvas.current.getBoundingClientRect();
@@ -150,8 +151,9 @@ export default function WhiteboardV2() {
   }
 
   function pointerDown(event) {
-    if (gesture.current || (event.button !== 0 && event.button !== 1)) return;
-    const pan = event.button === 1 || settings.tool === 'pan' || holdingSpace.current;
+    if (gesture.current || ![0, 1, 2].includes(event.button)) return;
+    // Right and middle drag temporarily pan without changing the active tool.
+    const pan = event.button === 2 || event.button === 1 || settings.tool === 'pan' || holdingSpace.current;
     const rect = canvas.current.getBoundingClientRect();
     const point = pointAt(event, rect, board.camera);
     if (!pan && settings.tool === 'select') {
@@ -173,7 +175,10 @@ export default function WhiteboardV2() {
       gesture.current = {
         pointerId: event.pointerId,
         pan: { x: event.clientX - board.camera.x, y: event.clientY - board.camera.y },
+        panButton: event.pointerType === 'mouse' ? ({0: 1, 1: 4, 2: 2})[event.button] : 0,
       };
+      cursor.current.hidden = true;
+      setPanning(true);
       return;
     }
 
@@ -209,6 +214,12 @@ export default function WhiteboardV2() {
     const current = gesture.current;
     if (!current || current.pointerId !== event.pointerId) return;
     if (current.pan) {
+      // Pointer Events may report a released button through pointermove when
+      // another mouse button is still down. Never leave the camera stuck.
+      if (current.panButton && !(event.buttons & current.panButton)) {
+        endGesture(event, true);
+        return;
+      }
       board.panTo(event.clientX - current.pan.x, event.clientY - current.pan.y);
       return;
     }
@@ -225,6 +236,11 @@ export default function WhiteboardV2() {
     if (!current || current.pointerId !== event.pointerId) return;
     gesture.current = null;
     if (canvas.current.hasPointerCapture(event.pointerId)) canvas.current.releasePointerCapture(event.pointerId);
+    if (current.pan) {
+      setPanning(false);
+      if (!cancel) board.panTo(event.clientX - current.pan.x, event.clientY - current.pan.y);
+      return;
+    }
     if (!current.element) return;
 
     if (!cancel) addSample(current, pointAt(event, canvas.current.getBoundingClientRect(), board.camera), true);
@@ -330,6 +346,7 @@ export default function WhiteboardV2() {
     <section
       className={`whiteboard whiteboard--${settings.tool}`}
       aria-label="Whiteboard canvas"
+      data-panning={panning}
       style={{
         '--grid-spacing': `${Math.max(spacing, 5)}px`,
         '--grid-x': `${board.camera.x % spacing}px`,
@@ -340,6 +357,7 @@ export default function WhiteboardV2() {
       <canvas
         ref={canvas}
         aria-label="Drawing surface"
+        onContextMenu={(event) => event.preventDefault()}
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={endGesture}

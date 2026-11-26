@@ -59,7 +59,7 @@ export default function Menu() {
     <aside className="toolbar" aria-label="Whiteboard tools" ref={rail}
       onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
       <div className="tool-group">
-        <ToolButton label="Pan" title="Pan (V)" selected={settings.tool === 'pan'} onClick={() => select('pan')}>
+        <ToolButton label="Pan" title="Pan (V, right-click drag, middle-click drag or Space + drag)" selected={settings.tool === 'pan'} onClick={() => select('pan')}>
           <ToolIcon name="pan" />
         </ToolButton>
         <ToolButton label="Pen" title="Pen (P)" selected={settings.tool === 'pen'} onClick={() => select('pen')}
