@@ -72,15 +72,8 @@ def overview():
     room_count = db.session.scalar(select(func.count()).select_from(RoomMember)
         .where(RoomMember.user_id == user.id))
 
-    member_counts = select(RoomMember.room_id, func.count().label('members')).group_by(RoomMember.room_id).subquery()
-    room_previews = db.session.execute(select(Room, member_counts.c.members)
-        .join(RoomMember, RoomMember.room_id == Room.id)
-        .join(member_counts, member_counts.c.room_id == Room.id)
-        .where(RoomMember.user_id == user.id).order_by(Room.room_name, Room.id).limit(3)).all()
     return {
         'asOf': timestamp(now),
-        'rooms': [{'token': room.token, 'name': room.room_name, 'preset': room.preset,
-                   'avatar': room.avatar, 'memberCount': members} for room, members in room_previews],
         'roomCount': room_count,
         'announcements': [{**room_item(row, room), 'announcement': row.announcement[:240],
                            'createdAt': timestamp(row.created_at)} for row, room in announcements],

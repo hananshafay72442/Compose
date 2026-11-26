@@ -7,7 +7,6 @@ import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime, timeZone } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
 import RoomIllustration from '../../components/RoomIllustration';
-import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import { deadlineTime } from '../../features/deadlines/deadlinePresentation';
 
 function positionRipple(event) {
@@ -241,24 +240,7 @@ export default function DashboardPage() {
             <span className={styles.today}>{data?.asOf ? new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', timeZone: zone }).format(new Date(data.asOf)) : 'Your daily overview'}</span>
         </header>
         {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>Retry</button></p>}
-        <div className={styles.workspaceGrid}>
-            <section className={styles.roomSpotlight} aria-label="Room actions">
-                <div className={styles.spotlightCopy}><span className={styles.eyebrow}>Space for the whole project</span>
-                    <h2>Good work starts<br />with a room.</h2><p>Bring your people, ideas and next steps together.</p>
-                    <div className={styles.actions}>
-                        <Link to="/dashboard/rooms/new" className={`${styles.newButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>+ Create room</span></Link>
-                        <Link to="/dashboard/rooms/join" className={`${styles.joinButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>Join with code</span></Link>
-                    </div>
-                </div><RoomIllustration animated className={styles.roomArt} />
-            </section>
-            <section className={styles.roomsPanel} aria-label="Your rooms">
-                <header className={styles.roomsHeading}><h2>Your rooms {data && <span>{data.roomCount}</span>}</h2><Link to="/dashboard/rooms">View all <span aria-hidden="true">→</span></Link></header>
-                {loading && !data ? <div className={styles.loadingRow}><SkeletonBar width="80%" /><SkeletonBar width="60%" /></div> : !data ? <p className={styles.empty}>Room shortcuts are unavailable. Try reloading above.</p> : data.rooms?.length ? <div className={styles.roomLinks}>{data.rooms.map(room => <Link key={room.token} to={'/dashboard/rooms/' + room.token}>
-                    <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.roomPicture} /><span><strong>{room.name}</strong><small>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</small></span><span className={styles.roomArrow} aria-hidden="true">→</span>
-                </Link>)}</div> : <div className={styles.noRooms}><p>Your team’s next space belongs here.</p><Link to="/dashboard/rooms/join">Join your first room <span aria-hidden="true">→</span></Link></div>}
-            </section>
-        </div>
-        <div className={styles.sectionLabel}><h2>Keep in the loop</h2><span>Swipe or use the arrows to browse</span></div>
+        <div className={styles.sectionLabel}><h2>Your latest updates</h2><span>Swipe or use the arrows to browse</span></div>
         {(data || loading) && <div className={styles.activityGrid}>
             <ActivitySection title="Announcements" subtitle="Latest room updates" kind="announcements"
                 items={data?.announcements} loading={!data && loading} empty="No announcements yet." zone={settings?.timezone} />
@@ -267,6 +249,21 @@ export default function DashboardPage() {
                 loading={!data && loading} empty="No open deadlines." zone={settings?.timezone} />
         </div>}
 
+        <div className={styles.launchPad}>
+            <section className={styles.startProject} aria-label="Start collaborating">
+                <RoomIllustration animated className={styles.launchArt} />
+                <div><span className={styles.eyebrow}>Make something together</span><h2>A space for your next idea.</h2><p>Start a project or join your team in a shared room.</p>
+                    <div className={styles.actions}>
+                        <Link to="/dashboard/rooms/new" className={`${styles.newButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>+ Create room</span></Link>
+                        <Link to="/dashboard/rooms/join" className={`${styles.joinButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>Join with code</span></Link>
+                    </div>
+                </div>
+            </section>
+            <nav className={styles.utilityLinks} aria-label="Dashboard shortcuts">
+                <Link to="/dashboard/moellim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /></svg><span><strong>University work</strong><small>Courses and Moellim sync</small></span><span aria-hidden="true">→</span></Link>
+                <Link to="/dashboard/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4M12 2v2" /></svg><span><strong>Your reminders</strong><small>Notifications, on your terms</small></span><span aria-hidden="true">→</span></Link>
+            </nav>
+        </div>
         <ThemeToggle />
     </section>;
 }

@@ -4,33 +4,10 @@
 .eyebrow { display:block; font-size:11px; font-weight:600; color:var(--text-muted); line-height:1.5; }
 .welcome h1 { margin:6px 0 0; font:600 clamp(24px,2.5vw,32px)/1.25 var(--font-display); letter-spacing:-.9px; overflow-wrap:anywhere; }
 .today { color:var(--text-muted); font-size:12px; flex:none; }
-.workspaceGrid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(270px,1fr); gap:20px; }
-.roomSpotlight { display:flex; align-items:center; position:relative; min-width:0; min-height:240px; padding:26px; border:1px solid var(--accent-border); border-radius:20px; background:var(--surface-tinted); overflow:hidden; }
-.spotlightCopy { position:relative; z-index:1; width:56%; flex:none; }
-.spotlightCopy h2 { margin:10px 0; font:600 clamp(24px,2.5vw,34px)/1.2 var(--font-display); letter-spacing:-1px; }
-.spotlightCopy > p { color:var(--text-muted); font-size:12px; line-height:1.8; max-width:260px; }
-.roomArt { width:56%; position:absolute; right:-3%; bottom:-5%; pointer-events:none; }
-.roomArt > svg { display:block; width:100%; height:auto; }
 .actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:20px; }
 .actions a { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:10px 13px; border-radius:10px; text-decoration:none; font-size:12px; font-weight:600; }
 .newButton { background:var(--action); color:var(--text-on-accent); --ripple-fill:var(--action-hover); }
 .joinButton { background:var(--surface); color:var(--accent-strong); border:1px solid var(--accent-border); --ripple-fill:var(--accent-soft); }
-.roomsPanel { min-width:0; padding:22px; border:1px solid var(--border); border-radius:20px; background:var(--surface); }
-.roomsHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-.roomsHeading h2 { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; }
-.roomsHeading h2 > span { font-size:11px; color:var(--text-muted); padding:2px 6px; border:1px solid var(--border); border-radius:6px; }
-.roomsHeading > a,.sectionHeading > a { font-size:11px; text-decoration:none; color:var(--accent-strong); white-space:nowrap; padding:6px 0; }
-.roomLinks { display:grid; gap:4px; }
-.roomLinks a { display:flex; align-items:center; gap:12px; min-height:58px; padding:8px 0; color:var(--text); text-decoration:none; border-radius:10px; }
-.roomLinks a:hover { background:var(--surface-soft); }
-.roomLinks a > span:nth-child(2) { flex:1; min-width:0; }
-.roomLinks strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:600; }
-.roomLinks small { display:block; color:var(--text-muted); font-size:11px; margin-top:5px; }
-.roomLinks .roomPicture { width:36px; height:36px; border-radius:10px; flex:none; }
-.roomArrow { color:var(--text-muted); }
-.noRooms { display:grid; align-content:center; min-height:150px; gap:14px; }
-.noRooms p { font-size:13px; color:var(--text-muted); line-height:1.8; }
-.noRooms a { color:var(--accent-strong); font-size:12px; }
 .sectionLabel { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-top:4px; margin-bottom:-8px; }
 .sectionLabel h2 { font:600 18px/1.4 var(--font-display); letter-spacing:-.4px; }
 .sectionLabel > span { font-size:11px; color:var(--text-muted); }
@@ -114,60 +91,63 @@
 .browseButton { width:32px; min-height:44px; border-radius:10px; background:transparent; }
 .browseButton:hover { background:var(--accent-soft); }
 .previewCount { margin:0; }
-@media(min-width:1500px) { .dashboard { gap:28px; } .roomSpotlight { min-height:270px; } .activitySection { min-height:250px; } }
-@media(max-width:1050px) { .workspaceGrid { grid-template-columns:minmax(0,1.4fr) minmax(230px,1fr); gap:14px; } .roomSpotlight,.roomsPanel,.activitySection { padding:18px; } .spotlightCopy { width:62%; } .roomArt { width:53%; right:-8%; } .spotlightCopy h2 { font-size:27px; } .activityGrid { gap:14px; } }
+/* Updates lead; collaboration and personal tools form a separate lower band. */
+.launchPad { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr); margin-top:6px; padding:22px; border:1px solid var(--border); border-radius:20px; background:var(--surface-tinted); gap:24px; }
+.startProject { display:flex; align-items:center; min-width:0; gap:16px; }
+.launchArt { width:40%; max-width:250px; flex:none; }
+.launchArt > svg { display:block; width:100%; height:auto; }
+.startProject > div:last-child { min-width:0; }
+.startProject h2 { font:600 25px/1.25 var(--font-display); letter-spacing:-.7px; margin:8px 0; }
+.startProject p { color:var(--text-muted); font-size:12px; line-height:1.8; max-width:300px; }
+.utilityLinks { display:grid; align-content:center; gap:10px; padding-left:22px; border-left:1px solid var(--border); }
+.utilityLinks a { display:flex; align-items:center; gap:12px; padding:14px 8px; color:var(--text); border-radius:10px; text-decoration:none; }
+.utilityLinks a:hover { background:var(--surface); }
+.utilityLinks a > svg { width:22px; height:22px; fill:none; stroke:var(--accent-strong); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.utilityLinks a > span:nth-child(2) { flex:1; min-width:0; }
+.utilityLinks strong { display:block; font-size:12px; font-weight:600; }
+.utilityLinks small { display:block; font-size:11px; color:var(--text-muted); line-height:1.6; margin-top:4px; }
+.utilityLinks a > span:last-child { color:var(--accent-strong); }
+.activitySection { min-height:254px; }
+@media(min-width:1500px) { .dashboard { gap:28px; } .activitySection { min-height:280px; } .launchPad { padding:28px; } }
+@media(max-width:1050px) { .launchPad { grid-template-columns:minmax(0,1fr); gap:14px; } .utilityLinks { grid-template-columns:1fr 1fr; padding:12px 0 0; border-left:0; border-top:1px solid var(--border); } .launchArt { max-width:200px; } .activityGrid { gap:14px; } .activitySection { padding:18px; } }
 @media(max-width:760px) {
- .dashboard { gap:14px; padding-bottom:8px; }
+ .dashboard { gap:16px; padding-bottom:8px; }
  .welcome { padding:0; }
  .welcome .eyebrow { display:none; }
  .welcome h1 { font-size:23px; margin:0; letter-spacing:-.6px; }
  .today { display:none; }
- .workspaceGrid { grid-template-columns:minmax(0,1fr); gap:12px; }
- .roomSpotlight { padding:16px 18px; min-height:136px; border-radius:16px; }
- .spotlightCopy { width:66%; }
- .spotlightCopy .eyebrow { display:none; }
- .spotlightCopy h2 { font-size:24px; margin:0 0 8px; }
- .spotlightCopy > p { font-size:11px; line-height:1.6; max-width:190px; }
- .actions { display:none; }
- .roomArt { width:45%; bottom:-9%; right:0; }
- .roomsPanel { padding:0; background:none; border:0; border-radius:0; }
- .roomsHeading { margin-bottom:6px; }
- .roomsHeading h2 { font-size:12px; }
- .roomsHeading h2 > span { border:0; padding:0; }
- .roomLinks { display:flex; gap:8px; overflow-x:auto; scrollbar-width:thin; padding-bottom:3px; scroll-snap-type:x proximity; }
- .roomLinks a { min-width:140px; max-width:180px; flex:1 0 140px; min-height:50px; border:1px solid var(--border); padding:8px; gap:8px; scroll-snap-align:start; }
- .roomLinks .roomPicture { width:28px; height:28px; }
- .roomLinks strong { font-size:11px; }
- .roomLinks small { font-size:10px; margin-top:3px; }
- .roomArrow { display:none; }
- .noRooms { min-height:0; grid-template-columns:1fr auto; align-items:center; gap:8px; }
- .noRooms p,.noRooms a { font-size:11px; }
  .sectionLabel { margin:0 0 -4px; }
  .sectionLabel h2 { font-size:15px; }
  .sectionLabel > span { font-size:9px; }
- .activityGrid { grid-template-columns:1fr; gap:10px; }
- .activitySection { padding:12px 14px; min-height:0; border-radius:14px; }
- .sectionHeading { margin-bottom:6px; align-items:center; }
+ .activityGrid { grid-template-columns:1fr; gap:12px; }
+ .activitySection { padding:14px; min-height:0; border-radius:14px; }
+ .sectionHeading { margin-bottom:8px; align-items:center; }
  .sectionHeading h2 { font-size:12px; }
  .sectionHeading p { display:none; }
- .activityLink { min-height:78px; gap:5px; }
- .itemTitle { font-size:13px; -webkit-line-clamp:1; }
+ .activityLink { min-height:84px; gap:6px; }
+ .itemTitle { font-size:14px; -webkit-line-clamp:2; }
  .excerpt { font-size:11px; -webkit-line-clamp:1; }
  .sourceLabel { font-size:10px; }
  .when { font-size:10px; }
- .when b { font-size:17px; }
+ .when b { font-size:19px; }
  .previewRow { min-height:0; }
- .previewFooter { margin-top:5px; }
+ .previewFooter { margin-top:6px; }
  .browseButton { width:26px; }
+ .launchPad { padding:14px; gap:12px; margin-top:0; border-radius:16px; }
+ .startProject { gap:10px; }
+ .launchArt { width:34%; }
+ .startProject .eyebrow { display:none; }
+ .startProject h2 { font-size:20px; margin:0 0 6px; }
+ .startProject p { font-size:11px; line-height:1.6; }
+ .actions { display:none; }
+ .utilityLinks { gap:8px; padding-top:10px; }
+ .utilityLinks a { padding:4px 0; gap:7px; min-height:44px; }
+ .utilityLinks a > svg { width:17px; height:17px; }
+ .utilityLinks strong { font-size:11px; }
+ .utilityLinks small { font-size:10px; margin-top:3px; }
+ .utilityLinks a > span:last-child { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { .positionDots i { transition:none; } }
 .welcome > div { min-width:0; }
-@media(max-width:760px) and (max-height:750px) {
- .dashboard { gap:10px; }
- .roomSpotlight { min-height:112px; padding-block:12px; }
- .spotlightCopy h2 { font-size:22px; }
- .spotlightCopy > p { font-size:10px; }
- .activitySection { padding:10px 12px; }
- .activityLink { min-height:70px; }
- .sectionLabel > span { display:none; }
-}
+.sectionHeading > a { display:inline-flex; align-items:center; flex:none; min-height:30px; padding:4px 0; color:var(--accent-strong); font-size:11px; line-height:1.5; text-decoration:none; }
+.sectionHeading > a:hover { text-decoration:underline; text-underline-offset:3px; }
