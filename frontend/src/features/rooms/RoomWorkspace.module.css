@@ -163,7 +163,6 @@
 .field input, .field select, .memberControls select { border: 1px solid var(--border-field); border-radius: var(--radius-field); padding: 10px 12px; background: var(--surface-soft); color: var(--text-label); width: 100%; min-width: 0; font-size: 12px; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 20px; font-size: 12px; padding: 8px 0; }
 .toggle small { display: block; color: var(--text-muted); font-size: 11px; font-weight: 400; margin-top: 5px; line-height: 1.6; }
-.toggle input, .memberControls input { accent-color: var(--action); width: 17px; height: 17px; flex-shrink: 0; }
 .members { list-style: none; }
 .members li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--room-member-divider); }
 .avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-md); color: var(--accent); background: var(--accent-tint); font-size: 13px; }

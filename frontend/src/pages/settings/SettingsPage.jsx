@@ -7,16 +7,18 @@ import { enableBrowserPush, disableBrowserPush, pushSupported, testBrowserPush }
 import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
+import Switch from '../../components/Switch';
+import { rememberNotificationChoice } from '../../features/notifications/notificationPromptChoice';
 
 export default function SettingsPage() {
     const account = useAccount();
     return <section className={styles.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
         <AccountNavigation />
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
-        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <Preferences settings={account.settings} saveSettings={account.saveSettings} />}
+        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}
     </section>;
 }
-function Preferences({ settings, saveSettings }) {
+function Preferences({ userId, settings, saveSettings }) {
     const [values,setValues] = useState({...settings,deadlineReminderMinutes:settings.deadlineReminderMinutes ?? 1440,timezone:settings.timezone || timeZone()});
     const [busy,setBusy] = useState(false), [status,setStatus] = useState(''), [error,setError] = useState('');
     const [pushConfig,setPushConfig] = useState(null), [pushBusy,setPushBusy] = useState(false);
@@ -48,6 +50,7 @@ function Preferences({ settings, saveSettings }) {
                 await saveSettings({pushEnabled:false});
                 await disableBrowserPush(); setDeviceEnabled(false);
             }
+            rememberNotificationChoice(userId, enable ? 'enabled' : 'disabled');
             setStatus(enable ? 'Browser alerts enabled on this device.' : 'Browser alerts turned off.');
         } catch(err) {setError(err.message);} finally {setPushBusy(false);}
     }
@@ -57,14 +60,15 @@ function Preferences({ settings, saveSettings }) {
         catch(err){setError(err.message);}finally{setPushBusy(false);}
     }
     return <><form className={styles.card} onSubmit={save}><h2>Notifications & reminders</h2>
-        <label className={styles.toggle}><span><strong>Room notifications</strong><small>Receive new chat messages, deadline reminders, mentions, replies, assignments and review decisions. The Compose inbox remains available.</small></span><input type="checkbox" checked={values.notificationsEnabled} onChange={event => change('notificationsEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
+        <label className={styles.toggle}><span><strong>Room notifications</strong><small>Receive new chat messages, deadline reminders, mentions, replies, assignments and review decisions. The Compose inbox remains available.</small></span><Switch aria-label="Room notifications" checked={values.notificationsEnabled} onChange={event => change('notificationsEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
         <label className={styles.field}>Deadline reminder<select value={values.deadlineReminderMinutes} onChange={event => change('deadlineReminderMinutes', Number(event.target.value))} disabled={busy || pushBusy}><option value={0}>Off</option>{REMINDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small className={styles.hint}>Choose when Compose reminds you about deadlines in your rooms.</small></label>
         <label className={styles.field}>Display time zone<select value={values.timezone} onChange={event => change('timezone',event.target.value)} disabled={busy || pushBusy}>{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}</select><small className={styles.hint}>Deadlines are shown in this time zone. New due times are entered in your device’s time zone.</small></label>
         <button className={styles.primary} type="submit" disabled={busy || pushBusy}>{busy ? 'Saving…' : 'Save settings'}</button>
     </form>
     <section className={styles.card}><h2>Device notifications</h2><p className={styles.hint}>Receive notifications on your home screen and notification tray, even when Compose is not open. Notifications include message previews, sender and room names, deadline titles and due times, task details and review decisions. These details may be visible on your lock screen; use your device's notification privacy settings to hide previews. On iPhone or iPad, add Compose to your Home Screen first, then open the installed web app and enable notifications. On Android, enable notifications in your browser or installed Compose app.</p>
-        {!pushSupported() ? <p className={styles.hint}>Use a browser that supports notifications over HTTPS or localhost.</p> : pushConfig?.configured === false ? <p className={styles.hint}>Browser alerts are not available yet. Your Compose inbox reminders still work.</p> : <div className={styles.actions}><button type="button" className={styles.primary} disabled={pushBusy || busy || !pushConfig} onClick={() => browserAlerts(true)}>{pushBusy ? 'Updating…' : deviceEnabled && settings.pushEnabled ? 'Reconnect this browser' : 'Enable on this device'}</button>{settings.pushEnabled && deviceEnabled && <button type="button" className={styles.quiet} disabled={pushBusy || busy} onClick={testPush}>Send test notification</button>}{settings.pushEnabled && <button type="button" className={styles.quiet} disabled={pushBusy || busy} onClick={() => browserAlerts(false)}>Turn off device notifications</button>}</div>}
-        <p className={styles.hint}>{settings.pushEnabled && deviceEnabled ? 'This browser is connected. Turning browser alerts off stops them on all your devices.' : 'Compose will never request notification permission just for opening a page.'}</p>
+        <label className={styles.toggle} aria-busy={pushBusy}><span><strong>Browser alerts</strong><small>{pushBusy ? 'Updating browser alerts…' : 'Allow notifications on your connected devices.'}</small></span><Switch aria-label="Browser alerts" checked={Boolean(settings.pushEnabled)} disabled={pushBusy || busy || !pushConfig?.configured || !pushSupported()} onChange={event => browserAlerts(event.target.checked)} /></label>
+        {!pushSupported() ? <p className={styles.hint}>Use a browser that supports notifications over HTTPS or localhost.</p> : pushConfig?.configured === false ? <p className={styles.hint}>Browser alerts are not available yet. Your Compose inbox reminders still work.</p> : settings.pushEnabled && <div className={styles.actions}><button type="button" className={styles.quiet} disabled={pushBusy || busy || !pushConfig} onClick={() => browserAlerts(true)}>{pushBusy ? 'Updating…' : deviceEnabled ? 'Reconnect this browser' : 'Connect this browser'}</button>{deviceEnabled && <button type="button" className={styles.quiet} disabled={pushBusy || busy} onClick={testPush}>Send test notification</button>}</div>}
+        <p className={styles.hint}>{settings.pushEnabled ? `${deviceEnabled ? 'This browser is connected.' : 'Connect this browser to receive alerts here.'} Turning browser alerts off stops them on all your devices.` : 'Compose will never request notification permission just for opening a page.'}</p>
     </section>
     {error && <p className={styles.error} role="alert">{error}</p>}{status && <p className={styles.status} role="status">{status}</p>}
     <p className={styles.hint}>Update your name and bio on <Link to="/dashboard/profile">your profile</Link>.</p></>;

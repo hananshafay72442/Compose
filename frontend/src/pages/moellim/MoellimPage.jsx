@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
+import Switch from '../../components/Switch';
 import UniversityIdentity, { PlatformLogo, UniversitySharing } from './UniversityIdentity';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import { useAccount } from '../../features/account/AccountContext';
@@ -148,8 +149,8 @@ export default function MoellimPage() {
             <UniversitySharing />
             <details className={local.syncSettings}><summary>Sync settings & connection details</summary>
                 <div className={local.settingsBody}>
-                    <label className={styles.toggle}><span>Automatic synchronization</span><input type="checkbox" checked={data.enabled} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
-                    <label className={styles.toggle}><span>Notify me about new activities</span><input type="checkbox" checked={data.notify} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
+                    <label className={styles.toggle}><span>Automatic synchronization</span><Switch checked={data.enabled} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
+                    <label className={styles.toggle}><span>Notify me about new activities</span><Switch checked={data.notify} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
                     <p>Compose checks for due updates on page open and every five minutes while the server and synchronization are running. Existing work is imported silently on the first sync.</p>
                     {data.authMethod === 'web' && <p>Web connections import courses and pending work from Moodle’s dashboard timeline, including overdue items. Full announcements and course-content feeds require authorized API access. If your session expires, reconnect here.</p>}
                     <p>For alerts while Compose is closed, enable device notifications in <Link to="/dashboard/settings">Settings</Link>.</p>

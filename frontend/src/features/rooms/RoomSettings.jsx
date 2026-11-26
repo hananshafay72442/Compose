@@ -8,6 +8,7 @@ import { roomRequest } from './workspaceApi';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
 import ReasonDialog from './ReasonDialog';
 import DeleteRoomDialog from './DeleteRoomDialog';
+import Switch from '../../components/Switch';
 import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
 
@@ -112,7 +113,7 @@ function RoomNotificationPreference({ token }) {
     return <div className={styles.settingBlock}>
         <label className={styles.toggle}><span><strong>Mute room notifications</strong>
             <small>Hide alerts and pause reminders for this room.</small></span>
-            <input type="checkbox" checked={muted === true} disabled={muted === null || busy} onChange={change} />
+            <Switch aria-label="Mute room notifications" checked={muted === true} disabled={muted === null || busy} onChange={change} />
         </label>
         {error && <p role="alert">{error}</p>}
     </div>;
@@ -160,7 +161,7 @@ function RoomPermissions({ room, onRefresh }) {
             ['allowJoining', 'Allow new members to join', 'People with your room token or invite link can join.'],
             ['requireJoinApproval', 'Approve new members', 'Invite links and room codes create a join request for an admin to review.'],
         ].map(([key, title, hint]) => <label className={styles.toggle} key={key}>
-            <span><strong>{title}</strong><small>{hint}</small></span><input type="checkbox" checked={Boolean(settings[key])}
+            <span><strong>{title}</strong><small>{hint}</small></span><Switch aria-label={title} checked={Boolean(settings[key])}
                 disabled={busy} onChange={event => update(key, event.target.checked)} /></label>)}
         <label className={styles.field}>Room file storage limit (MB)
             <input type="number" min={1} max={10240} step={1} placeholder="No room limit"
@@ -231,8 +232,8 @@ function MemberRow({ room, member, onRefresh }) {
             <select aria-label={`Role for ${member.name}`} value={member.role} disabled={busy}
                 onChange={event => update({ role: event.target.value })}>
                 <option value="member">Member</option><option value="admin">Admin</option></select>
-            <label><input type="checkbox" checked={member.canMessage} disabled={busy}
-                onChange={event => update({ canMessage: event.target.checked })} /> Can message</label>
+            <label>Can message <Switch aria-label={`Allow ${member.name} to message`} checked={member.canMessage} disabled={busy}
+                onChange={event => update({ canMessage: event.target.checked })} /></label>
         </div>}
         {(editable || canRemove) && <div className={adminStyles.actions}>
             {editable && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('transfer')}>Transfer ownership</button>}

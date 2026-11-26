@@ -5,6 +5,7 @@ import { useAccount } from '../account/AccountContext';
 import { roomSocket } from '../rooms/roomSocket';
 import { formatEventTime } from '../events/eventTime';
 import styles from './Notifications.module.css';
+import NotificationPermissionPrompt from './NotificationPermissionPrompt';
 const NotificationContext = createContext(null);
 const endpoints = ['/notifications', '/notifications/room-activity', '/moellim/notifications'];
 const emptyPage = { notifications: [], unread: 0, nextCursor: null };
@@ -118,6 +119,7 @@ export function NotificationProvider({ children }) {
     const nextCursor = inbox.some(page => page.nextCursor);
     return <NotificationContext.Provider value={{notifications, unread, nextCursor, loading, error, refresh, read, more}}>
         {children}
+        <NotificationPermissionPrompt active={location.pathname === '/dashboard' && !toast} />
         {toast && !isOpenConversation(toast.url, location) && <aside className={styles.toast} role="status"><div><span>{labels[toast.kind]}</span><Link to={toast.url} onClick={() => { read(toast.id); setToast(null); }}>{toast.title}</Link><p>{toast.startsAt && `${formatEventTime(toast.startsAt, settings?.timezone)} · `}{toast.roomName}</p></div><button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></aside>}
     </NotificationContext.Provider>;
 }
