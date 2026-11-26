@@ -1,4 +1,4 @@
-import { Link, NavLink, useMatch } from 'react-router';
+import { Link, NavLink, useLocation, useMatch } from 'react-router';
 import DashboardIcon from '../../components/icons/DashboardIcon.jsx';
 import RoomsIcon from '../../components/icons/RoomsIcon.jsx';
 import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
@@ -16,8 +16,11 @@ export default function MobileBottomNav() {
     const account = useAccount();
     const profile = useMatch('/dashboard/profile');
     const settings = useMatch('/dashboard/settings');
+    const { pathname } = useLocation();
+    const position = mobileTabs.findIndex(tab => tab.to === pathname);
     return (
-        <nav className={styles.bar} aria-label="Dashboard navigation" data-mobile-bottom-nav>
+        <nav className={styles.bar} aria-label="Dashboard navigation" data-mobile-bottom-nav style={{ '--mobile-tab-position': settings ? 4 : position }}>
+            <span className={styles.indicator} aria-hidden="true" data-tab-indicator hidden={position < 0 && !settings} />
             {mobileTabs.slice(0, -1).map(({ to, label }) => {
                 const Icon = icons[label];
                 return <NavLink key={to} to={to} end={to === '/dashboard'} className={styles.tab}>

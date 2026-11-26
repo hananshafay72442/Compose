@@ -11,13 +11,21 @@ test('swipes follow the visible tabs in both directions without wrapping', () =>
     });
 });
 
-test('vertical scrolls, diagonals, taps and long presses do not change tabs', () => {
+test('vertical scrolls, diagonals and taps do not change tabs', () => {
     for (const gesture of [swipe(-15), swipe(-110, { dy: 150 }), swipe(-90, { dy: 80 }),
-        swipe(-120, { duration: 1100 }), swipe(-120, { duration: 0 })]) {
+        swipe(-120, { duration: 0 })]) {
         assert.equal(mobileSwipeTarget('/dashboard', gesture), null);
     }
     assert.equal(mobileSwipeTarget('/dashboard', swipe(-50, { duration: 400 })), null);
     assert.equal(mobileSwipeTarget('/dashboard', swipe(-50, { duration: 90 })), '/dashboard/rooms');
+});
+
+test('slow deliberate drags settle, while a last-moment reversal returns to the current tab', () => {
+    assert.equal(mobileSwipeTarget('/dashboard', swipe(-170, { duration: 1800, velocity: 0 })), '/dashboard/rooms');
+    assert.equal(mobileSwipeTarget('/dashboard', swipe(-100, { velocity: 1.2 })), null);
+    assert.equal(mobileSwipeTarget('/dashboard/rooms', swipe(40, { velocity: .8 })), '/dashboard');
+    assert.equal(mobileSwipeTarget('/dashboard', swipe(-40, { duration: 700, velocity: 0 })), null);
+    assert.equal(mobileSwipeTarget('/dashboard', swipe(-20, { duration: 20, velocity: -2 })), null);
 });
 
 test('room workspaces, forms, notification pages and settings are outside the tab sequence', () => {

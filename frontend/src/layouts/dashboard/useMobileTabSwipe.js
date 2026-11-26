@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import { mobileTabs, mobileSwipeTarget } from './mobileTabs';
 
@@ -12,103 +13,167 @@ function ownsGesture(target, container) {
     return !window.getSelection()?.isCollapsed;
 }
 
-export default function useMobileTabSwipe(main, enabled) {
+// React mounts at most one incoming page. Drag frames only update compositor transforms.
+export default function useMobileTabSwipe(viewport) {
     const { pathname } = useLocation();
     const navigate = useNavigate();
-    const transition = useRef(null);
+    const [preview, setPreview] = useState(null);
     const suppressUntil = useRef(0);
 
-    useEffect(() => () => {
-        transition.current?.skipTransition();
-        main.current?.style.removeProperty('view-transition-name');
-        delete document.documentElement.dataset.mobileTabDirection;
-    }, [main]);
-
     useEffect(() => {
+        const element = viewport.current;
         const index = mobileTabs.findIndex(tab => tab.to === pathname);
-        const element = main.current;
-        if (!enabled || index < 0 || !element) return;
-        let gesture = null;
+        if (!element || index < 0) return;
+        const bar = document.querySelector('[data-mobile-bottom-nav]');
+        const indicator = bar?.querySelector('[data-tab-indicator]');
+        let gesture = null, frame = 0, offset = 0, neighbor = null, busy = false, alive = true;
+        let run = 0;
+        let animations = [];
+        const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const panels = () => [...element.querySelectorAll('[data-tab-panel]')];
 
-        function openTab(path, direction) {
-            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const root = document.documentElement;
-            async function update() {
-                await navigate(path, { flushSync: true });
-                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-                element.scrollTop = 0;
-                // Capture after the tab's active indicator has rendered as well.
-                await new Promise(resolve => requestAnimationFrame(resolve));
-            }
-            if (!document.startViewTransition || reduced || root.matches('.theme-rippling,.palette-rippling')) {
-                Promise.resolve(update()).then(() => {
-                    if (!reduced) element.animate?.([{ opacity: .6 }, { opacity: 1 }], { duration: 150 });
-                });
-                return;
-            }
-            element.style.viewTransitionName = 'dashboard-tab';
-            root.dataset.mobileTabDirection = direction;
-            const current = document.startViewTransition(update);
-            transition.current = current;
-            current.ready.catch(() => {});
-            current.finished.catch(() => {}).finally(() => {
-                if (transition.current !== current) return;
-                transition.current = null;
-                element.style.removeProperty('view-transition-name');
-                delete root.dataset.mobileTabDirection;
-            });
+        function clearMotion() {
+            cancelAnimationFrame(frame);
+            animations.forEach(animation => animation.cancel());
+            animations = [];
+            panels().forEach(panel => { panel.style.removeProperty('transform'); panel.style.removeProperty('will-change'); });
+            indicator?.style.removeProperty('transform');
+            delete element.dataset.swiping;
+            if (bar) delete bar.dataset.swiping;
         }
-
+        function showNeighbor(next) {
+            if (neighbor === next) return;
+            neighbor = next;
+            flushSync(() => setPreview(mobileTabs[next] ? { from: pathname, index: next } : null));
+        }
+        function paint() {
+            frame = 0;
+            if (reduced()) return;
+            const width = element.clientWidth;
+            panels().forEach(panel => {
+                const position = Number(panel.dataset.tabPanel);
+                const base = position === index ? 0 : Math.sign(position - index) * width;
+                panel.style.transform = `translate3d(${base + offset}px,0,0)`;
+                panel.style.willChange = 'transform';
+            });
+            if (indicator) indicator.style.transform = `translateX(${(index - offset / width) * 100}%)`;
+        }
+        async function settle(next) {
+            const ticket = ++run;
+            busy = true;
+            gesture = null;
+            cancelAnimationFrame(frame);
+            const width = element.clientWidth;
+            const finish = next === index ? 0 : Math.sign(index - next) * width;
+            const duration = reduced() ? 0 : Math.min(320, Math.max(180, 320 * Math.abs(finish - offset) / width));
+            const options = { duration, easing: 'cubic-bezier(.22,.75,.25,1)', fill: 'forwards' };
+            const animate = (node, from, to) => {
+                if (node) animations.push(node.animate([{ transform: from }, { transform: to }], options));
+            };
+            panels().forEach(panel => {
+                const position = Number(panel.dataset.tabPanel);
+                const base = position === index ? 0 : Math.sign(position - index) * width;
+                animate(panel, `translate3d(${base + offset}px,0,0)`, `translate3d(${base + finish}px,0,0)`);
+            });
+            animate(indicator, `translateX(${(index - offset / width) * 100}%)`, `translateX(${next * 100}%)`);
+            await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+            if (!alive || ticket !== run) return;
+            if (next !== index) {
+                // The incoming component keeps its key and state when its URL becomes active.
+                navigate(mobileTabs[next].to, { flushSync: true, preventScrollReset: true });
+            }
+            clearMotion();
+            offset = 0; neighbor = null; busy = false;
+            setPreview(null);
+        }
+        function abort() {
+            run += 1;
+            gesture = null;
+            clearMotion();
+            offset = 0; neighbor = null; busy = false;
+            setPreview(null);
+        }
         function start(event) {
             gesture = null;
-            if (event.touches.length !== 1 || transition.current || event.defaultPrevented || window.visualViewport?.scale > 1.05) return;
+            if (busy || event.touches.length !== 1 || event.defaultPrevented || window.visualViewport?.scale > 1.05) return;
             const touch = event.touches[0];
-            // Leave browser back/forward edge gestures alone.
             if (touch.clientX < 24 || touch.clientX > innerWidth - 24 || ownsGesture(event.target, element)) return;
-            gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: performance.now(), horizontal: false };
+            gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: performance.now(), horizontal: false,
+                lastX: touch.clientX, lastAt: performance.now(), velocity: 0 };
         }
         function move(event) {
             if (!gesture) return;
-            if (event.touches.length !== 1 || event.defaultPrevented) { gesture = null; return; }
+            if (event.touches.length !== 1 || event.defaultPrevented) { cancel(); return; }
             const touch = event.touches[0];
             const dx = touch.clientX - gesture.x, dy = touch.clientY - gesture.y;
+            const now = performance.now();
             if (!gesture.horizontal) {
-                if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
-                const next = index + (dx < 0 ? 1 : -1);
-                if (Math.abs(dx) <= Math.abs(dy) * 1.35 || !mobileTabs[next]) { gesture = null; return; }
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+                if (Math.abs(dx) <= Math.abs(dy) * 1.35 || now - gesture.at > 650) { gesture = null; return; }
                 gesture.horizontal = true;
+                element.dataset.swiping = 'true';
+                if (bar) bar.dataset.swiping = 'true';
             }
             if (event.cancelable) event.preventDefault();
-            suppressUntil.current = performance.now() + 450;
+            suppressUntil.current = now + 450;
+            const elapsed = now - gesture.lastAt;
+            if (elapsed > 0) gesture.velocity = (touch.clientX - gesture.lastX) / elapsed;
+            gesture.lastAt = now; gesture.lastX = touch.clientX;
+            const next = index + (dx < 0 ? 1 : -1);
+            showNeighbor(next);
+            offset = mobileTabs[next] ? Math.max(-element.clientWidth, Math.min(element.clientWidth, dx)) : Math.sign(dx) * Math.min(32, Math.abs(dx) * .18);
+            if (!frame) frame = requestAnimationFrame(paint);
         }
         function end(event) {
             const current = gesture;
             gesture = null;
-            if (!current?.horizontal || event.touches.length) return;
+            if (!current?.horizontal) return;
+            if (event.touches.length) { settle(index); return; }
             const touch = [...event.changedTouches].find(item => item.identifier === current.id);
-            if (!touch) return;
+            if (!touch) { settle(index); return; }
+            const now = performance.now();
             const path = mobileSwipeTarget(pathname, { dx: touch.clientX - current.x, dy: touch.clientY - current.y,
-                duration: performance.now() - current.at, width: element.clientWidth });
-            if (path) openTab(path, touch.clientX < current.x ? 'next' : 'previous');
+                duration: now - current.at, width: element.clientWidth, velocity: now - current.lastAt < 100 ? current.velocity : 0 });
+            settle(path ? mobileTabs.findIndex(tab => tab.to === path) : index);
         }
-        function cancel() { gesture = null; }
+        function cancel() { if (gesture?.horizontal) settle(index); else gesture = null; }
         function click(event) {
-            if (event.detail !== 0 && performance.now() < suppressUntil.current) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
+            if (event.detail !== 0 && performance.now() < suppressUntil.current) { event.preventDefault(); event.stopPropagation(); }
+        }
+        function tabClick(event) {
+            const link = event.target.closest('a');
+            if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+            const next = mobileTabs.findIndex(tab => tab.to === new URL(link.href).pathname);
+            if (next < 0 || next === index) return;
+            event.preventDefault();
+            if (busy) return;
+            showNeighbor(next);
+            element.dataset.swiping = 'true';
+            if (bar) bar.dataset.swiping = 'true';
+            settle(next);
         }
         element.addEventListener('touchstart', start, { passive: true });
         element.addEventListener('touchmove', move, { passive: false });
         element.addEventListener('touchend', end, { passive: true });
         element.addEventListener('touchcancel', cancel, { passive: true });
         element.addEventListener('click', click, true);
+        bar?.addEventListener('click', tabClick);
+        window.addEventListener('resize', abort);
+        window.addEventListener('blur', abort);
         return () => {
+            alive = false;
+            run += 1;
+            clearMotion();
             element.removeEventListener('touchstart', start);
             element.removeEventListener('touchmove', move);
             element.removeEventListener('touchend', end);
             element.removeEventListener('touchcancel', cancel);
             element.removeEventListener('click', click, true);
+            bar?.removeEventListener('click', tabClick);
+            window.removeEventListener('resize', abort);
+            window.removeEventListener('blur', abort);
         };
-    }, [enabled, main, navigate, pathname]);
+    }, [pathname, navigate, viewport]);
+
+    return preview?.from === pathname ? preview.index : null;
 }

@@ -1,0 +1,7 @@
+.viewport { position:relative; flex:1; min-height:0; margin-inline:-16px; overflow:hidden; touch-action:pan-y pinch-zoom; }
+.panel { position:absolute; inset:0; padding-inline:16px; overflow-y:auto; overscroll-behavior-y:contain; touch-action:pan-y pinch-zoom; background:var(--surface); transform:translateX(calc(var(--panel-side) * 100%)); }
+.panel[data-active='true'] { transform:none; }
+.panel[data-home='true'] { display:flex; flex-direction:column; }
+.viewport[data-swiping] { user-select:none; -webkit-user-select:none; }
+.viewport[data-swiping] :global([data-theme-control]) { visibility:hidden; }
+@media(prefers-reduced-motion:reduce) { .panel { transform:none; } .panel[data-active='false'] { visibility:hidden; } }
