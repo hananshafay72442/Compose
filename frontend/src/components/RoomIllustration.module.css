@@ -1,0 +1,5 @@
+.animated [data-room-note] { animation: room-note-float 7s ease-in-out infinite; }
+.animated [data-room-invite] { transform-origin:552px 239px; animation:room-invite 7s ease-in-out infinite; }
+@keyframes room-note-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
+@keyframes room-invite { 0%,65%,100% { transform:translateX(0); } 78% { transform:translateX(6px); } }
+@media(prefers-reduced-motion:reduce) { .animated [data-room-note],.animated [data-room-invite] { animation:none; } }

@@ -50,6 +50,10 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(response.headers['Cache-Control'], 'private, no-store')
         data = response.json
         self.assertEqual(data['roomCount'], 2)
+        self.assertEqual([room['name'] for room in data['rooms']], ['Design team', 'Team'])
+        self.assertEqual([room['memberCount'] for room in data['rooms']], [1, 3])
+        self.assertNotIn('Private team', str(data['rooms']))
+        self.assertTrue(data['asOf'].endswith('Z'))
         self.assertEqual([x['title'] for x in data['announcements']], ['Design update', 'Team update'])
         self.assertEqual([x['title'] for x in data['events']], ['Team meeting', 'Design meeting'])
         self.assertEqual([x['title'] for x in data['deadlines']], ['Team deadline', 'Design deadline'])
@@ -63,6 +67,7 @@ class DashboardTest(unittest.TestCase):
         self.sign_in(2)
         data = self.overview().json
         self.assertEqual(data['roomCount'], 1)
+        self.assertEqual([room['token'] for room in data['rooms']], [self.token])
         self.assertEqual([x['title'] for x in data['announcements']], ['Team update'])
         self.sign_in(3)
         data = self.overview().json
@@ -71,7 +76,9 @@ class DashboardTest(unittest.TestCase):
         self.sign_in(4)
         db.session.delete(db.session.get(RoomMember, (self.room_id, 4)))
         db.session.commit()
-        self.assertEqual(self.overview().json, {'roomCount': 0, 'announcements': [], 'events': [], 'deadlines': []})
+        data = self.overview().json
+        self.assertTrue(data.pop('asOf').endswith('Z'))
+        self.assertEqual(data, {'roomCount': 0, 'rooms': [], 'announcements': [], 'events': [], 'deadlines': []})
 
     def test_membership_revocation_immediately_removes_all_room_items(self):
         self.assertEqual(len(self.overview().json['announcements']), 2)

@@ -199,3 +199,6 @@
     .main.dashboardHome { transition: none; }
     .control:active { transform: none; }
 }
+
+/* Content can grow on short screens without moving the sidebar or bottom nav. */
+.layout .main.dashboardHome { overflow-y:auto; overscroll-behavior-y:contain; }
