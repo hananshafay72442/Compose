@@ -1,3 +1,7 @@
+import { useRef } from 'react';
+import LibraryIcon from './LibraryIcon';
+import LibraryUpload from './LibraryUpload';
+import { uploadAccept } from './useLibraryFileDrop';
 import Modal from '../../components/Modal';
 import WorkSourcePicker from '../rooms/WorkSourcePicker';
 import { folderLocation, folderOptions } from './libraryFolders';
@@ -7,18 +11,37 @@ function FolderOptions({ folders }) {
     return <><option value="">Library root</option>{folderOptions(folders).map(folder => <option key={folder.id} value={folder.id}>{folder.path}</option>)}</>;
 }
 
-export function ResourceEditor({ room, editor, setEditor, folders, busy, error, onSave, onClose }) {
+export function ResourceAddDialog({ allowUploads, onChoose, onFiles, error, onClose }) {
+    const input = useRef(null);
+    const choices = [
+        { kind: 'file', label: 'Upload file', description: 'Choose from your device · Up to 10 MB', icon: 'upload' },
+        { kind: 'link', label: 'Add link', description: 'Share a website or online reference', icon: 'link' },
+        { kind: 'note', label: 'Write note', description: 'Keep useful information in the library', icon: 'note' },
+    ];
+    return <Modal title="Add resource" focusField={false} onClose={onClose}>
+        <div className={styles.resourceChoices}>
+            <input ref={input} hidden type="file" accept={uploadAccept} aria-label="Choose resource file" onChange={event => { if (event.target.files.length) onFiles(Array.from(event.target.files)); event.target.value = ''; }} />
+            {choices.map(choice => <button key={choice.kind} type="button" disabled={choice.kind === 'file' && !allowUploads} onClick={() => choice.kind === 'file' ? input.current.click() : onChoose(choice.kind)}>
+                <span className={styles.choiceIcon} data-kind={choice.kind}><LibraryIcon name={choice.icon} size={23} /></span>
+                <span><strong>{choice.label}</strong><small>{choice.kind === 'file' && !allowUploads ? 'File uploads are disabled in this room' : choice.description}</small></span>
+                <LibraryIcon name="chevron" size={16} />
+            </button>)}
+        </div>
+        {error && <p role="alert" className={styles.uploadError}>{error}</p>}
+    </Modal>;
+}
+
+export function ResourceEditor({ room, editor, setEditor, folders, busy, error, onFiles, onSave, onClose }) {
     const change = (name, value) => setEditor(previous => ({ ...previous, [name]: value }));
-    return <Modal title={editor.id ? 'Edit resource' : 'Add resource'} busy={busy} onClose={onClose}>
+    return <Modal title={editor.id ? 'Edit resource' : editor.kind === 'file' ? 'Upload file' : editor.kind === 'link' ? 'Add link' : 'Write note'} busy={busy} onClose={onClose}>
         <form className={styles.form} onSubmit={onSave}>
             <fieldset disabled={busy}>
-                {!editor.id && <label>Resource type<select value={editor.kind} onChange={event => change('kind', event.target.value)}><option value="note">Shared note</option><option value="link">External link</option>{room.settings?.allowUploads !== false && <option value="file">Upload file</option>}</select></label>}
+                {editor.kind === 'file' && !editor.id && <LibraryUpload file={editor.file} onFiles={onFiles} disabled={busy} />}
                 <label>Title<input required maxLength={150} value={editor.title} onChange={event => change('title', event.target.value)} /></label>
                 <label>Folder<select value={editor.folderId} onChange={event => change('folderId', event.target.value)}><FolderOptions folders={folders} /></select></label>
                 <label>Description <span className={styles.optional}>Optional</span><textarea maxLength={3000} rows={2} value={editor.description} onChange={event => change('description', event.target.value)} /></label>
                 {editor.kind === 'note' && <label>Note<textarea required rows={6} maxLength={12000} value={editor.content} onChange={event => change('content', event.target.value)} /></label>}
                 {editor.kind === 'link' && <label>URL<input type="url" required value={editor.content} onChange={event => change('content', event.target.value)} placeholder="https://" /></label>}
-                {editor.kind === 'file' && !editor.id && <label>File <span className={styles.optional}>Up to 10 MB</span><input type="file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg" onChange={event => change('file', event.target.files[0])} /></label>}
                 <details className={styles.advanced}><summary>Tags, version & related room work</summary><div>
                     <label>Tags (comma separated)<input value={editor.tags} onChange={event => change('tags', event.target.value)} placeholder="e.g. lecture, revision" /></label>
                     <label>Version label<input required maxLength={40} value={editor.version} onChange={event => change('version', event.target.value)} /></label>
@@ -26,7 +49,7 @@ export function ResourceEditor({ room, editor, setEditor, folders, busy, error, 
                 </div></details>
             </fieldset>
             {error && <p role="alert" className={styles.error}>{error}</p>}
-            <div className={styles.formActions}><button type="button" disabled={busy} onClick={onClose}>Cancel</button><button className={styles.primary} disabled={busy}>{busy ? 'Saving…' : 'Save resource'}</button></div>
+            <div className={styles.formActions}><button type="button" disabled={busy} onClick={onClose}>Cancel</button><button className={styles.primary} disabled={busy || (editor.kind === 'file' && !editor.id && !editor.file)}>{busy ? 'Saving…' : 'Save resource'}</button></div>
         </form>
     </Modal>;
 }

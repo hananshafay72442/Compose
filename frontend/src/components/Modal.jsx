@@ -21,7 +21,7 @@ export default function Modal({ id, title, onClose, busy = false, focusField = t
     }, []);
 
     useEffect(() => {
-        if (focusField) dialog.current.querySelector('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')?.focus();
+        if (focusField) dialog.current.querySelector('input:not(:disabled):not([hidden]):not([type="hidden"]), textarea:not(:disabled), select:not(:disabled)')?.focus();
     }, [focusField]);
 
     function outside(event) {

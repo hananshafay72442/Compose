@@ -1,13 +1,14 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import LibraryIcon, { FolderPicture, ResourcePicture } from './LibraryIcon';
-import { FolderEditor, ResourceEditor, ResourceReview } from './LibraryDialogs';
+import { FolderEditor, ResourceAddDialog, ResourceEditor, ResourceReview } from './LibraryDialogs';
 import { folderLocation, folderTrail } from './libraryFolders';
 import useLibraryResources from './useLibraryResources';
 import styles from './ResourceLibrary.module.css';
 import { LibraryItemMenu, LibraryOperationDialog } from './LibraryActions';
 import ShareDialog from '../sharing/ShareDialog';
+import useLibraryFileDrop, { uploadAccept, uploadError } from './useLibraryFileDrop';
 
 const blank = { title: '', description: '', kind: 'note', content: '', folderId: '', tags: '', version: '1', source: null };
 const statusLabels = { published: 'Published', pending: 'Awaiting approval', rejected: 'Rejected' };
@@ -29,6 +30,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const [busy, setBusy] = useState(false), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
     const [selectionMode, setSelectionMode] = useState(false), [selection, setSelection] = useState([]);
     const [menu, setMenu] = useState(null), [operation, setOperation] = useState(null), [sharing, setSharing] = useState(null), [notice, setNotice] = useState('');
+    const [adding, setAdding] = useState(false);
+    const filePicker = useRef(null);
+    const uploadsAllowed = !room.archived && room.settings?.allowUploads !== false;
+    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing));
     const folderHintId = useId();
     const root = `/room/${encodeURIComponent(room.token)}`;
     const linkedResource = focused?.id === focus ? focused : null;
@@ -89,7 +94,18 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         }, { preventScrollReset: true });
     }
     function startFolder() { setError(''); setFolderEditor({ name: '', description: '', parentId: folderId }); }
-    function startResource() { setError(''); setEditor({ ...blank, folderId: folderId || '' }); }
+    function startResource() { setError(''); setAdding(true); }
+    function chooseKind(kind) { setAdding(false); setError(''); setEditor({ ...blank, kind, folderId: folderId || '' }); }
+    function chooseFile(files) {
+        if (!uploadsAllowed || busy) return;
+        const issue = uploadError(files);
+        if (issue) { setError(issue); return; }
+        const file = files[0];
+        setError(''); setAdding(false);
+        setEditor(previous => previous?.kind === 'file' && !previous.id
+            ? { ...previous, file, title: !previous.title || previous.title === previous.file?.name.slice(0, 150) ? file.name.slice(0, 150) : previous.title }
+            : { ...blank, kind: 'file', file, title: file.name.slice(0, 150), folderId: folderId || '' });
+    }
     async function perform(action) {
         if (busy) return;
         setBusy(true); setError('');
@@ -100,6 +116,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     }
     function saveResource(event) {
         event.preventDefault();
+        if (editor.kind === 'file' && !editor.id && !editor.file) { setError('Choose a file to upload.'); return; }
         perform(async () => {
             const fields = { title: editor.title, description: editor.description, kind: editor.kind, content: editor.content, version: editor.version,
                 folderId: editor.folderId ? Number(editor.folderId) : null, tags: editor.tags.split(',').map(tag => tag.trim()).filter(Boolean),
@@ -157,7 +174,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         {notice && <p className={styles.searchScope} role="status">{notice}</p>}
         {currentFolder?.description && !searching && <p className={styles.folderDescription}>{currentFolder.description}</p>}
         {globalView && <p className={styles.searchScope}>{searching ? 'Searching across every folder in this room.' : `${globalFilters[filter]} across all folders.`}</p>}
-        {message && !editor && !folderEditor && !review && <div role="alert" className={styles.error}>{message}<button type="button" onClick={() => { setError(''); setRefresh(value => value + 1); }}>Try again</button></div>}
+        {message && !editor && !adding && !folderEditor && !review && <div role="alert" className={styles.error}>{message}<button type="button" onClick={() => { setError(''); setRefresh(value => value + 1); }}>Try again</button></div>}
         {missingFolder && <div className={styles.empty}><LibraryIcon name="folder" size={32} /><h2>Folder no longer available</h2><button type="button" onClick={() => openFolder(null)}>Back to library</button></div>}
         {data && selectionMode && <div className={styles.selectionBar} role="region" aria-label="Selected items">
             <span role="status">{selection.length} selected</span>
@@ -166,10 +183,16 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             <button type="button" disabled={!selection.length || selection.some(item => !item.canManage)} onClick={() => setOperation({ action: 'delete', items: selection })}><LibraryIcon name="trash" size={16} />Delete</button>
             <button type="button" onClick={() => { setSelectionMode(false); setSelection([]); }}>Cancel</button>
         </div>}
-        {!missingFolder && <section className={styles.resources} aria-labelledby={`${folderHintId}-resources`}>
+        {!missingFolder && <section className={styles.resources} data-dragging={dragging} {...dropHandlers} aria-labelledby={`${folderHintId}-resources`}>
             <div className={styles.sectionHeading}><h2 id={`${folderHintId}-resources`}>{searching ? 'Search results' : filter === 'saved' ? 'Bookmarks' : filter === 'pending' ? 'Awaiting approval' : filter === 'rejected' ? 'Rejected' : 'Contents'}{data && <span>{data.total + visibleFolders.length}</span>}</h2>
                 <label className={styles.sort}>Sort by<select aria-label="Sort library items" value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></label>
             </div>
+            {uploadsAllowed && <div className={styles.dropHint}>
+                <LibraryIcon name="upload" size={18} /><span>Drop a file here <span className={styles.dropLimit}>· Up to 10 MB</span></span>
+                <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
+                <input ref={filePicker} hidden type="file" accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
+            </div>}
+            {dragging && <div className={styles.directoryDrop} aria-hidden="true"><LibraryIcon name="upload" size={32} /><strong>Drop to add a file</strong><span>Review the title and details before saving</span></div>}
             {data && rows.length === 0 && visibleFolders.length === 0 && <div className={styles.empty}>
                 <LibraryIcon name={filtered ? 'search' : 'folder'} size={32} />
                 <h2>{filtered ? 'No matching resources' : 'This folder is empty'}</h2>
@@ -219,7 +242,8 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}
         {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
         {sharing && <ShareDialog room={room} groups={groups} source={sharing} onClose={() => setSharing(null)} onSent={() => setNotice('Shared to the selected group.')} />}
-        {editor && <ResourceEditor room={room} editor={editor} setEditor={setEditor} folders={folders} busy={busy} error={error} onSave={saveResource} onClose={closeEditor} />}
+        {adding && <ResourceAddDialog allowUploads={uploadsAllowed} onChoose={chooseKind} onFiles={chooseFile} error={error} onClose={() => { setAdding(false); setError(''); }} />}
+        {editor && <ResourceEditor room={room} editor={editor} setEditor={setEditor} folders={folders} busy={busy} error={error} onFiles={chooseFile} onSave={saveResource} onClose={closeEditor} />}
         {folderEditor && <FolderEditor editor={folderEditor} setEditor={setFolderEditor} folders={folders} busy={busy} error={error} onClose={closeEditor} onSave={event => { event.preventDefault(); perform(() => api(`${root}/resource-folders`, { method: 'POST', body: folderEditor })); }} />}
         {review && <ResourceReview review={review} setReview={setReview} busy={busy} error={error} onClose={closeEditor} onSave={event => { event.preventDefault(); perform(() => api(`${root}/resources/${review.id}/review`, { method: 'PATCH', body: { decision: review.decision, reason: review.reason.trim() || (review.decision === 'approve' ? 'Approved for the room.' : '') } })); }} />}
     </section>;

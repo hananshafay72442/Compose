@@ -198,3 +198,39 @@
     .itemGrid .resourceLinks a,.itemGrid .resourceActions button { min-height:44px; }
     .itemGrid .resourceTitle h3 { font-size:13px; }
 }
+
+.resources { position:relative; }
+.dropHint { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-bottom:14px; padding:7px 10px; border:1px dashed var(--library-line); border-radius:9px; background:var(--folder-surface); color:var(--text-secondary); font-size:12px; }
+.dropHint > svg { flex:none; color:var(--accent-strong); }
+.dropHint > span { flex:1; }
+.dropLimit { color:var(--text-muted); font-size:11px; white-space:nowrap; }
+.library .dropHint button { min-height:36px; padding:6px 10px; border:0; background:var(--accent-soft); color:var(--accent-strong); white-space:nowrap; }
+.directoryDrop { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; border:2px dashed var(--accent); border-radius:16px; background:color-mix(in srgb,var(--surface) 96%,transparent); color:var(--accent-strong); text-align:center; pointer-events:none; }
+.directoryDrop strong { font:600 18px/1.4 var(--font-display); }
+.directoryDrop > span { color:var(--text-secondary); font-size:12px; }
+.resourceChoices { display:grid; gap:10px; }
+.resourceChoices > button { display:flex; align-items:center; gap:14px; width:100%; min-height:88px; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); text-align:left; cursor:pointer; font-family:var(--font-body); transition:background 140ms,border-color 140ms; }
+.resourceChoices > button:hover:not(:disabled) { border-color:var(--accent); background:var(--surface-soft); }
+.resourceChoices > button:disabled { opacity:.55; cursor:default; }
+.resourceChoices > button > span:nth-child(2) { flex:1; min-width:0; }
+.resourceChoices strong { display:block; font-size:14px; font-weight:600; }
+.resourceChoices small { display:block; margin-top:5px; color:var(--text-secondary); font-size:12px; line-height:1.6; }
+.resourceChoices > button > svg { flex:none; color:var(--text-muted); }
+.choiceIcon { display:grid; place-items:center; width:46px; height:46px; flex:none; border-radius:12px; color:var(--accent-strong); background:var(--accent-soft); }
+.choiceIcon[data-kind='link'] { color:#247D96; background:color-mix(in srgb,#247D96 12%,var(--surface)); }
+.choiceIcon[data-kind='note'] { color:#AC751C; background:color-mix(in srgb,#D9A137 14%,var(--surface)); }
+.uploadField { position:relative; display:flex; align-items:center; gap:12px; min-height:96px; padding:14px; border:1px dashed var(--border); border-radius:12px; background:var(--surface-soft); }
+.uploadField > svg { flex:none; }
+.uploadField > div { flex:1; min-width:0; }
+.uploadField strong { display:block; overflow-wrap:anywhere; font-size:13px; line-height:1.6; }
+.uploadField > div > span { display:block; margin-top:4px; color:var(--text-secondary); font-size:11px; line-height:1.6; }
+.form .uploadField > button { flex:none; min-height:44px; }
+.uploadField[data-dragging='true'] { border-color:var(--accent); }
+.dropMessage { position:absolute; inset:0; display:grid; place-items:center; padding:12px; border-radius:12px; color:var(--accent-strong); background:var(--surface); font-size:14px; font-weight:600; pointer-events:none; }
+.uploadError { margin:14px 0 0; padding:12px; border-radius:9px; background:var(--error-surface); color:var(--error); font-size:12px; line-height:1.7; }
+@media(max-width:600px) {
+    .dropHint { gap:6px; font-size:11px; } .dropLimit { display:none; } .library .dropHint button { min-height:44px; }
+    .resourceChoices > button { min-height:88px; padding:12px; gap:10px; } .choiceIcon { width:40px; height:40px; border-radius:10px; }
+    .uploadField { flex-wrap:wrap; } .form .uploadField > button { width:100%; }
+}
+@media(prefers-reduced-motion:reduce) { .resourceChoices > button { transition:none; } }

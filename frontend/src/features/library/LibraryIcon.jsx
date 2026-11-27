@@ -1,4 +1,5 @@
 const paths = {
+    upload: <><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></>,
     select: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 3 3 5-6" /></>,
     rename: <><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14v6Z" /></>,
     announcement: <><path d="m4 9 13-5v16L4 15V9Zm0 0H2v6h2m3 1 2 5h3l-2-4M21 8v8" /></>,
