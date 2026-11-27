@@ -170,7 +170,6 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             <div className={styles.sectionHeading}><h2 id={`${folderHintId}-resources`}>{searching ? 'Search results' : filter === 'saved' ? 'Bookmarks' : filter === 'pending' ? 'Awaiting approval' : filter === 'rejected' ? 'Rejected' : 'Contents'}{data && <span>{data.total + visibleFolders.length}</span>}</h2>
                 <label className={styles.sort}>Sort by<select aria-label="Sort library items" value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></label>
             </div>
-            {!data && !loadError && <div className={styles.loading} role="status"><span />Loading resources…</div>}
             {data && rows.length === 0 && visibleFolders.length === 0 && <div className={styles.empty}>
                 <LibraryIcon name={filtered ? 'search' : 'folder'} size={32} />
                 <h2>{filtered ? 'No matching resources' : 'This folder is empty'}</h2>
@@ -214,6 +213,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                     {data?.admin && !room.archived && resource.status === 'pending' && <><button type="button" disabled={busy} onClick={() => { setError(''); setReview({ id: resource.id, decision: 'approve', reason: '' }); }}>Approve</button><button type="button" disabled={busy} onClick={() => { setError(''); setReview({ id: resource.id, decision: 'reject', reason: '' }); }}>Reject</button></>}
                 </div></div>
             </article>)}</div>
+            {!data && !loadError && <div className={styles.loading} role="status"><span />Loading resources…</div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
         {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}

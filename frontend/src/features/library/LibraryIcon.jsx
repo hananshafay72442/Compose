@@ -29,11 +29,11 @@ export default function LibraryIcon({ name, size = 18, className }) {
 }
 
 export function FolderPicture() {
-    return <svg width="48" height="40" viewBox="0 0 48 40" fill="none" aria-hidden="true">
-        <path d="M3 10a4 4 0 0 1 4-4h10l5 5h19a4 4 0 0 1 4 4v17H3V10Z" fill="#D99A16" stroke="#B87810" strokeWidth="1" />
-        <path d="M6 14h36v16H6z" fill="#FFF3CC" />
-        <path d="M3 18a3 3 0 0 1 3-3h36a3 3 0 0 1 3 3l-2 15a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3L3 18Z" fill="#F6C653" stroke="#C28A18" strokeWidth="1" />
-        <path d="M7 18h34" stroke="#FFE49A" strokeWidth="1.5" strokeLinecap="round" />
+    return <svg width="44" height="38" viewBox="0 0 48 40" fill="none" aria-hidden="true">
+        <path d="M3 9a4 4 0 0 1 4-4h10l5 5h19a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9Z" fill="#E7AD32" fillOpacity=".24" stroke="#B98114" strokeWidth="1.5" />
+        <path d="M3 16a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V16Z" fill="var(--folder-surface, var(--surface))" />
+        <path d="M3 16a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V16Z" fill="#E7AD32" fillOpacity=".16" stroke="#B98114" strokeWidth="1.5" />
+        <path d="M10 27h9" stroke="#B98114" strokeWidth="1.5" strokeLinecap="round" />
     </svg>;
 }
 
