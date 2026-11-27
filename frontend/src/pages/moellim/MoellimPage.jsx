@@ -130,7 +130,7 @@ export default function MoellimPage() {
             {data.error && <p role="alert" className={local.errorNotice}>{data.error}</p>}
             <div className={local.learningGrid}>
                 <section className={local.courseSection} aria-label="Your university courses"><header className={local.sectionHeading}><h2>Your courses <span>{data.courses?.length || 0}</span></h2></header>
-                    <label className={local.courseSearch}><RoomGlyph type="study" /><input type="search" aria-label="Find a course" placeholder="Find a course…" value={courseQuery} onChange={event => setCourseQuery(event.target.value)} /></label>
+                    <label data-search-field className={local.courseSearch}><RoomGlyph type="study" /><input type="search" aria-label="Find a course" placeholder="Find a course…" value={courseQuery} onChange={event => setCourseQuery(event.target.value)} /></label>
                     {!courses.length && <p className={local.empty}>{courseQuery ? 'No matching courses. Try a different name or code.' : 'Courses will appear after your first synchronization.'}</p>}
                     <div className={local.courseGrid}>{courseRows.map(course => <a className={local.courseCard} key={course.id} href={course.url} target="_blank" rel="noreferrer"><div><RoomGlyph type="study" /><ExternalArrow /></div><small>{course.course || 'University course'}</small><h3>{course.title}</h3><span className={local.openCourse}>Open course</span></a>)}</div>
                     {!courseQuery && courses.length > 6 && <button className={local.moreButton} onClick={() => setAllCourses(value => !value)}>{allCourses ? 'Show fewer courses' : `Show all ${courses.length} courses`}</button>}

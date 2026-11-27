@@ -27,7 +27,7 @@ export default function SupportPage() {
         <AccountNavigation />
         <header className={styles.hero}>
             <div className={styles.heroCopy}><p className={styles.eyebrow}>Compose support</p><h1>How can we help?</h1><p>Find an answer or tell us what went wrong.</p></div>
-                <label className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+                <label data-search-field className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
                     <input type="search" aria-label="Search help" placeholder="Search rooms, messages, notifications…" value={query} onChange={event => setQuery(event.target.value)} />
                 </label>
             <SupportGuide facing="left" className={styles.heroArt} />

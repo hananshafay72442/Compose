@@ -63,22 +63,30 @@
 .room-messaging .rm-text-button { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .room-messaging .rm-delete, .rm-send-error { color: var(--message-error); }
 .rm-composer { padding: 10px 20px max(10px, env(safe-area-inset-bottom)); }
-.rm-compose-row { display: flex; align-items: center; gap: 9px; }
-.rm-compose-row textarea {
-  min-width: 0; flex: 1; box-sizing: border-box; resize: vertical; min-height: 40px; max-height: 120px;
-  border: 1px solid var(--border); border-radius: 14px; padding: 9px 11px;
-  color: var(--text); background: var(--message-composer-surface); font: inherit; font-size: .89rem;
+.rm-compose-shell { padding: 6px; border-radius: 28px; background: var(--input-neutral); transition: background-color 160ms ease; }
+.rm-compose-shell:has(textarea:focus) { background: var(--input-neutral-focus); }
+.rm-compose-row { display: flex; align-items: flex-end; gap: 4px; }
+.room-messaging .rm-compose-row textarea {
+  min-width: 0; flex: 1; box-sizing: border-box; min-height: 44px; max-height: min(160px, 28dvh);
+  border: 0; border-radius: 0; padding: 11px 6px; overflow-y: auto;
+  outline: none; box-shadow: none; color: var(--text); background: transparent;
+  font: inherit; font-size: .9rem; line-height: 22px; scrollbar-width: thin;
 }
-.rm-compose-row textarea::placeholder { color: var(--text-muted); }
-.room-messaging .rm-send-button, .room-messaging .rm-attach-button {
-  display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 13px; font-size: .86rem;
+.rm-compose-row textarea::placeholder { color: var(--text-muted); opacity: 1; }
+.room-messaging .rm-compose-row :is(.rm-send-button, .rm-attach-button, .rm-schedule-button) {
+  display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
+  min-height: 44px; min-width: 44px; padding: 0; border: 0; border-radius: 50%;
+  color: var(--text-secondary); background: transparent; cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
 }
-.rm-attach-button { background: var(--surface); border: 1px solid var(--border); color: var(--accent); }
-.rm-send-button { background: var(--action); color: var(--text-on-accent); border: 1px solid transparent; font-weight: 650; }
-.rm-send-button:not(:disabled):hover { background: var(--action-hover-deep); }
-.rm-attach-button:not(:disabled):hover { background: var(--message-attach-hover); }
-.rm-attach-button:disabled, .rm-send-button:disabled { opacity: .55; }
-.rm-composer-hint { display: block; margin-top: 7px; color: var(--text-muted); font-size: .73rem; }
+.room-messaging .rm-compose-row :is(.rm-attach-button, .rm-schedule-button):hover:not(:disabled) { background: var(--input-neutral-hover); color: var(--text); }
+.room-messaging .rm-compose-row .rm-send-button { background: var(--action); color: var(--text-on-accent); }
+.room-messaging .rm-compose-row .rm-send-button:not(:disabled):hover { background: var(--action-hover-deep); }
+.room-messaging .rm-compose-row .rm-send-button:disabled { background: var(--input-neutral-hover); color: var(--text-muted); cursor: default; }
+.rm-attach-button:disabled { opacity: .55; cursor: default; }
+.rm-upload-spinner { width: 19px; height: 19px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: rm-history-spin .8s linear infinite; }
+html[data-input-mode='keyboard'] .room-messaging .rm-compose-shell:has(textarea:focus) { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.rm-composer-hint { display: block; margin: 6px 0 0 12px; color: var(--text-muted); font-size: .7rem; line-height: 1.5; }
 .rm-composer-error { border-radius: 5px; margin-bottom: 7px; padding: 7px 9px; }
 @media (max-width: 530px) {
   .rm-header, .rm-message-list, .rm-composer { padding-inline: 12px; }
@@ -106,9 +114,9 @@
 .rm-quote { display:grid; gap:4px; width:100%; margin:0 0 8px; padding:8px 10px; border-left:3px solid var(--accent); border-radius:6px; background:var(--surface-soft); text-align:left; }
 .rm-quote strong { color:var(--accent); font-size:11px; }
 .rm-quote p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--text-secondary); font-size:12px; line-height:1.5; }
-.rm-reply-composer { display:flex; align-items:flex-start; gap:8px; margin-bottom:8px; }
+.rm-reply-composer { display:flex; align-items:flex-start; gap:8px; margin:6px 6px 4px; }
 .rm-reply-composer .rm-quote { flex:1; min-width:0; margin:0; }
-.rm-reply-composer > button { flex:none; width:30px; height:30px; border:0; border-radius:50%; background:var(--surface-soft); color:var(--text-secondary); font-size:22px; }
+.rm-reply-composer > button { flex:none; width:44px; height:44px; border:0; border-radius:50%; background:var(--surface-soft); color:var(--text-secondary); font-size:22px; }
 .rm-mention { border-radius:3px; padding:0 2px; background:var(--accent-soft); color:var(--accent-strong); font-weight:650; }
 .rm-mention--me { background:var(--accent-selection); text-decoration:underline; text-underline-offset:2px; }
 .rm-input-wrap { position:relative; display:flex; flex:1; min-width:0; }
@@ -131,12 +139,12 @@
 @media (max-width: 800px) {
   .rm-header { padding: max(5px, env(safe-area-inset-top)) 9px 5px; }
   .rm-back { display: inline-flex; }
-  .rm-compose-row textarea { font-size: 16px; }
+  .room-messaging .rm-compose-row textarea { font-size: 16px; }
   .rm-composer-hint { display: none; }
 }
 @media (max-width: 400px) {
-  .rm-compose-row { gap: 5px; }
-  .room-messaging .rm-attach-button { max-width: 66px; overflow: hidden; }
+  .rm-compose-row { gap: 0; }
+  .rm-composer { padding-inline: 8px; }
   .rm-header { gap: 3px; }
 }
 .rm-work-link { display: block; margin-top: 6px; text-decoration: underline; }
@@ -214,4 +222,9 @@
   .rm-selection-bar { gap: 2px; padding: 6px 8px; }
   .rm-selection-bar button { padding-inline: 8px; }
   .rm-message:has(.rm-select-message) { max-width: 96%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-compose-shell, .room-messaging .rm-compose-row button { transition: none; }
+  .rm-upload-spinner { animation: none; }
 }

@@ -11,7 +11,7 @@ function matches(name, query) {
 }
 
 function Search({ label, value, onChange }) {
-    return <label className={styles.search}><RoomIcon name="search" size={17} />
+    return <label data-search-field className={styles.search}><RoomIcon name="search" size={17} />
         <input type="search" aria-label={label} placeholder={label} value={value}
             onChange={event => onChange(event.target.value)} />
     </label>;

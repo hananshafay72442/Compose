@@ -32,9 +32,9 @@ export default function FileUploadButton({ disabled, uploading, onUpload, onErro
     <>
       <input ref={input} hidden type="file"
         accept={extensions.map((extension) => `.${extension}`).join(",")} onChange={selectFile} />
-      <button type="button" className="rm-attach-button" aria-label="Attach file" title="Attach file"
+      <button type="button" className="rm-attach-button" aria-label={uploading ? "Uploading file" : "Attach file"} aria-busy={uploading || undefined} title={uploading ? "Uploading file…" : "Attach file"}
         disabled={disabled || uploading} onClick={() => input.current.click()}>
-        {uploading ? "Uploading…" : (
+        {uploading ? <span className="rm-upload-spinner" aria-hidden="true" /> : (
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
             strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m9 13.5 5.1-5.1a2.2 2.2 0 0 1 3.1 3.1l-6.9 6.9a4 4 0 1 1-5.7-5.7l8-8a5.8 5.8 0 0 1 8.2 8.2l-8 8" />

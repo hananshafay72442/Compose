@@ -1,5 +1,6 @@
 @import "./tokens.css";
 @import "./palettes.css";
+@import "./inputs.css";
 
 /* Shared scrollbar treatment, derived from the active theme. */
 :root {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import FileUploadButton from './FileUploadButton';
 import MessageAvatar from './MessageAvatar';
 import ReplyPreview from './ReplyPreview';
@@ -21,6 +21,25 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
     ? members.filter(member => member.name.toLocaleLowerCase().includes(match[1].toLocaleLowerCase())).slice(0, 6) : [];
   const selected = Math.min(active, suggestions.length - 1);
   const [taggedMembers, setTaggedMembers] = useState([]);
+
+  useLayoutEffect(() => {
+    const field = input.current;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [body]);
+
+  useEffect(() => {
+    const field = input.current;
+    let width = field.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (field.clientWidth === width) return;
+      width = field.clientWidth;
+      field.style.height = 'auto';
+      field.style.height = `${field.scrollHeight}px`;
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => { if (replyTo) input.current?.focus(); }, [replyTo]);
 
@@ -74,43 +93,45 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
   }
 
   return <><form className="rm-composer" onSubmit={submit}>
-    {replyTo && <div className="rm-reply-composer">
-      <ReplyPreview reply={replyTo} />
-      <button type="button" aria-label="Cancel reply" onClick={() => { onClearReply?.(); input.current?.focus(); }}>×</button>
-    </div>}
     {fileError && <p className="rm-composer-error" role="alert">{fileError}</p>}
-    <div className="rm-compose-row">
-      {allowUploads && <FileUploadButton disabled={disabled} uploading={uploading} onUpload={upload} onError={setFileError} />}
-      <div className="rm-input-wrap">
-        {suggestions.length > 0 && <ul className="rm-mention-menu" id={listId} role="listbox" aria-label="Room members">
-          {suggestions.map((member, index) => <li key={member.id} id={`${listId}-${member.id}`} role="option" aria-selected={index === selected}
-            onMouseDown={event => event.preventDefault()} onClick={() => chooseMember(member)}>
-            <MessageAvatar avatar={member.avatar} name={member.name} /><span>{member.name}</span>
-          </li>)}
-        </ul>}
-        <textarea ref={input} aria-label="Message" rows="2" placeholder="Write a message…" value={body} role="combobox"
-          aria-autocomplete="list" aria-expanded={suggestions.length > 0} aria-controls={suggestions.length ? listId : undefined}
-          aria-activedescendant={suggestions.length ? `${listId}-${suggestions[selected].id}` : undefined}
-          maxLength={2000} disabled={disabled} onChange={event => {
-            setBody(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(false);
-          }} onSelect={event => setCaret(event.target.selectionStart)} onKeyDown={keyDown} />
+    <div className="rm-compose-shell">
+      {replyTo && <div className="rm-reply-composer">
+        <ReplyPreview reply={replyTo} />
+        <button type="button" aria-label="Cancel reply" onClick={() => { onClearReply?.(); input.current?.focus(); }}>×</button>
+      </div>}
+      <div className="rm-compose-row">
+        {allowUploads && <FileUploadButton disabled={disabled} uploading={uploading} onUpload={upload} onError={setFileError} />}
+        <div className="rm-input-wrap">
+          {suggestions.length > 0 && <ul className="rm-mention-menu" id={listId} role="listbox" aria-label="Room members">
+            {suggestions.map((member, index) => <li key={member.id} id={`${listId}-${member.id}`} role="option" aria-selected={index === selected}
+              onMouseDown={event => event.preventDefault()} onClick={() => chooseMember(member)}>
+              <MessageAvatar avatar={member.avatar} name={member.name} /><span>{member.name}</span>
+            </li>)}
+          </ul>}
+          <textarea ref={input} aria-label="Message" rows="1" placeholder="Write a message…" value={body} role="combobox"
+            aria-autocomplete="list" aria-expanded={suggestions.length > 0} aria-controls={suggestions.length ? listId : undefined}
+            aria-activedescendant={suggestions.length ? `${listId}-${suggestions[selected].id}` : undefined}
+            maxLength={2000} disabled={disabled} onChange={event => {
+              setBody(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(false);
+            }} onSelect={event => setCaret(event.target.selectionStart)} onKeyDown={keyDown} />
+        </div>
+        <button type="button" className="rm-schedule-button" aria-label="Schedule a message" title="Schedule a message"
+          onClick={() => setSchedule(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5l3 2" /></svg>
+        </button>
+        <button type="submit" className="rm-send-button" disabled={disabled || !trimmed} aria-label="Send" title="Send">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h8" /></svg>
+        </button>
       </div>
-      <button type="button" className="rm-schedule-button" aria-label="Schedule a message" title="Schedule a message"
-        onClick={() => setSchedule(true)}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5l3 2" /></svg>
-      </button>
-      <button type="submit" className="rm-send-button" disabled={disabled || !trimmed} aria-label="Send" title="Send">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h8" /></svg>
-      </button>
     </div>
     <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · File sharing is disabled'}</small>
   </form>
     {schedule && <ScheduledMessages root={scheduleRoot} draft={trimmed} context={context()} canSchedule={!disabled}
       onClose={() => setSchedule(false)} onScheduled={() => {
         setSchedule(false); onReplyUsed?.(replyTo?.id);
-        setBody(''); setTaggedMembers([]); setCaret(0); onScheduled();
+        setBody(''); setTaggedMembers([]); setCaret(0); setFileError(''); onScheduled();
       }} />}
   </>;
 }
