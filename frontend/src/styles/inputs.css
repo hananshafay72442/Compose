@@ -1,11 +1,11 @@
 /* Neutral input surfaces stay consistent across accent palettes. */
 :root {
-  --input-neutral: #f0f1f3;
+  --input-neutral: #e9ebee;
   --input-neutral-hover: #e7e9ec;
   --input-neutral-focus: #e1e4e8;
 }
 :root[data-theme='dark'] {
-  --input-neutral: #282c32;
+  --input-neutral: #2b3036;
   --input-neutral-hover: #363c44;
   --input-neutral-focus: #32373e;
 }
