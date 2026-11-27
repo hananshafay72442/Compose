@@ -15,13 +15,11 @@ function ExternalArrow() {
 
 function courseIdentity(course) {
     const code = course.course?.match(/[A-Z]{2,5}\s?\d{3,4}/i)?.[0]?.replace(/\s/g, '').toUpperCase();
-    const key = code || course.title;
-    const hash = [...key].reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) >>> 0, 0);
-    return { code: code || 'Course', tone: ['blue', 'teal', 'amber', 'plum'][hash % 4] };
+    return { code: code || 'Course', department: code?.match(/^[A-Z]+/)?.[0] || 'UNI' };
 }
 
-function CourseEmblem() {
-    return <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="9" y="8" width="27" height="33" rx="3" fill="currentColor" fillOpacity=".12" /><path d="M13 7h22v31H13a4 4 0 0 0 0 8m0-39a4 4 0 0 0-4 4v30a4 4 0 0 1 4-4h22M16 15h12m-12 6h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /><path d="M29 7v11l3-2 3 2V7" fill="currentColor" fillOpacity=".25" /></svg>;
+function CourseMark({ department }) {
+    return <span className={local.courseMark} aria-hidden="true"><span className={local.markBack} /><span className={local.markFront}>{department}</span></span>;
 }
 
 function ActivityDate({ item, timezone }) {
@@ -148,26 +146,27 @@ export default function MoellimPage() {
             </header>
             {data.error && <p role="alert" className={local.errorNotice}>{data.error}</p>}
             <div className={local.learningGrid}>
-                <section className={local.courseSection} aria-label="Your university courses"><header className={local.sectionHeading}><div><span className={local.sectionEyebrow}>Your semester</span><h2>Your courses <span>{data.courses?.length || 0}</span></h2></div></header>
+                <section className={local.courseSection} aria-label="Your university courses"><header className={local.sectionHeading}><div><h2>Your courses <span>{data.courses?.length || 0}</span></h2></div></header>
                     <label data-search-field className={local.courseSearch}><RoomGlyph type="study" /><input type="search" aria-label="Find a course" placeholder="Find a course…" value={courseQuery} onChange={event => setCourseQuery(event.target.value)} /></label>
                     {!courses.length && <p className={local.empty}>{courseQuery ? 'No matching courses. Try a different name or code.' : 'Courses will appear after your first synchronization.'}</p>}
                     <div className={local.courseGrid}>{courseRows.map(course => {
                         const identity = courseIdentity(course);
-                        return <a className={local.courseCard} data-tone={identity.tone} key={course.id} href={course.url} target="_blank" rel="noreferrer">
-                            <div className={local.courseRibbon}><span className={local.courseEmblem}><CourseEmblem /></span><span className={local.courseCode}>{identity.code}</span></div>
-                            <div className={local.courseBody}><small>{course.course || 'University course'}</small><h3>{course.title}</h3><span className={local.openCourse}>Open course <ExternalArrow /></span></div>
+                        return <a className={local.courseCard} key={course.id} href={course.url} target="_blank" rel="noreferrer">
+                            <CourseMark department={identity.department} />
+                            <div className={local.courseBody}><small className={local.courseCode}>{identity.code}</small><h3>{course.title}</h3><span className={local.courseReference}>{course.course || 'University course'}</span></div>
+                            <span className={local.courseLaunch} aria-hidden="true"><ExternalArrow /></span>
                         </a>;
                     })}</div>
                     {!courseQuery && courses.length > 6 && <button className={local.moreButton} onClick={() => setAllCourses(value => !value)}>{allCourses ? 'Show fewer courses' : `Show all ${courses.length} courses`}</button>}
                 </section>
-                <section aria-label="University activities" className={local.activitySection}><header className={local.sectionHeading}><div><span className={local.sectionEyebrow}>Updates & due dates</span><h2>Course activity</h2></div><Link to="/dashboard/deadlines">Deadlines <ExternalArrow /></Link></header>
+                <section aria-label="University activities" className={local.activitySection}><header className={local.sectionHeading}><div><h2>Course activity <span>{data.activities.length}</span></h2></div><Link to="/dashboard/deadlines">Deadlines <ExternalArrow /></Link></header>
                     {!data.activities.length && <div className={local.empty}><RoomGlyph type="project" /><strong>No activity to show yet</strong><p>Your synchronized course work will appear here.</p></div>}
                     <div className={local.activityList}>{data.activities.map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={local.activityCard} data-selected={String(item.id) === selected}>
-                        <ActivityDate item={item} timezone={settings?.timezone} /><div className={local.activityContent}>
+                        <div className={local.activityContent}>
                         <div className={local.activityMeta}><span>{item.kind}</span><small>{item.course}</small></div><h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3>
                         <time dateTime={item.dueAt || item.createdAt}>{item.dueAt ? 'Due ' : 'Added '}{formatEventTime(item.dueAt || item.createdAt, settings?.timezone)}</time>
                         {item.description && <details><summary>View details</summary><p>{item.description}</p></details>}
-                        <a className={local.activityLink} href={item.url} target="_blank" rel="noreferrer">Open in {brand} <ExternalArrow /></a></div>
+                        <a className={local.activityLink} href={item.url} target="_blank" rel="noreferrer">Open in {brand} <ExternalArrow /></a></div><ActivityDate item={item} timezone={settings?.timezone} />
                     </article>)}</div>
                     {data.nextCursor && <button className={local.moreButton} disabled={busy} onClick={more}>Earlier activities</button>}
                 </section>
