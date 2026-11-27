@@ -29,10 +29,45 @@ export default function LibraryIcon({ name, size = 18, className }) {
 }
 
 export function FolderPicture() {
-    return <svg width="45" height="38" viewBox="0 0 48 40" fill="none" aria-hidden="true">
-        <path d="M3 9a4 4 0 0 1 4-4h10l5 5h19a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9Z" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M3 16a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V16Z" fill="var(--folder-surface, var(--surface))" />
-        <path d="M3 16a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V16Z" fill="currentColor" fillOpacity=".07" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M10 27h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    return <svg width="48" height="40" viewBox="0 0 48 40" fill="none" aria-hidden="true">
+        <path d="M3 10a4 4 0 0 1 4-4h10l5 5h19a4 4 0 0 1 4 4v17H3V10Z" fill="#D99A16" stroke="#B87810" strokeWidth="1" />
+        <path d="M6 14h36v16H6z" fill="#FFF3CC" />
+        <path d="M3 18a3 3 0 0 1 3-3h36a3 3 0 0 1 3 3l-2 15a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3L3 18Z" fill="#F6C653" stroke="#C28A18" strokeWidth="1" />
+        <path d="M7 18h34" stroke="#FFE49A" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>;
+}
+
+const fileTypes = [
+    { extensions: ['pdf'], color: '#C93636', label: 'PDF' },
+    { extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'heic', 'ico', 'tif', 'tiff'], color: '#7C4DB5', label: 'Image', symbol: 'image' },
+    { extensions: ['doc', 'docx', 'odt', 'rtf'], color: '#2463B5', label: 'DOC' },
+    { extensions: ['xls', 'xlsx', 'csv', 'ods'], color: '#238050', label: 'XLS', symbol: 'sheet' },
+    { extensions: ['ppt', 'pptx', 'odp'], color: '#C05A29', label: 'PPT' },
+    { extensions: ['zip', 'rar', '7z', 'gz', 'tar'], color: '#8A6C3C', label: 'ZIP', symbol: 'archive' },
+    { extensions: ['mp4', 'mov', 'webm', 'avi', 'mkv'], color: '#B23B70', label: 'Video', symbol: 'video' },
+    { extensions: ['mp3', 'wav', 'ogg', 'm4a', 'flac'], color: '#197E87', label: 'Audio', symbol: 'audio' },
+    { extensions: ['js', 'jsx', 'ts', 'tsx', 'py', 'cpp', 'c', 'h', 'html', 'css', 'json', 'java', 'sql'], color: '#447082', label: 'Code', symbol: 'code' },
+];
+
+export function ResourcePicture({ resource }) {
+    const extension = (resource.fileName || '').split('.').at(-1).toLowerCase();
+    const type = resource.kind === 'link' ? { color: '#247D96', label: 'Link', symbol: 'link' }
+        : resource.kind === 'note' ? { color: '#AC751C', label: 'Note', symbol: 'note' }
+        : fileTypes.find(type => type.extensions.includes(extension)) || { color: '#637487', label: 'File' };
+    const symbols = {
+        image: <><circle cx="18" cy="21" r="2.5" fill="currentColor" stroke="none" /><path d="m12 34 8-9 5 5 4-4 6 8H12Z" fill="currentColor" stroke="none" /></>,
+        sheet: <><rect x="12" y="20" width="23" height="16" rx="1" /><path d="M12 26h23m-23 5h23M20 20v16m7-16v16" /></>,
+        archive: <><path d="M22 16v15m-3-12h6m-6 5h6m-6 5h6" /><rect x="20" y="31" width="5" height="6" rx="1" /></>,
+        video: <path d="m19 20 13 9-13 8V20Z" fill="currentColor" stroke="none" />,
+        audio: <><path d="M22 33V19l10-2v13M22 23l10-2" /><ellipse cx="18.5" cy="34" rx="3.5" ry="2.5" fill="currentColor" /><ellipse cx="28.5" cy="31" rx="3.5" ry="2.5" fill="currentColor" /></>,
+        code: <path d="m18 23-6 6 6 6m12-12 6 6-6 6m-5-14-3 16" />,
+        link: <><path d="m20 30 8-8m-9 4-3 3a5 5 0 0 0 7 7l3-3m-4-9 3-3a5 5 0 0 1 7 7l-3 3" /></>,
+        note: <path d="M13 21h21M13 27h21M13 33h15" />,
+    };
+    return <svg width="44" height="50" viewBox="0 0 48 54" fill="none" aria-hidden="true" data-file-type={type.label} style={{ color: type.color }}>
+        <path d="M9 2h21l10 10v37a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="var(--folder-surface, var(--surface))" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M9 2h21l10 10v37a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor" fillOpacity=".08" />
+        <path d="M30 2v10h10" fill="currentColor" fillOpacity=".2" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+        {type.symbol ? <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{symbols[type.symbol]}</g> : <><rect x="3" y="24" width="36" height="17" rx="3" fill="currentColor" /><text x="21" y="35.5" textAnchor="middle" fill="white" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="10">{type.label.toUpperCase()}</text></>}
     </svg>;
 }

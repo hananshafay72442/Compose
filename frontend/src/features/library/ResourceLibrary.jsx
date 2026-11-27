@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
-import LibraryIcon, { FolderPicture } from './LibraryIcon';
+import LibraryIcon, { FolderPicture, ResourcePicture } from './LibraryIcon';
 import { FolderEditor, ResourceEditor, ResourceReview } from './LibraryDialogs';
 import { folderLocation, folderTrail } from './libraryFolders';
 import useLibraryResources from './useLibraryResources';
@@ -43,6 +43,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const visibleFolders = globalFilters[filter] ? [] : folders.filter(folder => searching
         ? `${folderLocation(folder.id, folders)} ${folder.description}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
         : (folder.parentId || null) === folderId);
+    visibleFolders.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'oldest' ? a.id - b.id : b.id - a.id);
     const resources = data?.resources || [];
     const rows = linkedResource && !searching && kind === 'all' && filter === 'all' && linkedResource.folderId === folderId && !resources.some(row => row.id === linkedResource.id)
         ? [linkedResource, ...resources] : resources;
@@ -158,36 +159,40 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         {globalView && <p className={styles.searchScope}>{searching ? 'Searching across every folder in this room.' : `${globalFilters[filter]} across all folders.`}</p>}
         {message && !editor && !folderEditor && !review && <div role="alert" className={styles.error}>{message}<button type="button" onClick={() => { setError(''); setRefresh(value => value + 1); }}>Try again</button></div>}
         {missingFolder && <div className={styles.empty}><LibraryIcon name="folder" size={32} /><h2>Folder no longer available</h2><button type="button" onClick={() => openFolder(null)}>Back to library</button></div>}
-        {data && <div className={styles.selectionBar}><button type="button" aria-pressed={selectionMode} onClick={() => { setSelectionMode(value => !value); setSelection([]); }}>{selectionMode ? 'Done selecting' : 'Select items'}</button>{selectionMode && <><span>{selection.length} selected</span><button type="button" disabled={!selection.length || room.archived} onClick={() => setOperation({ action: 'copy', items: selection })}><LibraryIcon name="copy" size={16} />Copy</button><button type="button" disabled={!selection.length || selection.some(item => !item.canManage)} onClick={() => setOperation({ action: 'move', items: selection })}><LibraryIcon name="move" size={16} />Move</button><button type="button" disabled={!selection.length || selection.some(item => !item.canManage)} onClick={() => setOperation({ action: 'delete', items: selection })}><LibraryIcon name="trash" size={16} />Delete</button></>}</div>}
-        {!missingFolder && visibleFolders.length > 0 && <section className={styles.folderWell} aria-labelledby={`${folderHintId}-title`}>
-            <div className={styles.sectionHeading}><h2 id={`${folderHintId}-title`}>Folders <span>{visibleFolders.length}</span></h2><p id={folderHintId}>Click a folder to open</p></div>
-            <div className={styles.folderGrid}>{visibleFolders.map(folder => {
+        {data && selectionMode && <div className={styles.selectionBar} role="region" aria-label="Selected items">
+            <span role="status">{selection.length} selected</span>
+            <button type="button" disabled={!selection.length || room.archived} onClick={() => setOperation({ action: 'copy', items: selection })}><LibraryIcon name="copy" size={16} />Copy</button>
+            <button type="button" disabled={!selection.length || selection.some(item => !item.canManage)} onClick={() => setOperation({ action: 'move', items: selection })}><LibraryIcon name="move" size={16} />Move</button>
+            <button type="button" disabled={!selection.length || selection.some(item => !item.canManage)} onClick={() => setOperation({ action: 'delete', items: selection })}><LibraryIcon name="trash" size={16} />Delete</button>
+            <button type="button" onClick={() => { setSelectionMode(false); setSelection([]); }}>Cancel</button>
+        </div>}
+        {!missingFolder && <section className={styles.resources} aria-labelledby={`${folderHintId}-resources`}>
+            <div className={styles.sectionHeading}><h2 id={`${folderHintId}-resources`}>{searching ? 'Search results' : filter === 'saved' ? 'Bookmarks' : filter === 'pending' ? 'Awaiting approval' : filter === 'rejected' ? 'Rejected' : 'Contents'}{data && <span>{data.total + visibleFolders.length}</span>}</h2>
+                <label className={styles.sort}>Sort by<select aria-label="Sort library items" value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></label>
+            </div>
+            {!data && !loadError && <div className={styles.loading} role="status"><span />Loading resources…</div>}
+            {data && rows.length === 0 && visibleFolders.length === 0 && <div className={styles.empty}>
+                <LibraryIcon name={filtered ? 'search' : 'folder'} size={32} />
+                <h2>{filtered ? 'No matching resources' : 'This folder is empty'}</h2>
+                <p>{filtered ? 'Try another name or tag, or change your filters.' : 'Add a file, link or note, or create a folder to organize your work.'}</p>
+                {filtered ? <button type="button" onClick={resetFilters}>Clear filters</button> : !room.archived && <button type="button" onClick={startResource}><LibraryIcon name="resourceAdd" />Add a resource</button>}
+            </div>}
+            <div className={styles.itemGrid}>
+                {visibleFolders.map(folder => {
                 const children = folders.filter(item => item.parentId === folder.id).length;
                 const item = itemData('folder', folder);
-                return <div key={folder.id} className={styles.folderCard} data-selected={isSelected(item)} data-selecting={selectionMode} onContextMenu={event => openMenu(event, item)}>
+                return <div key={`folder-${folder.id}`} className={styles.folderCard} data-selected={isSelected(item)} data-selecting={selectionMode} onContextMenu={event => openMenu(event, item)}>
                     {selectionMode && <label className={styles.folderCheckbox}><input type="checkbox" aria-label={`Select folder ${folder.name}`} checked={isSelected(item)} onChange={() => toggleSelected(item)} /></label>}
-                    <button type="button" className={styles.folderOpen} aria-label={`${selectionMode ? 'Select' : 'Open'} folder ${folder.name}`} aria-pressed={selectionMode ? isSelected(item) : undefined} aria-describedby={folderHintId} onClick={() => selectionMode ? toggleSelected(item) : openFolder(folder.id)}>
+                    <button type="button" className={styles.folderOpen} aria-label={`${selectionMode ? 'Select' : 'Open'} folder ${folder.name}`} aria-pressed={selectionMode ? isSelected(item) : undefined} onClick={() => selectionMode ? toggleSelected(item) : openFolder(folder.id)}>
                         <span className={styles.folderCardTop}><FolderPicture /></span><strong>{folder.name}</strong>
                         <span className={styles.folderCount}>{children > 0 && <>{countLabel(children, 'folder')}<span aria-hidden="true"> · </span></>}{countLabel(folder.resourceCount || 0, 'resource')}</span>
                         {searching && <span className={styles.folderPath} title={folderLocation(folder.parentId, folders)}>{folderLocation(folder.parentId, folders)}</span>}
                     </button>
                     <button type="button" className={styles.itemMore} aria-label={`Actions for folder ${folder.name}`} aria-haspopup="menu" onClick={event => openMenu(event, item)}><LibraryIcon name="more" size={18} /></button>
                 </div>;
-            })}</div>
-        </section>}
-        {!missingFolder && <section className={styles.resources} aria-labelledby={`${folderHintId}-resources`}>
-            <div className={styles.sectionHeading}><h2 id={`${folderHintId}-resources`}>{searching ? 'Search results' : filter === 'saved' ? 'Bookmarks' : filter === 'pending' ? 'Awaiting approval' : filter === 'rejected' ? 'Rejected' : 'Resources'}{data && <span>{data.total}</span>}</h2>
-                <label className={styles.sort}>Sort by<select aria-label="Sort resources" value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></label>
-            </div>
-            {!data && !loadError && <div className={styles.loading} role="status"><span />Loading resources…</div>}
-            {data && rows.length === 0 && <div className={styles.empty}>
-                <LibraryIcon name={filtered ? 'search' : 'folder'} size={32} />
-                <h2>{filtered ? 'No matching resources' : 'No resources here yet'}</h2>
-                <p>{filtered ? 'Try another name or tag, or change your filters.' : visibleFolders.length ? 'Open a folder above, or add something here.' : 'Add a file, link or note, or create a folder to organize your work.'}</p>
-                {filtered ? <button type="button" onClick={resetFilters}>Clear filters</button> : !room.archived && <button type="button" onClick={startResource}><LibraryIcon name="resourceAdd" />Add a resource</button>}
-            </div>}
-            <div className={styles.resourceList}>{rows.map(resource => <article key={resource.id} id={`library-resource-${resource.id}`} data-highlighted={resource.id === focus} data-selecting={selectionMode} className={styles.resourceCard} onContextMenu={event => openMenu(event, itemData('resource', resource))}>
-                <div className={styles.resourceHead}>{selectionMode && <label className={styles.resourceCheckbox}><input type="checkbox" aria-label={`Select resource ${resource.title}`} checked={isSelected(itemData('resource', resource))} onChange={() => toggleSelected(itemData('resource', resource))} /></label>}<span className={styles.resourceIcon} data-kind={resource.kind}><LibraryIcon name={resource.kind} size={23} /></span><div className={styles.resourceTitle}>
+            })}
+                {rows.map(resource => <article key={`resource-${resource.id}`} id={`library-resource-${resource.id}`} data-highlighted={resource.id === focus} data-selected={isSelected(itemData('resource', resource))} data-selecting={selectionMode} className={styles.resourceCard} onContextMenu={event => openMenu(event, itemData('resource', resource))}>
+                <div className={styles.resourceHead}>{selectionMode && <label className={styles.resourceCheckbox}><input type="checkbox" aria-label={`Select resource ${resource.title}`} checked={isSelected(itemData('resource', resource))} onChange={() => toggleSelected(itemData('resource', resource))} /></label>}<span className={styles.resourceIcon}><ResourcePicture resource={resource} /></span><div className={styles.resourceTitle}>
                     <div className={styles.resourceMeta}><span>{resource.kind === 'file' ? resource.fileName?.split('.').at(-1)?.toUpperCase() || 'File' : kindLabels[resource.kind]}</span>{resource.kind === 'file' && <span>{fileSize(resource.size)}</span>}<span>Version {resource.version}</span>{resource.pinned && <span><LibraryIcon name="pin" size={12} />Pinned</span>}{resource.status !== 'published' && <span className={styles.status} data-status={resource.status}>{statusLabels[resource.status]}</span>}</div>
                     <h3>{resource.title}</h3><p>{resource.author} <span aria-hidden="true">·</span> <time dateTime={resource.createdAt}>{new Date(resource.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></p>
                 </div>
