@@ -4,6 +4,7 @@ import { api } from '../../api';
 import LibraryIcon, { FolderPicture, ResourcePicture } from './LibraryIcon';
 import { FolderEditor, ResourceAddDialog, ResourceEditor, ResourceReview } from './LibraryDialogs';
 import { folderLocation, folderTrail } from './libraryFolders';
+import LibraryPicker from './LibraryPicker';
 import useLibraryResources from './useLibraryResources';
 import styles from './ResourceLibrary.module.css';
 import { LibraryItemMenu, LibraryOperationDialog } from './LibraryActions';
@@ -30,6 +31,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const [busy, setBusy] = useState(false), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
     const [selectionMode, setSelectionMode] = useState(false), [selection, setSelection] = useState([]);
     const [menu, setMenu] = useState(null), [operation, setOperation] = useState(null), [sharing, setSharing] = useState(null), [notice, setNotice] = useState('');
+    const [layout, setLayout] = useState(() => {
+        try { const saved = localStorage.getItem('compose.library-layout'); return ['grid', 'large', 'list'].includes(saved) ? saved : 'grid'; } catch { return 'grid'; }
+    });
+    function changeLayout(value) { setLayout(value); try { localStorage.setItem('compose.library-layout', value); } catch { /* Layout still works when storage is unavailable. */ } }
     const [adding, setAdding] = useState(false);
     const filePicker = useRef(null);
     const uploadsAllowed = !room.archived && room.settings?.allowUploads !== false;
@@ -149,7 +154,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const filtered = searching || kind !== 'all' || filter !== 'all';
     function resetFilters() { clearFocus(); setQuery(''); setSearch(''); setKind('all'); setFilter('all'); }
 
-    return <section className={styles.library} aria-label="Resource Library">
+    return <section className={styles.library} data-view={layout} aria-label="Resource Library">
         <header className={styles.header}>
             <div><h1>Resource Library</h1><p>Find and share files, links and notes.</p></div>
             {!room.archived && <div className={styles.headerActions}>
@@ -161,15 +166,18 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             <div data-search-field className={styles.search}><LibraryIcon name="search" /><input type="search" aria-label="Search library" maxLength={200} value={query} onChange={event => { clearFocus(); setSelection([]); setQuery(event.target.value); }} placeholder="Search files, notes, links or tags…" />
                 {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); setSearch(''); }}><LibraryIcon name="close" size={16} /></button>}
             </div>
-            <label>Type<select value={kind} onChange={event => { clearFocus(); setSelection([]); setKind(event.target.value); }}><option value="all">All types</option><option value="file">Files</option><option value="link">Links</option><option value="note">Notes</option></select></label>
-            <label>Show<select value={filter} onChange={event => { clearFocus(); setSelection([]); setFilter(event.target.value); }}><option value="all">All resources</option><option value="saved">Bookmarked</option><option value="published">Published</option><option value="pending">Awaiting approval</option><option value="rejected">Rejected</option></select></label>
+            <div className={styles.filterControls}>
+                <LibraryPicker label="Resource type" icon="filter" value={kind} options={[{value:'all',label:'All types'},{value:'file',label:'Files'},{value:'link',label:'Links'},{value:'note',label:'Notes'}]} onChange={value => { clearFocus(); setSelection([]); setKind(value); }} />
+                <LibraryPicker label="Show resources" value={filter} options={[{value:'all',label:'All resources'},{value:'saved',label:'Bookmarked'},{value:'published',label:'Published'},{value:'pending',label:'Awaiting approval'},{value:'rejected',label:'Rejected'}]} onChange={value => { clearFocus(); setSelection([]); setFilter(value); }} />
+                {filtered && <button className={styles.clearFilters} type="button" onClick={resetFilters} aria-label="Clear filters"><LibraryIcon name="close" size={16} /></button>}
+            </div>
         </div>
         <div className={styles.locationBar}>
             <nav className={styles.breadcrumbs} aria-label="Folder location">
                 <button type="button" onClick={() => openFolder(null)} aria-current={!folderId ? 'page' : undefined}>Library</button>
                 {trail.map((folder, index) => <span key={folder.id}><LibraryIcon name="chevron" size={12} /><button type="button" title={folder.name} aria-current={index === trail.length - 1 ? 'page' : undefined} onClick={() => openFolder(folder.id)}>{folder.name}</button></span>)}
             </nav>
-            {folderId && <button type="button" className={styles.upButton} onClick={() => openFolder(currentFolder?.parentId || null)}><LibraryIcon name="up" size={16} />Up one level</button>}
+
         </div>
         {notice && <p className={styles.searchScope} role="status">{notice}</p>}
         {currentFolder?.description && !searching && <p className={styles.folderDescription}>{currentFolder.description}</p>}
@@ -185,13 +193,11 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         </div>}
         {!missingFolder && <section className={styles.resources} data-dragging={dragging} {...dropHandlers} aria-labelledby={`${folderHintId}-resources`}>
             <div className={styles.sectionHeading}><h2 id={`${folderHintId}-resources`}>{searching ? 'Search results' : filter === 'saved' ? 'Bookmarks' : filter === 'pending' ? 'Awaiting approval' : filter === 'rejected' ? 'Rejected' : 'Contents'}{data && <span>{data.total + visibleFolders.length}</span>}</h2>
-                <label className={styles.sort}>Sort by<select aria-label="Sort library items" value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></label>
+                <div className={styles.viewControls}>
+                    <LibraryPicker label="Sort library items" value={sort} options={[{value:'newest',label:'Newest first'},{value:'oldest',label:'Oldest first'},{value:'name',label:'Name A–Z'}]} onChange={setSort} />
+                    <LibraryPicker label="Library layout" icon={layout === 'list' ? 'list' : 'grid'} value={layout} options={[{value:'grid',label:'Compact grid',icon:'grid',description:'Two columns on mobile; more on desktop'},{value:'large',label:'Large grid',icon:'largeGrid',description:'One column on mobile; larger desktop cards'},{value:'list',label:'List',icon:'list',description:'One item per row'}]} onChange={changeLayout} />
+                </div>
             </div>
-            {uploadsAllowed && <div className={styles.dropHint}>
-                <LibraryIcon name="upload" size={18} /><span>Drop a file here <span className={styles.dropLimit}>· Up to 10 MB</span></span>
-                <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
-                <input ref={filePicker} hidden type="file" accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
-            </div>}
             {dragging && <div className={styles.directoryDrop} aria-hidden="true"><LibraryIcon name="upload" size={32} /><strong>Drop to add a file</strong><span>Review the title and details before saving</span></div>}
             {data && rows.length === 0 && visibleFolders.length === 0 && <div className={styles.empty}>
                 <LibraryIcon name={filtered ? 'search' : 'folder'} size={32} />
@@ -230,12 +236,17 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 <div className={styles.resourceFooter}><div className={styles.resourceLinks}>
                     {resource.kind === 'link' && <a href={resource.content} target="_blank" rel="noreferrer"><LibraryIcon name="external" size={15} />Open link</a>}
                     {resource.downloadUrl && <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download<span className={styles.fileName} title={resource.fileName}>{resource.fileName}</span></a>}
-                </div><div className={styles.resourceActions}>
+                </div><details className={styles.resourceManage}><summary>Manage</summary><div className={styles.resourceActions}>
                     {resource.canEdit && <><button type="button" disabled={busy} onClick={() => { setError(''); setEditor({ ...resource, folderId: resource.folderId || '', tags: resource.tags.join(', ') }); }}>Edit</button><button type="button" disabled={busy} onClick={() => setOperation({ action: 'delete', items: [itemData('resource', resource)] })}>Remove</button></>}
                     {data?.admin && !room.archived && resource.status === 'published' && <button type="button" disabled={busy} onClick={() => perform(() => api(`${root}/resources/${resource.id}`, { method: 'PATCH', body: { pinned: !resource.pinned } }))}>{resource.pinned ? 'Unpin' : 'Pin'}</button>}
                     {data?.admin && !room.archived && resource.status === 'pending' && <><button type="button" disabled={busy} onClick={() => { setError(''); setReview({ id: resource.id, decision: 'approve', reason: '' }); }}>Approve</button><button type="button" disabled={busy} onClick={() => { setError(''); setReview({ id: resource.id, decision: 'reject', reason: '' }); }}>Reject</button></>}
-                </div></div>
+                </div></details></div>
             </article>)}</div>
+            {uploadsAllowed && <div className={styles.dropHint}>
+                <LibraryIcon name="upload" size={18} /><span>Drop a file here <span className={styles.dropLimit}>· Up to 10 MB</span></span>
+                <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
+                <input ref={filePicker} hidden type="file" accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
+            </div>}
             {!data && !loadError && <div className={styles.loading} role="status"><span />Loading resources…</div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}

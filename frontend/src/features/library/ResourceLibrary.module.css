@@ -234,3 +234,84 @@
     .uploadField { flex-wrap:wrap; } .form .uploadField > button { width:100%; }
 }
 @media(prefers-reduced-motion:reduce) { .resourceChoices > button { transition:none; } }
+
+/* Compact controls use the same themed choice dialog on every device. */
+.toolbar { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.filterControls,.viewControls { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; }
+.library .pickerButton { min-height:40px; padding:7px 10px; gap:6px; font-size:11px; font-weight:500; background:var(--folder-surface); }
+.pickerButton > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pickerButton > svg { flex:none; }
+.library .clearFilters { width:36px; padding:0; border:0; background:transparent; }
+.pickerOptions { display:grid; gap:6px; }
+.pickerOptions > button { display:flex; align-items:center; gap:12px; min-height:52px; padding:12px 14px; width:100%; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--text); text-align:left; cursor:pointer; font-family:var(--font-body); }
+.pickerOptions > button:hover { background:var(--surface-soft); }
+.pickerOptions > button[aria-pressed='true'] { color:var(--accent-strong); background:var(--accent-soft); border-color:var(--border); }
+.pickerOptions > button > span { flex:1; min-width:0; }
+.pickerOptions strong { display:block; font-size:14px; font-weight:550; }
+.pickerOptions small { display:block; margin-top:5px; color:var(--text-secondary); font-size:12px; line-height:1.6; }
+.pickerOptions svg { flex:none; }
+.sectionHeading { flex-wrap:wrap; }
+.sectionHeading h2 { margin:0; }
+.viewControls { margin-left:auto; }
+.dropHint { margin:14px 0 0; }
+.resourceManage { margin-left:auto; min-width:0; font-size:11px; color:var(--text-secondary); }
+.resourceManage > summary { display:list-item; padding:10px 4px; min-height:36px; cursor:pointer; }
+.resourceManage:has(.resourceActions:empty) { display:none; }
+.resourceManage[open] { flex-basis:100%; }
+.resourceManage .resourceActions { justify-content:flex-start; margin-left:0; }
+.library[data-view='large'] .itemGrid { grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); }
+.library[data-view='list'] .itemGrid { grid-template-columns:minmax(0,1fr); }
+.library[data-view='list'] .folderCard,.library[data-view='list'] .folderOpen { min-height:76px; }
+.library[data-view='list'] .folderOpen { display:grid; grid-template-columns:44px minmax(0,1fr); gap:2px 12px; padding-right:60px; align-content:center; }
+.library[data-view='list'] .folderCardTop { grid-row:1 / 3; margin:0; padding:0; }
+.library[data-view='list'] .folderCount,.library[data-view='list'] .folderPath { grid-column:2; }
+.library[data-view='list'] .resourceCard { min-height:0; }
+@media(max-width:700px) {
+    .library { padding:14px; gap:14px; }
+    .toolbar { grid-template-columns:minmax(0,1fr); gap:8px; }
+    .search { grid-column:auto; }
+    .library .pickerButton { min-height:44px; padding:6px 9px; font-size:11px; }
+    .filterControls { flex-wrap:nowrap; }
+    .filterControls > .pickerButton { max-width:calc(50% - 3px); }
+    .locationBar { padding-bottom:6px; min-height:36px; }
+    .resources { padding:10px; }
+    .sectionHeading { gap:8px; margin-bottom:12px; }
+    .viewControls { gap:4px; }
+    .viewControls .pickerButton { border:0; background:transparent; padding:4px; font-size:10px; gap:4px; }
+    .viewControls .pickerButton[aria-label^='Library layout'] > span { display:none; }
+    .viewControls .pickerButton[aria-label^='Library layout'] { width:44px; }
+    .itemGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .itemGrid .folderCard,.itemGrid .folderOpen { min-height:138px; }
+    .itemGrid .folderOpen,.itemGrid .resourceCard { padding:10px; }
+    .itemGrid .folderCard { padding:0; }
+    .itemGrid .folderOpen { padding-top:12px; }
+    .itemGrid .folderCardTop { padding-right:40px; }
+    .itemGrid .folderCard strong { font-size:12px; }
+    .itemGrid .folderCount { font-size:10px; }
+    .itemGrid .resourceHead { display:block; position:relative; min-height:0; }
+    .itemGrid .resourceIcon { margin:2px 0 8px; }
+    .itemGrid .resourceTitle { gap:4px; }
+    .itemGrid .resourceTitle h3 { font-size:12px; line-height:1.5; }
+    .itemGrid .resourceTitle > p { font-size:10px; overflow-wrap:anywhere; }
+    .itemGrid .resourceMeta { font-size:9px; gap:3px 5px; }
+    .itemGrid .bookmark { position:absolute; top:40px; right:-6px; width:36px; }
+    .itemGrid .itemMoreInline { position:absolute; top:-8px; right:-6px; width:36px; }
+    .itemGrid .resourceTitle { padding-top:4px; }
+    .itemGrid .resourceTitle h3 { padding-right:30px; }
+    .itemGrid .resourceFooter { margin-top:8px; gap:0; }
+    .itemGrid .resourceLinks a { font-size:10px; gap:4px; }
+    .itemGrid .resourceManage { font-size:10px; }
+    .resourceManage > summary { min-height:44px; padding:14px 2px; }
+    .itemGrid .folderCheckbox { right:44px; top:4px; width:36px; }
+    .itemGrid .resourceCheckbox { position:absolute; top:0; left:0; }
+    .library[data-view='large'] .itemGrid { grid-template-columns:minmax(0,1fr); }
+    .library[data-view='list'] .folderOpen { min-height:76px; padding:10px 50px 10px 12px; }
+    .library[data-view='list'] .folderCard { min-height:76px; }
+    .library[data-view='list'] .resourceHead,.library[data-view='large'] .resourceHead { display:grid; grid-template-columns:34px minmax(0,1fr) 36px; gap:8px; }
+    .library[data-view='list'] .resourceTitle,.library[data-view='large'] .resourceTitle { grid-row:1 / 3; grid-column:2; }
+    .library[data-view='list'] .resourceIcon,.library[data-view='large'] .resourceIcon { grid-row:1 / 3; grid-column:1; }
+    .library[data-view='list'] .resourceTitle h3,.library[data-view='large'] .resourceTitle h3 { padding-right:0; }
+    .library[data-view='list'] .bookmark,.library[data-view='large'] .bookmark { position:static; grid-row:2; grid-column:3; }
+    .library[data-view='list'] .itemMoreInline,.library[data-view='large'] .itemMoreInline { position:static; grid-row:1; grid-column:3; }
+    .library[data-view='list'] .resourceCheckbox,.library[data-view='large'] .resourceCheckbox { position:static; }
+}

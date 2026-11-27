@@ -1,4 +1,10 @@
 const paths = {
+    down: <path d="m6 9 6 6 6-6" />,
+    check: <path d="m5 12 4 4L19 6" />,
+    filter: <><path d="M3 6h18M6 12h12m-9 6h6" /></>,
+    grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+    largeGrid: <rect x="4" y="4" width="16" height="16" rx="2" />,
+    list: <><path d="M9 5h12M9 12h12M9 19h12" /><path d="M3 5h1m-1 7h1m-1 7h1" /></>,
     upload: <><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></>,
     select: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 3 3 5-6" /></>,
     rename: <><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14v6Z" /></>,

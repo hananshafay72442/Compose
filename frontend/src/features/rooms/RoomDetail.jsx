@@ -260,11 +260,6 @@ function RoomWorkspace({ token }) {
                     <NotificationBell />
                 </div>
             </header>
-            {view !== 'chat' && view !== 'groups' && <Link to={roomUrl('groups')} className={styles.mobileChats} preventScrollReset>
-                <RoomIcon name="chat" size={18} /> Open chats
-                <span>{workspace.groups.length}</span>
-                <RoomIcon name="forward" size={16} />
-            </Link>}
             <RoomConversations groups={workspace.groups} count={workspace.members.length} userId={room.userId}
                 selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)}
                 onNew={canCreate ? () => setDialog('new') : undefined}>
