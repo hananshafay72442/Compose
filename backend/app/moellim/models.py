@@ -38,6 +38,7 @@ class MoodleActivity(db.Model):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     notified: Mapped[bool] = mapped_column(default=False)
     read_at: Mapped[datetime | None] = mapped_column()
+    dismissed_at: Mapped[datetime | None] = mapped_column()
 
 
 class MoodlePush(db.Model):

@@ -230,3 +230,37 @@ def test_device_push():
         raise RoomAccessError('Server could not send the test notification. Check Render logs and VAPID keys.',502)
     current_app.logger.info('Device push test accepted by provider.')
     return {'ok':True}
+
+
+@notifications_bp.post('/dismiss')
+def dismiss_notification():
+    from ..models import RoomAlert
+    from ..moellim.models import MoodleActivity, MoodlePush
+    from ..extensions import socketio
+
+    user, data = current_user(), payload()
+    item = data.get('id')
+    if isinstance(item, str) and item.startswith('moodle-'):
+        raw = item.removeprefix('moodle-')
+        if not raw.isascii() or not raw.isdecimal() or len(raw) > 10 or not 0 < int(raw) <= 2147483647:
+            raise RoomAccessError('Choose a valid notification.')
+        model, ident, delivery, foreign_key = MoodleActivity, int(raw), MoodlePush, MoodlePush.activity_id
+    elif type(item) is int and 0 < abs(item) <= 2147483647:
+        model, ident, delivery, foreign_key = (RoomAlert, -item, RoomPushDelivery, RoomPushDelivery.alert_id) if item < 0 else (EventNotification, item, PushDelivery, PushDelivery.notification_id)
+    else:
+        raise RoomAccessError('Choose a valid notification.')
+    row = db.session.get(model, ident)
+    if row is None or row.user_id != user.id:
+        raise RoomAccessError('Notification not found.', 404)
+    scope = [model.user_id == user.id, model.id == ident]
+    if model is RoomAlert:
+        # Remove only the existing part of this group; later alerts remain visible.
+        scope = [RoomAlert.user_id == user.id, RoomAlert.room_id == row.room_id,
+                 RoomAlert.group_key == row.group_key, RoomAlert.id <= ident]
+    ids = select(model.id).where(*scope)
+    now = utc_now()
+    db.session.execute(db.update(delivery).where(foreign_key.in_(ids), delivery.sent_at.is_(None)).values(sent_at=now))
+    db.session.execute(db.update(model).where(*scope).values(dismissed_at=now, read_at=now))
+    db.session.commit()
+    socketio.emit('notifications:changed', {}, to=f'user:{user.id}')
+    return {'ok': True}

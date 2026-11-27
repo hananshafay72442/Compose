@@ -29,6 +29,7 @@ class EventNotification(db.Model):
     kind: Mapped[str] = mapped_column(String(12))
     read_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime)
     event: Mapped['RoomEvent'] = relationship()
 
 

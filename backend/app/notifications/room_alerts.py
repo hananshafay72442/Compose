@@ -61,7 +61,7 @@ def room_alert_query(user):
     return select(RoomAlert, Room).join(Room, Room.id == RoomAlert.room_id).join(
         RoomMember, (RoomMember.room_id == Room.id) & (RoomMember.user_id == user)
     ).outerjoin(RoomAlertSetting, (RoomAlertSetting.room_id == Room.id) & (RoomAlertSetting.user_id == user)
-    ).where(RoomAlert.user_id == user, RoomAlertSetting.user_id.is_(None))
+    ).where(RoomAlert.user_id == user, RoomAlert.dismissed_at.is_(None), RoomAlertSetting.user_id.is_(None))
 
 
 def alert_data(row, room):

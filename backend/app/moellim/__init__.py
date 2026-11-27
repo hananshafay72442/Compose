@@ -181,7 +181,7 @@ def disconnect():
 @moellim_bp.get('/notifications')
 def notifications():
     user = current_user()
-    query = select(MoodleActivity).where(MoodleActivity.user_id == user.id, MoodleActivity.notified.is_(True))
+    query = select(MoodleActivity).where(MoodleActivity.user_id == user.id, MoodleActivity.notified.is_(True), MoodleActivity.dismissed_at.is_(None))
     unread = db.session.scalar(select(func.count()).select_from(query.where(MoodleActivity.read_at.is_(None)).subquery()))
     from flask import request
     before = request.args.get('before', type=int)

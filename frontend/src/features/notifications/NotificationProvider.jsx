@@ -96,6 +96,22 @@ export function NotificationProvider({ children }) {
         catch (err) { setError(err.message); }
         finally { writes.current -= 1; refresh(); }
     }
+    async function dismiss(row) {
+        let succeeded = false;
+        writes.current += 1; revision.current += 1;
+        try {
+            await api('/notifications/dismiss', { method: 'POST', body: { id: row.id } });
+            const ids = new Set(row.ids || [row.id]);
+            setInbox(current => current.map(page => ({ ...page,
+                notifications: page.notifications.filter(item => !ids.has(item.id)),
+                unread: Math.max(0, page.unread - page.notifications.filter(item => ids.has(item.id) && !item.read).length),
+            })));
+            setToast(current => current && ids.has(current.id) ? null : current);
+            setError(''); succeeded = true;
+            return true;
+        } catch (err) { setError(err.message); return false; }
+        finally { writes.current -= 1; if (succeeded) refresh(); }
+    }
     async function more() {
         try {
             const data = await Promise.all(inbox.map((page, index) => page.nextCursor
@@ -111,13 +127,14 @@ export function NotificationProvider({ children }) {
         const group = grouped.get(key);
         if (group) {
             group.count += 1;
+            group.ids.push(row.id);
             group.read &&= row.read;
-        } else grouped.set(key, { ...row, count: 1, label: labels[row.kind] });
+        } else grouped.set(key, { ...row, count: 1, ids: [row.id], label: labels[row.kind] });
     }
     const notifications = [...grouped.values()];
     const unread = inbox.reduce((total, page) => total + page.unread, 0);
     const nextCursor = inbox.some(page => page.nextCursor);
-    return <NotificationContext.Provider value={{notifications, unread, nextCursor, loading, error, refresh, read, more}}>
+    return <NotificationContext.Provider value={{notifications, unread, nextCursor, loading, error, refresh, read, dismiss, more}}>
         {children}
         <NotificationPermissionPrompt active={location.pathname === '/dashboard' && !toast} />
         {toast && !isOpenConversation(toast.url, location) && <aside className={styles.toast} role="status"><div><span>{labels[toast.kind]}</span><Link to={toast.url} onClick={() => { read(toast.id); setToast(null); }}>{toast.title}</Link><p>{toast.startsAt && `${formatEventTime(toast.startsAt, settings?.timezone)} · `}{toast.roomName}</p></div><button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></aside>}

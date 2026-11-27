@@ -21,7 +21,7 @@ def notification_data(row):
 
 def notification_query(user_id=None):
     query = select(EventNotification).join(RoomEvent).join(RoomMember, and_(RoomMember.room_id == RoomEvent.room_id, RoomMember.user_id == EventNotification.user_id)).where(
-        RoomEvent.cancelled_at.is_(None), EventNotification.event_version == RoomEvent.version,
+        EventNotification.dismissed_at.is_(None), RoomEvent.cancelled_at.is_(None), EventNotification.event_version == RoomEvent.version,
         ~select(RoomAlertSetting.room_id).where(RoomAlertSetting.room_id == RoomEvent.room_id,
             RoomAlertSetting.user_id == EventNotification.user_id).exists())
     return query.where(EventNotification.user_id == user_id) if user_id is not None else query

@@ -49,4 +49,5 @@ class RoomAlert(db.Model):
     title: Mapped[str] = mapped_column(String(150))
     source: Mapped[dict] = mapped_column(JSON)
     read_at: Mapped[datetime | None] = mapped_column(DateTime)
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
