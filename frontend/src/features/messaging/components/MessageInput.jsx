@@ -41,6 +41,10 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (!disabled) input.current?.focus({ preventScroll: true });
+  }, [disabled]);
+
   useEffect(() => { if (replyTo) input.current?.focus(); }, [replyTo]);
 
   function context() {
