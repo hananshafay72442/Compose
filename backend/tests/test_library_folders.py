@@ -118,7 +118,7 @@ class LibraryFoldersTest(unittest.TestCase):
         downgrade(directory=self.migrations, revision='c04a72bd3159')
         db.session.execute(text("INSERT INTO resource_folders (room_id,name,description) VALUES (:room,'Existing','Keep me')"), {'room': self.room_id})
         ident = db.session.scalar(text("SELECT id FROM resource_folders WHERE name='Existing'"))
-        db.session.add(Resource(room_id=self.room_id, author_id=1, folder_id=ident, title='Existing note', kind='note', content='Keep this resource', tags=[]))
+        db.session.execute(text("INSERT INTO room_resources (room_id,author_id,folder_id,title,description,kind,content,tags,version,pinned,status,size_bytes,created_at,updated_at) VALUES (:room,1,:folder,'Existing note','','note','Keep this resource','[]','1',0,'published',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"), {'room': self.room_id, 'folder': ident})
         db.session.commit()
         upgrade(directory=self.migrations)
         self.assertEqual(db.session.scalar(select(Resource).where(Resource.title == 'Existing note')).folder_id, ident)

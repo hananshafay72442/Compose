@@ -5,10 +5,12 @@ import ReplyPreview from './ReplyPreview';
 import { replyPreview, selectedMentions } from '../mentions';
 
 import ScheduledMessages from './ScheduledMessages';
+import ShareDialog from '../../sharing/ShareDialog';
 
-export default function MessageInput({ disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed, scheduleRoot, onScheduled }) {
+export default function MessageInput({ room, group, onShared, disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed, scheduleRoot, onScheduled }) {
   const [body, setBody] = useState('');
   const [schedule, setSchedule] = useState(false);
+  const [shareKind, setShareKind] = useState(null);
   const [fileError, setFileError] = useState('');
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
@@ -104,7 +106,7 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
         <button type="button" aria-label="Cancel reply" onClick={() => { onClearReply?.(); input.current?.focus(); }}>×</button>
       </div>}
       <div className="rm-compose-row">
-        {allowUploads && <FileUploadButton disabled={disabled} uploading={uploading} onUpload={upload} onError={setFileError} />}
+        <FileUploadButton disabled={disabled} uploading={uploading} allowUploads={allowUploads} onChoose={setShareKind} onUpload={upload} onError={setFileError} />
         <div className="rm-input-wrap">
           {suggestions.length > 0 && <ul className="rm-mention-menu" id={listId} role="listbox" aria-label="Room members">
             {suggestions.map((member, index) => <li key={member.id} id={`${listId}-${member.id}`} role="option" aria-selected={index === selected}
@@ -130,8 +132,9 @@ export default function MessageInput({ disabled, uploading, allowUploads, onSend
         </button>
       </div>
     </div>
-    <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · File sharing is disabled'}</small>
+    <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · Device uploads are disabled'}</small>
   </form>
+    {shareKind && <ShareDialog room={room} group={group} initialKind={shareKind} draft={trimmed} context={context()} onClose={() => { setShareKind(null); input.current?.focus({ preventScroll: true }); }} onSent={message => { onShared?.(message); onReplyUsed?.(replyTo?.id); setBody(''); setTaggedMembers([]); setCaret(0); setFileError(''); }} />}
     {schedule && <ScheduledMessages root={scheduleRoot} draft={trimmed} context={context()} canSchedule={!disabled}
       onClose={() => setSchedule(false)} onScheduled={() => {
         setSchedule(false); onReplyUsed?.(replyTo?.id);

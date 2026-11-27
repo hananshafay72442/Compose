@@ -165,9 +165,9 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
         <button type="button" aria-label="Cancel message selection" disabled={Boolean(batch)} onClick={() => setSelection(null)}>×</button>
         <strong aria-live="polite">{selectedMessages.length} selected</strong>
         <button type="button" disabled={!selectedMessages.length || Boolean(batch)} onClick={() => copy(selectedMessages.map(message =>
-          `${message.senderName} · ${new Date(message.createdAt).toLocaleString()}\n${message.body || message.attachment?.name || ''}`).join('\n\n'))}>Copy</button>
-        <button type="button" disabled={!canInteract || !selectedMessages.length || groups.length < 2 || selectedMessages.some(message => message.kind !== 'text') || Boolean(batch)}
-          title={selectedMessages.some(message => message.kind !== 'text') ? 'Choose text messages to forward' : undefined}
+          `${message.senderName} · ${new Date(message.createdAt).toLocaleString()}\n${message.body || message.attachment?.name || message.source?.title || ''}`).join('\n\n'))}>Copy</button>
+        <button type="button" disabled={!canInteract || !selectedMessages.length || groups.length < 2 || selectedMessages.some(message => !['text', 'share'].includes(message.kind)) || Boolean(batch)}
+          title={selectedMessages.some(message => !['text', 'share'].includes(message.kind)) ? 'Choose text messages or shared items to forward' : undefined}
           onClick={() => setBatch({ action: 'forward', messages: selectedMessages })}>Forward</button>
         <button type="button" className="rm-menu-delete" disabled={room.archived || !selectedMessages.length || selectedMessages.some(message => !admin && message.senderId !== room.userId) || Boolean(batch)}
           title={!admin && selectedMessages.some(message => message.senderId !== room.userId) ? 'You can delete your own messages' : undefined}
@@ -180,7 +180,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
         canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
         onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
       {!canSend && <p className="rm-notice" role="status">{restriction}</p>}
-      {!selection && <MessageInput disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
+      {!selection && <MessageInput room={room} group={group} onShared={message => { chat.receiveMessage(message); onWorkspaceChange?.(); }} disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
         allowUploads={room.settings.allowUploads} members={members} replyTo={replyTo}
         onClearReply={() => setReplyTo(null)} onReplyUsed={id => setReplyTo(current => current?.id === id ? null : current)}
         onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}

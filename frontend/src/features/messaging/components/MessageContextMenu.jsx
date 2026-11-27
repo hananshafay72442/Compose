@@ -53,8 +53,8 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
     <div className="rm-message-menu" role="menu" aria-label="Message actions">
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
     {onEdit && <button type="button" role="menuitem" onClick={() => { onEdit(menu.message); onClose(); }}>Edit</button>}
-    {menu.message.body && <button type="button" role="menuitem" onClick={() => { onCopy(menu.message.body); onClose(); }}>Copy text</button>}
-    {onForward && menu.message.kind === 'text' && <button type="button" role="menuitem"
+    {(menu.message.body || menu.message.source?.title) && <button type="button" role="menuitem" onClick={() => { onCopy(menu.message.body || menu.message.source.title); onClose(); }}>Copy text</button>}
+    {onForward && ['text', 'share'].includes(menu.message.kind) && <button type="button" role="menuitem"
       onClick={() => { onForward(menu.message); onClose(); }}>Forward</button>}
     <button type="button" role="menuitem" onClick={() => { onSelect(menu.message); onClose(); }}>Select</button>
     {canReport && <button type="button" role="menuitem" onClick={() => { onReport(menu.message); onClose(); }}>Report</button>}
@@ -62,7 +62,7 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
       <button type="button" role="menuitem" onClick={() => { onQuestion(menu.message); onClose(); }}>
         {menu.message.question ? (menu.message.resolved ? 'Reopen question' : 'Resolve question') : 'Mark as question'}
       </button>
-      <button type="button" role="menuitem" onClick={() => { onLink(menu.message); onClose(); }}>Link to room work</button>
+      {menu.message.kind !== 'share' && <button type="button" role="menuitem" onClick={() => { onLink(menu.message); onClose(); }}>Link to room work</button>}
     </>}
     {canDelete && <button type="button" role="menuitem" className="rm-menu-delete" onClick={() => { onDelete(menu.message.id); onClose(); }}>Delete</button>}
     </div>

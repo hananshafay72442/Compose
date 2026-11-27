@@ -47,7 +47,7 @@ class RoomMessage(db.Model):
         if quote and quote.room_id == self.room_id and quote.group_id == self.group_id:
             deleted = quote.deleted_at is not None or quote.review_status != "published"
             reply = {'id': quote.id, 'senderName': quote.sender.name, 'deleted': deleted,
-                     'body': None if deleted else (quote.body or '')[:240],
+                     'body': None if deleted else (quote.body or ('Shared item' if quote.kind == 'share' else ''))[:240],
                      'attachmentName': quote.attachment.original_name if not deleted and quote.attachment else None}
         return {
             "id": self.id, "roomId": self.room_id, "groupId": self.group_id,

@@ -18,6 +18,7 @@ from ..models.messaging import MessageAttachment, MessageReaction, RoomMessage, 
 
 @messaging_bp.errorhandler(MessagingError)
 def messaging_error(error):
+    db.session.rollback()
     return {"error": str(error)}, error.status
 
 
@@ -140,12 +141,17 @@ def react(room_id, group_id, message_id):
 def forward_message(room_id, group_id, message_id):
     require_group(room_id, group_id)
     row = read_message(room_id, group_id, message_id)
-    if row.kind != 'text':
-        raise MessagingError('Choose a text message to forward.')
+    if row.kind not in ('text', 'share'):
+        raise MessagingError('Choose a text message or shared item to forward.')
     data = payload()
     target = data.get('groupId')
     _, member, _, _ = require_group(room_id, target, writing=True)
-    message = save_text(room_id, target, member.user_id, row.body, data.get('clientId'), forwarded=True)
+    if row.kind == 'share':
+        from .sharing import save_share
+        room, _, role, _ = require_group(room_id, target, writing=True)
+        message = save_share(room, target, member, role, {**data, 'source': row.work_source, 'body': row.body}, forwarded=True)
+    else:
+        message = save_text(room_id, target, member.user_id, row.body, data.get('clientId'), forwarded=True)
     changed(room_id, target)
     return message, 201
 
@@ -169,6 +175,8 @@ def update_discussion(room_id, group_id, message_id):
             raise MessagingError("Mark this discussion as a question first.")
         row.resolved_at = utc_now() if data["resolved"] else None
     if "source" in data:
+        if row.kind == 'share':
+            raise MessagingError('Shared items keep their original link. Send a new share to link another item.')
         source = validate_source(room, data["source"])
         if source == {"kind": "message", "id": row.id}:
             raise MessagingError("Choose a different room item.")

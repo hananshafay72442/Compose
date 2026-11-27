@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Announcements, MessageAttachment, Note, Recording, RoomDeadline, RoomMessage, RoomTask, VisualPin, Resource, RoomDocument
+from ..models import Announcements, MessageAttachment, Note, Recording, RoomDeadline, RoomMessage, RoomTask, VisualPin, Resource, ResourceFolder, RoomDocument
 from .permissions import RoomAccessError
 
 
@@ -14,6 +14,9 @@ def available_work(room, kind, item_id=None):
         model = MessageAttachment
         query = select(model).join(RoomMessage).where(RoomMessage.room_id == room.id,
             RoomMessage.deleted_at.is_(None), RoomMessage.review_status == "published")
+    elif kind == "folder":
+        model = ResourceFolder
+        query = select(model).where(model.room_id == room.id)
     elif kind == "resource":
         model = Resource
         query = select(model).where(model.room_id == room.id, model.status == "published")
@@ -37,6 +40,8 @@ def source_data(token, kind, row):
         path, title = f"view=chat&group={row.group_id}&message={row.id}", row.body or f"Message #{row.id}"
     elif kind == "document":
         path, title = f"view=documents&document={row.id}", row.title
+    elif kind == "folder":
+        path, title = f"view=library&folder={row.id}", row.name
     elif kind == "resource":
         path, title = f"view=library&resource={row.id}", row.title
     elif kind == "file":
@@ -47,12 +52,15 @@ def source_data(token, kind, row):
     elif kind == "pin":
         path, title = f"view=visual-board&pin={row.id}", row.content.get("title") or "Visual Board pin"
     elif kind == "announcement":
-        path, title = f"announcement={row.id}", row.title
+        path, title = f"view=announcements&announcement={row.id}", row.title
     elif kind == "deadline":
         path, title = f"view=deadlines&deadline={row.id}", row.title
     else:
         path, title = f"view=tasks&task={row.id}", row.title
-    return {"kind": kind, "id": row.id, "title": title[:150], "url": root + path}
+    extra = {}
+    if kind == 'resource': extra = {'resourceKind': row.kind, 'fileName': row.file_name, 'size': row.size_bytes}
+    if kind == 'deadline': extra = {'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None}
+    return {"kind": kind, "id": row.id, "title": title[:150], "url": root + path, **extra}
 
 
 def validate_source(room, value):

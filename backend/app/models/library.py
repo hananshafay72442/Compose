@@ -11,8 +11,26 @@ class ResourceFolder(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id',ondelete='CASCADE'),index=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey('resource_folders.id', ondelete='CASCADE'), index=True)
+    creator_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'))
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text,default='')
+
+class ResourceFile(db.Model):
+    __tablename__ = 'resource_files'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'), index=True)
+    size_bytes: Mapped[int] = mapped_column(default=0)
+
+class LibraryOperation(db.Model):
+    __tablename__ = 'library_operations'
+    __table_args__ = (UniqueConstraint('room_id', 'user_id', 'request_id', name='uq_library_operation_request'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    request_id: Mapped[str] = mapped_column(String(36))
+    signature: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 class Resource(db.Model):
     __tablename__ = 'room_resources'
@@ -30,6 +48,7 @@ class Resource(db.Model):
     status: Mapped[str] = mapped_column(String(12),default='published')
     reason: Mapped[str | None] = mapped_column(String(500))
     source: Mapped[dict | None] = mapped_column(JSON)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey('resource_files.id', ondelete='SET NULL'), index=True)
     file_name: Mapped[str | None] = mapped_column(String(255))
     mime_type: Mapped[str | None] = mapped_column(String(127))
     size_bytes: Mapped[int] = mapped_column(default=0)
@@ -38,7 +57,7 @@ class Resource(db.Model):
 
 class ResourceChunk(db.Model):
     __tablename__ = 'resource_chunks'
-    resource_id: Mapped[int] = mapped_column(ForeignKey('room_resources.id',ondelete='CASCADE'),primary_key=True)
+    file_id: Mapped[int] = mapped_column(ForeignKey('resource_files.id',ondelete='CASCADE'),primary_key=True)
     number: Mapped[int] = mapped_column(primary_key=True)
     data: Mapped[bytes] = mapped_column(LargeBinary().with_variant(mysql.MEDIUMBLOB(),'mysql'))
 

@@ -121,3 +121,38 @@
 .resourceFooter:has(.resourceLinks:empty):has(.resourceActions:empty) { display:none; }
 
 @media(pointer:coarse) { .library .breadcrumbs button,.library .upButton,.library .resourceLocation,.library .tags button { min-height:44px; } .note summary,.advanced summary { min-height:44px; } }
+
+.library .folderCard { position:relative; display:block; padding:0; }
+.library .folderOpen { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; width:100%; height:100%; gap:8px; padding:16px; border:0; border-radius:12px; background:transparent; text-align:left; }
+.library .folderOpen:hover { background:transparent; }
+.folderCardTop { padding-right:28px; }
+.folderCardTop > svg:last-child { opacity:1; color:var(--accent-strong); }
+.library .itemMore { position:absolute; top:4px; right:4px; width:44px; padding:0; border:0; background:transparent; color:var(--text-muted); }
+.library .itemMoreInline { flex:none; width:36px; min-width:36px; padding:0; border:0; background:transparent; color:var(--text-muted); }
+.folderCheckbox { position:absolute; top:22px; left:22px; width:22px; height:22px; z-index:1; accent-color:var(--accent); cursor:pointer; }
+.folderCard[data-selecting='true'] .folderCardTop > svg { visibility:hidden; }
+.resourceCheckbox { flex:none; width:20px; height:20px; margin-top:10px; accent-color:var(--accent); cursor:pointer; }
+.selectionBar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--text-muted); font-size:12px; margin-top:-6px; }
+.selectionBar > span { margin-right:auto; }
+.library .selectionBar button { min-height:40px; padding:8px 10px; font-size:11px; }
+.itemMenu { position:fixed; z-index:1000; width:220px; max-width:calc(100vw - 16px); padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); }
+.itemMenu button { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:10px 12px; border:0; border-radius:7px; background:transparent; color:inherit; font:500 12px/1.5 var(--font-body); text-align:left; cursor:pointer; }
+.itemMenu button:hover:not(:disabled),.itemMenu button:focus-visible { background:var(--accent-soft); outline:none; }
+.itemMenu button:disabled { opacity:.45; cursor:default; }
+.itemMenu button[data-danger='true'] { color:var(--error); }
+.form .danger { color:var(--text-on-accent); background:var(--error); border-color:transparent; }
+.deleteHint { color:var(--text-secondary); font-size:12px; line-height:1.8; }
+@media(max-width:700px) { .library .folderOpen { padding:12px; } .library .folderCard { padding:0; } .folderCheckbox { top:18px; left:18px; } .resourceHead { flex-wrap:wrap; } .resourceTitle { flex-basis:calc(100% - 60px); } .library .bookmark,.library .itemMoreInline { min-height:44px; width:44px; } }
+
+.folderCheckbox { top:12px; left:12px; width:44px; height:44px; display:grid; place-items:center; }
+.folderCheckbox input,.resourceCheckbox input { width:22px; height:22px; accent-color:var(--accent); cursor:pointer; }
+.resourceCheckbox { width:36px; height:44px; margin:0; display:grid; place-items:center; flex:none; }
+.resourceCard[data-selecting='true'] .resourceIcon { display:none; }
+@media(max-width:700px) { .resourceHead { flex-wrap:nowrap; gap:7px; } .resourceTitle { flex-basis:auto; } .folderCheckbox { top:8px; left:8px; } }
+
+.form .danger { color:var(--error-surface); }
+.form .danger:hover:not(:disabled) { background:color-mix(in srgb,var(--error) 90%,var(--text)); }
+
+.library button,.form button,.itemMenu button { -webkit-tap-highlight-color:transparent; }
+
+.itemMenu { max-height:calc(100dvh - 16px); overflow:auto; }

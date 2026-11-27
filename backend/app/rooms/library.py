@@ -10,7 +10,7 @@ from .moderation_services import record_action, reason_text, storage_used
 from .work_sources import validate_source, resolve_source
 from ..extensions import db
 from ..contributions import credit
-from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, User
+from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, User
 from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
 from ..notifications.room_alerts import enqueue, invalidate
 
@@ -134,7 +134,7 @@ def resources(token):
     counts = dict(db.session.execute(accessible.with_only_columns(Resource.folder_id, func.count()).group_by(Resource.folder_id)).all())
     return {'resources': [serialize(r, room, member, role) for r in rows[:50]],
             'folders': [{'id': r.id, 'name': r.name, 'description': r.description, 'parentId': r.parent_id,
-                         'resourceCount': counts.get(r.id, 0)} for r in folders],
+                         'resourceCount': counts.get(r.id, 0), 'canManage': not room.archived_at and (role in MODERATORS or r.creator_id == member.user_id)} for r in folders],
             'total': total, 'nextOffset': offset + 50 if len(rows) > 50 else None, 'admin': role in MODERATORS}
 
 @rooms_bp.get('/<token>/resources/<int:rid>')
@@ -157,7 +157,7 @@ def create_folder(token):
         func.lower(ResourceFolder.name) == name.lower()).with_for_update())
     if exists:
         raise RoomAccessError('A folder with this name already exists in this location.', 409)
-    row = ResourceFolder(room_id=room.id, parent_id=parent_id, name=name,
+    row = ResourceFolder(room_id=room.id, creator_id=member.user_id, parent_id=parent_id, name=name,
                          description=clean(data.get('description', ''), 1000))
     db.session.add(row)
     try:
@@ -183,6 +183,10 @@ def create_resource(token):
     db.session.add(row)
     db.session.flush()
     if kind=='file':
+        stored = ResourceFile(room_id=room.id, size_bytes=0)
+        db.session.add(stored)
+        db.session.flush()
+        row.file_id = stored.id
         if not room.allow_uploads: raise RoomAccessError('File sharing is disabled.',403)
         upload=request.files.get('file')
         if not upload or not upload.filename: raise RoomAccessError('Choose a file.')
@@ -200,10 +204,11 @@ def create_resource(token):
         while chunk:=upload.stream.read(512*1024):
             size+=len(chunk)
             if size>min(MAX_FILE_BYTES,remaining): raise RoomAccessError('File exceeds the room limit.',413)
-            db.session.add(ResourceChunk(resource_id=row.id,number=i,data=chunk))
+            db.session.add(ResourceChunk(file_id=stored.id,number=i,data=chunk))
             i+=1
         if not size: raise RoomAccessError('File is empty.')
         row.size_bytes=size
+        stored.size_bytes=size
     record_action(room.id,member.user_id,'resource.upload','resource',row.id,'Resource created.')
     if row.status=='published': credit(room.id,row.author_id,'resource',row.id,row.title)
     db.session.commit()
@@ -262,9 +267,11 @@ def delete_resource(token,rid):
     if row.author_id!=member.user_id and role not in MODERATORS: raise RoomAccessError('Cannot remove this resource.',403)
     reason=reason_text(body(),'Removed by author.')
     record_action(room.id,member.user_id,'resource.remove','resource',rid,reason)
-    db.session.execute(db.delete(ResourceChunk).where(ResourceChunk.resource_id==rid))
     db.session.execute(db.delete(ResourceBookmark).where(ResourceBookmark.resource_id==rid))
     db.session.delete(row)
+    db.session.flush()
+    from .library_storage import collect_unused_files
+    collect_unused_files(room.id)
     db.session.commit()
     return {'ok':True}
 
@@ -272,8 +279,8 @@ def delete_resource(token,rid):
 def resource_file(token,rid):
     room,member,role=require_room(token=token)
     row=get_resource(room,member,role,rid)
-    if not row.file_name or row.status=='rejected': raise RoomAccessError('File not available.',404)
-    chunks=db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.resource_id==rid).order_by(ResourceChunk.number))
+    if not row.file_name or not row.file_id or row.status=='rejected': raise RoomAccessError('File not available.',404)
+    chunks=db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id==row.file_id).order_by(ResourceChunk.number))
     data=io.BytesIO(b''.join(chunks))
     if data.getbuffer().nbytes!=row.size_bytes: raise RoomAccessError('File is incomplete.',503)
     response=send_file(data,as_attachment=True,download_name=row.file_name,mimetype=row.mime_type)

@@ -107,6 +107,13 @@ def push_content(alert, room):
         if group_name:
             context += ' · ' + group_name
         text = preview(message.body)
+        if message.kind == 'share':
+            from ..rooms.work_sources import resolve_source
+            linked = resolve_source(room, message.work_source)
+            if not linked:
+                return None
+            text = preview(linked['title'], 120) + (f' — {text}' if text else '')
+            label = 'Shared ' + ('resource' if linked['kind'] == 'resource' else linked['kind'])
         if message.attachment:
             filename = preview(message.attachment.original_name, 100)
             if alert.kind == 'message':

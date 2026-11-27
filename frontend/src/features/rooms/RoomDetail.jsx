@@ -25,7 +25,7 @@ const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
 const tools = [
-    ['library', 'Resource Library', 'library', 'Find and share room files, links, and references.'],
+    ['pulse', 'Contributions', 'pulse', 'See participation and shared work across your room.'],
     ['documents', 'Documents', 'documents', 'Write and edit together in real time.'],
     ['search', 'Search & Activity', 'search', 'Find room content and see recent changes.'],
     ['visual-board', 'Visual Board', 'pin', 'Connect ideas, notes, and references.'],
@@ -39,7 +39,7 @@ const navigation = [
     ['groups', 'Conversations', 'chat', 'Chats'],
     ['announcements', 'Announcements', 'announcement', 'Updates'],
     ['deadlines', 'Deadlines', 'deadlines'],
-    ['pulse', 'Contributions', 'pulse'],
+    ['library', 'Resource Library', 'library', 'Library'],
     ['tools', 'Tools', 'tools'],
 ];
 
@@ -278,7 +278,7 @@ function RoomWorkspace({ token }) {
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                             : view === 'documents' ? <RoomDocuments key={roomId} room={room} revision={pinRevision} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
-                            : view === 'library' ? <ResourceLibrary key={roomId} room={room} revision={pinRevision} />
+                            : view === 'library' ? <ResourceLibrary key={roomId} room={room} groups={workspace.groups} revision={pinRevision} />
                             : view === 'search' ? <RoomSearch key={roomId} room={room} members={workspace.members} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} />

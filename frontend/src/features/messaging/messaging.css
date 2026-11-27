@@ -228,3 +228,23 @@ html[data-input-mode='keyboard'] .room-messaging .rm-compose-shell:has(textarea:
   .rm-compose-shell, .room-messaging .rm-compose-row button { transition: none; }
   .rm-upload-spinner { animation: none; }
 }
+
+.rm-attach-menu { position:fixed; inset:auto; margin:0; width:248px; max-width:calc(100vw - 16px); max-height:65dvh; overflow:auto; padding:6px; border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--text); box-shadow:var(--card-shadow); font-family:var(--font-body); }
+.rm-attach-menu button { display:flex; align-items:center; width:100%; gap:12px; min-height:56px; padding:10px 12px; border:0; border-radius:8px; background:transparent; color:var(--text); font:500 13px/1.5 var(--font-body); text-align:left; cursor:pointer; }
+.rm-attach-menu button > svg { flex:none; color:var(--accent-strong); }
+.rm-attach-menu button > span { display:grid; gap:2px; }
+.rm-attach-menu small { color:var(--text-muted); font-size:10px; font-weight:400; }
+.rm-attach-menu button:hover:not(:disabled),.rm-attach-menu button:focus-visible { background:var(--accent-soft); outline:none; }
+.rm-attach-menu button:disabled { opacity:.5; cursor:default; }
+.rm-attach-menu hr { border:0; border-top:1px solid var(--border); margin:4px 8px; }
+.rm-share-card { display:flex; align-items:center; gap:12px; min-width:0; max-width:420px; margin:4px 0; padding:12px; border:1px solid color-mix(in srgb,currentColor 15%,transparent); border-radius:10px; color:inherit; text-decoration:none; background:color-mix(in srgb,var(--surface) 55%,transparent); }
+.rm-share-card:hover { background:color-mix(in srgb,var(--surface) 80%,transparent); }
+.rm-share-icon { display:grid; place-items:center; width:42px; height:48px; flex:none; color:var(--accent-strong); background:var(--accent-soft); border-radius:8px; }
+.rm-share-card > span:nth-child(2) { display:grid; gap:5px; min-width:0; flex:1; }
+.rm-share-card strong { color:var(--text); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.rm-share-card small,.rm-share-card time { font-size:10px; line-height:1.5; color:var(--text-secondary); }
+.rm-share-card small:first-child { text-transform:capitalize; }
+.rm-share-card > svg { flex:none; color:var(--text-muted); }
+.rm-share-unavailable { padding:12px; color:var(--text-muted); font-size:12px; font-style:italic; }
+
+.rm-attach-menu button,.room-messaging .rm-attach-button { -webkit-tap-highlight-color:transparent; }

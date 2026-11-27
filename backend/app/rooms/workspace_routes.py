@@ -10,7 +10,7 @@ from .services import room_data
 from .moderation_services import MEBIBYTE, reason_text, record_action
 from ..extensions import db, socketio
 from ..messaging.events import changed, room_changed
-from ..models import RoomGroup, RoomMember, User
+from ..models import Room, RoomGroup, RoomMember, User
 from ..models.messaging import MessageAttachment, RoomMessage
 
 
@@ -25,6 +25,11 @@ def group_data(group):
 
 
 def conversation_previews(room_id):
+    from .work_sources import resolve_source
+    room = db.session.get(Room, room_id)
+    def shared_title(message):
+        linked = resolve_source(room, message.work_source) if message.kind == 'share' else None
+        return f"Shared {linked['kind']}: {linked['title']}" if linked else 'Shared item unavailable' if message.kind == 'share' else ''
     latest = select(func.max(RoomMessage.id)).where(
         RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None),
         RoomMessage.review_status == "published",
@@ -37,7 +42,7 @@ def conversation_previews(room_id):
     return {
         message.group_id: {
             "id": message.id, "senderId": message.sender_id, "senderName": sender,
-            "text": " ".join((message.body or attachment or "").split())[:140],
+            "text": " ".join((message.body or attachment or shared_title(message)).split())[:140],
             "createdAt": message.created_at.isoformat() + "Z",
         }
         for message, sender, attachment in rows
