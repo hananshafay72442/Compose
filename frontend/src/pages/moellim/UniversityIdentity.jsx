@@ -8,7 +8,39 @@ export function PlatformLogo({ platform }) {
 }
 export default function UniversityIdentity({ connected }) {
     const Heading = connected ? 'h2' : 'h1';
-    return <header className={styles.universityHero}><div><span>University</span><Heading>Your learning, connected.</Heading><p>Course work, due dates and your team. One place to keep up.</p></div><svg className={styles.universityArt} viewBox="0 0 260 150" fill="none" aria-hidden="true"><path d="M27 110c36-55 162-63 204-7" stroke="var(--accent-border)" strokeDasharray="4 6" /><g className={styles.floatingPage}><rect x="38" y="30" width="66" height="83" rx="9" fill="var(--surface)" stroke="var(--accent-border)" /><path d="M51 51h37M51 61h25M51 90l7 7 14-15" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></g><rect x="125" y="49" width="93" height="77" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" /><path d="M125 70h93m-69-29v16m45-16v16" stroke="var(--accent-strong)" strokeWidth="2" strokeLinecap="round" /><g fill="var(--accent)"><rect x="141" y="83" width="12" height="10" rx="2" /><rect x="165" y="83" width="12" height="10" rx="2" /><rect x="189" y="83" width="12" height="10" rx="2" /></g><circle className={styles.universityPulse} cx="193" cy="112" r="17" fill="var(--surface)" stroke="var(--accent)" /><path d="m186 112 5 5 9-11" stroke="var(--accent-strong)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></header>;
+    return <header className={styles.universityHero}>
+        <div><span>University</span><Heading>Your learning, connected.</Heading><p>Course work, due dates and your team. One place to keep up.</p></div>
+        <svg className={styles.universityArt} viewBox="0 0 280 164" fill="none" aria-hidden="true">
+            <path d="M18 120c-5-48 65-103 143-80s100 65 75 97" stroke="var(--accent-quiet)" strokeWidth="1.5" strokeDasharray="3 6" />
+            <g className={styles.floatingPage}>
+                <path d="M40 23h51l17 18v87H28V35a12 12 0 0 1 12-12Z" fill="var(--surface)" stroke="var(--accent-strong)" strokeWidth="2" strokeLinejoin="round" />
+                <path d="M91 23v18h17" fill="var(--accent-selection)" stroke="var(--accent-strong)" strokeWidth="2" strokeLinejoin="round" />
+                <path d="M42 52h35" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" />
+                <path d="M42 65h47M42 75h30" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" />
+                <rect x="40" y="91" width="22" height="22" rx="6" fill="var(--action)" />
+                <path d="m46 102 4 4 7-9" stroke="var(--text-on-accent)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M72 99h20m-20 9h14" stroke="var(--accent-strong)" strokeWidth="2" strokeLinecap="round" />
+            </g>
+            <g>
+                <rect x="133" y="46" width="113" height="91" rx="12" fill="var(--surface)" stroke="var(--accent-strong)" strokeWidth="2" />
+                <path d="M145 46h89a12 12 0 0 1 12 12v17H133V58a12 12 0 0 1 12-12Z" fill="var(--action)" />
+                <path d="M133 75h113" stroke="var(--accent-strong)" strokeWidth="2" />
+                <path d="M159 36v20m61-20v20" stroke="var(--accent-strong)" strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M159 46v10m61-10v10" stroke="var(--text-on-accent)" strokeWidth="3.5" strokeLinecap="round" />
+                <g fill="var(--accent-selection)" stroke="var(--accent-quiet)" strokeWidth="1.2">
+                    <rect x="149" y="87" width="15" height="13" rx="3" /><rect x="181" y="87" width="15" height="13" rx="3" />
+                    <rect x="149" y="111" width="15" height="13" rx="3" /><rect x="181" y="111" width="15" height="13" rx="3" />
+                </g>
+                <rect x="213" y="87" width="15" height="13" rx="3" fill="var(--action)" />
+                <path d="m216 93 3 3 6-6" stroke="var(--text-on-accent)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+            <g className={styles.universityPulse}>
+                <circle cx="233" cy="132" r="20" fill="var(--surface)" stroke="var(--accent-strong)" strokeWidth="2" />
+                <path d="m224 132 6 6 12-14" stroke="var(--accent-strong)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+            <path d="M119 16v8m-4-4h8M261 101v8m-4-4h8" stroke="var(--accent-quiet)" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+    </header>;
 }
 export function UniversitySharing() {
     const [data,setData] = useState(null), [room,setRoom] = useState(''), [course,setCourse] = useState('');

@@ -8,6 +8,7 @@ import { roomRequest } from './workspaceApi';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
 import ReasonDialog from './ReasonDialog';
 import DeleteRoomDialog from './DeleteRoomDialog';
+import LeaveRoomDialog from './LeaveRoomDialog';
 import Switch from '../../components/Switch';
 import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
@@ -31,6 +32,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
     const setTab = tab => setSelected({ tab, sectionParam });
     const [archive, setArchive] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [leaving, setLeaving] = useState(false);
     const [rotate, setRotate] = useState(false);
     const section = selectedTab === 'moderation' && !admin ? 'general' : selectedTab;
     const archiveLabel = room.archived ? 'Restore room' : 'Archive room';
@@ -63,9 +65,19 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
                 <p>File sharing: {room.settings.allowUploads ? 'Allowed' : 'Disabled'}</p>
             </div>}
             {admin && !room.archived && group && <GroupPermissions key={group.id} room={room} group={group} onRefresh={onRefresh} />}
-            <div className={styles.settingBlock}><h3>Members <span>({members.length})</span></h3>
+            <div className={styles.settingBlock} id="room-settings-members"><h3>Members <span>({members.length})</span></h3>
                 <ul className={styles.members}>{members.map(member => <MemberRow key={member.id}
                     room={room} member={member} onRefresh={onRefresh} />)}</ul>
+            </div>
+            <div className={styles.settingBlock}><h3>Leave room</h3>
+                {room.role === 'owner' ? <>
+                    <p>You own this room. Transfer ownership to another member before leaving, or delete the room if it is no longer needed.</p>
+                    {members.length > 1 && <button type="button" className={styles.outline}
+                        onClick={() => document.getElementById('room-settings-members')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>Manage members</button>}
+                </> : <>
+                    <p>Leave this room and stop its notifications. Your shared messages and files stay available to the team.</p>
+                    <button type="button" className={styles.danger} onClick={() => setLeaving(true)}>Leave room</button>
+                </>}
             </div>
             {room.role === 'owner' && <div className={styles.settingBlock}><h3>Archive or delete room</h3>
                 <p>{room.archived ? 'Restore this room to allow changes and new members again.' : 'Archive to keep the room and its contents available for reading.'}</p>
@@ -78,6 +90,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         {section === 'moderation' && <RoomAdministration room={room} onRefresh={onRefresh} />}
         {section === 'submissions' && <MySubmissions room={room} />}
         {deleting && <DeleteRoomDialog room={room} onClose={() => setDeleting(false)} />}
+        {leaving && <LeaveRoomDialog room={room} onClose={() => setLeaving(false)} />}
         {archive && <ReasonDialog title={archiveLabel} detail={room.roomName} confirm={archiveLabel}
             onSubmit={changeArchive} onClose={() => setArchive(false)} />}
         {rotate && !room.archived && <ReasonDialog title="Rotate invitation code" confirm="Rotate code"

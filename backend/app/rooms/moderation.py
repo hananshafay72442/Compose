@@ -10,8 +10,8 @@ from .workspace_routes import payload
 from ..extensions import db
 from ..messaging.events import changed, revoke_room_access, room_changed
 from ..messaging.file_rules import discard_file, download_attachment
-from ..models import RoomAccessRequest, RoomAudit, RoomMember, RoomMessage, RoomReport, RoomTask
-from ..models.messaging import utc_now
+from ..models import CalendarSubscription, RoomAccessRequest, RoomAudit, RoomGroup, RoomMember, RoomMessage, RoomReport, RoomTask
+from ..models.messaging import ScheduledMessage, utc_now
 from ..notifications.room_alerts import enqueue, invalidate, message_alerts
 
 
@@ -149,6 +149,32 @@ def remove_member(token, user_id):
     revoke_room_access(room.id, user_id)
     room_changed(room.id)
     return {"ok": True}
+
+
+@rooms_bp.delete("/<token>/membership")
+def leave_membership(token):
+    from ..moellim.models import UniversityRoomLink
+
+    room, member, role = require_room(token=token, allow_archived=True)
+    if role == "owner":
+        raise RoomAccessError("Transfer ownership to another member before leaving, or delete the room.", 409)
+    user_id = member.user_id
+    db.session.execute(db.delete(CalendarSubscription).where(
+        CalendarSubscription.room_id == room.id, CalendarSubscription.user_id == user_id))
+    db.session.execute(db.delete(ScheduledMessage).where(
+        ScheduledMessage.sender_id == user_id,
+        ScheduledMessage.group_id.in_(select(RoomGroup.id).where(RoomGroup.room_id == room.id))))
+    db.session.execute(db.delete(UniversityRoomLink).where(
+        UniversityRoomLink.room_id == room.id, UniversityRoomLink.user_id == user_id))
+    db.session.execute(db.update(RoomTask).where(
+        RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
+    record_action(room.id, user_id, "member.leave", "member", user_id, "Left the room.")
+    db.session.delete(member)
+    db.session.commit()
+    revoke_room_access(room.id, user_id)
+    room_changed(room.id)
+    invalidate({user_id})
+    return {"left": True}
 
 
 @rooms_bp.put("/<token>/administration/owner")
