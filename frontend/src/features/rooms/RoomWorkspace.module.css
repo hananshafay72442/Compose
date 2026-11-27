@@ -7,7 +7,7 @@
 .workspace :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .shell {
     display: grid; flex: 1; min-height: 0; min-width: 0;
-    grid-template: auto minmax(0, 1fr) / clamp(248px, 24vw, 320px) minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / clamp(240px, var(--groups-width, clamp(248px, 24vw, 320px)), min(520px, 45vw)) minmax(0, 1fr);
 }
 .workspaceHeader {
     position: relative; z-index: 3; grid-column: 1 / -1;
@@ -271,3 +271,15 @@
 .presence { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
 .presence::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .presence[data-online='true']::before { background: var(--message-connected); }
+
+.groups { position:relative; }
+.conversationList { overflow-x:hidden; }
+.sidebarResize { display:none; }
+@media(min-width:801px) {
+    .sidebarResize { display:block; position:absolute; top:0; right:-4px; bottom:0; width:9px; z-index:4; cursor:col-resize; touch-action:none; user-select:none; }
+    .sidebarResize::after { content:''; position:absolute; inset:0 3px; background:transparent; transition:background 120ms; }
+    .sidebarResize:hover::after,.sidebarResize:focus-visible::after { background:var(--accent); }
+    .shell[data-sidebar-resizing] { transition:none; cursor:col-resize; user-select:none; }
+    .shell[data-sidebar-resizing] .sidebarResize::after { background:var(--accent); }
+    .workspace[data-sidebar-open='false'] .sidebarResize { display:none; }
+}

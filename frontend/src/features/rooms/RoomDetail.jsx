@@ -12,6 +12,7 @@ import LazyPanel from '../../components/LazyPanel';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomSkeleton from "./RoomSkeleton";
+import SidebarResizeHandle from './SidebarResizeHandle';
 
 const Announcement = lazy(() => import('../announcements/Announcement'));
 const RoomDocuments = lazy(() => import('../collaboration/RoomDocuments'));
@@ -268,6 +269,7 @@ function RoomWorkspace({ token }) {
                 selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)}
                 onNew={canCreate ? () => setDialog('new') : undefined}>
                 <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} />
+                <SidebarResizeHandle />
             </RoomConversations>
             <div className={styles.roomMain}>
                 <div className={styles.content} ref={content}>
