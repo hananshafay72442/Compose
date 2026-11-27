@@ -78,10 +78,10 @@
 }
 
 .supportCard { position: relative; display: grid; margin: 0; padding: 100px 0 0; color: var(--text-on-accent); text-decoration: none; border-radius: 14px; }
-.supportArt { position: absolute; right: 18px; bottom: 36px; display: block; width: 124px; height: auto; object-fit: contain; pointer-events: none; }
-.supportButton { position: relative; z-index: 1; display: grid; grid-template-columns: 32px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; background: var(--action); border: 0; border-radius: 13px; font-weight: 600; box-shadow: 0 2px 6px var(--shadow-soft); transition: background 150ms ease; }
-.supportButton > svg { width: 20px; height: 20px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.supportButton > span:last-child { justify-self: end; }
+.supportArt { position: absolute; right: 28px; bottom: 36px; display: block; width: 124px; height: auto; object-fit: contain; pointer-events: none; }
+.supportButton { overflow: hidden; isolation: isolate; position: relative; z-index: 1; display: grid; grid-template-columns: 32px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; background: var(--action); border: 0; border-radius: 13px; font-weight: 600; box-shadow: 0 2px 6px var(--shadow-soft); transition: background 150ms ease; }
+.supportButton > svg { width: 20px; height: 20px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.supportButton > span[aria-hidden="true"]:not(.supportRipple) { justify-self: end; }
 .supportCard:hover .supportButton,.supportCard[aria-current='page'] .supportButton { background: var(--action-hover); }
 .supportCard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 @media(max-height:650px) { .supportCard { padding-top: 78px; } .supportArt { width: 100px; } }
@@ -91,3 +91,10 @@
 .bottomNavigation .link { display: grid; grid-template-columns: 32px minmax(0,1fr); gap: 10px; min-height: 48px; padding: 8px 12px; font-size: 13px; }
 .bottomNavigation .link > svg { justify-self: center; }
 .accountLinks .link:last-child > span:first-child { width: 32px; height: 32px; justify-self: center; }
+
+.supportButton > svg { width:22px; height:22px; stroke-linecap:round; stroke-linejoin:round; }
+.supportButton > svg,.supportButton > span:not(.supportRipple) { position:relative; z-index:1; pointer-events:none; }
+.supportRipple { position:absolute; z-index:0; border-radius:50%; pointer-events:none; background:radial-gradient(circle, rgb(255 255 255 / .28) 0%, rgb(255 255 255 / .18) 65%, rgb(255 255 255 / .08) 100%); animation:support-ink 680ms cubic-bezier(.18,.65,.3,1) both; }
+@keyframes support-ink { 0% { transform:scale(0); opacity:.9; } 65% { opacity:.55; } 100% { transform:scale(1); opacity:0; } }
+.supportCard { -webkit-tap-highlight-color:transparent; }
+@media(prefers-reduced-motion:reduce) { .supportRipple { display:none; animation:none; } }

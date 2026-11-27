@@ -9,6 +9,24 @@ import SupportIcon from '../../components/icons/SupportIcon.jsx';
 import CalendarIcon from '../../components/icons/CalendarIcon.jsx';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 
+function supportRipple(event) {
+    if (event.type === 'keydown' && (event.key !== 'Enter' || event.repeat)) return;
+    if (event.type === 'pointerdown' && event.button !== 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const surface = event.currentTarget.querySelector('[data-support-button]');
+    const bounds = surface.getBoundingClientRect();
+    const keyboard = event.type === 'keydown';
+    const x = keyboard ? bounds.width / 2 : Math.max(0, Math.min(bounds.width, event.clientX - bounds.left));
+    const y = keyboard ? bounds.height / 2 : Math.max(0, Math.min(bounds.height, event.clientY - bounds.top));
+    const radius = Math.hypot(Math.max(x, bounds.width - x), Math.max(y, bounds.height - y));
+    const ripple = document.createElement('span');
+    ripple.className = styles.supportRipple;
+    ripple.setAttribute('aria-hidden', 'true');
+    Object.assign(ripple.style, { left: `${x - radius}px`, top: `${y - radius}px`, width: `${radius * 2}px`, height: `${radius * 2}px` });
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+    surface.append(ripple);
+}
+
 export default function Sidebar({ user, className = '', children }) {
     return (
         <aside className={`${styles.sidebar} ${className}`}>
@@ -35,9 +53,9 @@ export default function Sidebar({ user, className = '', children }) {
             </nav>
 
             <nav className={styles.bottomNavigation} aria-label="Account navigation">
-                <NavLink to="/dashboard/support" className={styles.supportCard}>
+                <NavLink to="/dashboard/support" className={styles.supportCard} onPointerDown={supportRipple} onKeyDown={supportRipple}>
                     <SupportGuide className={styles.supportArt} />
-                    <span className={styles.supportButton}><SupportIcon /><span>Support</span><span aria-hidden="true">→</span></span>
+                    <span data-support-button className={styles.supportButton}><SupportIcon /><span>Support</span><span aria-hidden="true">→</span></span>
                 </NavLink>
 
                 <div className={styles.accountLinks}>

@@ -1,9 +1,9 @@
 export default function SupportIcon() {
-    return (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="4" />
-            <path d="m5.6 5.6 3.6 3.6m5.6 5.6 3.6 3.6m0-12.8-3.6 3.6m-5.6 5.6-3.6 3.6" />
-        </svg>
-    );
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 13v-2a8 8 0 0 1 16 0v2" />
+        <rect x="3" y="11" width="4" height="7" rx="2" />
+        <rect x="17" y="11" width="4" height="7" rx="2" />
+        <path d="M19 18c0 2-2 3-5 3" />
+        <path d="M11 21h3" strokeWidth="2.6" />
+    </svg>;
 }
