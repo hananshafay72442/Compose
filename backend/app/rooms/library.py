@@ -1,7 +1,7 @@
 import io, json
 from urllib.parse import urlsplit
 from flask import request, send_file
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, func, cast, String
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from . import rooms_bp
@@ -69,20 +69,73 @@ def metadata(room,row,data,role):
                 if url.scheme not in ('https','http') or not url.hostname or url.username or url.password: raise ValueError()
             except ValueError: raise RoomAccessError('Use a valid HTTP or HTTPS link.') from None
 
+def visible_resources(room, member, role):
+    query = select(Resource).where(Resource.room_id == room.id)
+    if role not in MODERATORS:
+        query = query.where(or_(Resource.status == 'published', Resource.author_id == member.user_id))
+    return query
+
+
+def room_folder(room, value):
+    if type(value) is not int or not 0 < value <= 2147483647:
+        raise RoomAccessError('Choose a room folder.')
+    folder = db.session.get(ResourceFolder, value)
+    if not folder or folder.room_id != room.id:
+        raise RoomAccessError('Folder not found.', 404)
+    return folder
+
+
 @rooms_bp.get('/<token>/resources')
 def resources(token):
-    room,member,role=require_room(token=token)
-    query=select(Resource).where(Resource.room_id==room.id)
-    if role not in MODERATORS: query=query.where(or_(Resource.status=='published',Resource.author_id==member.user_id))
+    room, member, role = require_room(token=token)
+    accessible = visible_resources(room, member, role)
+    query = accessible
+    folder_id = request.args.get('folder')
+    if folder_id == 'root':
+        query = query.where(Resource.folder_id.is_(None))
+    elif folder_id is not None:
+        try:
+            ident = int(folder_id)
+        except ValueError:
+            raise RoomAccessError('Choose a room folder.') from None
+        folder = room_folder(room, ident)
+        query = query.where(Resource.folder_id == folder.id)
+    term = clean(request.args.get('q', ''), 200)
+    if term:
+        fields = (Resource.title, Resource.description, Resource.content, Resource.file_name, cast(Resource.tags, String))
+        query = query.where(or_(*(field.icontains(term, autoescape=True) for field in fields)))
+    kind = request.args.get('kind', 'all')
+    if kind not in ('all', 'file', 'link', 'note'):
+        raise RoomAccessError('Choose files, links or notes.')
+    if kind != 'all':
+        query = query.where(Resource.kind == kind)
+    status = request.args.get('status', 'all')
+    if status == 'saved':
+        query = query.where(select(ResourceBookmark.resource_id).where(
+            ResourceBookmark.resource_id == Resource.id, ResourceBookmark.user_id == member.user_id).exists())
+    elif status in ('published', 'pending', 'rejected'):
+        query = query.where(Resource.status == status)
+    elif status != 'all':
+        raise RoomAccessError('Choose a resource status.')
+    order = request.args.get('sort', 'newest')
+    if order not in ('newest', 'oldest', 'name'):
+        raise RoomAccessError('Choose a sort order.')
     try:
-        offset=int(request.args.get('offset',0))
-        if not 0<=offset<=100000: raise ValueError()
-    except ValueError: raise RoomAccessError('Invalid page.') from None
-    rows=db.session.scalars(query.order_by(Resource.pinned.desc(),Resource.id.desc()).offset(offset).limit(51)).all()
-    folders=db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id==room.id).order_by(ResourceFolder.name)).all()
-    return {'resources':[serialize(r,room,member,role) for r in rows[:50]],
-            'folders':[{'id':r.id,'name':r.name,'description':r.description} for r in folders],
-            'nextOffset':offset+50 if len(rows)>50 else None,'admin':role in MODERATORS}
+        offset = int(request.args.get('offset', 0))
+        if not 0 <= offset <= 100000:
+            raise ValueError()
+    except ValueError:
+        raise RoomAccessError('Invalid page.') from None
+    total = db.session.scalar(select(func.count()).select_from(query.subquery()))
+    ordering = (func.lower(Resource.title).asc(), Resource.id.asc()) if order == 'name' else (
+        Resource.id.asc() if order == 'oldest' else Resource.id.desc(),)
+    rows = db.session.scalars(query.order_by(Resource.pinned.desc(), *ordering).offset(offset).limit(51)).all()
+    folders = db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id == room.id).order_by(ResourceFolder.name)).all()
+    counts = dict(db.session.execute(accessible.with_only_columns(Resource.folder_id, func.count()).group_by(Resource.folder_id)).all())
+    return {'resources': [serialize(r, room, member, role) for r in rows[:50]],
+            'folders': [{'id': r.id, 'name': r.name, 'description': r.description, 'parentId': r.parent_id,
+                         'resourceCount': counts.get(r.id, 0)} for r in folders],
+            'total': total, 'nextOffset': offset + 50 if len(rows) > 50 else None, 'admin': role in MODERATORS}
 
 @rooms_bp.get('/<token>/resources/<int:rid>')
 def resource_detail(token,rid):
@@ -91,15 +144,31 @@ def resource_detail(token,rid):
 
 @rooms_bp.post('/<token>/resource-folders')
 def create_folder(token):
-    room,member,role=require_room(token=token)
-    data=body()
-    row=ResourceFolder(room_id=room.id,name=clean(data.get('name',''),100,True),description=clean(data.get('description',''),1000))
+    # require_room locks the room for writes. This also serializes duplicate-name
+    # checks for root folders, whose nullable parent is not covered by MySQL UNIQUE.
+    room, member, role = require_room(token=token)
+    data = body()
+    parent_id = data.get('parentId')
+    if parent_id is not None:
+        room_folder(room, parent_id)
+    name = clean(data.get('name', ''), 100, True)
+    exists = db.session.scalar(select(ResourceFolder.id).where(
+        ResourceFolder.room_id == room.id, ResourceFolder.parent_id == parent_id,
+        func.lower(ResourceFolder.name) == name.lower()).with_for_update())
+    if exists:
+        raise RoomAccessError('A folder with this name already exists in this location.', 409)
+    row = ResourceFolder(room_id=room.id, parent_id=parent_id, name=name,
+                         description=clean(data.get('description', ''), 1000))
     db.session.add(row)
-    try: db.session.commit()
+    try:
+        db.session.flush()
+        record_action(room.id, member.user_id, 'resource.folder-create', 'resource-folder', row.id, 'Folder created.')
+        db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        raise RoomAccessError('A folder with this name already exists.',409) from None
-    return {'id':row.id,'name':row.name},201
+        raise RoomAccessError('A folder with this name already exists in this location.', 409) from None
+    return {'id': row.id, 'name': row.name, 'description': row.description,
+            'parentId': row.parent_id, 'resourceCount': 0}, 201
 
 @rooms_bp.post('/<token>/resources')
 def create_resource(token):

@@ -7,9 +7,10 @@ from .messaging import utc_now
 
 class ResourceFolder(db.Model):
     __tablename__ = 'resource_folders'
-    __table_args__ = (UniqueConstraint('room_id','name',name='uq_resource_folder'),)
+    __table_args__ = (UniqueConstraint('room_id','parent_id','name',name='uq_resource_folder_sibling'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id',ondelete='CASCADE'),index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey('resource_folders.id', ondelete='CASCADE'), index=True)
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text,default='')
 
