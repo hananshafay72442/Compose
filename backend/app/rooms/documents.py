@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 from flask import request,current_app
 from sqlalchemy import select, func
+from sqlalchemy.orm import load_only
 from . import rooms_bp
 from .permissions import require_room, MODERATORS, RoomAccessError
 from .moderation_services import record_action
@@ -72,7 +73,7 @@ def saved(doc,room,member,qualifies=True):
 @rooms_bp.get('/<token>/documents')
 def documents(token):
     room,_,_=require_room(token=token)
-    rows=db.session.scalars(select(RoomDocument).where(RoomDocument.room_id==room.id).order_by(RoomDocument.updated_at.desc()).limit(200))
+    rows=db.session.scalars(select(RoomDocument).options(load_only(RoomDocument.id,RoomDocument.title,RoomDocument.topic,RoomDocument.revision,RoomDocument.author_id,RoomDocument.updated_at)).where(RoomDocument.room_id==room.id).order_by(RoomDocument.updated_at.desc()).limit(200))
     return {'documents':[info(row) for row in rows]}
 
 @rooms_bp.post('/<token>/documents')

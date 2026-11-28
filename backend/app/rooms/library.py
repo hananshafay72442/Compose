@@ -35,7 +35,11 @@ def get_resource(room, member, role, rid):
     return row
 
 def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
-    user = (authors.get(row.author_id) if authors is not None else db.session.get(User,row.author_id)) if row.author_id else None
+    if authors is not None:
+        author_name=authors.get(row.author_id,'Deleted account')
+    else:
+        user=db.session.get(User,row.author_id) if row.author_id else None
+        author_name=user.name if user else 'Deleted account'
     source_key=(row.source.get('kind'),row.source.get('id')) if row.source else None
     if sources is not None and source_key:
         if source_key not in sources: sources[source_key]=resolve_source(room,row.source)
@@ -43,7 +47,7 @@ def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
     else: linked=resolve_source(room,row.source)
     return {'id':row.id,'title':row.title,'description':row.description,'kind':row.kind,
             'content':row.content,'folderId':row.folder_id,'tags':row.tags,'version':row.version,
-            'pinned':row.pinned,'status':row.status,'reason':row.reason,'author':user.name if user else 'Deleted account',
+            'pinned':row.pinned,'status':row.status,'reason':row.reason,'author':author_name,
             'authorId':row.author_id,'createdAt':row.created_at.isoformat()+'Z',
             'source':linked,'fileName':row.file_name,'size':row.size_bytes,
             'downloadUrl':f'/api/room/{room.token}/resources/{row.id}/file' if row.file_name and row.status!='rejected' else None,
@@ -139,7 +143,7 @@ def resources(token):
     folders = db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id == room.id).order_by(ResourceFolder.name)).all()
     counts = dict(db.session.execute(accessible.with_only_columns(Resource.folder_id, func.count()).group_by(Resource.folder_id)).all())
     page=rows[:50]
-    authors={u.id:u for u in db.session.scalars(select(User).where(User.id.in_({r.author_id for r in page if r.author_id})))} if page else {}
+    authors=dict(db.session.execute(select(User.id,User.name).where(User.id.in_({r.author_id for r in page if r.author_id}))).all()) if page else {}
     bookmarks=set(db.session.scalars(select(ResourceBookmark.resource_id).where(ResourceBookmark.user_id==member.user_id,ResourceBookmark.resource_id.in_([r.id for r in page])))) if page else set()
     sources={}
     return {'resources': [serialize(r, room, member, role, authors=authors, bookmarks=bookmarks, sources=sources) for r in page],

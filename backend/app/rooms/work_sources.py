@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.orm import load_only
 
 from ..extensions import db
 from ..models import Announcements, MessageAttachment, Note, Recording, RoomDeadline, RoomMessage, RoomTask, VisualPin, Resource, ResourceFolder, RoomDocument
@@ -28,6 +29,8 @@ def available_work(room, kind, item_id=None):
         if model is None:
             return []
         query = select(model).where(model.room_id == room.id)
+    if kind == 'document':
+        query = query.options(load_only(RoomDocument.id,RoomDocument.title))
     if item_id is not None:
         query = query.where(model.id == item_id)
     rows = db.session.scalars(query.order_by(model.id.desc()).limit(40))

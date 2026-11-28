@@ -8,7 +8,9 @@ cleanup(){ trap - TERM INT EXIT; for pid in "${pids[@]}"; do kill -TERM "$pid" 2
 trap cleanup TERM INT EXIT
 gunicorn --bind 127.0.0.1:5000 --workers 1 --threads 8 --access-logfile - wsgi:app & pids+=($!)
 node /app/collaboration/server.mjs & pids+=($!)
-flask --app wsgi reminders-worker & pids+=($!)
-flask --app wsgi moellim-worker & pids+=($!)
+if [[ "${RUN_BACKGROUND_WORKERS:-true}" != "false" ]]; then
+    flask --app wsgi reminders-worker & pids+=($!)
+    flask --app wsgi moellim-worker & pids+=($!)
+fi
 node /app/collaboration/gateway.mjs & pids+=($!)
 wait -n "${pids[@]}"

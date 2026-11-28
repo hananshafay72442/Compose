@@ -28,7 +28,7 @@ class DocumentCheckpoint(db.Model):
     name: Mapped[str] = mapped_column(String(100))
     title: Mapped[str] = mapped_column(String(150))
     topic: Mapped[str] = mapped_column(String(100))
-    blocks: Mapped[list] = mapped_column(JSON)
+    blocks: Mapped[list] = mapped_column(JSON,deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime,default=utc_now)
 
 class DocumentComment(db.Model):
