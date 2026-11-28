@@ -12,7 +12,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --include=dev
 COPY frontend/ ./
 COPY --from=collaboration /app/frontend/public/compose-collaboration.js ./public/compose-collaboration.js
-RUN npm run build
+RUN npm run build && node scripts/compress-assets.mjs
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONUNBUFFERED=1 \

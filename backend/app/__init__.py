@@ -36,6 +36,9 @@ def create_app(config_class=None):
         if session.get("user_id") and session_user() is None:
             session.clear()
 
+    from .performance_limits import install as install_performance_limits
+    install_performance_limits(app)
+
     from .rooms import rooms_bp
     app.register_blueprint(rooms_bp)
 

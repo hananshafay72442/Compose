@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo,ZoneInfoNotFoundError
 import re
 from secrets import token_hex
 from flask import request,current_app
-from sqlalchemy import select
+from sqlalchemy import select,func
 from . import rooms_bp
 from .permissions import require_room,require_admin,RoomAccessError,MODERATORS
 from .work_sources import resolve_source
@@ -46,15 +46,27 @@ def pulse(token):
     if kind!='all': query=query.where(Contribution.kind==kind)
     first=today-timedelta(days=period-1)
     start=datetime.combine(first,datetime.min.time(),zone).astimezone(timezone.utc).replace(tzinfo=None)
-    # Lifetime streak uses distinct local activity days, period totals use the requested window.
-    all_dates=db.session.scalars(query.with_only_columns(Contribution.created_at)).all()
-    active={day_of(d,zone) for d in all_dates if day_of(d,zone)<=today}
+    # SQL aggregation for UTC; stream other zones for exact DST/local-day behavior.
+    dates=query.with_only_columns(Contribution.created_at,maintain_column_froms=True)
+    active=set()
+    counts={}
+    if str(zone) in ('UTC','Etc/UTC'):
+        day=func.date(Contribution.created_at)
+        grouped=query.with_only_columns(day,func.count(),maintain_column_froms=True).group_by(day)
+        for raw,count in db.session.execute(grouped):
+            d=raw if isinstance(raw,date) else date.fromisoformat(str(raw))
+            if d<=today: active.add(d)
+            if first<=d<=today: counts[d.isoformat()]=count
+    else:
+        stream=db.session.scalars(dates.execution_options(yield_per=500))
+        try:
+            for value in stream:
+                d=day_of(value,zone)
+                if d<=today: active.add(d)
+                if first<=d<=today: counts[d.isoformat()]=counts.get(d.isoformat(),0)+1
+        finally: stream.close()
     current,longest=streaks(active,today)
     rows=db.session.execute(query.where(Contribution.created_at>=start).order_by(Contribution.created_at.desc(),Contribution.id.desc()).offset(offset).limit(51)).all()
-    counts={}
-    for value in all_dates:
-        d=day_of(value,zone)
-        if first<=d<=today: counts[d.isoformat()]=counts.get(d.isoformat(),0)+1
     items=[]
     for row,name in rows[:50]:
         if row.kind=='commit': source={'title':row.title,'url':row.external_url}

@@ -68,11 +68,15 @@ textarea {
 
 @font-face {
     font-family: "Space Grotesk";
+    font-display: swap;
+    font-weight: 300 700;
     src: url("../assets/fonts/space-grotesk/space-grotesk-variable.ttf");
 }
 
 @font-face {
     font-family: "Manrope";
+    font-display: swap;
+    font-weight: 200 800;
     src: url("../assets/fonts/manrope/manrope-variable.ttf");
 }
 

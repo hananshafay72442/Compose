@@ -57,6 +57,10 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {
         "connect_args": connect_args,
         "pool_pre_ping": True,
+        "pool_size": 5,
+        "max_overflow": 3,
+        "pool_timeout": 10,
+        "pool_recycle": 300,
     }
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
