@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import LandingArt, { LandingIcon } from './LandingArt';
+import { LandingIcon } from './LandingArt';
+import FeaturePreview from './FeaturePreview';
+import useFeaturePreviews from './useFeaturePreviews';
 import styles from './FeatureRail.module.css';
 
 const features = [
@@ -11,95 +13,120 @@ const features = [
 ];
 
 const clamp = (value, max) => Math.min(max, Math.max(0, value));
+const pageOffset = ({ range, travel, start }) => clamp(window.scrollY - start, travel) / travel * range;
 
 export default function FeatureRail() {
     const section = useRef(null);
     const scene = useRef(null);
     const viewport = useRef(null);
-    const geometry = useRef({ range: 0, travel: 0, top: 0 });
+    const progress = useRef(null);
+    const geometry = useRef({ range: 0, travel: 0, start: 0, step: 0 });
     const [edge, setEdge] = useState('start');
+    const replay = useFeaturePreviews(viewport);
 
     useEffect(() => {
         const container = section.current;
         const panel = scene.current;
         const rail = viewport.current;
+        const bar = progress.current;
+        const strip = rail.firstElementChild;
+        const desktop = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
+        const touch = matchMedia('(any-pointer: coarse)');
         const motion = matchMedia('(prefers-reduced-motion: reduce)');
+        const media = [desktop, touch, motion];
         let frame = 0;
+        let pinned = false;
+        let lastLeft = -1;
+        let lastEdge = 'start';
 
-        function setProgress() {
+        function updateProgress() {
             const { range } = geometry.current;
-            const progress = range ? rail.scrollLeft / range : 0;
-            panel.style.setProperty('--rail-progress', progress.toFixed(4));
-            setEdge(rail.scrollLeft < 2 ? 'start' : rail.scrollLeft >= range - 2 ? 'end' : 'middle');
+            const left = clamp(rail.scrollLeft, range);
+            const scale = range ? .12 + .88 * left / range : 1;
+            bar.style.transform = `scaleX(${scale})`;
+            const nextEdge = range < 2 ? 'both' : left < 2 ? 'start' : left >= range - 2 ? 'end' : 'middle';
+            if (nextEdge !== lastEdge) {
+                lastEdge = nextEdge;
+                setEdge(nextEdge);
+            }
+        }
+
+        function syncPage() {
+            frame = 0;
+            const left = Math.round(pageOffset(geometry.current));
+            if (left === lastLeft) return;
+            lastLeft = left;
+            rail.scrollLeft = left;
         }
 
         function onPageScroll() {
-            if (frame || !geometry.current.travel) return;
-            frame = requestAnimationFrame(() => {
-                frame = 0;
-                const { range, travel, top } = geometry.current;
-                if (!travel) return;
-                const distance = clamp(top - container.getBoundingClientRect().top, travel);
-                rail.scrollLeft = distance / travel * range;
-            });
+            if (!frame && Math.round(pageOffset(geometry.current)) !== lastLeft) {
+                frame = requestAnimationFrame(syncPage);
+            }
         }
 
         function measure() {
             const range = Math.max(0, rail.scrollWidth - rail.clientWidth);
             const height = panel.offsetHeight;
-            const top = Math.max(78, Math.round((innerHeight - height) / 2));
-            const canPin = !motion.matches && range > 2 && height + top + 18 < innerHeight;
-            const travel = canPin ? Math.round(range * .86) : 0;
-            geometry.current = { range, travel, top };
-            container.dataset.pinned = String(canPin);
-            container.style.setProperty('--rail-top', `${top}px`);
-            container.style.setProperty('--rail-travel', `${travel ? travel + 72 : 0}px`);
-            if (canPin) onPageScroll();
-            setProgress();
+            const top = Math.max(78, Math.round((window.innerHeight - height) / 2));
+            const start = window.scrollY + container.getBoundingClientRect().top - top;
+            const step = strip.children[1].offsetLeft - strip.firstElementChild.offsetLeft;
+            const canPin = desktop.matches && !touch.matches && !motion.matches && range > 2
+                && height + top + 18 < window.innerHeight;
+            const travel = canPin ? Math.max(1, Math.round(range * .86)) : 0;
+
+            geometry.current = { range, travel, start, step };
+            if (pinned !== canPin) {
+                pinned = canPin;
+                container.dataset.pinned = String(pinned);
+                if (pinned) window.addEventListener('scroll', onPageScroll, { passive: true });
+                else window.removeEventListener('scroll', onPageScroll);
+            }
+            if (pinned) {
+                container.style.setProperty('--rail-top', `${top}px`);
+                container.style.setProperty('--rail-travel', `${travel + 72}px`);
+                cancelAnimationFrame(frame);
+                lastLeft = -1;
+                syncPage();
+            } else {
+                cancelAnimationFrame(frame);
+                frame = 0;
+            }
+            updateProgress();
         }
 
         const observer = new ResizeObserver(measure);
-        const cardVisibility = new IntersectionObserver(entries => {
-            for (const entry of entries) entry.target.dataset.inView = String(entry.isIntersecting);
-        }, { root: rail, threshold: .72 });
-        for (const card of rail.firstElementChild.children) cardVisibility.observe(card);
         observer.observe(panel);
-        observer.observe(rail.firstElementChild);
+        observer.observe(strip);
+        observer.observe(container.parentElement);
         window.addEventListener('resize', measure);
-        window.addEventListener('scroll', onPageScroll, { passive: true });
-        motion.addEventListener('change', measure);
-        rail.addEventListener('scroll', setProgress, { passive: true });
+        rail.addEventListener('scroll', updateProgress, { passive: true });
+        media.forEach(query => query.addEventListener('change', measure));
         measure();
 
         return () => {
             observer.disconnect();
-            cardVisibility.disconnect();
             window.removeEventListener('resize', measure);
             window.removeEventListener('scroll', onPageScroll);
-            motion.removeEventListener('change', measure);
-            rail.removeEventListener('scroll', setProgress);
+            rail.removeEventListener('scroll', updateProgress);
+            media.forEach(query => query.removeEventListener('change', measure));
             cancelAnimationFrame(frame);
         };
     }, []);
 
-    function scrollRail(next, behavior = 'smooth') {
-        const { range, travel, top } = geometry.current;
+    function scrollRail(next, behavior) {
+        const { range, travel, start } = geometry.current;
         const offset = clamp(next, range);
-        if (travel) {
-            const start = window.scrollY + section.current.getBoundingClientRect().top - top;
-            window.scrollTo({ top: start + offset / range * travel, behavior });
-        } else {
-            viewport.current.scrollTo({ left: offset, behavior });
-        }
+        if (travel) window.scrollTo({ top: start + offset / range * travel, behavior });
+        else viewport.current.scrollTo({ left: offset, behavior });
     }
 
     function browse(direction) {
-        const rail = viewport.current;
-        const { range } = geometry.current;
-        if (direction < 0 ? rail.scrollLeft < 2 : rail.scrollLeft >= range - 2) return;
-        const step = rail.children[0].children[1].offsetLeft - rail.children[0].children[0].offsetLeft;
+        const { range, step, travel } = geometry.current;
+        const left = travel ? pageOffset(geometry.current) : viewport.current.scrollLeft;
+        if (direction < 0 ? left < 2 : left >= range - 2) return;
         const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-        scrollRail(rail.scrollLeft + direction * step, behavior);
+        scrollRail(left + direction * step, behavior);
     }
 
     function handleRailKey(event) {
@@ -108,24 +135,14 @@ export default function FeatureRail() {
         browse(event.key === 'ArrowRight' ? 1 : -1);
     }
 
-    const swipe = useRef(null);
-
-    function startSwipe(event) {
-        if (event.pointerType !== 'touch' || !geometry.current.travel) return;
-        swipe.current = { x: event.clientX, y: event.clientY, offset: viewport.current.scrollLeft };
-    }
-
-    function moveSwipe(event) {
-        const start = swipe.current;
-        if (!start) return;
-        const dx = event.clientX - start.x;
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(event.clientY - start.y)) {
-            scrollRail(start.offset - dx, 'instant');
-        }
-    }
-
-    function endSwipe() {
-        swipe.current = null;
+    function revealFocusedPreview(event) {
+        if (!geometry.current.travel) return;
+        const card = event.target.closest('[data-feature]');
+        if (!card) return;
+        const rail = viewport.current;
+        const left = pageOffset(geometry.current);
+        const offset = Math.max(card.offsetLeft + card.offsetWidth - rail.clientWidth, Math.min(left, card.offsetLeft));
+        if (Math.abs(offset - left) > 1) scrollRail(offset, 'instant');
     }
 
     return (
@@ -137,29 +154,30 @@ export default function FeatureRail() {
                         <p>Start with a room and bring in the tools your team needs.</p>
                     </div>
                     <div className={styles.controls}>
-                        <button type="button" aria-label="Scroll features left" aria-controls="landing-features" aria-disabled={edge === 'start'}
+                        <button type="button" aria-label="Scroll features left" aria-controls="landing-features" aria-disabled={edge === 'start' || edge === 'both'}
                             onClick={() => browse(-1)}><LandingIcon name="left" /></button>
-                        <button type="button" aria-label="Scroll features right" aria-controls="landing-features" aria-disabled={edge === 'end'}
+                        <button type="button" aria-label="Scroll features right" aria-controls="landing-features" aria-disabled={edge === 'end' || edge === 'both'}
                             onClick={() => browse(1)}><LandingIcon name="right" /></button>
                     </div>
                 </header>
-                <div id="landing-features" ref={viewport} className={styles.viewport} role="region" aria-label="Compose features"
-                    tabIndex={0} onKeyDown={handleRailKey} onPointerDown={startSwipe} onPointerMove={moveSwipe}
-                    onPointerUp={endSwipe} onPointerCancel={endSwipe}>
-                    <ul className={styles.rail}>
-                        {features.map(({ type, title, text }) => (
-                            <li key={type} className={styles.card} data-feature={type}>
-                                <div className={styles.art} data-landing-art aria-hidden="true"><LandingArt type={type} /></div>
-                                <div className={styles.cardCopy}>
-                                    <LandingIcon name={type} />
-                                    <h3>{title}</h3>
-                                    <p>{text}</p>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
+                <div className={styles.frame} data-edge={edge}>
+                    <div id="landing-features" ref={viewport} className={styles.viewport} role="region" aria-label="Compose features"
+                        tabIndex={0} onKeyDown={handleRailKey} onFocus={revealFocusedPreview}>
+                        <ul className={styles.rail}>
+                            {features.map(({ type, title, text }) => (
+                                <li key={type} className={styles.card} data-feature={type}>
+                                    <FeaturePreview type={type} title={title} replay={replay} />
+                                    <div className={styles.cardCopy}>
+                                        <LandingIcon name={type} />
+                                        <h3>{title}</h3>
+                                        <p>{text}</p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
                 </div>
-                <div className={styles.progress} aria-hidden="true"><span /></div>
+                <div className={styles.progress} aria-hidden="true"><span ref={progress} /></div>
             </div>
         </section>
     );
