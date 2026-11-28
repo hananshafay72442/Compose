@@ -6,17 +6,24 @@ import { runInNewContext } from 'node:vm';
 import { localDateTime, formatEventTime } from '../src/features/events/eventTime.js';
 
 const source = await readFile(new URL('../public/notifications-sw.js', import.meta.url), 'utf8');
-function worker(clients = []) {
+function worker(clients = [], active = new Map()) {
     const handlers = {}, shown = [], opened = [], messages = [];
     const self = {
         location: { origin: 'https://compose.example' },
         addEventListener: (name, handler) => { handlers[name] = handler; },
-        registration: { showNotification: async (title, options) => { shown.push({ title, ...options }); } },
+        registration: {
+            getNotifications: async ({ tag }) => active.has(tag) ? [active.get(tag)] : [],
+            showNotification: async (title, options) => {
+                const notification = { title, ...options };
+                shown.push(notification);
+                active.set(options.tag, notification);
+            },
+        },
         clients: { matchAll: async () => clients, openWindow: async url => opened.push(url) },
     };
     clients.forEach(client => { client.postMessage = data => messages.push(data); });
     runInNewContext(source, { self, URL, Date });
-    return { handlers, shown, opened, messages };
+    return { handlers, shown, opened, messages, active };
 }
 async function push(state, data) {
     let done = Promise.resolve();
@@ -68,4 +75,39 @@ test('clicking a reminder focuses the existing tab or opens Compose', async () =
     const absent = worker();
     absent.handlers.notificationclick(event); await done;
     assert.equal(absent.opened[0], 'https://compose.example/dashboard/events?event=12');
+});
+
+function chatPush(tag, id, title = 'Programming') {
+    return { title, tag, chatMessageId: id, body: `Mohid: Message ${id}`,
+        url: `/dashboard/rooms/123456?view=chat&group=${tag.split('-').at(-1)}&message=${id}` };
+}
+
+test('chat pushes stack per conversation during bursts and worker restarts', async () => {
+    const a = 'compose-chat-2-1-3', b = 'compose-chat-2-2-4';
+    const state = worker();
+    await Promise.all([push(state, chatPush(a, 10)), push(state, chatPush(b, 11)), push(state, chatPush(a, 13))]);
+    const restarted = worker([], state.active);
+    await push(restarted, chatPush(a, 12)); // Delivered late.
+    await push(restarted, chatPush(a, 10)); // Delivered twice.
+    const card = state.active.get(a);
+    assert.equal(state.active.size, 2);
+    assert.equal(card.title, 'Programming (3)');
+    assert.equal(card.body, 'Mohid: Message 13\nMohid: Message 12');
+    assert.equal(card.data.url, chatPush(a, 13).url);
+    assert.equal(state.active.get(b).title, 'Programming');
+    assert.equal(restarted.shown.length, 1);
+    state.active.delete(a); // A tap or swipe clears the OS notification.
+    await push(restarted, chatPush(a, 15));
+    assert.equal(state.active.get(a).title, 'Programming');
+    assert.equal(state.active.get(a).body, 'Mohid: Message 15');
+});
+
+test('a busy conversation caps the displayed count and keeps two previews', async () => {
+    const state = worker(), tag = 'compose-chat-7-1-3';
+    for (let id = 1; id <= 105; id++) await push(state, chatPush(tag, id));
+    await push(state, chatPush(tag, 1));
+    const card = state.active.get(tag);
+    assert.equal(card.title, 'Programming (99+)');
+    assert.equal(card.data.chat.ids.length, 100);
+    assert.equal(card.body, 'Mohid: Message 105\nMohid: Message 104');
 });

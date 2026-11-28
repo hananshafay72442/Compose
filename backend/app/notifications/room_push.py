@@ -84,50 +84,47 @@ def due_label(value, settings):
     return value.astimezone(zone).strftime('%d %b %Y, %I:%M %p %Z')
 
 
-def push_content(alert, room):
-    """Resolve the live, authorized source, not a potentially stale preview.
+def chat_push_content(alert, room, message_id):
+    message = db.session.get(RoomMessage, message_id)
+    if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':
+        return None
+    group = db.session.get(RoomGroup, message.group_id)
+    if not group or group.room_id != room.id:
+        return None
 
-    The worker has already rechecked subscription ownership, room membership,
-    user preferences, mute state and deadline eligibility. Each alert keeps a
-    unique tag and its existing source URL.
-    """
+    text = preview(message.body, 90)
+    if message.kind == 'share':
+        from ..rooms.work_sources import resolve_source
+        linked = resolve_source(room, message.work_source)
+        if not linked:
+            return None
+        text = f"Shared {linked['kind']}: {linked['title']}" + (f" — {text}" if text else "")
+    if message.attachment:
+        text = f'File: {message.attachment.original_name}' + (f' — {text}' if text else '')
+
+    sender = preview(message.sender.name, 32) or 'Room member'
+    action = {'mention': ' mentioned you', 'reply': ' replied'}.get(alert.kind, '')
+    return {
+        'title': preview(group.name, 48),
+        'body': preview(f"{sender}{action}: {text or 'Shared a message'}", 96),
+        'tag': f'compose-chat-{alert.user_id}-{room.id}-{group.id}',
+        'chatMessageId': message.id,
+        'url': alert_data(alert, room)['url'],
+        'notificationId': -alert.id,
+    }
+
+
+def push_content(alert, room):
+    """Build a preview from the live source after checking delivery eligibility."""
     source = alert.source or {}
     kind = source.get('kind')
     item_id = source.get('id')
+    if kind == 'message' and alert.kind in ('message', 'mention', 'reply'):
+        return chat_push_content(alert, room, item_id)
+
     label = LABELS.get(alert.kind, 'Room activity')
     context = preview(room.room_name, 60)
-    body = None
-    title = None
-    if kind == 'message' and alert.kind in ('message', 'mention', 'reply'):
-        message = db.session.get(RoomMessage, item_id)
-        if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':
-            return None
-        group = db.session.get(RoomGroup, message.group_id)
-        group_name = preview(group.name, 36) if group and group.room_id == room.id else ''
-        if group_name:
-            context += ' · ' + group_name
-        text = preview(message.body)
-        if message.kind == 'share':
-            from ..rooms.work_sources import resolve_source
-            linked = resolve_source(room, message.work_source)
-            if not linked:
-                return None
-            text = preview(linked['title'], 120) + (f' — {text}' if text else '')
-            label = 'Shared ' + ('resource' if linked['kind'] == 'resource' else linked['kind'])
-        if message.attachment:
-            filename = preview(message.attachment.original_name, 100)
-            if alert.kind == 'message':
-                label = 'New attachment'
-            text = f'File: {filename}' + (f' — {text}' if text else '')
-        sender = preview(message.sender.name, 48) or 'Room member'
-        if alert.kind == 'mention':
-            title = f'{sender} mentioned you'
-        elif alert.kind == 'reply':
-            title = f'{sender} replied'
-        else:
-            title = sender + (f' · {group_name}' if group_name else '')
-        body = text or 'Shared a message'
-    elif kind in ('deadline','task'):
+    if kind in ('deadline','task'):
         model = RoomDeadline if kind == 'deadline' else RoomTask
         item = db.session.get(model, item_id)
         if not item or item.room_id != room.id:
@@ -181,7 +178,7 @@ def push_content(alert, room):
     content = alert_data(alert, room)
     # Android already supplies the application name. Keep useful content first
     # so collapsed notifications show the message or deadline, not metadata.
-    return {'title': preview(title or label, 96), 'body': body + '\n' + context,
+    return {'title': preview(label, 96), 'body': body + '\n' + context,
             'url':content['url'],'tag':f'compose-room-{alert.id}','notificationId':-alert.id}
 
 
