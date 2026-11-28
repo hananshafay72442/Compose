@@ -2,10 +2,11 @@ from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from ..extensions import db, socketio
-from ..models import Room, RoomAlert, RoomAlertSetting, RoomDeadline, RoomMember, RoomTask, PushSubscription, UserSettings, RoomPushDelivery
-from ..models.messaging import utc_now
+from ..models import Room, RoomAlert, RoomAlertSetting, RoomDeadline, RoomGroup, RoomMember, RoomTask, PushSubscription, UserSettings, RoomPushDelivery
+from ..models.messaging import RoomMessage, utc_now
 from ..models.notifications import DEFAULT_DEADLINE_REMINDER_MINUTES
 
 
@@ -68,12 +69,51 @@ def room_alert_query(user):
     ).where(RoomAlert.user_id == user, RoomAlert.dismissed_at.is_(None), RoomAlertSetting.user_id.is_(None))
 
 
+def preview(value, limit=240):
+    value = ' '.join((value or '').split())
+    return value if len(value) <= limit else value[:limit - 1] + '…'
+
+
+def chat_alert_data(row, room):
+    from ..rooms.work_sources import resolve_source
+
+    query = (select(RoomMessage, RoomGroup.name)
+        .join(RoomGroup, RoomGroup.id == RoomMessage.group_id)
+        .options(joinedload(RoomMessage.sender), joinedload(RoomMessage.attachment))
+        .where(RoomMessage.id == row.source.get('id'), RoomMessage.room_id == room.id,
+               RoomGroup.room_id == room.id, RoomMessage.deleted_at.is_(None),
+               RoomMessage.review_status == 'published'))
+    result = db.session.execute(query).one_or_none()
+    if result is None:
+        return None
+    message, group_name = result
+    text = preview(message.body, 90)
+    if message.kind == 'share':
+        linked = resolve_source(room, message.work_source)
+        if not linked:
+            return None
+        text = f"Shared {linked['kind']}: {linked['title']}" + (f' — {text}' if text else '')
+    if message.attachment:
+        text = f'File: {message.attachment.original_name}' + (f' — {text}' if text else '')
+    prefix = {'mention': 'Mentioned you: ', 'reply': 'Replied: '}.get(row.kind, '')
+    return {
+        'name': preview(group_name, 48),
+        'sender': preview(message.sender.name, 32) or 'Room member',
+        'preview': preview(prefix + (text or 'Shared a message'), 100),
+        'messageId': message.id,
+        'groupId': message.group_id,
+    }
+
+
 def alert_data(row, room):
     from ..rooms.work_sources import resolve_source
 
     source = row.source
     root = f"/dashboard/rooms/{room.token}"
-    if source["kind"] == "submissions":
+    chat = chat_alert_data(row, room) if source["kind"] == "message" else None
+    if chat:
+        url = root + f"?view=chat&group={chat['groupId']}&message={chat['messageId']}"
+    elif source["kind"] == "submissions":
         url = root + "?view=settings&section=submissions"
     elif source["kind"] == "resource":
         from ..models import Resource
@@ -84,7 +124,7 @@ def alert_data(row, room):
     else:
         original = resolve_source(room, source)
         url = original["url"] if original else root
-    return {"id": -row.id, "title": row.title, "kind": row.kind, "url": url,
+    return {**({"chat": chat} if chat else {}), "id": -row.id, "title": row.title, "kind": row.kind, "url": url,
             "roomName": room.room_name, "groupKey": f"{room.id}:{row.group_key}",
             "read": row.read_at is not None, "createdAt": row.created_at.isoformat() + "Z"}
 

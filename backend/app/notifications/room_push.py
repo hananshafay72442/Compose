@@ -6,9 +6,9 @@ from flask import current_app
 from sqlalchemy import select,update
 from ..extensions import db
 from ..models import (Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,RoomTask,
-                      RoomPushDelivery,PushDelivery,PushSubscription,UserSettings,RoomGroup,Resource,Note)
+                      RoomPushDelivery,PushDelivery,PushSubscription,UserSettings,Resource,Note)
 from ..models.messaging import RoomMessage, utc_now
-from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts
+from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts, preview
 
 LABELS={'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
         'assignment':'Task assignment','approval':'Review decision'}
@@ -66,12 +66,6 @@ def delivery_window(alert, sub, now):
         expires_at = row.due_at
     return ready_at, expires_at
 
-def preview(value, limit=240):
-    """Plain-text, bounded notification previews (including Unicode)."""
-    value = ' '.join((value or '').split())
-    return value if len(value) <= limit else value[:limit-1] + '…'
-
-
 def due_label(value, settings):
     if value is None:
         return None
@@ -84,33 +78,20 @@ def due_label(value, settings):
     return value.astimezone(zone).strftime('%d %b %Y, %I:%M %p %Z')
 
 
-def chat_push_content(alert, room, message_id):
-    message = db.session.get(RoomMessage, message_id)
-    if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':
+def chat_push_content(alert, room):
+    content = alert_data(alert, room)
+    chat = content.get('chat')
+    if not chat:
         return None
-    group = db.session.get(RoomGroup, message.group_id)
-    if not group or group.room_id != room.id:
-        return None
-
-    text = preview(message.body, 90)
-    if message.kind == 'share':
-        from ..rooms.work_sources import resolve_source
-        linked = resolve_source(room, message.work_source)
-        if not linked:
-            return None
-        text = f"Shared {linked['kind']}: {linked['title']}" + (f" — {text}" if text else "")
-    if message.attachment:
-        text = f'File: {message.attachment.original_name}' + (f' — {text}' if text else '')
-
-    sender = preview(message.sender.name, 32) or 'Room member'
-    action = {'mention': ' mentioned you', 'reply': ' replied'}.get(alert.kind, '')
     return {
-        'title': preview(group.name, 48),
-        'body': preview(f"{sender}{action}: {text or 'Shared a message'}", 96),
-        'tag': f'compose-chat-{alert.user_id}-{room.id}-{group.id}',
-        'chatMessageId': message.id,
-        'url': alert_data(alert, room)['url'],
-        'notificationId': -alert.id,
+        'title': chat['name'],
+        'body': f"{chat['sender']}: {chat['preview']}",
+        'sender': chat['sender'],
+        'preview': chat['preview'],
+        'tag': f"compose-chat-{alert.user_id}-{room.id}-{chat['groupId']}",
+        'chatMessageId': chat['messageId'],
+        'url': content['url'],
+        'notificationId': content['id'],
     }
 
 
@@ -120,7 +101,7 @@ def push_content(alert, room):
     kind = source.get('kind')
     item_id = source.get('id')
     if kind == 'message' and alert.kind in ('message', 'mention', 'reply'):
-        return chat_push_content(alert, room, item_id)
+        return chat_push_content(alert, room)
 
     label = LABELS.get(alert.kind, 'Room activity')
     context = preview(room.room_name, 60)

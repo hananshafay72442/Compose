@@ -133,7 +133,11 @@ export function NotificationProvider({ children }) {
             group.count += 1;
             group.ids.push(row.id);
             group.read &&= row.read;
-        } else grouped.set(key, { ...row, count: 1, ids: [row.id], label: labels[row.kind] });
+            if (row.chat && group.previews.length < 2) group.previews.push(row.chat);
+        } else grouped.set(key, {
+            ...row, count: 1, ids: [row.id], label: labels[row.kind],
+            previews: row.chat ? [row.chat] : [],
+        });
     }
     const notifications = [...grouped.values()];
     const unread = inbox.reduce((total, page) => total + page.unread, 0);

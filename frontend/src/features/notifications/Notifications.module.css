@@ -102,6 +102,11 @@
 .notificationTitle { display:flex; align-items:flex-start; gap:6px; }
 :is(.inbox,.inboxPage) .notificationTitle strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; line-height:1.6; font-weight:550; }
 .notificationItem[data-unread='true'] .notificationTitle strong { font-weight:650; }
+:is(.inbox,.inboxPage) .notificationTitle[data-chat='true'] strong { font-weight:750; }
+.chatPreviews { margin-top:4px; color:var(--text-secondary); font-size:.75rem; line-height:1.55; }
+.chatPreviews p { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.chatPreviews b { color:var(--text); font-weight:750; }
+.inboxPage .chatPreviews { font-size:.84rem; }
 :is(.inbox,.inboxPage) .groupCount { flex:none; padding:2px 5px; border-radius:5px; color:var(--accent-strong); background:var(--accent-soft); font-size:10px; line-height:1.5; }
 .notificationContext { display:flex; align-items:center; gap:8px; margin-top:5px; }
 :is(.inbox,.inboxPage) .notificationContext > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:10px; color:var(--text-secondary); }

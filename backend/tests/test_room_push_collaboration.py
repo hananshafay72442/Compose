@@ -146,7 +146,7 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(deliver_room_push(sender=lambda **kw:deliveries.append(kw)),1)
         mention = json.loads(deliveries[-1]['data'])
         self.assertEqual(mention['title'], group.name)
-        self.assertEqual(mention['body'], 'Owner mentioned you: @Member next update')
+        self.assertEqual(mention['body'], 'Owner: Mentioned you: @Member next update')
         self.assertEqual(mention['tag'], f'compose-chat-2-{self.room_id}-{group.id}')
 
         other = self.write(self.base + '/groups', {'name': 'Programming'})
@@ -159,5 +159,13 @@ class PushCollaborationTest(unittest.TestCase):
         distinct = json.loads(deliveries[-1]['data'])
         self.assertEqual(distinct['title'], 'Programming')
         self.assertNotEqual(distinct['tag'], mention['tag'])
-        self.assertLessEqual(len(distinct['body']), 96)
+        self.assertLessEqual(len(distinct['preview']), 100)
         self.assertIn(f'group={group_id}', distinct['url'])
+
+        self.sign_in(2)
+        notifications = self.client.get('/api/notifications/room-activity').json['notifications']
+        chats = {row['chat']['name']: row['chat'] for row in reversed(notifications) if 'chat' in row}
+        self.assertEqual(set(chats), {group.name, 'Programming'})
+        self.assertEqual(chats[group.name]['sender'], 'Owner')
+        self.assertEqual(chats[group.name]['preview'], 'Mentioned you: @Member next update')
+        self.assertEqual(chats['Programming']['messageId'], posted.json['id'])

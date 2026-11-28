@@ -28,16 +28,25 @@ export async function disableBrowserPush() {
         await api('/notifications/subscriptions', { method: 'DELETE', body: { endpoint: subscription.endpoint } });
         await subscription.unsubscribe();
     }
+    await closeDeviceNotifications(registration);
 }
 export async function signOut(destination = '/login') {
-    let subscription;
+    let registration, subscription;
     try {
-        const registration = await navigator.serviceWorker?.getRegistration();
+        registration = await navigator.serviceWorker?.getRegistration();
         subscription = await registration?.pushManager?.getSubscription();
     } catch { /* Browser storage failures must not prevent signing out. */ }
     await api('/auth/logout', { method: 'POST', body: { endpoint: subscription?.endpoint } });
     try { await subscription?.unsubscribe(); } catch { /* The server already removed this browser's subscription. */ }
+    await closeDeviceNotifications(registration);
     window.location.assign(destination);
+}
+
+async function closeDeviceNotifications(registration) {
+    try {
+        const notifications = await registration?.getNotifications?.();
+        notifications?.forEach(item => item.close());
+    } catch { /* The browser may not expose its notification tray. */ }
 }
 
 function equalBytes(a,b) { return a.length===b.length && a.every((value,i)=>value===b[i]); }

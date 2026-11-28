@@ -1,44 +1,83 @@
 /* This worker handles notifications only; authenticated pages are never cached. */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
-const chatUpdates = new Map();
 
-async function updateChat(data, options) {
-    const { tag } = options;
-    const active = await self.registration.getNotifications({ tag }).catch(() => []);
-    const previous = active[0]?.data?.chat;
-    const ids = previous?.ids || [];
+const inboxUrl = '/dashboard/notifications';
+const chatUpdates = new Map();
+const chatTag = /^compose-chat-(\d+)-(\d+)-(\d+)$/;
+
+function dashboardUrl(value) {
+    try {
+        const url = new URL(value, self.location.origin);
+        if (url.origin === self.location.origin && url.pathname.startsWith('/dashboard/')) {
+            return url.pathname + url.search;
+        }
+    } catch { /* Use the fallback URL. */ }
+    return '/dashboard/deadlines';
+}
+
+function summary(messages) {
+    const chats = new Map();
+    for (const message of messages) {
+        const group = chats.get(message.chat);
+        if (group) group.push(message);
+        else chats.set(message.chat, [message]);
+    }
+    if (chats.size === 1) {
+        const [latest] = messages;
+        const sameSender = latest.sender && messages.every(message => message.sender === latest.sender);
+        const title = sameSender ? `${latest.title} · ${latest.sender}` : latest.title;
+        const body = messages.slice(0, 3).map(message => sameSender ? message.preview : message.body).join('\n');
+        return { title, body, url: latest.url };
+    }
+    const total = messages.length === 100 ? '99+' : messages.length;
+    const body = [...chats.values()].slice(0, 3).map(([latest]) =>
+        `${latest.title} · ${latest.body}`);
+    if (chats.size > 3) body.push(`+${chats.size - 3} more chats`);
+    return { title: `${total} messages in ${chats.size} chats`, body: body.join('\n'), url: inboxUrl };
+}
+
+async function updateChat(data, options, conversation, legacyPrefix) {
+    const active = await self.registration.getNotifications().catch(() => []);
+    const previous = active.find(item => item.tag === options.tag)?.data?.messages || [];
     const id = data.chatMessageId;
-    // Once the count reads 99+, older IDs cannot affect the count or previews.
-    if (ids.includes(id) || (ids.length === 100 && id < ids[99])) return;
-    const newestFirst = (a, b) => b.id - a.id;
-    const latest = [...(previous?.latest || []), { id, body: data.body, url: options.data.url, title: data.title }]
-        .sort(newestFirst).slice(0, 2);
-    const messageIds = [...ids, id].sort((a, b) => b - a).slice(0, 100);
-    const count = messageIds.length;
-    const title = count === 1 ? latest[0].title : `${latest[0].title} (${count === 100 ? '99+' : count})`;
-    await self.registration.showNotification(title, {
-        ...options,
-        body: latest.map(message => message.body).join('\n'),
-        data: { url: latest[0].url, chat: { ids: messageIds, latest } },
+    // Keep the latest 100 IDs so retries do not inflate the summary.
+    if (previous.some(message => message.id === id) || (previous.length === 100 && id < previous.at(-1).id)) return;
+    const messages = [...previous, {
+        id, chat: conversation, title: data.title, body: data.body,
+        sender: data.sender, preview: data.preview, url: options.data.url,
+    }].sort((a, b) => b.id - a.id).slice(0, 100);
+    const view = summary(messages);
+    await self.registration.showNotification(view.title, {
+        ...options, body: view.body,
+        actions: [{ action: 'view-chats', title: 'View chats' }],
+        data: { url: view.url, messages },
     });
+    // Retire cards from the former per-chat layout after the new summary appears.
+    for (const item of active) if (item.tag.startsWith(legacyPrefix)) item.close();
 }
 
 function showPush(data, url) {
     const tag = String(data.tag || 'compose-room');
     const options = {
-        body: data.body, tag, renotify: false, icon: '/compose-icon-192.png',
-        badge: '/compose-badge-96.png', data: { url }, timestamp: Date.now(),
+        body: data.body, tag, renotify: false, icon: '/compose-fold-192.png',
+        badge: '/compose-fold-badge-96.png', data: { url }, timestamp: Date.now(),
     };
-    if (!Number.isSafeInteger(data.chatMessageId) || data.chatMessageId <= 0 || !self.registration.getNotifications) {
+    const conversation = chatTag.exec(tag);
+    if (!conversation || !Number.isSafeInteger(data.chatMessageId)
+        || data.chatMessageId <= 0 || !self.registration.getNotifications) {
         return self.registration.showNotification(data.title, options);
     }
-    // Finish replacing this chat's card before the next push reads it.
-    const previous = chatUpdates.get(tag) || Promise.resolve();
-    const update = previous.catch(() => {}).then(() => updateChat(data, options));
-    chatUpdates.set(tag, update);
+    const [, recipient, room, group] = conversation;
+    const summaryTag = `compose-chats-${recipient}`;
+    // Serialize all conversations for this recipient so simultaneous pushes cannot overwrite one another.
+    const previous = chatUpdates.get(summaryTag) || Promise.resolve();
+    const update = previous.catch(() => {}).then(() => updateChat(
+        data, { ...options, tag: summaryTag }, `${room}-${group}`, `compose-chat-${recipient}-`,
+    ));
+    chatUpdates.set(summaryTag, update);
     return update.finally(() => {
-        if (chatUpdates.get(tag) === update) chatUpdates.delete(tag);
+        if (chatUpdates.get(summaryTag) === update) chatUpdates.delete(summaryTag);
     });
 }
 
@@ -46,20 +85,25 @@ self.addEventListener('push', event => {
     let data;
     try { data = event.data?.json(); } catch { return; }
     if (!data || typeof data.title !== 'string' || typeof data.body !== 'string') return;
-    let url = '/dashboard/deadlines';
-    try { const parsed = new URL(data.url, self.location.origin); if (parsed.origin === self.location.origin && parsed.pathname.startsWith('/dashboard/')) url = parsed.pathname + parsed.search; } catch { /* Use the fallback URL. */ }
     event.waitUntil(Promise.all([
-        showPush(data, url),
-        self.clients.matchAll({type:'window', includeUncontrolled:true}).then(clients => clients.forEach(client => client.postMessage({type:'compose-notification'}))),
+        showPush(data, dashboardUrl(data.url)),
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+            .then(clients => clients.forEach(client => client.postMessage({ type: 'compose-notification' }))),
     ]));
 });
+
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const url = new URL(event.notification.data?.url || '/dashboard/deadlines', self.location.origin);
-    if (url.origin !== self.location.origin) return;
-    event.waitUntil(self.clients.matchAll({type:'window', includeUncontrolled:true}).then(async clients => {
-        const client = clients.find(item => new URL(item.url).origin === self.location.origin);
-        if (client) { await client.navigate(url.href); return client.focus(); }
+    const destination = event.action === 'view-chats' ? inboxUrl : dashboardUrl(event.notification.data?.url);
+    const url = new URL(destination, self.location.origin);
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+        const existing = clients.find(client => client.url === url.href);
+        if (existing) return existing.focus();
+        const client = clients.find(client => new URL(client.url).origin === self.location.origin);
+        if (client) {
+            const updated = await client.navigate(url.href);
+            if (updated) return updated.focus();
+        }
         return self.clients.openWindow(url.href);
     }));
 });

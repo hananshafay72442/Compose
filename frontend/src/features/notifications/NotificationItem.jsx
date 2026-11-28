@@ -15,7 +15,7 @@ export default function NotificationItem({ row, timezone, read, dismiss, onOpenL
     const surface = useRef(null), gesture = useRef(null), suppressClick = useRef(false), alive = useRef(true);
     const [removing, setRemoving] = useState(false);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-    const title = row.title.replace(/^University deadline:\s*(?:Moellim|Moodle|Canvas)\s*[·:—-]\s*/i, '');
+    const title = row.chat?.name ?? row.title.replace(/^University deadline:\s*(?:Moellim|Moodle|Canvas)\s*[·:—-]\s*/i, '');
     async function remove() {
         if (removing) return;
         setRemoving(true);
@@ -68,7 +68,11 @@ export default function NotificationItem({ row, timezone, read, dismiss, onOpenL
             <Link className={styles.notificationLink} to={row.url} title={row.title} onClick={() => { read(row.id); onOpenLink?.(); }}>
                 <span className={styles.notificationDot} aria-label={row.read ? undefined : 'Unread'} />
                 <div className={styles.notificationCopy}>
-                    <div className={styles.notificationTitle}><strong>{title}</strong>{row.count > 1 && <span className={styles.groupCount}>+{row.count - 1}</span>}</div>
+                    <div className={styles.notificationTitle} data-chat={Boolean(row.chat)}><strong>{title}</strong>{row.count > 1 && <span className={styles.groupCount}>+{row.count - 1}</span>}</div>
+                    {row.chat && <div className={styles.chatPreviews}>
+                        {row.previews.map(({ messageId, sender, preview }) =>
+                            <p key={messageId}><b>{sender}</b> {preview}</p>)}
+                    </div>}
                     <div className={styles.notificationContext}><span title={`${row.label} · ${row.roomName}`}>{row.roomName || row.label}</span><time dateTime={row.createdAt} title={formatEventTime(row.createdAt, timezone)}>{compactTime(row.createdAt, timezone)}</time></div>
                 </div>
             </Link>
