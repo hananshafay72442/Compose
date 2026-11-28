@@ -87,7 +87,9 @@ export default function useWorkTrail() {
             if (needsScroll || needsLayout) {
                 const box = element.getBoundingClientRect();
                 if (needsLayout) geometry = measure(box);
-                goal = box.height ? clamp((window.innerHeight * .68 - box.top) / box.height) : 0;
+                const distance = window.innerHeight * .68 - box.top;
+                const startDelay = Math.min(48, box.height * .1);
+                goal = box.height ? clamp((distance - startDelay) / (box.height - startDelay)) : 0;
                 needsScroll = false;
                 needsLayout = false;
             }
