@@ -29,7 +29,22 @@ if (frontend_dist / "index.html").is_file():
             abort(404)
         if path:
             try:
-                return send_from_directory(frontend_dist, path)
+                # Vite's fingerprinted assets are safe to cache privately across visits.
+                hashed = prefix == 'assets' and bool(__import__('re').search(r'-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+
+            except NotFound:
+                if prefix == "assets" or Path(path).suffix:
+                    raise
+        # React Router handles direct visits to routes like /dashboard/rooms.
+        return send_from_directory(frontend_dist, "index.html")
+
+
+if __name__ == "__main__":
+    socketio.run(app)
+, path))
+                response = send_from_directory(frontend_dist, path, max_age=31536000 if hashed else None)
+                if hashed:
+                    response.headers['Cache-Control'] = 'private, max-age=31536000, immutable'
+                return response
             except NotFound:
                 if prefix == "assets" or Path(path).suffix:
                     raise

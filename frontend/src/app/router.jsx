@@ -5,16 +5,8 @@ import HomePage from '../pages/home/HomePage.jsx';
 import LoginPage from '../pages/login/LoginPage.jsx';
 import RegisterPage from '../pages/register/RegisterPage.jsx';
 
-import MoellimPage from '../pages/moellim/MoellimPage';
-import SupportPage from '../pages/support/SupportPage';
 import DashboardLayout from '../layouts/dashboard/DashboardLayout.jsx';
-import DashboardPage from '../pages/dashboard/DashboardPage.jsx';
-import RoomPage from '../pages/rooms/RoomPage.jsx';
-import RoomCreate from '../features/rooms/RoomCreate';
-import RoomJoin from '../features/rooms/RoomJoin';
-import RoomDetail from '../features/rooms/RoomDetail';
 import RoomError from '../features/rooms/RoomError';
-import NotificationsPage from '../features/notifications/NotificationsPage';
 import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 
 function loadPublicUser({ request }) {
@@ -50,21 +42,21 @@ export const router = createBrowserRouter([
         },
 
         children: [
-            { index: true, Component: DashboardPage },
+            { index: true, lazy: async () => ({ Component: (await import('../pages/dashboard/DashboardPage.jsx')).default }) },
             {
                 path: 'rooms',
                 errorElement: <RoomError />,
                 children: [
-                    { index: true, Component: RoomPage },
-                    { path: 'new', Component: RoomCreate },
-                    { path: 'join', Component: RoomJoin },
-                    { path: ':token', Component: RoomDetail },
+                    { index: true, lazy: async () => ({ Component: (await import('../pages/rooms/RoomPage.jsx')).default }) },
+                    { path: 'new', lazy: async () => ({ Component: (await import('../features/rooms/RoomCreate')).default }) },
+                    { path: 'join', lazy: async () => ({ Component: (await import('../features/rooms/RoomJoin')).default }) },
+                    { path: ':token', lazy: async () => ({ Component: (await import('../features/rooms/RoomDetail')).default }) },
                 ],
             },
-            { path: 'notifications', Component: NotificationsPage },
-            { path: 'university', Component: MoellimPage },
+            { path: 'notifications', lazy: async () => ({ Component: (await import('../features/notifications/NotificationsPage')).default }) },
+            { path: 'university', lazy: async () => ({ Component: (await import('../pages/moellim/MoellimPage')).default }) },
             { path: 'moellim', loader: ({ request }) => redirect('/dashboard/university' + new URL(request.url).search) },
-            { path: 'support', Component: SupportPage },
+            { path: 'support', lazy: async () => ({ Component: (await import('../pages/support/SupportPage')).default }) },
             { path: 'settings', Component: SettingsPage },
             { path: 'profile', Component: ProfilePage },
             { path: 'deadlines', Component: DeadlinesPage },

@@ -62,7 +62,7 @@ export default function MoellimPage() {
     useEffect(() => {
         const initial = setTimeout(() => { refresh(); checkOnOpen(); }, 0);
         const visible = () => { if (!document.hidden) { refresh(false); checkOnOpen(); } };
-        const timer = setInterval(() => { if (!document.hidden) refresh(false); }, 15000);
+        const timer = setInterval(() => { if (!document.hidden) refresh(false); }, 45000);
         document.addEventListener('visibilitychange', visible);
         return () => { clearTimeout(initial); clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
     }, [refresh, checkOnOpen]);

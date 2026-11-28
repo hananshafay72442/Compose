@@ -96,6 +96,7 @@ function RoomWorkspace({ token }) {
     const inFlight = useRef(null);
     const root = '/room/' + encodeURIComponent(token);
 
+    const socketOnline = useRef(false);
     const refresh = useCallback(() => {
         if (inFlight.current) return inFlight.current;
         const signal = lifetime.current?.signal;
@@ -120,7 +121,7 @@ function RoomWorkspace({ token }) {
         async function poll() {
             try { if (!document.hidden) await refresh(); }
             catch { /* The room shows a recoverable error. */ }
-            finally { if (!controller.signal.aborted) timer = setTimeout(poll, 15000); }
+            finally { if (!controller.signal.aborted) timer = setTimeout(poll, socketOnline.current ? 45000 : 15000); }
         }
         poll();
         const onVisible = () => { if (!document.hidden) refresh().catch(() => {}); };
@@ -133,7 +134,10 @@ function RoomWorkspace({ token }) {
     useEffect(() => {
         if (!roomId) return;
         const socket = roomSocket();
+        socket.on('disconnect', () => { socketOnline.current=false; });
+        socket.on('connect_error', () => { socketOnline.current=false; });
         socket.on('connect', () => socket.emit('room:join', { token }, () => {
+            socketOnline.current=true;
             refresh().catch(() => {});
             setPinRevision(previous => previous + 1);
         }));
@@ -152,7 +156,7 @@ function RoomWorkspace({ token }) {
             if (event.area !== 'video' && event.area !== 'visual-board') refresh().catch(() => {});
         });
         socket.connect();
-        return () => { clearTimeout(activityTimer); activityTimer = null; socket.removeAllListeners(); socket.disconnect(); };
+        return () => { socketOnline.current=false; clearTimeout(activityTimer); activityTimer = null; socket.removeAllListeners(); socket.disconnect(); };
     }, [roomId, token, refresh]);
 
     const requested = params.get('view');

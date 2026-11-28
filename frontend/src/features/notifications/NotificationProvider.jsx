@@ -69,8 +69,12 @@ export function NotificationProvider({ children }) {
         }
         refreshRef.current = refresh;
         refresh();
-        timer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
         const socket = roomSocket();
+        let lastPoll=Date.now();
+        timer = setInterval(() => {
+            // Background workers do not share the web socket process; keep a periodic reconciliation.
+            if (!document.hidden && Date.now()-lastPoll >= (socket.connected ? 60000 : 30000)) { lastPoll=Date.now(); refresh(); }
+        }, 15000);
         socket.on('connect', refresh);
         socket.on('notifications:changed', refresh);
         socket.on('events:changed', () => { window.dispatchEvent(new Event('compose:events-changed')); refresh(); });

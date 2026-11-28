@@ -57,8 +57,18 @@ def authenticate():
 @csrf.exempt
 def authorize():
     value=data()
-    _,room=document(value.get('document'))
-    return identity(room,value.get('uid'),value.get('version'))
+    name,uid,version=value.get('document'),value.get('uid'),value.get('version')
+    if not isinstance(name,str) or not re.fullmatch(r'doc-[1-9][0-9]{0,9}',name): abort(404)
+    did=int(name[4:])
+    if did>2147483647 or type(uid) is not int or type(version) is not int: abort(403)
+    # Hot path: a single narrow authorization query; never fetch Yjs state or document text.
+    row=db.session.execute(select(User.name,Room.archived_at).select_from(RoomDocument)
+        .join(Room,Room.id==RoomDocument.room_id)
+        .join(RoomMember,(RoomMember.room_id==Room.id)&(RoomMember.user_id==uid))
+        .join(User,User.id==RoomMember.user_id)
+        .where(RoomDocument.id==did,User.session_version==version)).first()
+    if not row: abort(403)
+    return {'uid':uid,'version':version,'name':row[0],'readOnly':bool(row[1])}
 
 @collaboration_bp.post('/load')
 @csrf.exempt

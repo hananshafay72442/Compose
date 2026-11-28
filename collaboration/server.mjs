@@ -6,6 +6,14 @@ const secret=process.env.COLLAB_INTERNAL_SECRET;
 if(!secret||secret.length<32)throw Error('Set COLLAB_INTERNAL_SECRET (at least 32 characters)');
 const origin=process.env.COLLAB_FLASK_URL||'http://127.0.0.1:5000';
 const actors=new Map(),stores=new Map();
+const budgets=new WeakMap();
+function take(connection){
+    const now=performance.now();
+    const bucket=budgets.get(connection)||{tokens:120,at:now};
+    bucket.tokens=Math.min(120,bucket.tokens+(now-bucket.at)*0.06);bucket.at=now;
+    if(bucket.tokens<1){budgets.set(connection,bucket);return false;}
+    bucket.tokens-=1;budgets.set(connection,bucket);return true;
+}
 const bridge=async(path,body)=>{
     const response=await fetch(origin+'/internal/collaboration/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Collaboration-Secret':secret},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw Error('Collaboration request failed: '+response.status);
@@ -26,7 +34,7 @@ const persist=async(documentName,document,seed=false)=>{
 };
 const server=new Server({
     port:Number(process.env.COLLAB_PORT||1234),address:'127.0.0.1',
-    debounce:350,maxDebounce:1500,websocketOptions:{maxPayload:2*1024*1024},
+    debounce:750,maxDebounce:2500,websocketOptions:{maxPayload:2*1024*1024},
     async onAuthenticate({documentName,token,connectionConfig,connection}){
         const identity=await bridge('authenticate',{document:documentName,token});
         (connectionConfig||connection).readOnly=identity.readOnly;
@@ -42,9 +50,11 @@ const server=new Server({
         return document;
     },
     async beforeHandleMessage({documentName,context,connection,update}){
+        if(update.byteLength>2*1024*1024||!take(connection)){
+            connection.close();throw Error('Collaboration traffic limit exceeded');
+        }
         const identity=await check(documentName,context);
         connection.readOnly=identity.readOnly;
-        if(update.byteLength>2*1024*1024)throw Error('Update too large');
     },
     async beforeSync({document,type,payload,connection}){
         if((type!==1&&type!==2)||connection.readOnly)return;
