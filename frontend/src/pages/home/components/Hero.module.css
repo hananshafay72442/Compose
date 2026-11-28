@@ -1,17 +1,21 @@
 .hero {
-    --hero-orbit: color-mix(in srgb, var(--surface) 75%, var(--brand-base));
-    --hero-line: color-mix(in srgb, var(--accent) 30%, var(--border));
-    --hero-paper-edge: color-mix(in srgb, var(--surface) 91%, var(--brand-base));
-    --hero-shadow: color-mix(in srgb, var(--brand-spine) 20%, var(--hero-orbit));
-    --hero-ink: var(--accent-strong);
-    --hero-deep: color-mix(in srgb, var(--brand-top) 34%, #18182e);
-    --hero-note: color-mix(in srgb, var(--surface) 64%, var(--brand-base));
-    --hero-mint: #a9d9c5;
-    --hero-warm: #f4cd89;
-    --hero-fold-edge: color-mix(in srgb, var(--brand-spine) 70%, var(--brand-base));
-    --hero-teal: #80b7ac;
-    --hero-teal-deep: #46857b;
-    --hero-hair: #252139;
+    --hero-line: color-mix(in srgb, var(--accent) 28%, var(--border));
+    --hero-paper-shadow: color-mix(in srgb, var(--surface) 77%, var(--brand-base));
+    --hero-device: color-mix(in srgb, var(--surface) 87%, var(--brand-base));
+    --hero-device-shade: color-mix(in srgb, var(--surface) 64%, var(--brand-base));
+    --hero-device-edge: color-mix(in srgb, var(--surface) 49%, var(--brand-base));
+    --hero-device-outline: color-mix(in srgb, var(--accent-strong) 55%, var(--hero-device));
+    --hero-device-highlight: color-mix(in srgb, var(--text-on-accent) 36%, var(--hero-device));
+    --hero-device-mark: color-mix(in srgb, var(--accent-strong) 74%, var(--brand-spine));
+    --hero-shirt: color-mix(in srgb, #83b1a9 76%, var(--surface));
+    --hero-shirt-detail: #3e706b;
+    --hero-memo: color-mix(in srgb, #9acca5 34%, var(--surface));
+    --hero-memo-ink: color-mix(in srgb, #36816f 66%, var(--text));
+    --hero-memo-warm: color-mix(in srgb, #e6b483 32%, var(--surface));
+    --hero-warm-ink: color-mix(in srgb, #b56f41 62%, var(--text));
+    --hero-sleeve-line: color-mix(in srgb, var(--brand-spine) 84%, #242238);
+    --hero-pencil: color-mix(in srgb, var(--accent-strong) 65%, var(--surface));
+
     --field-tint: var(--brand-base);
     --underline-tint: var(--accent);
 
@@ -47,10 +51,10 @@
     background: radial-gradient(ellipse 40% 56% at 68% 54%, color-mix(in srgb, var(--field-tint) 18%, transparent), transparent 100%);
     opacity: .6;
 }
-.hero:has(.art[data-interacted="true"][data-active="board"]) { --field-tint: #cea265; --field-rest-x: -28px; }
-.hero:has(.art[data-interacted="true"][data-active="video"]) { --field-rest-x: 26px; --field-rest-y: -16px; }
-.hero:has(.art[data-interacted="true"][data-active="discussion"]) { --field-tint: #63b39e; --field-rest-y: 21px; }
-.hero:has(.art[data-interacted="true"]) { --underline-tint: color-mix(in srgb, var(--accent) 55%, var(--field-tint)); }
+.hero:has(.visual[data-active-tool="board"]) { --field-tint: #cea265; --field-rest-x: -28px; }
+.hero:has(.visual[data-active-tool="video"]) { --field-rest-x: 26px; --field-rest-y: -16px; }
+.hero:has(.visual[data-active-tool="discussion"]) { --field-tint: #63b39e; --field-rest-y: 21px; }
+.hero:has(.visual[data-active-tool]) { --underline-tint: color-mix(in srgb, var(--accent) 55%, var(--field-tint)); }
 
 .inner {
     width: min(100%, var(--landing-width));
@@ -119,78 +123,125 @@
 .secondary:is(:active,:focus-visible)::before { opacity: 1; }
 @media (hover: hover) { .secondary:hover::before { opacity: 1; } }
 
-/* Keep the controls on a stable layer above the artwork. */
 .visual {
-    min-width: 0;
-    width: 110%;
-    margin-left: -3%;
-}
-.art {
     position: relative;
-    aspect-ratio: 640 / 456;
     isolation: isolate;
+    width: 114%;
+    margin-left: -5%;
+    aspect-ratio: 640 / 510;
     touch-action: pan-y pinch-zoom;
+    transform: perspective(1000px) rotateX(var(--hero-tilt-x, 0deg)) rotateY(var(--hero-tilt-y, 0deg)) rotateZ(var(--hero-tilt-z, 0deg));
 }
-.scene { display: block; width: 100%; height: 100%; pointer-events: none; }
-.orbit { pointer-events: none; }
-.connections path {
-    stroke: var(--hero-line);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-dasharray: 2 5;
+.blob {
+    position: absolute;
+    z-index: -1;
+    inset: 10% 9% 13%;
+    pointer-events: none;
 }
-.connections [data-current="true"] { stroke: var(--accent); }
-.connections .trace { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 1; }
-.tileBorder { stroke: var(--hero-line); stroke-width: 1.3; }
-.playProgress { stroke-dasharray: .46 1; }
-.art[data-active="video"] .playProgress { stroke-dasharray: .79 1; }
-.tileMotion, .looseNote, .reply { transform-box: fill-box; transform-origin: center; }
+.blob::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 46% 54% 58% 42% / 52% 39% 61% 48%;
+    background:
+        radial-gradient(ellipse at 34% 26%, color-mix(in srgb, var(--surface) 83%, var(--brand-base)), transparent 65%),
+        linear-gradient(146deg, var(--accent-soft), color-mix(in srgb, var(--surface) 66%, var(--brand-base)));
+    box-shadow: inset 0 0 0 1px var(--hero-line);
+    /* The silhouette breathes on its own; pointer movement stays on its parent. */
+    animation: blobMorph 12s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
 .hotspot {
     position: absolute;
-    left: var(--tile-left);
-    top: var(--tile-top);
-    width: var(--tile-width);
-    height: var(--tile-height);
+    left: var(--spot-x);
+    top: var(--spot-y);
+    transform: translate(-50%, -50%);
+}
+.hotspot[data-tool='board'] { --spot-x: 64%; --spot-y: 28%; }
+.hotspot[data-tool='video'] { --spot-x: 70%; --spot-y: 67%; }
+.hotspot[data-tool='discussion'] { --spot-x: 31%; --spot-y: 79%; }
+.hotspot button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
     border: 0;
-    border-radius: 12px;
+    border-radius: 50%;
     background: transparent;
+    color: var(--accent-strong);
     cursor: pointer;
-    padding: 0;
     -webkit-tap-highlight-color: transparent;
 }
-.hotspot[data-tool="board"] { --tile-left: 7.35%; --tile-top: 10.97%; --tile-width: 19.92%; --tile-height: 19.4%; --tile-rotation: -9deg; }
-.hotspot[data-tool="video"] { --tile-left: 70.94%; --tile-top: 15.79%; --tile-width: 19.75%; --tile-height: 21.31%; --tile-rotation: 9deg; }
-.hotspot[data-tool="discussion"] { --tile-left: 70.31%; --tile-top: 67.1%; --tile-width: 21.48%; --tile-height: 16.12%; --tile-rotation: -8deg; }
-.hotspot { min-height: 44px; min-width: 44px; transform: rotate(var(--tile-rotation)); }
-.hotspot > span {
-    position: absolute;
-    right: -8px;
-    bottom: -6px;
+.hotspot button span {
     display: grid;
+    width: 26px;
+    height: 26px;
     place-items: center;
-    width: clamp(25px, 3vw, 33px);
-    aspect-ratio: 1;
     border: 1px solid var(--accent-border);
     border-radius: 50%;
-    color: var(--accent-strong);
     background: var(--surface);
-    box-shadow: 0 2px 5px var(--hero-shadow);
-    transform: rotate(calc(-1 * var(--tile-rotation)));
+    box-shadow: 0 0 0 4px var(--accent-soft);
+    font: 600 19px/1 var(--font-display);
+    transition: transform .28s var(--landing-motion), background-color .2s ease;
 }
-.hotspot span svg { width: 57%; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.hotspot[aria-pressed="true"] > span { background: var(--action); color: var(--text-on-accent); border-color: var(--action); }
-.hotspot:focus-visible { outline-offset: 4px; }
-.heroCaption { display: grid; max-width: 37ch; margin: -5px auto 0; padding-inline: 10px; text-align: center; }
-.captionItem {
-    grid-area: 1 / 1;
-    visibility: hidden;
-    padding: 0 0 6px;
-    font-size: .84rem;
-    line-height: 1.45;
-    color: var(--text-secondary);
+@media (hover: hover) {
+    .hotspot button:hover span { transform: scale(1.17); }
 }
-.captionItem[data-current="true"] { visibility: visible; }
-.captionItem strong { display: block; margin-bottom: 3px; color: var(--text); font: 650 1rem/1.25 var(--font-display); }
+.hotspot button[aria-pressed="true"] span { background: var(--action); color: var(--text-on-accent); }
+.hotspot button:focus-visible { outline-offset: -3px; }
+.laptopMark { transform-box: fill-box; transform-origin: center; }
+.visual[data-active-tool='video'] .laptopMark { animation: laptopNudge .6s var(--landing-motion); }
+.visual[data-active-tool='board'] .boardPath { animation: tracePins .65s ease-out; }
+.visual[data-active-tool='discussion'] .notebookLines { animation: notebookMark .64s ease-out; }
+
+.board { animation: boardFloat 6s ease-in-out infinite; }
+.writingHand { transform-origin: 219px 386px; animation: jot 7s ease-in-out infinite; }
+.steam { animation: steam 4s ease-in-out infinite; }
+.leftEye, .rightEye { transform-box: fill-box; transform-origin: center; animation: blink 6s linear infinite; }
+.rightEye { animation-delay: -2.4s; }
+
+.visual[data-offscreen='true'] .blob::before,
+.visual[data-offscreen='true'] :is(.board, .writingHand, .steam, .leftEye, .rightEye, .boardPath, .laptopMark, .notebookLines) {
+    animation-play-state: paused;
+}
+
+@keyframes blobMorph {
+    0%, 100% {
+        border-radius: 46% 54% 58% 42% / 52% 39% 61% 48%;
+        transform: translate(-4px, 3px) rotate(-5deg) scale(1, 1);
+    }
+    25% {
+        border-radius: 58% 42% 43% 57% / 41% 56% 44% 59%;
+        transform: translate(5px, -5px) rotate(1deg) scale(1.025, .97);
+    }
+    50% {
+        border-radius: 39% 61% 52% 48% / 58% 43% 57% 42%;
+        transform: translate(3px, 4px) rotate(5deg) scale(.98, 1.035);
+    }
+    75% {
+        border-radius: 53% 47% 39% 61% / 45% 59% 41% 55%;
+        transform: translate(-5px, -3px) rotate(-2deg) scale(1.035, .985);
+    }
+}
+@keyframes boardFloat { 50% { transform: translateY(-8px); } }
+@keyframes laptopNudge { 40% { transform: rotate(-9deg) scale(1.4); } }
+@keyframes tracePins { from { stroke-dashoffset: 26; opacity: 1; } }
+@keyframes notebookMark { 42% { stroke: var(--accent-strong); stroke-width: 2.1px; } }
+@keyframes jot {
+    24%, 42%, 65% { transform: rotate(0); }
+    31%, 49% { transform: rotate(-2deg); }
+    37%, 56% { transform: rotate(1.5deg); }
+}
+@keyframes steam {
+    0% { transform: translateY(3px); opacity: 0; }
+    42% { opacity: .72; }
+    100% { transform: translateY(-8px); opacity: 0; }
+}
+@keyframes blink { 0%, 45%, 51%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.14); } }
 
 @keyframes heroIn { from { opacity: 0; transform: translateY(14px); } }
 @keyframes underlineIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
@@ -203,7 +254,7 @@
     .hero::after {
         transform: translate(var(--field-x, var(--field-rest-x, 0px)), var(--field-y, var(--field-rest-y, 0px)));
     }
-    .hero:has(.art[data-interacted="true"])::after { opacity: 1; }
+    .hero:has(.visual[data-active-tool])::after { opacity: 1; }
     .openingLine, .closingLine { animation: heroIn 590ms var(--landing-motion) both; }
     .closingLine { display: inline-block; animation-delay: 75ms; }
     .copy p { animation: heroIn 590ms 140ms var(--landing-motion) both; }
@@ -212,7 +263,7 @@
         animation: underlineIn 720ms 245ms var(--landing-motion) both;
         transition: border-color 360ms ease, transform 340ms var(--landing-motion);
     }
-    .hero:has(.art[data-interacted="true"]) .accentWord::after { transform: rotate(-2deg) scaleX(1.035); }
+    .hero:has(.visual[data-active-tool]) .accentWord::after { transform: rotate(-2deg) scaleX(1.035); }
     .primary, .secondary svg, .secondary::before { transition: transform 220ms var(--landing-motion), opacity 220ms ease; }
     .primary:focus-visible { transform: translateY(-2px); }
     .secondary:is(:active,:focus-visible) svg { transform: translateY(4px); }
@@ -221,50 +272,7 @@
         .secondary:hover svg { transform: translateY(4px); }
     }
     .primary:is(:active,[data-pressed]) { transform: scale(.97); }
-    .scene {
-        transform: perspective(950px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-        transition: transform 220ms ease-out;
-    }
-    .orbit { animation: drift 14s ease-in-out infinite alternate; }
-    .art[data-offscreen="true"] .orbit { animation-play-state: paused; }
-    .tileMotion { transition: transform 260ms var(--landing-motion); }
-    .art:has(.hotspot[data-tool="board"]:is(:focus-visible,:active)) .tile[data-tool="board"] .tileMotion,
-    .art:has(.hotspot[data-tool="video"]:is(:focus-visible,:active)) .tile[data-tool="video"] .tileMotion,
-    .art:has(.hotspot[data-tool="discussion"]:is(:focus-visible,:active)) .tile[data-tool="discussion"] .tileMotion {
-        transform: translateY(-4px);
-    }
-    @media (hover: hover) {
-        .art:has(.hotspot[data-tool="board"]:hover) .tile[data-tool="board"] .tileMotion,
-        .art:has(.hotspot[data-tool="video"]:hover) .tile[data-tool="video"] .tileMotion,
-        .art:has(.hotspot[data-tool="discussion"]:hover) .tile[data-tool="discussion"] .tileMotion {
-            transform: translateY(-5px) rotate(2deg);
-        }
-    }
-    .captionItem[data-current="true"] { animation: captionIn 320ms var(--landing-motion) both; }
-    .connections .trace { animation: routeTrace 740ms var(--landing-motion) both; }
-    .art:has(.trace)[data-active="board"] .looseNote { animation: pinNote 550ms var(--landing-motion); }
-    .art:has(.trace)[data-active="video"] .playProgress { animation: playHead 620ms var(--landing-motion); }
-    .art:has(.trace)[data-active="discussion"] .reply { animation: answerIn 460ms var(--landing-motion); }
-    @keyframes drift {
-        from { transform: translate(-4px, 2px) rotate(-3deg); }
-        to { transform: translate(5px, -5px) rotate(3deg) scale(1.025, .98); }
-    }
-    @keyframes routeTrace {
-        from { stroke-dashoffset: 1; }
-        66% { opacity: 1; }
-        to { stroke-dashoffset: 0; opacity: 0; }
-    }
-    .pencilHand, .pointingHand { transform-box: fill-box; transform-origin: center; }
-    .art[data-interacted="true"][data-active="board"] .pencilHand { animation: jotNote 560ms var(--landing-motion); }
-    .art[data-interacted="true"][data-active="video"] .pointingHand { animation: pointAtScreen 560ms var(--landing-motion); }
-    @keyframes jotNote { 48% { transform: translate(3px, -3px) rotate(-8deg); } }
-    @keyframes pointAtScreen { 45% { transform: translate(-4px, -5px) rotate(6deg); } }
-    @keyframes pinNote { 45% { transform: translate(2px, -9px) rotate(-8deg); } }
-    @keyframes playHead { from { stroke-dasharray: .08 1; } }
-    @keyframes answerIn { from { transform: translateY(6px) scale(.91); opacity: .45; } }
-    @keyframes captionIn { from { opacity: .3; transform: translateY(4px); } }
 }
-@media (prefers-reduced-motion: reduce) { .connections .trace { display: none; } }
 
 @media (min-width: 961px) {
     .hero {
@@ -295,9 +303,17 @@
     .openingLine, .closingLine { display: inline; }
     .hero::after { background-position: 0 12%; background-size: 100% 115%; }
     .visual { width: min(106%, 505px); justify-self: center; margin: 0; }
-    .heroCaption { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
     .copy, .accentWord::after { animation: none; }
     .secondary svg { transition: none; transform: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .visual { transform: none; }
+    .blob::before, .board, .writingHand, .steam, .leftEye, .rightEye { animation: none; }
+    .visual[data-active-tool] :is(.boardPath, .laptopMark, .notebookLines) { animation: none; }
+    .steam { opacity: .45; }
+    .hotspot button span { transition: none; }
+    .hotspot button:hover span { transform: none; }
 }
