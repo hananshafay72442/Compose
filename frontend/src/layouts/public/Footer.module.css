@@ -49,7 +49,7 @@
 .textLink:is(:focus-visible,:active) > span::after { transform: scaleX(1); }
 .textLink svg { flex: none; }
 .colophon { margin-top:clamp(24px,4vw,60px); border-top:1px solid #ffffff66; display:flex; align-items:center; justify-content:space-between; min-height:48px; gap:12px; font-size:.81rem; }
-.signature { display:block; width:100%; height:auto; margin-top:clamp(4px,1.25vw,18px); transform-origin: center bottom; }
+.signature { display:block; width:100%; height:auto; margin-top:clamp(4px,1.25vw,18px); }
 @media(max-width:680px) {
     .footer { padding-bottom: var(--theme-toggle-clearance); }
     .directory { grid-template-columns:1fr 1fr; gap:28px 16px; }
@@ -76,5 +76,23 @@
     @media (hover: hover) {
         .directory .textLink:hover > span { transform: translateX(3px); }
         .colophon .textLink:hover > svg { transform: translateY(-3px); }
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+        .signature {
+            mask-image: linear-gradient(to right, #000 40%, transparent 70%);
+            mask-size: 260% 100%;
+            mask-repeat: no-repeat;
+            animation: developSignature linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 62%;
+        }
+
+        @keyframes developSignature {
+            from { mask-position: 82% center; }
+            to { mask-position: 0% center; }
+        }
     }
 }
