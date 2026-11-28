@@ -11,28 +11,70 @@
 .invitation h2 { font: 600 clamp(2.4rem,5.5vw,5rem)/.98 var(--font-display); letter-spacing: -.065em; max-width: 8ch; text-wrap:balance; }
 .footer a { color:inherit; text-decoration:none; }
 .footer a:focus-visible { outline:2px solid #fff9df; outline-offset:3px; }
-.footer a:hover { text-decoration: underline; text-underline-offset:4px; }
-.invitation .action { display: inline-flex; align-items:center; margin-top: 20px; min-height:44px; padding: 0 20px; border-radius: 24px; color:#282435; background:#fcfaf1; font-weight:700; font-size:.94rem; }
+.invitation .action {
+    --action: #fcfaf1;
+    --action-hover-deep: color-mix(in srgb, var(--brand-base) 48%, #fffaf3);
+    margin-top: 20px;
+    min-height: 46px;
+    padding: 0 21px;
+    border-radius: 999px;
+    color: #282435;
+    background: var(--action);
+    font-weight: 750;
+    font-size: .94rem;
+}
+.action > span { position: relative; }
+.action::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--brand-top) 35%, #fff);
+    clip-path: circle(0% at var(--cta-origin));
+}
 .directory nav { display: flex; flex-direction:column; align-items:flex-start; }
 .directory h3 { font: 600 .82rem/1.4 var(--font-body); margin-bottom:10px; color:#f1eefa; }
-.directory nav a, .colophon a { display:inline-flex; align-items:center; min-height:38px; font-size:.95rem; }
+.textLink { display:inline-flex; align-items:center; gap: 8px; min-height:38px; max-width: 100%; font-size:.95rem; }
+.textLink > span { position: relative; }
+.textLink > span::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -4px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+}
+.textLink:is(:focus-visible,:active) > span::after { transform: scaleX(1); }
+.textLink svg { flex: none; }
 .colophon { margin-top:clamp(24px,4vw,60px); border-top:1px solid #ffffff66; display:flex; align-items:center; justify-content:space-between; min-height:48px; gap:12px; font-size:.81rem; }
-.signature { display:block; width:100%; height:auto; margin-top:clamp(4px,1.25vw,18px); }
+.signature { display:block; width:100%; height:auto; margin-top:clamp(4px,1.25vw,18px); transform-origin: center bottom; }
 @media(max-width:680px) {
     .footer { padding-bottom: var(--theme-toggle-clearance); }
     .directory { grid-template-columns:1fr 1fr; gap:28px 16px; }
     .invitation { grid-column:1/-1; }
     .invitation h2 { max-width:none; }
-    .directory nav a,.colophon a { min-height:44px; }
+    .textLink { min-height:44px; }
 }
 
+@media (hover: hover) {
+    .textLink:hover > span::after { transform: scaleX(1); }
+}
 @media (prefers-reduced-motion:no-preference) {
-    @supports (animation-timeline:view()) {
-        .signature {
-            animation: signatureIn linear both;
-            animation-timeline: view();
-            animation-range: entry 0% entry 90%;
-        }
-        @keyframes signatureIn { from { transform: translateY(12px); opacity: .82; } }
+    .action, .textLink > span, .textLink svg { transition: transform 240ms var(--landing-motion); }
+    .textLink > span::after { transition: transform 320ms var(--landing-motion); }
+    .textLink:focus-visible > span { transform: translateX(3px); }
+    .colophon .textLink:focus-visible > svg { transform: translateY(-3px); }
+    .action:is(:active,[data-pressed]) { transform: scale(.97); }
+    .action:is(:active,[data-pressed])::after { animation: pressWave 540ms var(--landing-motion) both; }
+    @keyframes pressWave {
+        0% { clip-path: circle(0% at var(--cta-origin)); opacity: .7; }
+        78% { clip-path: circle(130% at var(--cta-origin)); }
+        100% { clip-path: circle(145% at var(--cta-origin)); opacity: 0; }
+    }
+    @media (hover: hover) {
+        .directory .textLink:hover > span { transform: translateX(3px); }
+        .colophon .textLink:hover > svg { transform: translateY(-3px); }
     }
 }
