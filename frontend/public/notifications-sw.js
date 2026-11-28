@@ -5,6 +5,11 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 const inboxUrl = '/dashboard/notifications';
 const chatUpdates = new Map();
 const chatTag = /^compose-chat-(\d+)-(\d+)-(\d+)$/;
+// Chrome for Android may generate a large icon when it is omitted. Use a
+// transparent pixel in that slot so the installed app's icon stays visible once.
+const transparentIcon = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
+const android = self.navigator?.userAgentData?.platform === 'Android'
+    || /\bAndroid\b/i.test(self.navigator?.userAgent || '');
 
 function dashboardUrl(value) {
     try {
@@ -28,13 +33,17 @@ function summary(messages) {
         const sameSender = latest.sender && messages.every(message => message.sender === latest.sender);
         const title = sameSender ? `${latest.title} · ${latest.sender}` : latest.title;
         const body = messages.slice(0, 3).map(message => sameSender ? message.preview : message.body).join('\n');
-        return { title, body, url: latest.url };
+        return { title, body, url: latest.url, actions: [{ action: 'view-chats', title: 'View chats' }] };
     }
     const total = messages.length === 100 ? '99+' : messages.length;
-    const body = [...chats.values()].slice(0, 3).map(([latest]) =>
-        `${latest.title} · ${latest.body}`);
+    const latestByChat = [...chats.values()].map(([latest]) => latest);
+    const body = latestByChat.slice(0, 3).map(latest => `${latest.title} · ${latest.body}`);
     if (chats.size > 3) body.push(`+${chats.size - 3} more chats`);
-    return { title: `${total} messages in ${chats.size} chats`, body: body.join('\n'), url: inboxUrl };
+    const actions = latestByChat.slice(0, 2).map(message => ({
+        action: `chat:${message.id}`,
+        title: message.title,
+    }));
+    return { title: `${total} messages in ${chats.size} chats`, body: body.join('\n'), url: inboxUrl, actions };
 }
 
 async function updateChat(data, options, conversation, legacyPrefix) {
@@ -50,7 +59,7 @@ async function updateChat(data, options, conversation, legacyPrefix) {
     const view = summary(messages);
     await self.registration.showNotification(view.title, {
         ...options, body: view.body,
-        actions: [{ action: 'view-chats', title: 'View chats' }],
+        actions: view.actions,
         data: { url: view.url, messages },
     });
     // Retire cards from the former per-chat layout after the new summary appears.
@@ -60,7 +69,7 @@ async function updateChat(data, options, conversation, legacyPrefix) {
 function showPush(data, url) {
     const tag = String(data.tag || 'compose-room');
     const options = {
-        body: data.body, tag, renotify: false, icon: '/compose-fold-192.png',
+        body: data.body, tag, renotify: false, icon: android ? transparentIcon : '/compose-fold-192.png',
         badge: '/compose-fold-badge-96.png', data: { url }, timestamp: Date.now(),
     };
     const conversation = chatTag.exec(tag);
@@ -94,7 +103,11 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const destination = event.action === 'view-chats' ? inboxUrl : dashboardUrl(event.notification.data?.url);
+    const data = event.notification.data;
+    const chat = event.action?.startsWith('chat:')
+        ? data?.messages?.find(message => `chat:${message.id}` === event.action)
+        : null;
+    const destination = event.action === 'view-chats' ? inboxUrl : dashboardUrl(chat?.url || data?.url);
     const url = new URL(destination, self.location.origin);
     event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
         const existing = clients.find(client => client.url === url.href);
