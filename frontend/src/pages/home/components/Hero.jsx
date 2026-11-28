@@ -8,10 +8,13 @@ export default function Hero({ signedIn }) {
         <section id="hero" className={styles.hero} aria-labelledby="hero-title">
             <div className={styles.inner}>
                 <div className={styles.copy}>
-                    <h1 id="hero-title">Make good work<br className={styles.desktopBreak} /> happen <span>together.</span></h1>
+                    <h1 id="hero-title">
+                        <span className={styles.openingLine}>Make good work</span>{' '}
+                        <span className={styles.closingLine}>happen <span className={styles.accentWord}>together.</span></span>
+                    </h1>
                     <p>Give your team a room for the whole project. Share ideas, review videos, and keep deadlines in view.</p>
                     <div className={styles.actions}>
-                        <LandingCta to={signedIn ? '/dashboard' : '/register'}>
+                        <LandingCta className={styles.primary} to={signedIn ? '/dashboard' : '/register'}>
                             {signedIn ? 'Open dashboard' : 'Get started'}
                         </LandingCta>
                         <a className={styles.secondary} href="#about">

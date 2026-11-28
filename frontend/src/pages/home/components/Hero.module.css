@@ -9,7 +9,11 @@
     --hero-mint: #a9d9c5;
     --hero-warm: #f4cd89;
     --hero-fold-edge: color-mix(in srgb, var(--brand-spine) 70%, var(--brand-base));
-    --hero-fold-light: #fff6;
+    --hero-teal: #80b7ac;
+    --hero-teal-deep: #46857b;
+    --hero-hair: #252139;
+    --field-tint: var(--brand-base);
+    --underline-tint: var(--accent);
 
     position: relative;
     isolation: isolate;
@@ -27,12 +31,26 @@
 .hero::before {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: -28px;
     z-index: -1;
     background: radial-gradient(var(--landing-grid) .85px, transparent 1px) 8px 7px / 15px 15px;
     mask-image: radial-gradient(ellipse at 74% 48%, #000 12%, transparent 75%);
     pointer-events: none;
 }
+
+.hero::after {
+    content: '';
+    position: absolute;
+    inset: -28px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 40% 56% at 68% 54%, color-mix(in srgb, var(--field-tint) 18%, transparent), transparent 100%);
+    opacity: .6;
+}
+.hero:has(.art[data-interacted="true"][data-active="board"]) { --field-tint: #cea265; --field-rest-x: -28px; }
+.hero:has(.art[data-interacted="true"][data-active="video"]) { --field-rest-x: 26px; --field-rest-y: -16px; }
+.hero:has(.art[data-interacted="true"][data-active="discussion"]) { --field-tint: #63b39e; --field-rest-y: 21px; }
+.hero:has(.art[data-interacted="true"]) { --underline-tint: color-mix(in srgb, var(--accent) 55%, var(--field-tint)); }
 
 .inner {
     width: min(100%, var(--landing-width));
@@ -43,27 +61,27 @@
     gap: clamp(12px, 2vw, 34px);
 }
 
-.copy { position: relative; z-index: 1; animation: heroIn .62s var(--landing-motion) both; }
+.copy { position: relative; z-index: 1; }
 .copy h1 {
     font: 600 clamp(2.65rem, 4.65vw, 5.15rem)/1.025 var(--font-display);
     letter-spacing: -.075em;
 }
-.copy h1 span {
+.openingLine { display: block; }
+.accentWord {
     position: relative;
     display: inline-block;
     color: var(--accent-strong);
     white-space: nowrap;
 }
-.copy h1 span::after {
+.accentWord::after {
     content: '';
     position: absolute;
     inset: auto 1% -.11em 1%;
     height: .105em;
-    border: solid var(--accent);
+    border: solid var(--underline-tint);
     border-width: .035em 0 0;
     border-radius: 52% 48% 0 0;
     transform: rotate(-3deg);
-    animation: underlineIn .7s .24s var(--landing-motion) both;
 }
 .copy p {
     max-width: 35ch;
@@ -87,9 +105,19 @@
     font-size: .9rem;
     text-decoration: none;
 }
-.secondary svg { width: 17px; height: 17px; transition: transform .24s ease; }
-.secondary:is(:active,:focus-visible) svg { transform: translateY(4px); }
-@media (hover: hover) { .secondary:hover svg { transform: translateY(4px); } }
+.secondary svg { width: 17px; height: 17px; }
+.secondary { position: relative; isolation: isolate; }
+.secondary::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 9px -8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    opacity: 0;
+}
+.secondary:is(:active,:focus-visible)::before { opacity: 1; }
+@media (hover: hover) { .secondary:hover::before { opacity: 1; } }
 
 /* Keep the controls on a stable layer above the artwork. */
 .visual {
@@ -130,14 +158,14 @@
     padding: 0;
     -webkit-tap-highlight-color: transparent;
 }
-.hotspot[data-tool="board"] { --tile-left: 12.5%; --tile-top: 16.5%; --tile-width: 27%; --tile-height: 27%; --tile-rotation: -9deg; }
-.hotspot[data-tool="video"] { --tile-left: 63%; --tile-top: 28%; --tile-width: 24.8%; --tile-height: 27%; --tile-rotation: 10deg; }
-.hotspot[data-tool="discussion"] { --tile-left: 15.6%; --tile-top: 66%; --tile-width: 27.1%; --tile-height: 21%; --tile-rotation: -8deg; }
-.hotspot { transform: rotate(var(--tile-rotation)); }
+.hotspot[data-tool="board"] { --tile-left: 7.35%; --tile-top: 10.97%; --tile-width: 19.92%; --tile-height: 19.4%; --tile-rotation: -9deg; }
+.hotspot[data-tool="video"] { --tile-left: 70.94%; --tile-top: 15.79%; --tile-width: 19.75%; --tile-height: 21.31%; --tile-rotation: 9deg; }
+.hotspot[data-tool="discussion"] { --tile-left: 70.31%; --tile-top: 67.1%; --tile-width: 21.48%; --tile-height: 16.12%; --tile-rotation: -8deg; }
+.hotspot { min-height: 44px; min-width: 44px; transform: rotate(var(--tile-rotation)); }
 .hotspot > span {
     position: absolute;
-    right: -12px;
-    bottom: -9px;
+    right: -8px;
+    bottom: -6px;
     display: grid;
     place-items: center;
     width: clamp(25px, 3vw, 33px);
@@ -168,6 +196,31 @@
 @keyframes underlineIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 @media (prefers-reduced-motion: no-preference) {
+    .hero::before, .hero::after {
+        transition: transform 520ms var(--landing-motion), opacity 450ms ease;
+    }
+    .hero::before { transform: translate(var(--field-x, 0px), var(--field-y, 0px)); }
+    .hero::after {
+        transform: translate(var(--field-x, var(--field-rest-x, 0px)), var(--field-y, var(--field-rest-y, 0px)));
+    }
+    .hero:has(.art[data-interacted="true"])::after { opacity: 1; }
+    .openingLine, .closingLine { animation: heroIn 590ms var(--landing-motion) both; }
+    .closingLine { display: inline-block; animation-delay: 75ms; }
+    .copy p { animation: heroIn 590ms 140ms var(--landing-motion) both; }
+    .actions { animation: heroIn 590ms 205ms var(--landing-motion) both; }
+    .accentWord::after {
+        animation: underlineIn 720ms 245ms var(--landing-motion) both;
+        transition: border-color 360ms ease, transform 340ms var(--landing-motion);
+    }
+    .hero:has(.art[data-interacted="true"]) .accentWord::after { transform: rotate(-2deg) scaleX(1.035); }
+    .primary, .secondary svg, .secondary::before { transition: transform 220ms var(--landing-motion), opacity 220ms ease; }
+    .primary:focus-visible { transform: translateY(-2px); }
+    .secondary:is(:active,:focus-visible) svg { transform: translateY(4px); }
+    @media (hover: hover) {
+        .primary:hover { transform: translateY(-2px); }
+        .secondary:hover svg { transform: translateY(4px); }
+    }
+    .primary:is(:active,[data-pressed]) { transform: scale(.97); }
     .scene {
         transform: perspective(950px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
         transition: transform 220ms ease-out;
@@ -201,6 +254,11 @@
         66% { opacity: 1; }
         to { stroke-dashoffset: 0; opacity: 0; }
     }
+    .pencilHand, .pointingHand { transform-box: fill-box; transform-origin: center; }
+    .art[data-interacted="true"][data-active="board"] .pencilHand { animation: jotNote 560ms var(--landing-motion); }
+    .art[data-interacted="true"][data-active="video"] .pointingHand { animation: pointAtScreen 560ms var(--landing-motion); }
+    @keyframes jotNote { 48% { transform: translate(3px, -3px) rotate(-8deg); } }
+    @keyframes pointAtScreen { 45% { transform: translate(-4px, -5px) rotate(6deg); } }
     @keyframes pinNote { 45% { transform: translate(2px, -9px) rotate(-8deg); } }
     @keyframes playHead { from { stroke-dasharray: .08 1; } }
     @keyframes answerIn { from { transform: translateY(6px) scale(.91); opacity: .45; } }
@@ -234,11 +292,12 @@
     .copy h1 { font-size: clamp(2.6rem, 9.7vw, 4.3rem); max-width: 14ch; }
     .copy p { margin-top: 22px; }
     .actions { margin-top: 18px; }
-    .desktopBreak { display: none; }
+    .openingLine, .closingLine { display: inline; }
+    .hero::after { background-position: 0 12%; background-size: 100% 115%; }
     .visual { width: min(106%, 505px); justify-self: center; margin: 0; }
     .heroCaption { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .copy, .copy h1 span::after { animation: none; }
+    .copy, .accentWord::after { animation: none; }
     .secondary svg { transition: none; transform: none !important; }
 }

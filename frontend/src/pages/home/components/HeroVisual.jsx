@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import HeroPeople from './HeroPeople';
 import styles from './Hero.module.css';
 
 const heroTools = [
@@ -7,15 +8,10 @@ const heroTools = [
     { key: 'discussion', title: 'Group conversations', detail: 'Keep questions and next steps with the project.' },
 ];
 
-const markFaces = [
-    'M10 30 31 9Q33 7 36 7H69Q73 7 76 10L91 24Q92 25 91 26L78 39Q77 40 76 39L65 28H44L29 44Z',
-    'M8 33 27 47V57L8 76Q7 75 7 72V37Q7 35 8 33Z',
-    'M10 79 29 60 44 74H65L77 62Q78 61 79 62L92 75Q93 76 92 77L76 92Q73 95 69 95H36Q33 95 30 92Z',
-];
 const routes = [
-    'M88 182 C39 217 95 272 177 266 S230 228 263 215',
-    'M392 155 C434 80 528 51 560 99 S556 167 541 174',
-    'M227 322 C260 362 340 400 418 344 S455 310 466 304',
+    'M85 111C39 136 45 214 94 234S147 258 157 278',
+    'M384 97C417 50 485 37 525 67S545 103 527 133',
+    'M361 374C403 420 513 442 557 392S562 351 544 342',
 ];
 
 function HeroScene({ active, selection, sceneId }) {
@@ -25,10 +21,6 @@ function HeroScene({ active, selection, sceneId }) {
                 <linearGradient id={`${sceneId}-paper`} x1="0" y1="0" x2="1" y2="1">
                     <stop stopColor="var(--surface)" />
                     <stop offset="1" stopColor="var(--hero-paper-edge)" />
-                </linearGradient>
-                <linearGradient id={`${sceneId}-ribbon`} x1="0" y1="0" x2="1" y2="1">
-                    <stop stopColor="var(--brand-base)" />
-                    <stop offset="1" stopColor="var(--brand-top)" />
                 </linearGradient>
                 <pattern id={`${sceneId}-dots`} width="8" height="8" patternUnits="userSpaceOnUse">
                     <circle cx="2" cy="2" r=".85" fill="var(--hero-ink)" opacity=".26" />
@@ -53,17 +45,9 @@ function HeroScene({ active, selection, sceneId }) {
                 {selection > 0 && <path key={selection} className={styles.trace} d={routes[active]} pathLength="1" />}
             </g>
 
-            <g transform="translate(205 86) rotate(-12 110 112) scale(2.24)">
-                <g transform="translate(0 6)" fill="var(--hero-deep)">
-                    {markFaces.map(d => <path key={d} d={d} stroke="var(--hero-deep)" strokeWidth="1.3" strokeLinejoin="round" />)}
-                </g>
-                <path d={markFaces[0]} fill={`url(#${sceneId}-ribbon)`} stroke="var(--hero-fold-edge)" strokeWidth=".7" />
-                <path d={markFaces[1]} fill="var(--hero-deep)" stroke="var(--hero-fold-edge)" strokeWidth=".7" />
-                <path d={markFaces[2]} fill="var(--brand-base)" stroke="var(--hero-fold-edge)" strokeWidth=".7" />
-                <path d="m13 29 20-19h37m-55 70 14-14 13 12h22" stroke="var(--hero-fold-light)" strokeWidth=".85" strokeLinecap="round" />
-            </g>
+            <HeroPeople key={selection} />
 
-            <g className={styles.tile} data-tool="board" transform="translate(82 78) rotate(-9 84 60)">
+            <g className={styles.tile} data-tool="board" transform="translate(47 50) scale(.75) rotate(-9 85 59)">
                 <g className={styles.tileMotion}>
                     <rect x="1" y="7" width="170" height="118" rx="12" fill="var(--hero-shadow)" />
                     <rect width="170" height="118" rx="12" fill={`url(#${sceneId}-paper)`} className={styles.tileBorder} />
@@ -85,7 +69,7 @@ function HeroScene({ active, selection, sceneId }) {
                 </g>
             </g>
 
-            <g className={styles.tile} data-tool="video" transform="translate(402 126) rotate(10 80 61)">
+            <g className={styles.tile} data-tool="video" transform="translate(454 72) scale(.79) rotate(9 80 61)">
                 <g className={styles.tileMotion}>
                     <rect x="1" y="7" width="160" height="123" rx="12" fill="var(--hero-shadow)" />
                     <rect width="160" height="123" rx="12" fill={`url(#${sceneId}-paper)`} className={styles.tileBorder} />
@@ -100,7 +84,7 @@ function HeroScene({ active, selection, sceneId }) {
                 </g>
             </g>
 
-            <g className={styles.tile} data-tool="discussion" transform="translate(100 302) rotate(-8 86 49)">
+            <g className={styles.tile} data-tool="discussion" transform="translate(450 306) scale(.79) rotate(-8 87 46)">
                 <g className={styles.tileMotion}>
                     <rect x="1" y="6" width="174" height="93" rx="12" fill="var(--hero-shadow)" />
                     <rect width="174" height="93" rx="12" fill={`url(#${sceneId}-paper)`} className={styles.tileBorder} />
@@ -122,6 +106,7 @@ function useHeroMotion() {
     const art = useRef(null);
     useEffect(() => {
         const element = art.current;
+        const hero = element.closest('section');
         const motion = matchMedia('(prefers-reduced-motion: reduce)');
         let frame = 0;
 
@@ -130,6 +115,8 @@ function useHeroMotion() {
             frame = 0;
             element.style.removeProperty('--tilt-x');
             element.style.removeProperty('--tilt-y');
+            hero.style.removeProperty('--field-x');
+            hero.style.removeProperty('--field-y');
         }
 
         function followPointer(event) {
@@ -138,10 +125,13 @@ function useHeroMotion() {
             const { clientX, clientY } = event;
             frame = requestAnimationFrame(() => {
                 frame = 0;
-                // Read the stable hit area, so moving the drawing never moves the controls.
-                const { left, top, width, height } = element.getBoundingClientRect();
-                element.style.setProperty('--tilt-x', `${2.6 * (1 - 2 * (clientY - top) / height)}deg`);
-                element.style.setProperty('--tilt-y', `${3.8 * (2 * (clientX - left) / width - 1)}deg`);
+                const { left, top, width, height } = hero.getBoundingClientRect();
+                const x = 2 * (clientX - left) / width - 1;
+                const y = 2 * (clientY - top) / height - 1;
+                element.style.setProperty('--tilt-x', `${-2.8 * y}deg`);
+                element.style.setProperty('--tilt-y', `${3.8 * x}deg`);
+                hero.style.setProperty('--field-x', `${22 * x}px`);
+                hero.style.setProperty('--field-y', `${16 * y}px`);
             });
         }
 
@@ -156,16 +146,16 @@ function useHeroMotion() {
             updateVisibility();
         }) : null;
         observer?.observe(element);
-        element.addEventListener('pointermove', followPointer, { passive: true });
-        element.addEventListener('pointerleave', clearTilt);
+        hero.addEventListener('pointermove', followPointer, { passive: true });
+        hero.addEventListener('pointerleave', clearTilt);
         document.addEventListener('visibilitychange', updateVisibility);
         motion.addEventListener('change', clearTilt);
         updateVisibility();
 
         return () => {
             observer?.disconnect();
-            element.removeEventListener('pointermove', followPointer);
-            element.removeEventListener('pointerleave', clearTilt);
+            hero.removeEventListener('pointermove', followPointer);
+            hero.removeEventListener('pointerleave', clearTilt);
             document.removeEventListener('visibilitychange', updateVisibility);
             motion.removeEventListener('change', clearTilt);
             clearTilt();
@@ -182,7 +172,7 @@ export default function HeroVisual() {
 
     return (
         <div className={styles.visual}>
-            <div className={styles.art} ref={art} data-active={heroTools[index].key}>
+            <div className={styles.art} ref={art} data-active={heroTools[index].key} data-interacted={selection > 0}>
                 <HeroScene active={index} selection={selection} sceneId={sceneId} />
                 <div role="group" aria-label="Explore the room tools">
                     {heroTools.map(({ key, title }, i) => (
