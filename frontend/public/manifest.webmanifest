@@ -9,16 +9,28 @@
   "theme_color": "#302664",
   "icons": [
     {
-      "src": "/compose-icon-192.png",
+      "src": "/compose-launcher-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/compose-icon-512.png",
+      "src": "/compose-launcher-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/compose-launcher-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/compose-launcher-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
