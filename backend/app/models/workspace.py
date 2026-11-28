@@ -38,6 +38,7 @@ class RoomAlert(db.Model):
     __table_args__ = (
         UniqueConstraint("user_id", "room_id", "event_key", name="uq_room_alert_event"),
         Index("ix_room_alert_user_id", "user_id", "id"),
+        Index("ix_room_alert_user_due_key","user_id","event_key","room_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

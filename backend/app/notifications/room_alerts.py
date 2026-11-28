@@ -48,10 +48,14 @@ def generate_deadline_alerts(user, now=None):
                             model.due_at <= now + timedelta(minutes=lead))
         query = query.where(RoomDeadline.completed_at.is_(None)) if kind == "deadline" else query.where(
             RoomTask.assignee_id == user, RoomTask.status != "completed")
-        for row in db.session.scalars(query):
-            key = f"due:{kind}:{row.id}:{row.due_at.isoformat()}"
-            if not db.session.scalar(select(RoomAlert.id).where(
-                    RoomAlert.room_id == row.room_id, RoomAlert.user_id == user, RoomAlert.event_key == key)):
+        rows=list(db.session.scalars(query))
+        keyed=[(row,f"due:{kind}:{row.id}:{row.due_at.isoformat()}") for row in rows]
+        existing=set()
+        keys=[key for _,key in keyed]
+        for start in range(0,len(keys),500):
+            existing.update(db.session.execute(select(RoomAlert.room_id,RoomAlert.event_key).where(RoomAlert.user_id==user,RoomAlert.event_key.in_(keys[start:start+500]))).all())
+        for row,key in keyed:
+            if (row.room_id,key) not in existing:
                 enqueue(row.room_id, user, key, "due", f"{kind}:{row.id}", row.title,
                         {"kind": kind, "id": row.id})
     db.session.commit()

@@ -19,7 +19,7 @@ def synchronize_due(now=None, user_id=None):
     query = select(MoodleConnection.user_id).where(*eligible)
     if user_id is not None:
         query = query.where(MoodleConnection.user_id == user_id)
-    ids = db.session.scalars(query).all()
+    ids = db.session.scalars(query.order_by(MoodleConnection.next_sync_at,MoodleConnection.user_id).limit(20)).all()
     for uid in ids:
         claimed = db.session.execute(db.update(MoodleConnection).where(MoodleConnection.user_id == uid, *eligible)
             .values(lease_until=now + timedelta(minutes=30)))
@@ -30,17 +30,19 @@ def synchronize_due(now=None, user_id=None):
         if not row:
             continue
         encrypted, remote_id = row.token_ciphertext, row.remote_user_id
+        provider,site_url,display_name=row.provider,row.site_url,row.display_name
+        db.session.rollback()  # Do not hold a connection while waiting for the university server.
         try:
             token = cipher().decrypt(encrypted.encode()).decode()
             from .providers import CanvasClient, approved_site
-            site = approved_site(row.provider, row.site_url)
-            client = CanvasClient(token, site) if row.provider == 'canvas' else WebClient(token) if token.startswith(PREFIX) else Client(token, site)
+            site = approved_site(provider, site_url)
+            client = CanvasClient(token, site) if provider == 'canvas' else WebClient(token) if token.startswith(PREFIX) else Client(token, site)
             try:
                 rows = client.activities(remote_id)
                 identity = {}
                 if isinstance(client, WebClient):
                     identity['username'] = client.username
-                    if row.display_name == client.username:
+                    if display_name == client.username:
                         identity['fullname'] = client.profile_name()
                 else:
                     identity = getattr(client, 'identity', {})
@@ -65,20 +67,25 @@ def synchronize_due(now=None, user_id=None):
             first = row.last_sync_at is None
             preferences = db.session.get(UserSettings, uid)
             from .sharing import origin_key
+            keys=list(dict.fromkeys(item['source_key'] for item in rows))
+            existing={}
+            for start in range(0,len(keys),500):
+                existing.update((a.source_key,a) for a in db.session.scalars(select(MoodleActivity).where(MoodleActivity.user_id==uid,MoodleActivity.source_key.in_(keys[start:start+500]))))
+            subs=list(db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id==uid))) if preferences and preferences.push_enabled else []
+            added=[]
             for item in rows:
                 item = {**item, 'origin_key': origin_key(row, item['source_key'])}
-                activity = db.session.scalar(select(MoodleActivity).where(MoodleActivity.user_id == uid,
-                    MoodleActivity.source_key == item['source_key']))
+                activity = existing.get(item['source_key'])
                 if activity:
                     for key, value in item.items():
                         setattr(activity, key, value)
                     continue
                 activity = MoodleActivity(user_id=uid, **item, notified=not first and row.notify)
                 db.session.add(activity)
-                db.session.flush()
-                if activity.notified and preferences and preferences.push_enabled:
-                    for sub_id in db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id == uid)):
-                        db.session.add(MoodlePush(activity_id=activity.id, subscription_id=sub_id))
+                existing[activity.source_key]=activity
+                added.append(activity)
+            db.session.flush()
+            db.session.add_all(MoodlePush(activity_id=a.id,subscription_id=sid) for a in added if a.notified for sid in subs)
             course_keys = [item['source_key'] for item in rows if item['kind'] == 'course']
             removed_filter = (MoodleActivity.user_id == uid,
                 MoodleActivity.kind == 'course', MoodleActivity.source_key.not_in(course_keys))

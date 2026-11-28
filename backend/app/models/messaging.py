@@ -14,6 +14,7 @@ class RoomMessage(db.Model):
     __tablename__ = "room_messages"
     __table_args__ = (
         Index("ix_room_messages_group_id_id", "group_id", "id"),
+        Index("ix_messages_room_review_group","room_id","review_status","deleted_at","group_id","id"),
         UniqueConstraint("group_id", "sender_id", "client_id", name="uq_room_messages_client_id"),
     )
 

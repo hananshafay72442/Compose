@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import LargeBinary, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Index, LargeBinary, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 from ..extensions import db
@@ -7,6 +7,7 @@ from .messaging import utc_now
 
 class RoomDocument(db.Model):
     __tablename__ = 'room_documents'
+    __table_args__ = (Index('ix_documents_room_updated','room_id','updated_at','id'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id',ondelete='CASCADE'),index=True)
     author_id: Mapped[int | None] = mapped_column(ForeignKey('users.id',ondelete='SET NULL'))
@@ -50,7 +51,7 @@ class DocumentPresence(db.Model):
 
 class Contribution(db.Model):
     __tablename__ = 'contributions'
-    __table_args__ = (UniqueConstraint('room_id','credit_key',name='uq_room_contribution_key'),)
+    __table_args__ = (UniqueConstraint('room_id','credit_key',name='uq_room_contribution_key'),Index('ix_contributions_room_created','room_id','created_at','id'),Index('ix_contributions_member_kind_date','room_id','user_id','kind','created_at'))
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id',ondelete='CASCADE'),index=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey('users.id',ondelete='SET NULL'))

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import DateTime, ForeignKey, String, Text, JSON, LargeBinary, UniqueConstraint
+from sqlalchemy import Index, DateTime, ForeignKey, String, Text, JSON, LargeBinary, UniqueConstraint
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 from ..extensions import db
@@ -34,6 +34,7 @@ class LibraryOperation(db.Model):
 
 class Resource(db.Model):
     __tablename__ = 'room_resources'
+    __table_args__ = (Index('ix_resources_room_folder_status','room_id','folder_id','status','pinned','id'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id',ondelete='CASCADE'),index=True)
     author_id: Mapped[int | None] = mapped_column(ForeignKey('users.id',ondelete='SET NULL'))

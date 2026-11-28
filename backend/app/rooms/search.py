@@ -1,5 +1,6 @@
 from datetime import datetime,timedelta
 from sqlalchemy import select,or_,cast,String
+from sqlalchemy.orm import joinedload,load_only
 from flask import request
 from . import rooms_bp
 from .permissions import require_room, RoomAccessError
@@ -37,7 +38,8 @@ def search(token):
       ('video-note',Note,select(Note).join(Recording).where(Recording.room_id==room.id,Note.parent_id.is_(None)),Note.author_id,Note.created_at,[Note.title,Note.content],[Recording.title]),
       ('announcement',Announcements,select(Announcements).where(Announcements.room_id==room.id),Announcements.creator_id,Announcements.created_at,[Announcements.title,Announcements.announcement],[])]
     if kind not in ('all',*(s[0] for s in specs)): raise RoomAccessError('Invalid content type.')
-    results=[]
+    candidates=[]
+    models={s[0]:s[1] for s in specs}
     for name,model,query,author_col,date_col,fields,topics in specs:
         if kind not in ('all',name): continue
         if term: query=query.where(or_(*(c.icontains(term,autoescape=True) for c in fields)))
@@ -47,12 +49,27 @@ def search(token):
         if aid is not None: query=query.where(author_col==aid)
         if start: query=query.where(date_col>=start)
         if end: query=query.where(date_col<end+timedelta(days=1))
-        rows=db.session.execute(query.add_columns(author_col,date_col).order_by(date_col.desc(),model.id.desc()).limit(offset+51))
-        for row,author_id,created in rows:
-            user=db.session.get(User,author_id) if author_id else None
-            results.append({**source_data(room.token,name,row),'author':user.name if user else 'Deleted account','createdAt':created.isoformat()+'Z'})
-    results.sort(key=lambda x:(x['createdAt'],x['kind'],x['id']),reverse=True)
-    return {'items':results[offset:offset+50],'nextOffset':offset+50 if len(results)>offset+50 else None}
+        rows=db.session.execute(query.with_only_columns(model.id,author_col,date_col,maintain_column_froms=True).order_by(date_col.desc(),model.id.desc()).limit(offset+51))
+        candidates.extend((created,name,rid,author_id) for rid,author_id,created in rows)
+    candidates.sort(key=lambda x:(x[0],x[1],x[2]),reverse=True)
+    page=candidates[offset:offset+50]
+    authors={r[3] for r in page if r[3] is not None}
+    names=dict(db.session.execute(select(User.id,User.name).where(User.id.in_(authors))).all()) if authors else {}
+    loaded={}
+    for name in {r[1] for r in page}:
+        model=models[name]
+        ids=[r[2] for r in page if r[1]==name]
+        # Retain the original room/published visibility constraints when hydrating.
+        query=next(s[2] for s in specs if s[0]==name).where(model.id.in_(ids))
+        if name=='file': query=query.options(joinedload(MessageAttachment.message).load_only(RoomMessage.group_id))
+        if name=='document': query=query.options(load_only(RoomDocument.id,RoomDocument.title))
+        loaded.update(((name,row.id),row) for row in db.session.scalars(query))
+    items=[]
+    for created,name,rid,author_id in page:
+        row=loaded.get((name,rid))
+        if row is not None:
+            items.append({**source_data(room.token,name,row),'author':names.get(author_id,'Deleted account'),'createdAt':created.isoformat()+'Z'})
+    return {'items':items,'nextOffset':offset+50 if len(candidates)>offset+50 else None}
 
 @rooms_bp.get('/<token>/activity')
 def activity(token):

@@ -1,4 +1,5 @@
-import io, json
+import json
+from tempfile import SpooledTemporaryFile
 from urllib.parse import urlsplit
 from flask import request, send_file
 from sqlalchemy import select, or_, func, cast, String
@@ -33,15 +34,20 @@ def get_resource(room, member, role, rid):
         raise RoomAccessError('Resource not found.',404)
     return row
 
-def serialize(row,room,member,role):
-    user = db.session.get(User,row.author_id) if row.author_id else None
+def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
+    user = (authors.get(row.author_id) if authors is not None else db.session.get(User,row.author_id)) if row.author_id else None
+    source_key=(row.source.get('kind'),row.source.get('id')) if row.source else None
+    if sources is not None and source_key:
+        if source_key not in sources: sources[source_key]=resolve_source(room,row.source)
+        linked=sources[source_key]
+    else: linked=resolve_source(room,row.source)
     return {'id':row.id,'title':row.title,'description':row.description,'kind':row.kind,
             'content':row.content,'folderId':row.folder_id,'tags':row.tags,'version':row.version,
             'pinned':row.pinned,'status':row.status,'reason':row.reason,'author':user.name if user else 'Deleted account',
             'authorId':row.author_id,'createdAt':row.created_at.isoformat()+'Z',
-            'source':resolve_source(room,row.source),'fileName':row.file_name,'size':row.size_bytes,
+            'source':linked,'fileName':row.file_name,'size':row.size_bytes,
             'downloadUrl':f'/api/room/{room.token}/resources/{row.id}/file' if row.file_name and row.status!='rejected' else None,
-            'bookmarked':db.session.get(ResourceBookmark,(row.id,member.user_id)) is not None,
+            'bookmarked':row.id in bookmarks if bookmarks is not None else db.session.get(ResourceBookmark,(row.id,member.user_id)) is not None,
             'canEdit':not room.archived_at and (row.author_id==member.user_id or role in MODERATORS)}
 
 def metadata(room,row,data,role):
@@ -132,7 +138,11 @@ def resources(token):
     rows = db.session.scalars(query.order_by(Resource.pinned.desc(), *ordering).offset(offset).limit(51)).all()
     folders = db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id == room.id).order_by(ResourceFolder.name)).all()
     counts = dict(db.session.execute(accessible.with_only_columns(Resource.folder_id, func.count()).group_by(Resource.folder_id)).all())
-    return {'resources': [serialize(r, room, member, role) for r in rows[:50]],
+    page=rows[:50]
+    authors={u.id:u for u in db.session.scalars(select(User).where(User.id.in_({r.author_id for r in page if r.author_id})))} if page else {}
+    bookmarks=set(db.session.scalars(select(ResourceBookmark.resource_id).where(ResourceBookmark.user_id==member.user_id,ResourceBookmark.resource_id.in_([r.id for r in page])))) if page else set()
+    sources={}
+    return {'resources': [serialize(r, room, member, role, authors=authors, bookmarks=bookmarks, sources=sources) for r in page],
             'folders': [{'id': r.id, 'name': r.name, 'description': r.description, 'parentId': r.parent_id,
                          'resourceCount': counts.get(r.id, 0), 'canManage': not room.archived_at and (role in MODERATORS or r.creator_id == member.user_id)} for r in folders],
             'total': total, 'nextOffset': offset + 50 if len(rows) > 50 else None, 'admin': role in MODERATORS}
@@ -280,9 +290,23 @@ def resource_file(token,rid):
     room,member,role=require_room(token=token)
     row=get_resource(room,member,role,rid)
     if not row.file_name or not row.file_id or row.status=='rejected': raise RoomAccessError('File not available.',404)
-    chunks=db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id==row.file_id).order_by(ResourceChunk.number))
-    data=io.BytesIO(b''.join(chunks))
-    if data.getbuffer().nbytes!=row.size_bytes: raise RoomAccessError('File is incomplete.',503)
-    response=send_file(data,as_attachment=True,download_name=row.file_name,mimetype=row.mime_type)
-    response.headers['X-Content-Type-Options']='nosniff'
-    return response
+    # Keep at most 1 MiB in the spool; release the DB cursor before serving a slow client.
+    data=SpooledTemporaryFile(max_size=1024*1024,mode='w+b')
+    try:
+        chunks=db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id==row.file_id).order_by(ResourceChunk.number).execution_options(yield_per=1))
+        try:
+            for chunk in chunks: data.write(chunk)
+        finally: chunks.close()
+        if data.tell()!=row.size_bytes: raise RoomAccessError('File is incomplete.',503)
+        size=row.size_bytes
+        filename,mime=row.file_name,row.mime_type
+        data.seek(0)
+        response=send_file(data,as_attachment=True,download_name=filename,mimetype=mime,conditional=False)
+        response.content_length=size
+        response.headers['Cache-Control']='private, no-store'
+        response.headers['X-Content-Type-Options']='nosniff'
+        response.call_on_close(data.close)
+        return response
+    except BaseException:
+        data.close()
+        raise

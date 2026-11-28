@@ -9,7 +9,7 @@ from .messaging import utc_now
 
 class RoomDeadline(db.Model):
     __tablename__ = 'room_deadlines'
-    __table_args__ = (Index('ix_deadlines_room_due', 'room_id', 'due_at'),)
+    __table_args__ = (Index('ix_deadlines_room_due', 'room_id', 'due_at'), Index('ix_deadline_due_completed','due_at','completed_at'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
