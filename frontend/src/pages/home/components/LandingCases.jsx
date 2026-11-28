@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import RoomCover from './RoomCovers';
 import { LandingIcon } from './LandingArt';
 import styles from './LandingCases.module.css';
+import useWorkTrail from './useWorkTrail';
 
 const rooms = [
     { id: 'projects', label: 'Project teams', name: 'Website redesign', steps: [
@@ -16,58 +17,33 @@ const rooms = [
     ] },
 ];
 
-const widePath = 'M-8 8 C55 8 170 18 170 100 C170 201 324 200 502 194 S829 229 792 177 C755 125 671 216 580 300 C483 389 283 363 155 375 C29 388 57 460 111 437 C160 414 134 368 104 394 C68 425 79 494 230 500 C242 574 395 582 586 582 H1008';
-const slimPath = 'M0 2 C13 12 28 37 28 100 C28 175 9 160 9 200 S28 252 28 300 C28 366 7 375 9 416 C10 456 22 459 21 432 C18 410 7 464 28 500 C45 530 27 575 59 595';
+const widePath = 'M8 8 C55 8 170 18 170 100 C170 201 324 200 502 194 S829 229 792 177 C755 125 654 157 605 204 C579 229 565 257 580 300 C483 389 283 363 155 375 C29 388 57 460 111 437 C160 414 134 368 104 394 C68 425 79 494 230 500 C242 574 395 582 586 582 H978';
+const slimPath = 'M4 5 C13 12 28 37 28 100 C28 175 9 160 9 200 S28 252 28 300 C28 366 7 375 9 416 C10 456 22 459 21 432 C18 410 7 464 28 500 C45 530 27 575 59 595';
 
 function RouteLine({ slim }) {
     const d = slim ? slimPath : widePath;
     return <svg className={slim ? styles.slimLine : styles.wideLine} viewBox={slim ? "0 0 360 600" : "0 0 1000 600"} preserveAspectRatio="none" aria-hidden="true">
-        <path d={d} className={styles.guide} /><path d={d} className={styles.thread} pathLength="1" />
+        <path d={d} className={styles.guide} /><path d={d} className={styles.thread} pathLength="1" data-trail-path />
     </svg>;
 }
 
-// Keep scrolling native. Write the SVG progress once per scroll frame, only near the trail.
-function useTrail() {
-    const ref = useRef(null);
-    useEffect(() => {
-        const el = ref.current;
-        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        let frame = 0, visible = false;
-        function draw() {
-            frame = 0;
-            const box = el.getBoundingClientRect();
-            const progress = Math.min(1, Math.max(0, (window.innerHeight * .68 - box.top) / box.height));
-            el.style.setProperty('--remaining', (1 - progress).toFixed(4));
-        }
-        function schedule() { if (!frame) frame = requestAnimationFrame(draw); }
-        function listen() {
-            window.removeEventListener('scroll', schedule);
-            window.removeEventListener('resize', schedule);
-            cancelAnimationFrame(frame);
-            frame = 0;
-            if (visible && !motion.matches) {
-                draw();
-                window.addEventListener('scroll', schedule, { passive: true });
-                window.addEventListener('resize', schedule);
-            }
-        }
-        const observer = 'IntersectionObserver' in window && new IntersectionObserver(([entry]) => {
-            visible = entry.isIntersecting;
-            listen();
-        }, { rootMargin: '120px 0px' });
-        if (observer) observer.observe(el);
-        else { visible = true; listen(); }
-        motion.addEventListener('change', listen);
-        return () => { observer && observer.disconnect(); motion.removeEventListener('change', listen); visible = false; listen(); };
-    }, []);
-    return ref;
+function TrailTip() {
+    return <svg className={styles.trailTip} viewBox="-29 -12 35 24" width="35" height="24"
+        aria-hidden="true" focusable="false" data-trail-tip>
+        <path className={styles.tipPaper} d="M-27-5v10l9 1 4 3L1 0l-15-9-4 3Z" />
+        <path className={styles.tipInk} d="m-15-7 13 7-13 7-4-3v-8Z" />
+        <path className={styles.tipDetail} d="M-13 0h11m-22-2v4" />
+        <circle cx="-13" r="1.6" className={styles.tipEye} />
+    </svg>;
 }
+
+const stopMotion = ['pin', 'review', 'finish'];
 
 const roomFromHash = () => rooms.findIndex(room => '#' + room.id === window.location.hash);
 
 export default function LandingCases() {
     const [index, setIndex] = useState(() => Math.max(0, roomFromHash()));
-    const trail = useTrail();
+    const trail = useWorkTrail();
     const room = rooms[index];
     useEffect(() => {
         function followHash() { const next = roomFromHash(); if (next !== -1) setIndex(next); }
@@ -99,12 +75,18 @@ export default function LandingCases() {
             </div>
             <div className={styles.trail} id="room-trail" ref={trail} role="region" aria-label={room.name + ' walkthrough'}>
                 <RouteLine slim={false} /><RouteLine slim />
-                <ol className={styles.stops} key={room.id}>
-                    {room.steps.map(([icon, label, title, copy]) => <li key={label}>
-                        <span className={styles.stamp}><LandingIcon name={icon} /></span>
-                        <div><small>{label}</small><h3>{title}</h3><p>{copy}</p></div>
+                <ol className={styles.stops}>
+                    {room.steps.map(([icon, label, title, copy], position) => <li key={stopMotion[position]} data-trail-stop={stopMotion[position]}>
+                        <span className={styles.stamp} data-trail-stamp><LandingIcon name={icon} /></span>
+                        <div className={styles.stopCopy}>
+                            <small>{label}</small>
+                            <h3>{title}</h3>
+                            <p>{copy}</p>
+                            <span className={styles.stopCue} aria-hidden="true" />
+                        </div>
                     </li>)}
                 </ol>
+                <TrailTip />
             </div>
         </div>
     </section>;
