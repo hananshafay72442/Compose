@@ -52,17 +52,56 @@
 .tipInk { fill: var(--trail-ink); }
 .tipDetail { fill: none; stroke: var(--paper); stroke-width: 1; stroke-linecap: round; }
 .tipEye { fill: var(--paper); }
-.stops { list-style: none; display: grid; grid-template-rows: repeat(3,1fr); min-height: 640px; }
-.stops li { position: relative; display: flex; align-items: center; min-height: 160px; padding: 22px 0; }
-.stops li:nth-child(1) { --station: 17%; }
-.stops li:nth-child(2) { --station: 58%; }
-.stops li:nth-child(3) { --station: 23%; }
-.stamp { position: absolute; left: var(--station); transform: translateX(-50%) rotate(-7deg); display: grid; place-items:center; width: 48px; height: 48px; border-radius: 13px; background: var(--text); color: var(--paper); border: 3px solid var(--paper); box-shadow: 0 0 0 1px var(--text); }
-.stamp svg { width: 26px; height: 26px; }
-.stops li:nth-child(2) .stamp { transform:translateX(-50%) rotate(6deg); }
-.stopCopy { margin-left: calc(var(--station) + 40px); max-width: min(34ch, calc(100% - var(--station) - 40px)); background: var(--paper); }
-.stopCue { position: absolute; bottom: -9px; left: 0; width: 56px; height: 2px; }
+.stops {
+    list-style: none;
+    display: grid;
+    grid-template-rows: repeat(3, minmax(min-content, 1fr));
+    min-height: 1260px;
+}
+.stops li { position: relative; display: flex; align-items: center; padding-block: 72px; }
+.stops li:nth-child(1) { --station: 15%; }
+.stops li:nth-child(2) { --station: 47%; }
+.stops li:nth-child(3) { --station: 21.5%; }
+.station {
+    position: absolute;
+    left: var(--station);
+    transform: translateX(-50%);
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid color-mix(in srgb, var(--trail-ink) 48%, var(--paper));
+    border-radius: 50%;
+    background: var(--paper);
+}
+.station::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--trail-ink) 55%, var(--paper));
+}
+.stops [data-arrived="true"] .station { border-color: var(--trail-ink); }
+.stops [data-arrived="true"] .station::after { background: var(--trail-ink); }
+.stopCopy {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    align-items: center;
+    grid-template-columns: clamp(132px, 14vw, 174px) minmax(0, 1fr);
+    gap: clamp(16px, 2.5vw, 28px);
+    margin-left: calc(var(--station) + 42px);
+    max-width: min(610px, calc(100% - var(--station) - 42px));
+}
+.stopScene { width: 100%; }
+.stopText { min-width: 0; }
 .stops h3 { font: 650 clamp(1.65rem,2.8vw,2.55rem)/1.06 var(--font-display); letter-spacing: -.055em; margin: 5px 0 7px; text-wrap: balance; }
+.stops p { max-width: 36ch; }
+@media (max-width: 950px) {
+    .stopCopy { grid-template-columns: minmax(0, 1fr); gap: 9px; max-width: min(370px, calc(100% - var(--station) - 42px)); }
+    .stopScene { width: 130px; }
+    .stops li { padding-block: 58px; }
+}
 @media (prefers-reduced-motion: no-preference) {
     :global(html):has(.cases) { scroll-behavior: smooth; }
     .loose, .tool, .print { transition: transform .55s var(--landing-motion); }
@@ -74,67 +113,13 @@
         .cover[aria-pressed="true"] .loose { transform: translate(-3px,-6px) rotate(-3deg); }
         .cover[aria-pressed="true"] .tool { transform: translate(5px,-3px) rotate(6deg); }
     }
-    .stopCopy { position: relative; z-index: 2; }
-    .stops li { --arrival: 1; --stamp-pulse: 0; }
-    .stamp svg { transform-origin: center; }
-    .stops [data-trail-stop="pin"] .stopCopy {
-        transform: translateX(calc(12px * (1 - var(--arrival))));
+    .stops [data-arrived="true"] .station::after {
+        animation: trailContact .65s var(--landing-motion) both;
     }
-    .stops [data-trail-stop="pin"] .stamp svg {
-        transform: rotate(calc(-17deg * (1 - var(--arrival)))) scale(calc(.8 + .2 * var(--arrival)));
-    }
-    .stops [data-trail-stop="pin"] .stopCue {
-        background: var(--trail-ink);
-        transform: scaleX(var(--arrival));
-        transform-origin: left;
-    }
-    .stops [data-trail-stop="review"] .stopCopy :is(h3,p) {
-        transform: translateY(calc(8px * (1 - var(--arrival))));
-    }
-    .stops [data-trail-stop="review"] .stamp svg {
-        transform: scaleX(calc(.7 + .3 * var(--arrival)));
-    }
-    .stops [data-trail-stop="review"] .stopCue {
-        background: var(--guide-tone);
-        --guide-tone: color-mix(in srgb, var(--trail-ink) 30%, var(--paper));
-        opacity: var(--arrival);
-    }
-    .stops [data-trail-stop="review"] .stopCue::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: var(--trail-ink);
-        transform: scaleX(var(--arrival));
-        transform-origin: left;
-    }
-    .stops [data-trail-stop="review"] .stopCue::after {
-        content: '';
-        position: absolute;
-        left: calc(100% * var(--arrival));
-        top: 50%;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        transform: translate(-50%, -50%);
-        background: var(--trail-ink);
-    }
-    .stops [data-trail-stop="finish"] .stamp::before {
-        content: '';
-        position: absolute;
-        inset: -4px;
-        border: 1.5px solid var(--trail-ink);
-        border-radius: inherit;
-        transform: scale(calc(.95 + .24 * var(--stamp-pulse)));
-        opacity: var(--stamp-pulse);
-    }
-    .stops [data-trail-stop="finish"] .stamp svg {
-        transform: scale(calc(.82 + .18 * var(--arrival) + .14 * var(--stamp-pulse)));
-    }
-    .stops [data-trail-stop="finish"] .stopCopy {
-        transform: translateY(calc(-8px * (1 - var(--arrival))));
-    }
-    .stops [data-trail-stop="finish"] .stamp {
-        background: color-mix(in srgb, var(--trail-ink) calc(80% * var(--arrival)), var(--text));
+    @keyframes trailContact {
+        0% { transform: scale(.6); }
+        42% { transform: scale(1.65); }
+        70% { transform: scale(.9); }
     }
     @media (hover:hover) {
         .cover:hover .loose { transform: translate(-5px,-11px) rotate(-4deg); }
@@ -151,11 +136,13 @@
     .heading p { max-width: 40ch; margin-top: 12px; }
     .wideLine { display: none; }
     .slimLine { display: block; }
-    .stops { min-height: 560px; }
+    .stops { min-height: 990px; }
     .stops li:nth-child(n) { --station:7.8%; }
-    .stamp { width: 36px; height: 36px; border-width: 2px; border-radius: 9px; }
-    .stamp svg { width: 21px; height: 21px; }
-    .stopCopy { margin-left: calc(var(--station) + 31px); max-width: min(40ch, calc(100% - var(--station) - 31px)); }
+    .stops li { padding-block: 42px; }
+    .station { width: 18px; height: 18px; }
+    .station::after { width: 6px; height: 6px; }
+    .stopCopy { margin-left: max(48px, 14%); max-width: min(350px, calc(100% - max(48px, 14%))); }
+    .stopScene { width: 124px; }
     .caption { align-items: flex-start; gap: 6px; }
     .caption strong { font-size: clamp(1rem,3.6vw,1.45rem); }
     .choiceMark { width: 23px; height: 23px; font-size: 1rem; }

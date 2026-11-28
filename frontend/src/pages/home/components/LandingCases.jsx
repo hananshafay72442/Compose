@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import RoomCover from './RoomCovers';
+import WorkTrailScene from './WorkTrailScene';
 import { LandingIcon } from './LandingArt';
 import styles from './LandingCases.module.css';
 import useWorkTrail from './useWorkTrail';
@@ -8,17 +9,17 @@ const rooms = [
     { id: 'projects', label: 'Project teams', name: 'Website redesign', steps: [
         ['board', 'Visual Board', 'Pin the brief.', 'Put the brief, sketches and reference links on one board before the first review.'],
         ['video', 'Video Workbench', 'Review the prototype.', 'Leave a note at 02:14 in the walkthrough. The designer can jump straight to the moment you mean.'],
-        ['calendar', 'Room deadlines', 'Hand it over.', 'Set a date for final changes so everyone knows when the design is ready to ship.'],
+        ['handoff', 'Room deadlines', 'Hand it over.', 'Set a date for final changes so everyone knows when the design is ready to ship.'],
     ] },
     { id: 'students', label: 'Study groups', name: 'Software Engineering', steps: [
-        ['room', 'Resource Library', 'Gather the readings.', 'Keep lecture slides, links and the assignment sheet together in a course folder.'],
+        ['library', 'Resource Library', 'Gather the readings.', 'Keep lecture slides, links and the assignment sheet together in a course folder.'],
         ['chat', 'Group conversations', 'Divide the work.', 'Share the folder in your group and agree on who will write each section.'],
         ['calendar', 'University deadlines', 'Check the due date.', 'Connect a course to the room so classmates can see when the assignment is due.'],
     ] },
 ];
 
-const widePath = 'M8 8 C55 8 170 18 170 100 C170 201 324 200 502 194 S829 229 792 177 C755 125 654 157 605 204 C579 229 565 257 580 300 C483 389 283 363 155 375 C29 388 57 460 111 437 C160 414 134 368 104 394 C68 425 79 494 230 500 C242 574 395 582 586 582 H978';
-const slimPath = 'M4 5 C13 12 28 37 28 100 C28 175 9 160 9 200 S28 252 28 300 C28 366 7 375 9 416 C10 456 22 459 21 432 C18 410 7 464 28 500 C45 530 27 575 59 595';
+const widePath = 'M9 12 C49 12 150 36 150 100 C150 160 146 193 257 194 C394 197 630 199 632 176 C634 153 586 155 543 176 C491 203 457 247 470 300 C477 359 410 389 315 390 C201 392 65 372 75 411 C81 442 146 443 144 418 C142 395 88 415 113 452 C138 485 175 497 215 500 C215 559 264 576 371 580 H975';
+const slimPath = 'M4 5 C13 12 28 37 28 100 C28 175 9 160 9 200 S28 252 28 300 C28 366 7 375 9 416 C10 456 22 459 21 432 C18 410 7 464 28 500 C42 535 18 565 46 592';
 
 function RouteLine({ slim }) {
     const d = slim ? slimPath : widePath;
@@ -37,7 +38,7 @@ function TrailTip() {
     </svg>;
 }
 
-const stopMotion = ['pin', 'review', 'finish'];
+const routeStops = ['first', 'second', 'third'];
 
 const roomFromHash = () => rooms.findIndex(room => '#' + room.id === window.location.hash);
 
@@ -76,15 +77,19 @@ export default function LandingCases() {
             <div className={styles.trail} id="room-trail" ref={trail} role="region" aria-label={room.name + ' walkthrough'}>
                 <RouteLine slim={false} /><RouteLine slim />
                 <ol className={styles.stops}>
-                    {room.steps.map(([icon, label, title, copy], position) => <li key={stopMotion[position]} data-trail-stop={stopMotion[position]}>
-                        <span className={styles.stamp} data-trail-stamp><LandingIcon name={icon} /></span>
-                        <div className={styles.stopCopy}>
-                            <small>{label}</small>
-                            <h3>{title}</h3>
-                            <p>{copy}</p>
-                            <span className={styles.stopCue} aria-hidden="true" />
-                        </div>
-                    </li>)}
+                    {room.steps.map(([type, label, title, copy], position) => (
+                        <li key={routeStops[position]} data-trail-stop={routeStops[position]}>
+                            <span className={styles.station} data-trail-stamp aria-hidden="true" />
+                            <div className={styles.stopCopy}>
+                                <div className={styles.stopScene}><WorkTrailScene key={type} type={type} /></div>
+                                <div className={styles.stopText}>
+                                    <small>{label}</small>
+                                    <h3>{title}</h3>
+                                    <p>{copy}</p>
+                                </div>
+                            </div>
+                        </li>
+                    ))}
                 </ol>
                 <TrailTip />
             </div>

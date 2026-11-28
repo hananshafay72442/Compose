@@ -71,14 +71,14 @@ export default function useWorkTrail() {
             const after = pointAt(points, Math.min(sampleCount, cursor + 2));
             const angle = Math.atan2(after.y - before.y, after.x - before.x);
 
+            if (!element.dataset.trailPlaying) element.dataset.trailPlaying = 'true';
             element.style.setProperty('--remaining', (1 - progress).toFixed(5));
             pen.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${angle.toFixed(4)}rad)`;
             pen.style.opacity = String(clamp(progress * 65));
             stops.forEach((stop, index) => {
-                const amount = clamp((progress - crossings[index] + .052) / .13);
-                const ease = amount * amount * (3 - 2 * amount);
-                stop.style.setProperty('--arrival', ease.toFixed(4));
-                stop.style.setProperty('--stamp-pulse', (4 * ease * (1 - ease)).toFixed(4));
+                const reached = stop.dataset.arrived === 'true';
+                if (!reached && progress >= crossings[index]) stop.dataset.arrived = 'true';
+                else if (reached && progress < crossings[index] - .012) delete stop.dataset.arrived;
             });
         }
 

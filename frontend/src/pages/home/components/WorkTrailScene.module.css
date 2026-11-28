@@ -1,0 +1,134 @@
+.scene {
+    --scene-edge: color-mix(in srgb, var(--trail-ink) 62%, var(--text));
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.halo { fill: color-mix(in srgb, var(--trail-ink) 9%, var(--paper)); }
+.depth { fill: color-mix(in srgb, var(--trail-ink) 25%, var(--paper)); }
+.shell { fill: var(--surface); stroke: var(--scene-edge); stroke-width: 1.25; }
+.soft { fill: color-mix(in srgb, var(--trail-ink) 24%, var(--paper)); stroke: var(--scene-edge); stroke-width: 1.1; }
+.yellow { fill: #f7d58d; stroke: #6b4518; stroke-width: 1.05; }
+.mint { fill: #b8ddce; stroke: #29594c; stroke-width: 1.05; }
+.rule, .ink { stroke: var(--scene-edge); stroke-width: 1.25; }
+.mark { stroke: var(--trail-ink); stroke-width: 1.9; }
+.warmRule { stroke: #6b4518; stroke-width: 1.35; }
+.mintRule { stroke: #29594c; stroke-width: 1.35; }
+.accent, .videoDot { fill: var(--trail-ink); }
+.white { fill: #fffaf1; }
+.whiteLine { stroke: #fffaf1; stroke-width: 1.9; }
+.boardLink, .flightPath { stroke: var(--trail-ink); stroke-width: 1.35; }
+.boardLink { stroke-dasharray: 1; }
+.flightPath { stroke-dasharray: 2 4; opacity: .55; }
+.folderFlap { fill: color-mix(in srgb, var(--paper) 75%, var(--trail-ink)); stroke: var(--scene-edge); stroke-width: 1.5; }
+.screen { fill: color-mix(in srgb, var(--trail-ink) 55%, #202039); }
+.screenArt { fill: #fff5; }
+.videoBeat { fill: #fff5; opacity: 0; }
+.seek { stroke: var(--trail-ink); stroke-width: 2; stroke-dasharray: 1; }
+.typing, .calendarPage { opacity: 0; }
+.calendarPage { fill: var(--surface); stroke: var(--scene-edge); stroke-width: 1.1; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .boardNote, .boardPin, .libraryBack, .libraryFront, .folderFlap, .play, .reviewNote,
+    .chatFirst, .chatReply, .handoffSheet, .handoffSeal, .calendarPage, .dueTick, .bell {
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+    .folderFlap, .calendarPage { transform-origin: center bottom; }
+    .bell { transform-origin: 50% 20%; }
+    :global([data-trail-playing="true"] [data-trail-stop]:not([data-arrived="true"])) :is(
+        .boardNote, .boardPin, .boardLink, .libraryBack, .libraryFront,
+        .reviewNote, .chatReply, .handoffSheet, .handoffSeal, .dueTick
+    ) { opacity: 0; }
+    :global([data-trail-playing="true"] [data-trail-stop]:not([data-arrived="true"])) .seek { stroke-dashoffset: 1; }
+    :global([data-trail-playing="true"] [data-trail-stop]:not([data-arrived="true"])) .videoDot { transform: translateX(-72px); }
+    :global([data-trail-playing="true"] [data-trail-stop]:not([data-arrived="true"])) .chatFirst {
+        transform: translateX(-5px);
+        opacity: .8;
+    }
+    :global([data-arrived="true"]) .boardNote { animation: pinPaper 1.12s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .boardPin { animation: dropPin .6s .47s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .boardLink { animation: connectNotes .65s .54s ease-out both; }
+
+    :global([data-arrived="true"]) .libraryBack { animation: pullPage 1.15s .12s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .libraryFront { animation: pullPage 1.2s .23s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .folderFlap { animation: openFolder 1.25s var(--landing-motion) both; }
+
+    :global([data-arrived="true"]) .play { animation: cueVideo 1.35s ease both; }
+    :global([data-arrived="true"]) .videoBeat { animation: runReview 1.26s .13s ease both; }
+    :global([data-arrived="true"]) .seek { animation: scrubVideo .94s .24s linear both; }
+    :global([data-arrived="true"]) .videoDot { animation: slidePlayhead .94s .24s linear both; }
+    :global([data-arrived="true"]) .reviewNote { animation: notePop .54s 1.05s var(--landing-motion) both; }
+
+    :global([data-arrived="true"]) .chatFirst { animation: sendBubble .56s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .typing { animation: typeReply .7s .34s ease both; }
+    :global([data-arrived="true"]) .chatReply { animation: receiveBubble .64s .91s var(--landing-motion) both; }
+
+    :global([data-arrived="true"]) .handoffSheet { animation: deliverSheet 1.3s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .handoffSeal { animation: applySeal .62s .85s var(--landing-motion) both; }
+
+    :global([data-arrived="true"]) .calendarPage { animation: flipCalendar .82s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .dueTick { animation: notePop .61s .52s var(--landing-motion) both; }
+    :global([data-arrived="true"]) .bell { animation: ringBell 1s .52s ease-in-out both; }
+
+    @keyframes pinPaper {
+        0% { transform: translate(26px,-12px) rotate(20deg) scale(.7); opacity: 0; }
+        52% { transform: translate(-3px,3px) rotate(-7deg); opacity: 1; }
+        75% { transform: translate(0,-2px) rotate(4deg); }
+    }
+    @keyframes dropPin {
+        0% { transform: translateY(-18px) scale(1.55); opacity: 0; }
+        60% { transform: translateY(2px) scale(.77); opacity: 1; }
+        80% { transform: translateY(-1px) scale(1.1); }
+    }
+    @keyframes connectNotes { 0% { opacity: 0; stroke-dashoffset: 1; } 30% { opacity: 1; } }
+    @keyframes pullPage {
+        0% { transform: translate(-6px,25px) rotate(-10deg) scale(.85); opacity: 0; }
+        68% { transform: translate(2px,-8px) rotate(4deg); opacity: 1; }
+        85% { transform: translateY(2px); }
+    }
+    @keyframes openFolder { 38% { transform: scaleY(.68) skewX(-4deg); } 72% { transform: scaleY(1.06); } }
+    @keyframes cueVideo { 19%, 77% { transform: scale(.68); opacity: 0; } }
+    @keyframes runReview { 22% { opacity: .9; transform: translateX(-2px); } 70% { opacity: .55; transform: translateX(2px); } }
+    @keyframes scrubVideo { from { stroke-dashoffset: 1; } }
+    @keyframes slidePlayhead { from { transform: translateX(-72px); } }
+    @keyframes notePop { 0% { transform: translateY(5px) scale(.5); opacity: 0; } 68% { transform: scale(1.12); opacity: 1; } }
+    @keyframes sendBubble {
+        0% { transform: translateX(-5px); opacity: .8; }
+        72% { transform: translateX(3px); opacity: 1; }
+    }
+    @keyframes receiveBubble {
+        0% { transform: translate(19px,9px) scale(.76); opacity: 0; }
+        68% { transform: translateX(-3px); opacity: 1; }
+    }
+    @keyframes typeReply {
+        0%, 100% { opacity: 0; transform: translateY(3px); }
+        20%, 50%, 80% { opacity: 1; }
+        35%, 65% { opacity: .65; }
+    }
+    @keyframes deliverSheet {
+        0% { transform: translate(-32px,11px) rotate(-38deg) scale(.68); opacity: 0; }
+        45% { transform: translate(-14px,-17px) rotate(15deg); opacity: 1; }
+        76% { transform: translate(5px,6px) rotate(-6deg); }
+        89% { transform: translateY(-3px) rotate(3deg); }
+    }
+    @keyframes applySeal {
+        0% { transform: translateY(-15px) scale(1.8) rotate(-25deg); opacity: 0; }
+        64% { transform: scale(.86) rotate(8deg); opacity: 1; }
+        83% { transform: scale(1.09) rotate(-5deg); }
+    }
+    @keyframes flipCalendar {
+        0%, 18% { opacity: 1; }
+        58% { transform: translateY(-21px) rotate(-10deg) scaleY(.42); opacity: .8; }
+        100% { transform: translate(-18px,-33px) rotate(-28deg) scaleY(.16); opacity: 0; }
+    }
+    @keyframes ringBell {
+        18% { transform: rotate(18deg); }
+        41% { transform: rotate(-14deg); }
+        61% { transform: rotate(9deg); }
+        79% { transform: rotate(-5deg); }
+    }
+}
