@@ -1,36 +1,32 @@
 import { Link } from 'react-router';
-import ComposeLogo from '../../brand/logo/react/ComposeLogo';
+import wordmark from '../../brand/logo/compose-signature.svg';
 import styles from './Footer.module.css';
 
 export default function Footer({ signedIn }) {
-    return (
-        <footer className={styles.footer}>
-            <div className={styles.inner}>
-                <div className={styles.brand}>
-                    <a href="#hero" aria-label="Compose, back to top"><ComposeLogo palette="theme" width={139} label="" /></a>
-                    <p>© {new Date().getFullYear()} Compose</p>
+    return <footer className={styles.footer}>
+        <div className={styles.inner}>
+            <div className={styles.directory}>
+                <div className={styles.invitation}>
+                    <h2>Pull up a chair.</h2>
+                    <Link className={styles.action} to={signedIn ? '/dashboard' : '/register'}>
+                        {signedIn ? 'Open dashboard' : 'Join Compose'}
+                    </Link>
                 </div>
-                <nav aria-label="Explore Compose" className={styles.links}>
-                    <h2>Explore</h2>
-                    <ul>
-                        <li><a href="#about">About Compose</a></li>
-                        <li><a href="#room-preview">Room preview</a></li>
-                        <li><a href="#projects">For project teams</a></li>
-                        <li><a href="#students">For students</a></li>
-                        <li><a href="#how-it-works">How it works</a></li>
-                    </ul>
+                <nav aria-label="Explore Compose">
+                    <h3>Explore</h3>
+                    <a href="#about">About Compose</a><a href="#room-preview">Room preview</a>
+                    <a href="#projects">Project teams</a><a href="#students">Study groups</a><a href="#how-it-works">How it works</a>
                 </nav>
-                <nav aria-label="Account" className={styles.links}>
-                    <h2>Account</h2>
-                    <ul>
-                        {signedIn ? <li><Link to="/dashboard/profile">Profile</Link></li> : <>
-                            <li><Link to="/login">Sign in</Link></li>
-                            <li><Link to="/register">Create an account</Link></li>
-                        </>}
-                        <li><Link to="/dashboard">Dashboard</Link></li>
-                    </ul>
+                <nav aria-label="Account">
+                    <h3>Workspace</h3>
+                    {signedIn ? <Link to="/dashboard/profile">Profile</Link> : <><Link to="/login">Sign in</Link><Link to="/register">Create an account</Link></>}
+                    <Link to="/dashboard">Dashboard</Link>
                 </nav>
             </div>
-        </footer>
-    );
+            <div className={styles.colophon}>
+                <span>© {new Date().getFullYear()} Compose</span><a href="#hero">Back to top</a>
+            </div>
+            <img className={styles.signature} src={wordmark} alt="Compose" width="535" height="120" />
+        </div>
+    </footer>;
 }

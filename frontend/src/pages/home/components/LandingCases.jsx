@@ -1,243 +1,111 @@
 import { useEffect, useRef, useState } from 'react';
+import RoomCover from './RoomCovers';
 import { LandingIcon } from './LandingArt';
 import styles from './LandingCases.module.css';
 
-const projectStages = [
-    {
-        label: 'Plan',
-        icon: 'board',
-        tool: 'Visual Board',
-        title: 'Pin the redesign brief',
-        detail: 'Collect the brief, rough layouts, and references where everyone can find them.',
-        items: ['Project brief', 'Layout references'],
-    },
-    {
-        label: 'Review',
-        icon: 'video',
-        tool: 'Video Workbench',
-        title: 'Review the prototype',
-        detail: 'Leave feedback at the exact moment it applies in a recorded walkthrough.',
-        items: ['02:14 · Navigation feedback', '04:08 · Mobile layout note'],
-    },
-    {
-        label: 'Ship',
-        icon: 'calendar',
-        tool: 'Events and deadlines',
-        title: 'Coordinate the handoff',
-        detail: 'Set a deadline for final changes and schedule a check-in before launch.',
-        items: ['Final changes due', 'Launch check-in'],
-    },
+const rooms = [
+    { id: 'projects', label: 'Project teams', name: 'Website redesign', steps: [
+        ['board', 'Visual Board', 'Pin the brief.', 'Put the brief, sketches and reference links on one board before the first review.'],
+        ['video', 'Video Workbench', 'Review the prototype.', 'Leave a note at 02:14 in the walkthrough. The designer can jump straight to the moment you mean.'],
+        ['calendar', 'Room deadlines', 'Hand it over.', 'Set a date for final changes so everyone knows when the design is ready to ship.'],
+    ] },
+    { id: 'students', label: 'Study groups', name: 'Software Engineering', steps: [
+        ['room', 'Resource Library', 'Gather the readings.', 'Keep lecture slides, links and the assignment sheet together in a course folder.'],
+        ['chat', 'Group conversations', 'Divide the work.', 'Share the folder in your group and agree on who will write each section.'],
+        ['calendar', 'University deadlines', 'Check the due date.', 'Connect a course to the room so classmates can see when the assignment is due.'],
+    ] },
 ];
 
-const studyDays = [
-    {
-        short: 'Mon',
-        label: 'Monday',
-        items: [
-            ['board', 'Share lecture references', 'Visual Board'],
-            ['chat', 'Split the assignment sections', 'Group conversation'],
-        ],
-    },
-    {
-        short: 'Wed',
-        label: 'Wednesday',
-        items: [
-            ['video', 'Revisit the example at 03:42', 'Video Workbench'],
-            ['calendar', 'Meet for a study session', 'Room event'],
-        ],
-    },
-    {
-        short: 'Fri',
-        label: 'Friday',
-        items: [
-            ['calendar', 'Check the submission deadline', 'Room deadline'],
-            ['chat', 'Post what’s ready to submit', 'Group conversation'],
-        ],
-    },
-];
+const widePath = 'M-8 8 C55 8 170 18 170 100 C170 201 324 200 502 194 S829 229 792 177 C755 125 671 216 580 300 C483 389 283 363 155 375 C29 388 57 460 111 437 C160 414 134 368 104 394 C68 425 79 494 230 500 C242 574 395 582 586 582 H1008';
+const slimPath = 'M0 2 C13 12 28 37 28 100 C28 175 9 160 9 200 S28 252 28 300 C28 366 7 375 9 416 C10 456 22 459 21 432 C18 410 7 464 28 500 C45 530 27 575 59 595';
 
-const projectRoute = 'M100 54C175 54 226 22 300 22S425 54 500 54';
-
-function useExampleEntrance() {
-    const ref = useRef(null);
-
-    useEffect(() => {
-        const element = ref.current;
-        if (!('IntersectionObserver' in window)) return;
-        const observer = new IntersectionObserver(([entry]) => {
-            if (entry.intersectionRatio < .2) return;
-            element.dataset.entered = 'true';
-            observer.disconnect();
-        }, { threshold: .2 });
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, []);
-
-    return ref;
-}
-
-function ProjectArtifact({ stage }) {
-    return <svg className={styles.artifact} viewBox="0 0 132 100" fill="none" aria-hidden="true">
-        <path className={styles.artifactGrid} d="M12 21h108M12 40h108M12 59h108M12 78h108M28 12v76m19-76v76m19-76v76m19-76v76m19-76v76" />
-        {stage === 0 && <>
-            <rect className={styles.artifactPanel} x="27" y="27" width="53" height="52" rx="6" transform="rotate(-13 53 53)" />
-            <g transform="rotate(11 78 50)">
-                <rect className={styles.artifactPanel} x="53" y="21" width="51" height="55" rx="6" />
-                <circle className={styles.artifactAccent} cx="78" cy="21" r="5" />
-                <path className={styles.artifactInk} d="M64 40h28m-28 8h24m-24 8h15" />
-            </g>
-        </>}
-        {stage === 1 && <>
-            <rect className={styles.artifactPanel} x="20" y="19" width="92" height="62" rx="7" />
-            <path className={styles.artifactInk} d="M29 67h74M43 64v6m42-6v6" />
-            <circle className={styles.artifactAccent} cx="66" cy="67" r="4" />
-            <path className={styles.artifactAccent} d="M60 31l15 10-15 10z" />
-        </>}
-        {stage === 2 && <>
-            <rect className={styles.artifactPanel} x="29" y="23" width="74" height="58" rx="8" />
-            <path className={styles.artifactInk} d="M29 40h74M48 18v11m36-11v11" />
-            <circle className={styles.artifactAccent} cx="66" cy="60" r="13" />
-            <path className={styles.artifactCheck} d="m60 60 4 4 8-9" />
-        </>}
+function RouteLine({ slim }) {
+    const d = slim ? slimPath : widePath;
+    return <svg className={slim ? styles.slimLine : styles.wideLine} viewBox={slim ? "0 0 360 600" : "0 0 1000 600"} preserveAspectRatio="none" aria-hidden="true">
+        <path d={d} className={styles.guide} /><path d={d} className={styles.thread} pathLength="1" />
     </svg>;
 }
 
-function ProjectExample() {
-    const [stage, setStage] = useState(0);
-    const example = useExampleEntrance();
-    const current = projectStages[stage];
-    const progress = stage * 50;
-
-    return (
-        <div className={styles.projectExample} ref={example}>
-            <div className={styles.exampleHeader}>
-                <span className={styles.exampleIcon}><LandingIcon name="room" /></span>
-                <div><strong>Website redesign</strong><small>Example project room</small></div>
-            </div>
-            <div className={styles.stageTrack} role="group" aria-label="Project stages">
-                <svg className={styles.projectRoute} viewBox="0 0 600 76" preserveAspectRatio="none" aria-hidden="true">
-                    <path className={styles.routeBase} d={projectRoute} pathLength="100" />
-                    <path className={styles.routeActive} d={projectRoute} pathLength="100" strokeDashoffset={100 - progress} />
-                    <circle className={styles.routeMarker} r="5"
-                        style={{ offsetPath: `path('${projectRoute}')`, offsetDistance: `${progress}%` }} />
-                </svg>
-                {projectStages.map(({ label }, index) => (
-                    <button key={label} type="button" aria-pressed={index === stage} data-passed={index < stage}
-                        onClick={() => setStage(index)}>
-                        <span>{label}</span>
-                    </button>
-                ))}
-            </div>
-            <div className={styles.projectPreview} aria-live="polite">
-                <div className={styles.stageCard} key={current.label}>
-                    <div className={styles.stageCopy}>
-                        <span className={styles.tool}><LandingIcon name={current.icon} />{current.tool}</span>
-                        <h3>{current.title}</h3>
-                        <p>{current.detail}</p>
-                        <ul className={styles.stageItems}>
-                            {current.items.map(item => <li key={item}><LandingIcon name="check" />{item}</li>)}
-                        </ul>
-                    </div>
-                    <ProjectArtifact stage={stage} />
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function StudyDay({ day }) {
-    const current = studyDays[day];
-
-    return <>
-        <h3>{current.label}</h3>
-        <ul className={styles.studyItems}>
-            {current.items.map(([icon, title, tool]) => (
-                <li key={title}>
-                    <span className={styles.studyIcon}><LandingIcon name={icon} /></span>
-                    <div><strong>{title}</strong><small>{tool}</small></div>
-                </li>
-            ))}
-        </ul>
-    </>;
-}
-
-function StudyExample() {
-    const [selection, setSelection] = useState({ day: 0, previous: null });
-    const { day, previous } = selection;
-    const example = useExampleEntrance();
-    const swipe = useRef(null);
-
-    function selectDay(index) {
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        setSelection(current => current.day === index ? current : { day: index, previous: reducedMotion ? null : current.day });
-    }
-
-    function startSwipe(event) {
-        if (event.pointerType === 'touch' && event.isPrimary) {
-            swipe.current = { x: event.clientX, y: event.clientY };
+// Keep scrolling native. Write the SVG progress once per scroll frame, only near the trail.
+function useTrail() {
+    const ref = useRef(null);
+    useEffect(() => {
+        const el = ref.current;
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let frame = 0, visible = false;
+        function draw() {
+            frame = 0;
+            const box = el.getBoundingClientRect();
+            const progress = Math.min(1, Math.max(0, (window.innerHeight * .68 - box.top) / box.height));
+            el.style.setProperty('--remaining', (1 - progress).toFixed(4));
         }
-    }
-
-    function finishSwipe(event) {
-        if (event.pointerType !== 'touch' || !event.isPrimary || !swipe.current) return;
-        const x = event.clientX - swipe.current.x;
-        const y = event.clientY - swipe.current.y;
-        swipe.current = null;
-        if (Math.abs(x) < 44 || Math.abs(x) <= Math.abs(y) * 1.4) return;
-        selectDay(Math.max(0, Math.min(studyDays.length - 1, day - Math.sign(x))));
-    }
-
-    return (
-        <div className={styles.studyExample} ref={example}>
-            <div className={styles.exampleHeader}>
-                <span className={styles.exampleIcon}><LandingIcon name="calendar" /></span>
-                <div><strong>Software Engineering</strong><small>Example study week</small></div>
-            </div>
-            <div className={styles.studyWeek}>
-                <div className={styles.days} role="group" aria-label="Study week days">
-                    {studyDays.map(({ label, short }, index) => (
-                        <button key={label} type="button" aria-label={label} aria-pressed={index === day} onClick={() => selectDay(index)}>
-                            <span>{short}</span><span className={styles.dayMark} aria-hidden="true" />
-                        </button>
-                    ))}
-                </div>
-                <div className={styles.studyPreview} data-direction={day < previous ? 'back' : 'forward'}
-                    onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { swipe.current = null; }}>
-                    <div className={styles.studySheets} aria-live="polite">
-                        <div key={day} className={styles.dayCard} data-turn={previous !== null}><StudyDay day={day} /></div>
-                    </div>
-                    {previous !== null && <div className={styles.turnSheet} key={previous} aria-hidden="true"
-                        onAnimationEnd={() => setSelection(current => current.day === day && current.previous === previous
-                            ? { day, previous: null } : current)}>
-                        <StudyDay day={previous} />
-                    </div>}
-                </div>
-            </div>
-        </div>
-    );
+        function schedule() { if (!frame) frame = requestAnimationFrame(draw); }
+        function listen() {
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            cancelAnimationFrame(frame);
+            frame = 0;
+            if (visible && !motion.matches) {
+                draw();
+                window.addEventListener('scroll', schedule, { passive: true });
+                window.addEventListener('resize', schedule);
+            }
+        }
+        const observer = 'IntersectionObserver' in window && new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            listen();
+        }, { rootMargin: '120px 0px' });
+        if (observer) observer.observe(el);
+        else { visible = true; listen(); }
+        motion.addEventListener('change', listen);
+        return () => { observer && observer.disconnect(); motion.removeEventListener('change', listen); visible = false; listen(); };
+    }, []);
+    return ref;
 }
+
+const roomFromHash = () => rooms.findIndex(room => '#' + room.id === window.location.hash);
 
 export default function LandingCases() {
-    return <>
-        <section id="projects" className={styles.project} aria-labelledby="projects-title">
-            <div className={styles.sectionInner}>
-                <div className={styles.lead}>
-                    <span className={styles.eyebrow}>For project teams</span>
-                    <h2 id="projects-title">Take a project from first brief to launch.</h2>
-                    <p>Give your team a shared room to collect decisions, review a demo, and keep handoff dates visible. Try each stage of a website redesign to see where the work goes.</p>
-                </div>
-                <ProjectExample />
+    const [index, setIndex] = useState(() => Math.max(0, roomFromHash()));
+    const trail = useTrail();
+    const room = rooms[index];
+    useEffect(() => {
+        function followHash() { const next = roomFromHash(); if (next !== -1) setIndex(next); }
+        window.addEventListener('hashchange', followHash);
+        return () => window.removeEventListener('hashchange', followHash);
+    }, []);
+
+    function choose(i) {
+        setIndex(i);
+        // Keep a directly linked cover in sync if the visitor switches examples.
+        if (roomFromHash() >= 0) window.history.replaceState(window.history.state, '', '#' + rooms[i].id);
+    }
+    return <section className={styles.cases} aria-labelledby="cases-title">
+        <div className={styles.inner}>
+            <header className={styles.heading}>
+                <h2 id="cases-title">Follow the work<span>.</span></h2>
+                <p>Choose a room to explore a project handoff or a week of group work.</p>
+            </header>
+            <div className={styles.covers} role="group" aria-label="Choose an example room">
+                {rooms.map((item, i) => <button id={item.id} type="button" key={item.id}
+                    aria-pressed={index === i} aria-controls="room-trail" onClick={() => choose(i)}
+                    className={styles.cover} data-study={i === 1}>
+                    <span className={styles.poster}><RoomCover study={i === 1} /></span>
+                    <span className={styles.caption}>
+                        <span><small>{item.label}</small><strong>{item.name}</strong></span>
+                        <span className={styles.choiceMark} aria-hidden="true">{index === i ? <LandingIcon name="check" /> : '+'}</span>
+                    </span>
+                </button>)}
             </div>
-        </section>
-        <section id="students" className={styles.study} aria-labelledby="students-title">
-            <div className={styles.sectionInner}>
-                <div className={styles.lead}>
-                    <span className={styles.eyebrow}>For students</span>
-                    <h2 id="students-title">Keep group work on the same page.</h2>
-                    <p>Plan an assignment with classmates, keep lecture links together, and mark the moments you want to revisit. Pick a day to see what a study room can help you organize.</p>
-                </div>
-                <StudyExample />
+            <div className={styles.trail} id="room-trail" ref={trail} role="region" aria-label={room.name + ' walkthrough'}>
+                <RouteLine slim={false} /><RouteLine slim />
+                <ol className={styles.stops} key={room.id}>
+                    {room.steps.map(([icon, label, title, copy]) => <li key={label}>
+                        <span className={styles.stamp}><LandingIcon name={icon} /></span>
+                        <div><small>{label}</small><h3>{title}</h3><p>{copy}</p></div>
+                    </li>)}
+                </ol>
             </div>
-        </section>
-    </>;
+        </div>
+    </section>;
 }
