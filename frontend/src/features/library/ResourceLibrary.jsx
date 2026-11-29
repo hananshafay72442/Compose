@@ -37,6 +37,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     function changeLayout(value) { setLayout(value); try { localStorage.setItem('compose.library-layout', value); } catch { /* Layout still works when storage is unavailable. */ } }
     const [adding, setAdding] = useState(false);
     const filePicker = useRef(null);
+    const searchField = useRef(null);
     const uploadsAllowed = !room.archived && room.settings?.allowUploads !== false;
     const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing));
     const folderHintId = useId();
@@ -163,8 +164,9 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             </div>}
         </header>
         <div className={styles.toolbar}>
-            <div data-search-field className={styles.search}><LibraryIcon name="search" /><input type="search" aria-label="Search library" maxLength={200} value={query} onChange={event => { clearFocus(); setSelection([]); setQuery(event.target.value); }} placeholder="Search files, notes, links or tags…" />
-                {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); setSearch(''); }}><LibraryIcon name="close" size={16} /></button>}
+            <div data-search-field className={styles.search}>
+                <label><LibraryIcon name="search" /><input ref={searchField} type="search" aria-label="Search library" maxLength={200} value={query} onChange={event => { clearFocus(); setSelection([]); setQuery(event.target.value); }} placeholder="Search files, notes, links or tags…" /></label>
+                {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); setSearch(''); searchField.current?.focus(); }}><LibraryIcon name="close" size={16} /></button>}
             </div>
             <div className={styles.filterControls}>
                 <LibraryPicker label="Resource type" icon="filter" value={kind} options={[{value:'all',label:'All types'},{value:'file',label:'Files'},{value:'link',label:'Links'},{value:'note',label:'Notes'}]} onChange={value => { clearFocus(); setSelection([]); setKind(value); }} />

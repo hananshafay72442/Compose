@@ -27,25 +27,31 @@ html:root body input[type='search'] {
   padding: 10px 14px;
   font-family: inherit;
   line-height: 1.5;
+  cursor: text;
+  caret-color: var(--accent-strong);
   -webkit-appearance: none;
   appearance: none;
 }
 html:root body input[type='search']::placeholder { color: var(--text-muted); opacity: 1; }
-html:root body [data-search-field] { padding-inline: 14px; }
+/* Give the caret its own space while the search hint is still visible. */
+html:root body input[type='search']:focus::placeholder { text-indent: .4em; }
+html:root body input[type='search']:disabled { cursor: default; }
+html:root body [data-search-field] { padding-inline: 14px; cursor: text; }
+html:root body [data-search-field] svg { pointer-events: none; }
 html:root body input[type='search']:focus,
-html:root body [data-search-field]:focus-within { background: var(--input-neutral-focus); }
-html:root body [data-search-field] > input[type='search'] {
+html:root body [data-search-field]:has(input[type='search']:focus) { background: var(--input-neutral-focus); }
+html:root body [data-search-field] input[type='search'] {
   padding-inline: 0;
   background: transparent;
   outline: none;
   box-shadow: none;
 }
 html:root[data-input-mode='keyboard'] body input[type='search']:focus,
-html:root[data-input-mode='keyboard'] body [data-search-field]:focus-within {
+html:root[data-input-mode='keyboard'] body [data-search-field]:has(input[type='search']:focus) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
-html:root[data-input-mode='keyboard'] body [data-search-field] > input[type='search']:focus { outline: none; }
+html:root[data-input-mode='keyboard'] body [data-search-field] input[type='search']:focus { outline: none; }
 @media (max-width: 800px) {
   html:root body input[type='search'] { font-size: 16px; }
 }

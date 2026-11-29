@@ -15,8 +15,10 @@
 .toolbar > label,.form label { display:grid; gap:6px; min-width:0; font-size:12px; font-weight:600; color:var(--text-label); }
 .toolbar select,.sort select,.form :is(input,select,textarea) { width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--library-line,var(--border-field)); border-radius:10px; background:var(--surface); color:var(--text); font:400 13px/1.5 var(--font-body); }
 .search { display:flex; align-items:center; gap:10px; min-width:0; }
-.search > svg { flex:none; color:var(--text-muted); }
+.search > label { display:flex; align-items:center; flex:1; gap:10px; min-width:0; }
+.search > label > svg { flex:none; color:var(--text-muted); }
 .search input { width:100%; font-size:13px; }
+.search input::-webkit-search-cancel-button { display:none; }
 .library .search button { flex:none; min-width:44px; width:44px; padding:0; border:0; background:transparent; border-radius:50%; margin-right:-10px; color:var(--text-muted); }
 .locationBar { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:40px; border-bottom:1px solid var(--library-line); padding-bottom:12px; }
 .breadcrumbs { display:flex; align-items:center; flex-wrap:wrap; gap:2px; min-width:0; }

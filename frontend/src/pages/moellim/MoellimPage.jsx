@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
+import { SkeletonBar } from '../../components/Skeleton';
 import Switch from '../../components/Switch';
 import UniversityIdentity, { PlatformLogo, UniversitySharing } from './UniversityIdentity';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
@@ -30,6 +31,47 @@ function ActivityDate({ item, timezone }) {
     return <span className={local.activityDate} aria-hidden="true"><small>{new Intl.DateTimeFormat('en', { month: 'short', ...options }).format(date)}</small><strong>{new Intl.DateTimeFormat('en', { day: '2-digit', ...options }).format(date)}</strong></span>;
 }
 
+function UniversityLoading() {
+    return <div className={local.loading} role="status" aria-label="Loading university">
+        <div aria-hidden="true">
+            <div className={local.identity}>
+                <SkeletonBar className={local.loadingMark} width={58} height={58} />
+                <div className={`${local.identityText} ${local.loadingLines}`}>
+                    <SkeletonBar width={88} height={9} />
+                    <SkeletonBar width="min(270px, 90%)" height={22} />
+                    <SkeletonBar width={125} height={9} />
+                </div>
+                <SkeletonBar className={local.loadingSync} width={88} height={36} />
+            </div>
+            <div className={local.learningGrid}>
+                <div className={local.courseSection}>
+                    <div className={local.sectionHeading}><h2>Your courses</h2></div>
+                    <SkeletonBar className={local.loadingSearch} width="100%" height={44} />
+                    <div className={local.courseGrid}>{[88, 72, 80].map(width => <div key={width} className={local.courseCard}>
+                        <SkeletonBar width="100%" height={39} />
+                        <div className={local.loadingLines}>
+                            <SkeletonBar width={46} height={8} />
+                            <SkeletonBar width={`${width}%`} height={13} />
+                            <SkeletonBar width="60%" height={9} />
+                        </div>
+                    </div>)}</div>
+                </div>
+                <div className={local.activitySection}>
+                    <div className={local.sectionHeading}><h2>Course activity</h2></div>
+                    <div className={local.activityList}>{[75, 92].map(width => <div key={width} className={local.activityCard}>
+                        <div className={local.loadingLines}>
+                            <SkeletonBar width={54} height={8} />
+                            <SkeletonBar width={`${width}%`} height={13} />
+                            <SkeletonBar width={95} height={9} />
+                        </div>
+                        <div className={local.activityDate}><SkeletonBar width="75%" height={8} /><SkeletonBar width="90%" height={21} /></div>
+                    </div>)}</div>
+                </div>
+            </div>
+        </div>
+    </div>;
+}
+
 export default function MoellimPage() {
     const { settings } = useAccount();
     const [params] = useSearchParams();
@@ -37,6 +79,7 @@ export default function MoellimPage() {
     const [courseQuery, setCourseQuery] = useState('');
     const [allCourses, setAllCourses] = useState(false);
     const [error, setError] = useState('');
+    const [loadError, setLoadError] = useState('');
     const [busy, setBusy] = useState(false);
     const [provider, setProvider] = useState('moellim');
     const [siteUrl, setSiteUrl] = useState('');
@@ -48,15 +91,20 @@ export default function MoellimPage() {
     const [message, setMessage] = useState('');
     const [confirmDisconnect, setConfirmDisconnect] = useState(false);
     const refresh = useCallback(async (reportError = true) => {
-        try { setData(await api('/moellim')); if (reportError) setError(''); }
-        catch (err) { if (reportError) { setError(err.message); setErrorSource('load'); } }
+        try {
+            setData(await api('/moellim'));
+            setLoadError('');
+            if (reportError) setError('');
+        } catch (err) {
+            if (reportError) setLoadError(err.message || 'Could not load your university account.');
+        }
     }, []);
     const checkOnOpen = useCallback(async () => {
         if (Date.now() - lastOpenCheck.current < 60000) return;
         lastOpenCheck.current = Date.now();
         setChecking(true);
         try { await api('/moellim/sync', { method: 'POST' }); await refresh(false); }
-        catch (err) { setError(err.message); setErrorSource('load'); }
+        catch (err) { setError(err.message); setErrorSource('sync'); }
         finally { setChecking(false); }
     }, [refresh]);
     useEffect(() => {
@@ -100,6 +148,7 @@ export default function MoellimPage() {
     const courseRows = allCourses || courseQuery ? courses : courses.slice(0, 6);
     const brand = {moellim: 'Moellim', moodle: 'Moodle', canvas: 'Canvas'}[data?.connected ? data.provider || 'moellim' : provider];
     const accountName = data?.displayName && data.displayName !== data.username ? data.displayName : 'University account';
+    const retryConnection = !loadError && errorSource === 'connect';
     function ripple(event) {
         const button = event.target.closest('button');
         if (!button || button.disabled || !event.currentTarget.contains(button)) return;
@@ -111,13 +160,14 @@ export default function MoellimPage() {
     }
     return <section className={local.page} onPointerDown={ripple} onPointerOver={ripple}>
         <UniversityIdentity connected={data?.connected} />
-        {error && <div className={local.errorNotice} role="alert"><p>{error}</p>
+        {(loadError || error) && <div className={local.errorNotice} role="alert"><p>{loadError || error}</p>
             <button className={local.retryButton} type="button" disabled={busy} onClick={() => {
-                if (errorSource === 'connect') connectionForm.current?.requestSubmit(); else refresh();
-            }}>{busy ? 'Trying…' : errorSource === 'connect' ? 'Retry connection' : 'Reload'}</button>
+                if (retryConnection) connectionForm.current?.requestSubmit();
+                else { setLoadError(''); refresh(); }
+            }}>{busy ? 'Trying…' : retryConnection ? 'Retry connection' : 'Reload'}</button>
         </div>}
         {message && <p className={local.notice} role="status">{message}</p>}
-        {!data ? <p role="status">Loading university…</p> : !data.connected ? <>
+        {!data ? !loadError && <UniversityLoading /> : !data.connected ? <>
             <div className={local.platformPicker} role="group" aria-label="University platform">{['moellim','moodle','canvas'].map(key => <button type="button" key={key} aria-pressed={provider === key} onClick={() => {setProvider(key);setSiteUrl('');setMode(key === 'moellim' ? 'credentials' : 'token');setError('');connectionForm.current?.reset();}}><PlatformLogo platform={key} /><strong>{{moellim:'Moellim',moodle:'Moodle',canvas:'Canvas'}[key]}</strong><small>{key === 'moellim' ? 'Riphah University' : 'API token'}</small></button>)}</div>
             <div className={local.connectLayout}>
                 <section className={local.welcomePanel}><span className={local.universityMark}><RoomGlyph type="university" /></span><h2>A clearer picture of your course work.</h2><p>Connect your university account to bring courses and due dates into Compose.</p>

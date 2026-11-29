@@ -179,3 +179,17 @@
     .activityCard summary,.activityLink { min-height:44px; }
 }
 @media(prefers-reduced-motion:reduce) { .courseCard,.courseCard::before,.markFront,.markBack,.courseLaunch,.activityLink svg { transition:none; } .courseCard:active,.courseCard:hover .markFront,.courseCard:hover .markBack,.courseCard:focus-visible .markFront,.courseCard:hover .courseLaunch { transform:none; } }
+
+.loading .loadingLines { display:grid; gap:8px; min-width:0; margin:0; }
+.loadingMark { flex:none; border-radius:15px; }
+.loadingSync { margin-left:auto; flex:none; border-radius:var(--radius-control); }
+.loadingSearch { margin-bottom:14px; border-radius:999px; }
+.loading .courseCard,.loading .courseCard:hover { border-color:var(--border); box-shadow:none; }
+.loading .courseCard::before { display:none; }
+.loading .activityCard { min-height:91px; align-items:center; }
+.loading .activityDate { justify-content:center; }
+@media(max-width:760px) {
+    .loadingMark { max-width:48px; max-height:48px; }
+    .loadingSync { display:none; }
+    .loading .courseCard:nth-child(n+3) { display:none; }
+}
