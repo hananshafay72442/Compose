@@ -63,21 +63,18 @@
     box-shadow:0 1px 2px var(--shadow-medium),0 8px 19px -13px var(--shadow-strong);
     transition:border-color 200ms ease;
 }
-.cardSurface::before {
+.cardSurface::after {
     content:'';
     position:absolute;
-    z-index:-1;
     left:var(--room-ripple-x,50%);
     top:var(--room-ripple-y,50%);
-    width:var(--room-ripple-size,100%);
+    width:var(--room-ripple-size,400px);
     aspect-ratio:1;
     border-radius:50%;
-    background:radial-gradient(circle closest-side,
-        color-mix(in srgb,var(--accent) 17%,transparent),
-        color-mix(in srgb,var(--accent) 8%,transparent) 88%);
+    background:currentColor;
     transform:translate(-50%,-50%) scale(0);
     opacity:0;
-    transition:transform 500ms cubic-bezier(.22,.61,.36,1),opacity 250ms ease;
+    transition:transform 520ms cubic-bezier(.2,.7,.2,1),opacity 200ms ease;
     pointer-events:none;
 }
 .cardHeader { display:flex; align-items:center; gap:8px; }
@@ -143,14 +140,16 @@
 @media(hover:hover) {
     .card:hover .cardSurface { border-color:var(--accent-border); }
     .card:hover .roomOpen { color:var(--accent-strong); }
-}
-@media(hover:hover) and (prefers-reduced-motion:no-preference) {
-    .card:hover .cardSurface::before {
+    .card:hover .cardSurface::after {
         transform:translate(-50%,-50%) scale(1);
-        opacity:1;
-        transition-duration:650ms,360ms;
+        opacity:.08;
     }
 }
+.card:is(:active,:focus-visible) .cardSurface::after {
+    transform:translate(-50%,-50%) scale(1);
+    opacity:.12;
+}
+.card:focus-visible:not(:hover) .cardSurface::after { left:50%; top:50%; }
 .emptyState { padding:40px 16px; text-align:center; }
 .emptyStateArt { width:min(100%,280px); margin-inline:auto; }
 .emptyStateArt > svg { display:block; width:100%; height:auto; }
@@ -164,5 +163,5 @@
 @media(max-width:760px) { .actions { display:none; } .heading { grid-template-columns:minmax(0,1fr) 110px; min-height:116px; gap:6px; padding-bottom:18px; } .headerArt { width:110px; } .heading h1 { font-size:28px; } .heading p { font-size:12px; margin-top:8px; } .toolbar { margin:18px 0 12px; gap:10px; } .search { width:100%; } .search input { font-size:16px; } .filters { gap:4px; } .filters button { font-size:10px; padding:8px; } .grid { margin-top:12px; gap:12px; } .cardSurface { min-height:190px; padding:18px; } .meta { margin-top:14px; padding-top:10px; } }
 @media(prefers-reduced-motion:reduce) {
     .connection,.chatTile,.planTile,.artCheck { animation:none; }
-    .cardSurface,.cardSurface::before,.actions a { transition:none; }
+    .cardSurface,.cardSurface::after,.actions a { transition:none; }
 }

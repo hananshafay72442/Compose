@@ -21,8 +21,6 @@ function RoomCardSketch({ type }) {
 }
 
 function setRoomRippleOrigin(event) {
-    if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
     const card = event.currentTarget;
     const { left, top, width, height } = card.getBoundingClientRect();
     const x = Math.min(width, Math.max(0, event.clientX - left));
@@ -30,7 +28,7 @@ function setRoomRippleOrigin(event) {
     const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
     card.style.setProperty('--room-ripple-x', `${x}px`);
     card.style.setProperty('--room-ripple-y', `${y}px`);
-    card.style.setProperty('--room-ripple-size', `${Math.ceil(radius * 2)}px`);
+    card.style.setProperty('--room-ripple-size', `${radius * 2}px`);
 }
 
 export default function RoomPage() {
@@ -89,7 +87,7 @@ export default function RoomPage() {
                 <div className={styles.grid} aria-label="Your rooms">
                     {filtered.map(room => (
                         <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}
-                            onPointerEnter={setRoomRippleOrigin}>
+                            onPointerEnter={setRoomRippleOrigin} onPointerDown={setRoomRippleOrigin}>
                             <div className={styles.cardSurface}>
                                 <div className={styles.cardHeader}>
                                     <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.icon} />
