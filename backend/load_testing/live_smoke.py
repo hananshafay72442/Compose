@@ -13,7 +13,7 @@ accounts=[]
 room=None
 result={'run':RUN,'environment':'Live Render/TiDB','setup':[],'stages':[],'cleanup':[]}
 def request(s,method,path,body=None):
-    headers={}
+    headers={'Referer':BASE+'/register','Origin':BASE}
     if method!='GET':
         token=s.get(BASE+'/api/auth/csrf',timeout=15,allow_redirects=False)
         token.raise_for_status()
@@ -23,7 +23,14 @@ def request(s,method,path,body=None):
     return r,round((time.perf_counter()-start)*1000,2)
 def check(s,method,path,body=None,status=200):
     r,ms=request(s,method,path,body)
-    if r.status_code!=status:raise RuntimeError(f'{method} {path.split("?")[0]}: HTTP {r.status_code}')
+    if r.status_code!=status:
+        try:
+            data=r.json()
+            detail=data.get('error') or data.get('errors') or ''
+            if not isinstance(detail,(str,dict,list)):detail=''
+            detail=str(detail)[:180]
+        except ValueError:detail='Non-JSON response'
+        raise RuntimeError(f'{method} {path.split("?")[0]}: HTTP {r.status_code} ({detail})')
     return r.json(),ms
 def stats(items):
     ms=sorted(r['ms'] for r in items if r['status']==200)
