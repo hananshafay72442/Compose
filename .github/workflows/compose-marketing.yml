@@ -37,6 +37,11 @@ jobs:
           s=p.read_text();old="const lib=await import(/* @vite-ignore */ '/compose-collaboration.js');"
           assert old in s
           p.write_text(s.replace(old,"const lib=await import('./compose-collaboration.mjs');"))
+          p=Path('backend/app/collaboration_api.py')
+          s=p.read_text()
+          if 'from sqlalchemy import select' not in s:
+              s=s.replace('from flask import', 'from sqlalchemy import select\nfrom flask import',1)
+              p.write_text(s)
           PY
           npm --prefix marketing-video install --no-audit --no-fund
           cd marketing-video

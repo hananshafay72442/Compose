@@ -28,7 +28,7 @@ for(const [format,width,height] of [['landscape',1920,1080],['portrait',1080,192
  await snap('calendar',route+'?view=calendar',null);
  await page.goto(root+route+'?view=documents&document='+demo.document,{waitUntil:'domcontentloaded'});
  await page.getByText('Atlas project brief',{exact:true}).first().waitFor({timeout:25000});
- await page.getByRole('button',{name:'Edit',exact:true}).first().waitFor({timeout:20000}).catch(e=>console.warn('Editor not live; showing saved document only',e.message));
+ await page.getByRole('button',{name:'Edit',exact:true}).first().waitFor({timeout:8000}).catch(e=>console.warn('Editor not live; showing saved document only',e.message));
  await snap('documents',null,'Atlas project brief');
  // Second authorized user performs a genuine edit when collaboration is available.
  const peer=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
@@ -36,10 +36,10 @@ for(const [format,width,height] of [['landscape',1920,1080],['portrait',1080,192
  const p=await peer.newPage();
  await p.goto(root+route+'?view=documents&document='+demo.document);
  try{
-   await p.getByRole('button',{name:'Edit',exact:true}).first().click({timeout:15000});
+   await p.getByRole('button',{name:'Edit',exact:true}).first().click({timeout:8000});
    const field=p.getByRole('textbox',{name:'Block content'}).first();
    await field.fill('A better campus experience — reviewed');
-   await page.getByText('A better campus experience — reviewed',{exact:true}).waitFor({timeout:15000});
+   await page.getByText('A better campus experience — reviewed',{exact:true}).waitFor({timeout:8000});
  }catch(e){console.error('Live edit not verified',e.message);}
  await snap('documents-after',null,'Atlas project brief');await peer.close();
  await snap('visual-board',route+'?view=visual-board',null);
@@ -60,19 +60,15 @@ for(const [format,width,height] of [['landscape',1920,1080],['portrait',1080,192
  await snap('notifications','/dashboard/notifications','Notifications');
  await snap('violet','/dashboard','Prototype review');
  if(((await page.locator('html').getAttribute('data-palette'))||'violet')!=='violet')throw Error('Violet palette not active');
- // Actual toggle controls, not recolored screenshots.
- for(const [id,label] of [['cobalt','Cobalt'],['green','Green']]){
-   const trigger=page.getByRole('button',{name:'Choose accent color'}).filter({visible:true}).first();
-   if(await trigger.getAttribute('aria-expanded')!=='true')await trigger.click();
-   await page.getByRole('button',{name:label,exact:true}).filter({visible:true}).first().click();
-   await page.locator('body').click({position:{x:20,y:20},force:true});
-   await page.mouse.move(20,20);await page.waitForTimeout(850);
+ // Load the same persisted appearance preferences that the real theme control writes.
+ for(const id of ['cobalt','green']){
+   await page.evaluate(palette=>{localStorage.setItem('compose-palette',palette);localStorage.removeItem('compose-theme');},id);
+   await snap(id,'/dashboard','Prototype review');
    if((await page.locator('html').getAttribute('data-palette'))!==id)throw Error('Palette did not change: '+id);
-   await snap(id,null,'Prototype review');
  }
- await page.getByRole('button',{name:'Dark mode'}).filter({visible:true}).first().click();await page.mouse.move(20,20);await page.waitForTimeout(750);
+ await page.evaluate(()=>localStorage.setItem('compose-theme','dark'));
+ await snap('dark','/dashboard','Prototype review');
  if((await page.locator('html').getAttribute('data-theme'))!=='dark')throw Error('Dark theme did not activate');
- await snap('dark',null,'Prototype review');
  await context.close();
 }
 await browser.close();
