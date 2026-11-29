@@ -72,6 +72,28 @@ export default function RoomSetupArt({ step }) {
                         <path className={styles.doorColor} d="M369 105c1-6 6-11 13-11 7 0 12 5 12 12 0 7-5 12-12 12-7 0-13-5-13-13Z" />
                         <path className={styles.thinInk} d="m376 106 4 4 8-9m-19-12-4-4m27 4 4-5m3 27 6 1" />
                     </g>}
+                    {scene === 3 && <g transform="translate(360 88)">
+                        <g className={styles.spark}>
+                            <path className={styles.doorColor} d="M5 14 30 5l1 31-26-8Z" />
+                            <path className={styles.paper} d="M5 15c-6 0-7 12 0 13l7 1 1-15Z" />
+                            <path className={styles.thinInk} d="m10 30 3 8 5-1-2-5m22-19 6-3m-6 11 8 1m-8 7 5 3" />
+                        </g>
+                    </g>}
+                    {scene === 4 && <g transform="translate(361 89)">
+                        <g className={styles.spark}>
+                            <path className={styles.paper} d="M1 8c11-2 25-2 35 0l1 28c-11 2-27 2-37-1Z" />
+                            <path className={styles.doorColor} d="M1 8c11-2 25-2 35 0l1 8-36 1Z" />
+                            <path className={styles.thinInk} d="m10 3-1 9M27 3v9m-14 14 4 4 8-9m17 1 4-3" />
+                        </g>
+                    </g>}
+                    {scene === 5 && <g transform="translate(361 91)">
+                        <g className={styles.spark}>
+                            <path className={styles.paper} d="M1 6c13-1 27-1 39 0l1 24H0Z" />
+                            <path className={styles.doorColor} d="m17 11 11 7-11 7Z" />
+                            <path className={styles.thinInk} d="m1 37 39-1m-6-3v6m-32-38 5-3m29 2 4-4" />
+                            <circle className={styles.doorColor} cx="34" cy="36" r="2.8" />
+                        </g>
+                    </g>}
                 </g>
 
                 <path className={styles.softInk} d="M384 201c-1-5-5-9-8-12m10 12c1-7 4-13 8-16m-7 17c4-3 8-4 12-3M53 224l-7 4m182 5 3 5" />

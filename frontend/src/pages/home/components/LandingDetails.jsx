@@ -87,6 +87,9 @@ const steps = [
     { title: 'Create a room', text: 'Set up a room for a course, project, or team and give it a name everyone will recognize.' },
     { title: 'Invite your team', text: 'Share your room’s invite link or code so teammates can join from their Compose dashboard.' },
     { title: 'Start working together', text: 'Open a group conversation, add a deadline, or pin your first reference to the Visual Board.' },
+    { title: 'Share room updates', text: 'Post an announcement for the whole room when plans change or there’s news everyone should see.' },
+    { title: 'Track deadlines and events', text: 'Add due dates and meetings to the room so teammates can see what’s coming up in one place.' },
+    { title: 'Review videos together', text: 'Open a recording in the Video Workbench and leave notes tied to the exact moment you’re discussing.' },
 ];
 
 export function GettingStarted({ signedIn }) {
