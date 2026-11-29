@@ -66,8 +66,6 @@ jobs:
           npx remotion still src/index.jsx Landscape out/stills/themes.png --frame=613
           npx remotion render src/index.jsx Landscape out/Compose-landscape-draft.mp4 --codec=h264
           npx remotion render src/index.jsx Portrait out/Compose-portrait-draft.mp4 --codec=h264
-          ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name out/Compose-landscape-draft.mp4
-          ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name out/Compose-portrait-draft.mp4
       - name: Upload video drafts and key stills
         uses: actions/upload-artifact@v4
         with:
