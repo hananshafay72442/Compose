@@ -18,6 +18,7 @@ class Config:
     SQLALCHEMY_DATABASE_URI='sqlite:///'+str(directory/'load.db')
     SQLALCHEMY_TRACK_MODIFICATIONS=False
     SQLALCHEMY_ENGINE_OPTIONS={'pool_size':5,'max_overflow':3,'pool_timeout':10}
+    COLLAB_INTERNAL_SECRET='isolated-ci-document-test-secret-not-production'
     LOAD_TEST_AUTH=True
     PERFORMANCE_LIMITS_ENABLED=True
     PUBLIC_APP_URL='http://127.0.0.1:5099'

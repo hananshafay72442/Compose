@@ -1,0 +1,37 @@
+name: Compose isolated collaboration scale
+on:
+  push:
+    branches: ['testing/isolated-collaboration-scale']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r backend/requirements.txt
+      - run: npm --prefix collaboration install --no-audit --no-fund
+      - name: Run loopback-only document integration check
+        working-directory: backend
+        run: |
+          gunicorn --bind 127.0.0.1:5099 --workers 1 --threads 8 load_testing.server:app > /tmp/isolated-flask.log 2>&1 &
+          FLASK_PID=$!
+          COLLAB_INTERNAL_SECRET=isolated-ci-document-test-secret-not-production COLLAB_FLASK_URL=http://127.0.0.1:5099 node ../collaboration/server.mjs > /tmp/isolated-hocus.log 2>&1 &
+          NODE_PID=$!
+          trap 'kill "$FLASK_PID" "$NODE_PID" 2>/dev/null || true' EXIT
+          python load_testing/isolated_collaboration.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-collaboration-results
+          path: |
+            backend/isolated-collaboration-results.json
+            /tmp/isolated-flask.log
+            /tmp/isolated-hocus.log
