@@ -3,6 +3,7 @@ import { LandingIcon } from './LandingArt';
 import FeaturePreview from './FeaturePreview';
 import useFeaturePreviews from './useFeaturePreviews';
 import styles from './FeatureRail.module.css';
+import motionStyles from './FeatureCardMotion.module.css';
 
 const features = [
     { type: 'room', title: 'Project rooms', text: 'Give every project its own space for teammates, announcements, and ongoing work.' },
@@ -22,7 +23,7 @@ export default function FeatureRail() {
     const progress = useRef(null);
     const geometry = useRef({ range: 0, travel: 0, start: 0, step: 0 });
     const [edge, setEdge] = useState('start');
-    const replay = useFeaturePreviews(viewport);
+    const interaction = useFeaturePreviews(viewport);
 
     useEffect(() => {
         const container = section.current;
@@ -165,13 +166,29 @@ export default function FeatureRail() {
                         tabIndex={0} onKeyDown={handleRailKey} onFocus={revealFocusedPreview}>
                         <ul className={styles.rail}>
                             {features.map(({ type, title, text }) => (
-                                <li key={type} className={styles.card} data-feature={type}>
-                                    <FeaturePreview type={type} title={title} replay={replay} />
+                                <li key={type} className={styles.card} data-feature={type}
+                                    onPointerEnter={event => {
+                                        if (event.pointerType === 'mouse') interaction.current?.enter(event.currentTarget);
+                                    }}
+                                    onPointerLeave={event => {
+                                        if (event.pointerType === 'mouse') interaction.current?.leave(event.currentTarget);
+                                    }}>
+                                    <FeaturePreview type={type} />
                                     <div className={styles.cardCopy}>
                                         <LandingIcon name={type} />
                                         <h3>{title}</h3>
                                         <p>{text}</p>
                                     </div>
+                                    <span className={motionStyles.cover} aria-hidden="true">
+                                        <i /><i /><i /><i data-cover-end />
+                                    </span>
+                                    <button className={styles.previewButton} type="button" aria-label={`Preview ${title}`} aria-pressed="false"
+                                        onClick={event => interaction.current?.press(event.currentTarget.parentElement, event.detail === 0)}>
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="m10 8 6 4-6 4zM5 9a8 8 0 1 0 3-4M5 4v5h5" />
+                                        </svg>
+                                    </button>
                                 </li>
                             ))}
                         </ul>

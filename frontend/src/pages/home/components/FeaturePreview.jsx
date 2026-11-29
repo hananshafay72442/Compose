@@ -86,16 +86,10 @@ function Calendar() {
 
 const previews = { room: Rooms, chat: Chat, board: Board, video: Video, calendar: Calendar };
 
-export default function FeaturePreview({ type, title, replay }) {
+export default function FeaturePreview({ type }) {
     const Artwork = previews[type];
 
-    return <div className={styles.preview} data-preview data-preview-type={type}>
-        <div aria-hidden="true"><Artwork /></div>
-        <button className={styles.play} type="button" aria-label={`Play ${title} preview`}
-            onClick={event => replay.current?.(event.currentTarget.parentElement)}>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m10 8 6 4-6 4zM5 9a8 8 0 1 0 3-4M5 4v5h5" />
-            </svg>
-        </button>
+    return <div className={styles.preview} data-preview data-preview-type={type} aria-hidden="true">
+        <Artwork />
     </div>;
 }

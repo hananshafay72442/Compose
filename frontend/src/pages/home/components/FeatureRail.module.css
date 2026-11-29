@@ -72,6 +72,8 @@
 .card {
     --art-tint: var(--brand-top);
     --art-ink: var(--accent-strong);
+    position: relative;
+    isolation: isolate;
     flex: 0 0 clamp(258px, 27vw, 365px);
     padding: 11px;
     border: 1px solid var(--border);
@@ -79,6 +81,51 @@
     background: var(--surface);
     scroll-snap-align: start;
 }
+.card::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--art-tint) 12%, var(--surface));
+    opacity: 0;
+    transition: opacity 210ms ease-out;
+}
+.card[data-feature-active]::before { opacity: 1; transition-delay: 190ms; }
+.card [data-preview] {
+    transition: transform 310ms cubic-bezier(.2, .7, .24, 1);
+}
+.card[data-feature-active] [data-preview] {
+    transform: scale(1.045);
+    transition-delay: 180ms;
+}
+.previewButton {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: grid;
+    align-content: start;
+    justify-content: end;
+    padding: 17px;
+    border: 0;
+    border-radius: inherit;
+    color: var(--art-ink);
+    background: transparent;
+    cursor: pointer;
+}
+.previewButton svg {
+    box-sizing: content-box;
+    padding: 4px;
+    border: 1px solid color-mix(in srgb, var(--art-tint) 24%, var(--border));
+    border-radius: 50%;
+    background: var(--surface);
+    opacity: .74;
+    transition: opacity 150ms ease;
+}
+.previewButton:hover svg, .previewButton:focus-visible svg { opacity: 1; }
+.previewButton:focus-visible { outline-offset: -3px; }
+.card[data-card-motion] .previewButton:not(:focus-visible) svg { opacity: 0; }
+
 .card[data-feature='board'] { --art-tint: var(--brand-base); }
 .card[data-feature='video'] { --art-tint: color-mix(in srgb, var(--brand-top) 65%, var(--brand-spine)); }
 .card[data-feature='calendar'] { --art-tint: color-mix(in srgb, var(--brand-base) 65%, var(--brand-top)); }
@@ -110,5 +157,6 @@
     .card { flex-basis: clamp(242px, 74vw, 300px); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .controls button { transition: none; }
+    .controls button, .card::before, .card [data-preview] { transition: none; }
+    .previewButton { display: none; }
 }

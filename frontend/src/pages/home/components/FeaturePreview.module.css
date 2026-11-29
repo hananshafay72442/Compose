@@ -18,32 +18,6 @@
 .preview strong { font-size: .77rem; font-weight: 700; }
 .preview small { color: var(--text-secondary); font-size: .68rem; }
 .preview svg { display: block; }
-.play {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    align-content: end;
-    justify-content: end;
-    padding: 5px;
-    border: 0;
-    border-radius: inherit;
-    color: var(--art-ink);
-    background: transparent;
-    cursor: pointer;
-}
-.play svg {
-    box-sizing: content-box;
-    padding: 4px;
-    border: 1px solid var(--preview-border);
-    border-radius: 50%;
-    background: var(--surface);
-    opacity: 0;
-    transition: opacity 160ms ease;
-}
-.play:focus-visible { outline-offset: -3px; }
-.play:focus-visible svg, .play:hover svg { opacity: 1; }
-@media (hover: none) { .play svg { opacity: 1; } }
-
 .rooms, .chat, .calendar, .player { width: min(82%, 235px); margin: auto; }
 .room, .message, .calendarEvent, .videoNote {
     display: flex;
@@ -290,6 +264,17 @@
     58% { transform: rotate(-13deg); }
     78% { transform: rotate(6deg); }
 }
+[data-feature-active] .roomFront .icon,
+[data-feature-active] .reply .avatar {
+    background: var(--art-ink);
+    color: var(--surface);
+}
+[data-feature-active] .next,
+[data-feature-active] .videoNote,
+[data-feature-active] .calendarEvent { background: var(--paper-soft); }
+[data-feature-active] .week span:has(i) { color: var(--surface); }
+[data-feature-active] .week i { background: var(--art-ink); }
+
 @media (max-width: 420px) {
     .rooms, .chat, .calendar, .player { width: min(92%, 235px); }
 }
@@ -297,6 +282,5 @@
     .members span { width: 19px; height: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .play { display: none; }
     [data-playing] * { animation: none !important; }
 }
