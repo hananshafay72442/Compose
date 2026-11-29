@@ -45,7 +45,7 @@ def main():
             if v.get('loadTestMode') is not True or v.get('required') is not False or g.get('enabled') is not False:
                 raise RuntimeError('Test auth mode not confirmed; no accounts created')
         result['test_auth_confirmed']=True
-        for i in range(5):
+        for i in range(10):
             email=f'loadtest-{RUN}-{i}@example.com'
             s=requests.Session()
             name=f'Load test {RUN} {i}'
@@ -69,10 +69,10 @@ def main():
             check(s,'POST','/api/room/join',{'token':invite})
             time.sleep(.7)
         data,_=check(owner,'GET',root+'/workspace')
-        if data['room']['memberCount']!=5:raise RuntimeError('Room member count mismatch')
+        if data['room']['memberCount']!=10:raise RuntimeError('Room member count mismatch')
         endpoints=[('workspace',root+'/workspace'),('search',root+'/search?q=benchmark'),('library',root+'/resources'),('pulse',root+'/pulse')]
-        # 4 baseline requests, then 20 requests in four small concurrent waves.
-        for n in (1,5):
+        # 64 measured reads maximum, in spaced waves; no concurrent authentication.
+        for n in (1,5,10):
             stage=[]
             for label,path in endpoints:
                 def read(s):
@@ -89,7 +89,23 @@ def main():
                     raise RuntimeError('Stopped at error or latency above 5 seconds')
                 time.sleep(2)
             result['stages'].append({'users':n,**stats(stage),'samples':stage})
-        result['passed']=True
+        # Use one account and a small, bounded sequence to verify live throttling.
+        # Stop immediately after the first 429; never drive an unbounded request loop.
+        path=root+'/search?q=benchmark'
+        s=accounts[0][1]
+        burst=[]
+        for _ in range(16):
+            r,ms=request(s,'GET',path)
+            burst.append({'status':r.status_code,'ms':ms,'retry_after':r.headers.get('Retry-After')})
+            if r.status_code==429:break
+            if r.status_code!=200 or ms>5000:raise RuntimeError('Stopped rate-limit check at error or slow response')
+            time.sleep(.1)
+        other,other_ms=request(accounts[1][1],'GET',path)
+        time.sleep(6)
+        recovery,recovery_ms=request(s,'GET',path)
+        result['live_rate_limit']={'burst':burst,'other_account':{'status':other.status_code,'ms':other_ms},'recovery':{'status':recovery.status_code,'ms':recovery_ms}}
+        result['live_rate_limit']['passed']=burst[-1]['status']==429 and other.status_code==200 and recovery.status_code==200
+        result['passed']=all(x['status']==200 for stage in result['stages'] for x in stage['samples']) and result['live_rate_limit']['passed']
     except Exception as e:
         result['passed']=False
         result['error']=str(e)[:250]
