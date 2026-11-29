@@ -1,0 +1,28 @@
+name: Compose live five-user smoke test
+on:
+  push:
+    branches: ['testing/live-smoke']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compose-live-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Run five-user bounded smoke test
+        run: python backend/load_testing/live_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-live-smoke-results
+          path: live-smoke-results.json
+          if-no-files-found: warn
