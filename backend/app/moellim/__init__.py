@@ -216,15 +216,5 @@ def read():
 def register_commands(app):
     @app.cli.command('moellim-worker')
     def worker():
-        from .worker import synchronize_due, deliver_push
-        click.echo('Moellim worker started. Synchronization interval is five minutes.')
-        while True:
-            try:
-                synchronize_due()
-                deliver_push()
-            except Exception:
-                db.session.rollback()
-                app.logger.error('Moellim worker iteration failed. Check database and encryption configuration.')
-            finally:
-                db.session.remove()
-            time.sleep(10)
+        from ..background_workers import university_loop
+        university_loop(app)

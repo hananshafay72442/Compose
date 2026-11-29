@@ -9,8 +9,12 @@ trap cleanup TERM INT EXIT
 gunicorn --bind 127.0.0.1:5000 --workers 1 --threads 8 --access-logfile - wsgi:app & pids+=($!)
 node /app/collaboration/server.mjs & pids+=($!)
 if [[ "${RUN_BACKGROUND_WORKERS:-true}" != "false" ]]; then
-    flask --app wsgi reminders-worker & pids+=($!)
-    flask --app wsgi moellim-worker & pids+=($!)
+    if [[ "${COMPOSE_COMBINED_WORKERS:-true}" == "true" ]]; then
+        flask --app wsgi background-workers & pids+=($!)
+    else
+        flask --app wsgi reminders-worker & pids+=($!)
+        flask --app wsgi moellim-worker & pids+=($!)
+    fi
 fi
 node /app/collaboration/gateway.mjs & pids+=($!)
 wait -n "${pids[@]}"

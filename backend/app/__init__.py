@@ -17,8 +17,11 @@ def create_app(config_class=None):
     app.config.from_object(config_class)
     app.config.from_prefixed_env()
 
+    from .auth_limits import install_body_limits, install as install_auth_limits
+    install_body_limits(app)
     db.init_app(app)
     csrf.init_app(app)
+    install_auth_limits(app)
     migrate.init_app(app, db)
     socketio.init_app(app)
 
@@ -87,6 +90,8 @@ def create_app(config_class=None):
     from .moellim import sharing  # Register university course-sharing routes.
     app.register_blueprint(moellim_bp)
     register_moellim_commands(app)
+    from .background_workers import register_commands as register_background_commands
+    register_background_commands(app)
 
     from .support import support_bp, register_commands as register_support_commands
     app.register_blueprint(support_bp)

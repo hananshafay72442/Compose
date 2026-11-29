@@ -30,21 +30,5 @@ def register_commands(app):
     @app.cli.command('reminders-worker')
     def worker():
         """Keep dispatching reminders in a dedicated background process."""
-        from ..extensions import db
-        from ..messaging.scheduled import dispatch_scheduled
-        from .room_push import generate_offline_deadlines, deliver_room_push, push_configured
-        click.echo('Reminder worker started. Browser push ' + ('enabled.' if push_configured() else 'disabled: VAPID settings are missing.'))
-        next_deadline_scan = 0.0
-        while True:
-            try:
-                dispatch_scheduled()
-                if time.monotonic() >= next_deadline_scan:
-                    next_deadline_scan = time.monotonic() + 30
-                    generate_offline_deadlines()
-                deliver_room_push()
-            except Exception:
-                db.session.rollback()
-                app.logger.exception('Reminder worker iteration failed')
-            finally:
-                db.session.remove()
-            time.sleep(10)
+        from ..background_workers import reminder_loop
+        reminder_loop(app)

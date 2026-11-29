@@ -1,0 +1,31 @@
+name: Compose auth and memory regression
+on:
+  push:
+    branches: ['testing/auth-memory']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - name: Authentication regression
+        working-directory: backend
+        run: |
+          python -m unittest discover -s tests -p 'test_auth_limits.py' -v
+          python -m unittest discover -s tests -p 'test_load_test_auth.py' -v
+          python -m unittest discover -s tests -p 'test_google_auth.py' -v
+          python -m unittest discover -s tests -p 'test_email_verification.py' -v
+          python -m unittest discover -s tests -p 'test_performance_limits.py' -v
+      - name: Background job regressions
+        working-directory: backend
+        run: |
+          python -m unittest discover -s tests -p 'test_room_push_collaboration.py' -v
+          python -m unittest discover -s tests -p 'test_moellim*.py' -v
+      - name: Check launch script syntax
+        run: bash -n collaboration/start.sh

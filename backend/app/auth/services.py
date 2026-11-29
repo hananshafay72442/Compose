@@ -3,6 +3,7 @@ from time import time
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from flask import session
+from ..auth_limits import password_slot
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from ..extensions import db
@@ -30,13 +31,15 @@ def session_user():
     return user if user and user.session_version == session.get("version", 0) else None
 
 def hash_password(password):
-    return password_hasher.hash(password)
+    with password_slot():
+        return password_hasher.hash(password)
 
 def verify_password(password_hash, password):
     if password_hash is None:
         return False
     try:
-        password_hasher.verify(password_hash, password)
+        with password_slot():
+            password_hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
 
