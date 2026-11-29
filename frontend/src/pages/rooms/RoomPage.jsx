@@ -31,80 +31,18 @@ function setRoomRippleOrigin(event) {
     card.style.setProperty('--room-ripple-size', `${radius * 2}px`);
 }
 
-function deadlineCountdown(date, now) {
-    const remaining = Date.parse(date) - now;
-    if (!Number.isFinite(remaining) || remaining <= 0) return null;
-
-    const minutes = Math.floor(remaining / 60000);
-    if (minutes === 0) return '<1m left';
-
-    const days = Math.floor(minutes / 1440);
-    const hours = Math.floor(minutes / 60) % 24;
-    const parts = [];
-    if (days) parts.push(`${days}d`);
-    if (days || hours) parts.push(`${hours}h`);
-    parts.push(`${minutes % 60}m`);
-    return parts.join(' ') + ' left';
-}
-
 export default function RoomPage() {
     const [rooms, setRooms] = useState(null);
     const [error, setError] = useState(null);
     const [query, setQuery] = useState('');
     const [type, setType] = useState('all');
     const [attempt, setAttempt] = useState(0);
-    const [now, setNow] = useState(Date.now);
     useEffect(() => {
         const controller = new AbortController();
-        let loading = false;
-        let loaded = false;
-        let nextRefresh = Infinity;
-        let hasDeadline = false;
-
-        async function loadRooms() {
-            if (loading || controller.signal.aborted) return;
-            loading = true;
-            try {
-                const list = await listRooms({ signal: controller.signal });
-                if (controller.signal.aborted) return;
-                const time = Date.now();
-                nextRefresh = list.reduce((earliest, room) => {
-                    const due = Date.parse(room.nextDeadlineAt);
-                    return due > time ? Math.min(earliest, due) : earliest;
-                }, Infinity);
-                hasDeadline = Number.isFinite(nextRefresh);
-                loaded = true;
-                setRooms(list);
-                setNow(time);
-                setError(null);
-            } catch (err) {
-                if (controller.signal.aborted) return;
-                if (!loaded) setError(err);
-                else nextRefresh = Date.now() + 60000;
-            } finally {
-                loading = false;
-            }
-        }
-
-        const timer = window.setInterval(() => {
-            if (document.hidden) return;
-            const time = Date.now();
-            if (hasDeadline) setNow(time);
-            if (time >= nextRefresh) void loadRooms();
-        }, 15000);
-        function onVisibilityChange() {
-            if (!document.hidden) {
-                if (hasDeadline) setNow(Date.now());
-                void loadRooms();
-            }
-        }
-        document.addEventListener('visibilitychange', onVisibilityChange);
-        void loadRooms();
-        return () => {
-            controller.abort();
-            window.clearInterval(timer);
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-        };
+        listRooms({ signal: controller.signal }).then(setRooms).catch(err => {
+            if (!controller.signal.aborted) setError(err);
+        });
+        return () => controller.abort();
     }, [attempt]);
 
     const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -147,34 +85,27 @@ export default function RoomPage() {
                 </div>
             ) : (
                 <div className={styles.grid} aria-label="Your rooms">
-                    {filtered.map(room => {
-                        const countdown = deadlineCountdown(room.nextDeadlineAt, now);
-                        return (
-                            <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}
-                                onPointerEnter={setRoomRippleOrigin} onPointerDown={setRoomRippleOrigin}>
-                                <div className={styles.cardSurface}>
-                                    <div className={styles.cardHeader}>
-                                        <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.icon} />
-                                        <span className={styles.badge}>{roomType(room.preset).label}</span>
-                                        <span className={styles.roomRole}>{room.isOwner ? 'Owner' : 'Member'}</span>
-                                    </div>
-                                    <div className={styles.roomIdentity}>
-                                        <h2 title={room.roomName}>{room.roomName}</h2>
-                                        <RoomCardSketch type={room.preset} />
-                                    </div>
-                                    <p>{room.description || roomType(room.preset).description}</p>
-                                    {countdown && <div className={styles.deadline}>
-                                        <span>Next deadline</span>
-                                        <time dateTime={room.nextDeadlineAt}>{countdown}</time>
-                                    </div>}
-                                    <div className={styles.meta}>
-                                        <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
-                                        <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
-                                    </div>
+                    {filtered.map(room => (
+                        <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}
+                            onPointerEnter={setRoomRippleOrigin} onPointerDown={setRoomRippleOrigin}>
+                            <div className={styles.cardSurface}>
+                                <div className={styles.cardHeader}>
+                                    <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.icon} />
+                                    <span className={styles.badge}>{roomType(room.preset).label}</span>
+                                    <span className={styles.roomRole}>{room.isOwner ? 'Owner' : 'Member'}</span>
                                 </div>
-                            </Link>
-                        );
-                    })}
+                                <div className={styles.roomIdentity}>
+                                    <h2 title={room.roomName}>{room.roomName}</h2>
+                                    <RoomCardSketch type={room.preset} />
+                                </div>
+                                <p>{room.description || roomType(room.preset).description}</p>
+                                <div className={styles.meta}>
+                                    <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                                    <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
+                                </div>
+                            </div>
+                        </Link>
+                    ))}
                     {filtered.length === 0 && <div className={styles.noResults}><h2>No matching rooms</h2><p>Try a different name or room type.</p><button onClick={() => {setQuery(''); setType('all');}}>Clear filters</button></div>}
                 </div>
             )}

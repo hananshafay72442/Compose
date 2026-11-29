@@ -1,0 +1,32 @@
+.countdown {
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    padding:3px 8px;
+    border-radius:6px;
+    background:var(--accent-soft);
+    color:var(--accent-strong);
+    font-size:.8125rem;
+    line-height:1.35;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+}
+.countdown svg {
+    width:14px;
+    height:14px;
+    flex:none;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.35;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+}
+.countdown[data-state='soon'],.countdown[data-state='overdue'] {
+    background:var(--error-surface);
+    color:var(--error);
+}
+.countdown[data-state='completed'] {
+    background:var(--success-surface);
+    color:var(--success);
+}

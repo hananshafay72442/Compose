@@ -5,8 +5,6 @@ from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import Room, RoomMember, RoomGroup
-from ..models.deadlines import RoomDeadline
-from ..models.messaging import utc_now
 
 
 def room_data(room, user_id, *, workspace=False):
@@ -53,21 +51,8 @@ def list_rooms(user_id):
         select(RoomMember.room_id, func.count().label("member_count"))
         .group_by(RoomMember.room_id).subquery()
     )
-    next_deadline = (
-        select(RoomDeadline.due_at)
-        .where(
-            RoomDeadline.room_id == Room.id,
-            Room.archived_at.is_(None),
-            RoomDeadline.completed_at.is_(None),
-            RoomDeadline.due_at > utc_now(),
-        )
-        .correlate(Room)
-        .order_by(RoomDeadline.due_at)
-        .limit(1)
-        .scalar_subquery()
-    )
     rows = db.session.execute(
-        select(Room, counts.c.member_count, next_deadline)
+        select(Room, counts.c.member_count)
         .join(RoomMember, RoomMember.room_id == Room.id)
         .join(counts, counts.c.room_id == Room.id)
         .where(RoomMember.user_id == user_id)
@@ -82,8 +67,7 @@ def list_rooms(user_id):
         "memberCount": count,
         "isOwner": room.owner_id == user_id,
         "archived": room.archived_at is not None,
-        "nextDeadlineAt": due.isoformat() + "Z" if due else None,
-    } for room, count, due in rows]
+    } for room, count in rows]
 
 
 def create_room(user_id, room_name, description, preset, avatar=None):

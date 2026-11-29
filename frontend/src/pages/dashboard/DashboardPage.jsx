@@ -7,7 +7,8 @@ import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime, timeZone } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
 import RoomIllustration from '../../components/RoomIllustration';
-import { deadlineTime } from '../../features/deadlines/deadlinePresentation';
+import { deadlineSource, deadlineTime, useDeadlineClock } from '../../features/deadlines/deadlinePresentation';
+import DeadlineCountdown from '../../features/deadlines/DeadlineCountdown';
 
 function positionRipple(event) {
     const button = event.currentTarget;
@@ -20,22 +21,27 @@ function positionRipple(event) {
     button.style.setProperty('--ripple-size', `${radius * 2}px`);
 }
 
-function ActivitySummary({ item, kind, zone, decorative = false }) {
+function ActivitySummary({ item, kind, zone, now, decorative = false }) {
     const Title = decorative ? 'span' : 'h3';
-    const when = kind === 'announcements' ? item.createdAt : item.dueAt;
-    const timing = kind === 'deadlines' ? deadlineTime(when, zone || timeZone(), Date.parse(when)) : null;
+    const isDeadline = kind === 'deadlines';
+    const when = isDeadline ? item.dueAt : item.createdAt;
+    const timing = isDeadline ? deadlineTime(when, zone, now) : null;
+    const { provider, name } = isDeadline ? deadlineSource(item) : { provider: 'Room update', name: item.roomName };
+    const source = [provider || 'Room deadline', name].filter(Boolean).join(' · ');
 
     return <>
-        <span className={styles.sourceLabel}>{kind === 'deadlines' && item.source === 'moellim' ? item.roomName?.split(' · ')[0] || 'University' : kind === 'deadlines' ? 'Room deadline' : 'Room update'}<span aria-hidden="true"> · </span>{item.roomName?.replace(/^Moellim · /, '')}</span>
-        <div className={styles.itemHeading}>
+        <span className={styles.sourceLabel}>{source}</span>
+        <div aria-live={decorative ? undefined : 'polite'}>
             <Title className={styles.itemTitle} title={decorative ? undefined : item.title}>{item.title}</Title>
-            {kind === 'deadlines' && item.overdue && <span className={styles.overdue}>Overdue</span>}
         </div>
 
-        {kind === 'announcements' && <p className={styles.excerpt}>{item.announcement}</p>}
-        <time className={styles.when} dateTime={when}>
-            {timing ? <><b>{timing.time}</b><span>{timing.date}</span></> : formatEventTime(when, zone)}
-        </time>
+        {timing ? <div className={styles.deadlineSchedule}>
+            <DeadlineCountdown remaining={timing.remaining} />
+            <time className={styles.when} dateTime={when}>{timing.date} · {timing.time}</time>
+        </div> : <>
+            <p className={styles.excerpt}>{item.announcement}</p>
+            <time className={styles.when} dateTime={when}>{formatEventTime(when, zone)}</time>
+        </>}
     </>;
 }
 
@@ -43,6 +49,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     const [selectedId, setSelectedId] = useState(null);
     const [dragOffset, setDragOffset] = useState(0);
     const [settleFrom, setSettleFrom] = useState(null);
+    const now = useDeadlineClock(kind === 'deadlines');
     const selectedIndex = items.findIndex(item => item.id === selectedId);
     const index = selectedIndex < 0 ? 0 : selectedIndex;
     const item = items[index];
@@ -182,13 +189,11 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
                     style={{ '--drag-offset': moving ? `${dragOffset}px` : undefined, '--settle-from': settleFrom ?? undefined }}
                     onAnimationEnd={() => setSettleFrom(null)}>
                     {moving && <div className={`${styles.activityLink} ${styles.slideNeighbor} ${styles.slideLeft}`} aria-hidden="true">
-                        <ActivitySummary item={items[(index - 1 + items.length) % items.length]} kind={kind} zone={zone} decorative />
+                        <ActivitySummary item={items[(index - 1 + items.length) % items.length]} kind={kind} zone={zone} now={now} decorative />
                     </div>}
-                    <div aria-live="polite" aria-atomic="true">
-                        <Link className={styles.activityLink} to={target}><ActivitySummary item={item} kind={kind} zone={zone} /></Link>
-                    </div>
+                    <Link className={styles.activityLink} to={target}><ActivitySummary item={item} kind={kind} zone={zone} now={now} /></Link>
                     {moving && <div className={`${styles.activityLink} ${styles.slideNeighbor} ${styles.slideRight}`} aria-hidden="true">
-                        <ActivitySummary item={items[(index + 1) % items.length]} kind={kind} zone={zone} decorative />
+                        <ActivitySummary item={items[(index + 1) % items.length]} kind={kind} zone={zone} now={now} decorative />
                     </div>}
                 </div>
             </div>
@@ -244,10 +249,10 @@ export default function DashboardPage() {
         <div className={styles.sectionLabel}><h2>Your latest updates</h2><span>Swipe or use the arrows to browse</span></div>
         {(data || loading) && <div className={styles.activityGrid}>
             <ActivitySection title="Announcements" subtitle="Latest room updates" kind="announcements"
-                items={data?.announcements} loading={!data && loading} empty="No announcements yet." zone={settings?.timezone} />
+                items={data?.announcements} loading={!data && loading} empty="No announcements yet." zone={zone} />
             <ActivitySection title="Deadlines" subtitle="Open deadlines, nearest due first" kind="deadlines"
                 items={data?.deadlines}
-                loading={!data && loading} empty="No open deadlines." zone={settings?.timezone} />
+                loading={!data && loading} empty="No open deadlines." zone={zone} />
         </div>}
 
         <div className={styles.launchPad}>
