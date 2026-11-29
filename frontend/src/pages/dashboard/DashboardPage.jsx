@@ -1,5 +1,5 @@
 import ThemeToggle from '../../components/ThemeToggle';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import { SkeletonBar } from '../../components/Skeleton';
@@ -7,8 +7,9 @@ import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime, timeZone } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
 import RoomIllustration from '../../components/RoomIllustration';
-import { deadlineSource, deadlineTime, useDeadlineClock } from '../../features/deadlines/deadlinePresentation';
+import { deadlineDate, deadlineDay, deadlineLabels, deadlineSource, deadlineState, useDeadlineClock } from '../../features/deadlines/deadlinePresentation';
 import DeadlineCountdown from '../../features/deadlines/DeadlineCountdown';
+import countdownStyles from '../../features/deadlines/DeadlineCountdown.module.css';
 
 function positionRipple(event) {
     const button = event.currentTarget;
@@ -25,7 +26,8 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
     const Title = decorative ? 'span' : 'h3';
     const isDeadline = kind === 'deadlines';
     const when = isDeadline ? item.dueAt : item.createdAt;
-    const timing = isDeadline ? deadlineTime(when, zone, now) : null;
+    const timing = useMemo(() => isDeadline ? deadlineDate(when, zone) : null, [isDeadline, when, zone]);
+    const state = timing ? deadlineState(timing, deadlineDay(now, zone), now, item.completed) : null;
     const { provider, name } = isDeadline ? deadlineSource(item) : { provider: 'Room update', name: item.roomName };
     const source = [provider || 'Room deadline', name].filter(Boolean).join(' · ');
 
@@ -35,9 +37,12 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
             <Title className={styles.itemTitle} title={decorative ? undefined : item.title}>{item.title}</Title>
         </div>
 
-        {timing ? <div className={styles.deadlineSchedule}>
-            <DeadlineCountdown remaining={timing.remaining} />
-            <time className={styles.when} dateTime={when}>{timing.date} · {timing.time}</time>
+        {timing ? <div className={`${styles.deadlineSchedule} ${countdownStyles.tone}`} data-state={state}>
+            <DeadlineCountdown remaining={timing.timestamp - now} state={state} />
+            <div className={styles.deadlineDate}>
+                {(state === 'today' || state === 'tomorrow') && <span>{deadlineLabels[state]}</span>}
+                <time className={styles.when} dateTime={when}>{timing.date} · {timing.time}</time>
+            </div>
         </div> : <>
             <p className={styles.excerpt}>{item.announcement}</p>
             <time className={styles.when} dateTime={when}>{formatEventTime(when, zone)}</time>
@@ -49,10 +54,10 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     const [selectedId, setSelectedId] = useState(null);
     const [dragOffset, setDragOffset] = useState(0);
     const [settleFrom, setSettleFrom] = useState(null);
-    const now = useDeadlineClock(kind === 'deadlines');
     const selectedIndex = items.findIndex(item => item.id === selectedId);
     const index = selectedIndex < 0 ? 0 : selectedIndex;
     const item = items[index];
+    const now = useDeadlineClock(kind === 'deadlines' && Boolean(item));
     const gestureArea = useRef(null);
     const viewport = useRef(null);
     const pointer = useRef(null);

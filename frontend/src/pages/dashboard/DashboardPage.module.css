@@ -24,7 +24,8 @@
 .itemTitle { margin:0; font-size:16px; font-weight:600; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
 .excerpt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--text-muted); font-size:12px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
 .when { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; color:var(--text-muted); font-size:11px; line-height:1.6; font-variant-numeric:tabular-nums; }
-.deadlineSchedule { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+.deadlineSchedule { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+.deadlineDate > span { display:block; color:var(--deadline-ink); font-size:.6875rem; font-weight:700; line-height:1.4; }
 .deadlineSchedule .when { font-size:.75rem; }
 .empty { display:flex; align-items:center; flex:1; min-height:70px; margin:0; color:var(--text-muted); font-size:12px; line-height:1.7; }
 .loadingRow { display:grid; align-content:center; min-height:100px; gap:12px; }

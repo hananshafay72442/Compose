@@ -65,22 +65,23 @@
 .statusNote { margin:12px 0; color:var(--text-muted); font-size:12px; line-height:1.7; }
 .list { display:grid; gap:6px; container-type:inline-size; }
 .groupHeading { display:flex; align-items:center; gap:12px; margin:15px 0 2px; font:600 .8125rem/1.5 var(--font-body); color:var(--text-label); }
-.groupHeading::after { content:''; height:1px; background:var(--border); flex:1; }
-.groupHeading[data-overdue='true'] { color:var(--error); }
-.card { border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); min-width:0; overflow:hidden; transition:border-color 150ms ease; }
-.card:has(summary:hover),.card[open] { border-color:var(--accent-border); }
-.cardSummary { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:12px; min-height:60px; padding:9px 14px; }
+.groupHeading { color:var(--deadline-ink); }
+.groupHeading::after { content:''; height:1px; background:var(--deadline-line); flex:1; }
+.card { border:1px solid var(--deadline-line); border-inline-start:3px solid var(--deadline-ink); border-radius:var(--radius-control); background:var(--deadline-wash); min-width:0; overflow:hidden; transition:background-color 150ms ease; }
+.cardSummary { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:12px; min-height:66px; padding:9px 14px; }
 .card summary { cursor:pointer; list-style:none; }
 .card summary::-webkit-details-marker { display:none; }
 .card summary:focus-visible { outline-offset:-3px; border-radius:inherit; }
-@media(hover:hover) { .card summary:hover { background:var(--surface-soft); } }
+@media(hover:hover) { .card:has(summary:hover) { background:var(--deadline-hover); } }
 .itemContent { min-width:0; display:grid; gap:3px; }
 .itemContent strong { font-size:.9375rem; font-weight:650; line-height:1.35; overflow-wrap:anywhere; }
 .origin { display:flex; align-items:center; gap:5px; min-width:0; color:var(--text-muted); font-size:.75rem; line-height:1.45; overflow-wrap:anywhere; }
 .origin b { color:var(--accent-strong); font-weight:600; }
 .origin svg { align-self:flex-start; margin-top:1px; width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.schedule { grid-column:2; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
-.when { color:var(--text-muted); font-size:.75rem; line-height:1.4; font-variant-numeric:tabular-nums; }
+.schedule { grid-column:2; display:flex; align-items:center; gap:12px; }
+.dueDate { display:grid; justify-items:end; gap:2px; }
+.dueLabel { color:var(--deadline-ink); font-size:.6875rem; font-weight:700; line-height:1.25; }
+.when { display:grid; gap:2px; text-align:end; color:var(--text-muted); font-size:.75rem; line-height:1.4; font-variant-numeric:tabular-nums; }
 .chevron { width:16px; height:16px; fill:none; stroke:var(--text-muted); stroke-width:1.6; transition:transform 180ms ease; }
 .card[open] .chevron { transform:rotate(180deg); }
 .details { padding:12px 14px; border-top:1px solid var(--border); background:var(--surface-soft); }
@@ -93,7 +94,7 @@
 .empty a { display:inline-block; color:var(--accent-strong); margin-top:12px; }
 @container(max-width:480px) {
     .cardSummary { grid-template-columns:minmax(0,1fr) auto; gap:6px 8px; padding:10px 12px; }
-    .schedule { grid-column:1 / -1; flex-flow:row wrap; align-items:center; gap:4px 8px; }
+    .schedule { grid-column:1 / -1; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin-top:2px; }
     .chevron { grid-column:2; grid-row:1; align-self:start; margin-top:2px; }
     .details { padding:10px 12px; }
 }

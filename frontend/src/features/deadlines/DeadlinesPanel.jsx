@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { useAccount } from '../account/AccountContext';
@@ -7,8 +7,9 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 import DeadlineIllustration from './DeadlineIllustration';
-import { deadlineSource, deadlineTime, useDeadlineClock } from './deadlinePresentation';
+import { deadlineDate, deadlineDay, deadlineLabels, deadlineSource, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCountdown from './DeadlineCountdown';
+import countdownStyles from './DeadlineCountdown.module.css';
 
 export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false }) {
     const [params] = useSearchParams();
@@ -19,7 +20,6 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const [roomChoices, setRoomChoices] = useState([]);
     const global = roomId == null;
     const { settings } = useAccount();
-    const now = useDeadlineClock();
     const [state, setState] = useState({ key: '', data: null });
     const [completed, setCompleted] = useState(false);
     const [error, setError] = useState('');
@@ -137,12 +137,17 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     }
 
     const zone = settings?.timezone || timeZone();
-    const rows = data?.deadlines || [];
+    const rows = data?.deadlines;
     const linked = !compact && String(focused?.id) === focusedId ? focused : null;
-    const displayed = linked ? [rows.find(row => row.id === linked.id) || linked, ...rows.filter(row => row.id !== linked.id)] : rows;
-    const entries = displayed.map(row => {
-        const timing = deadlineTime(row.dueAt, zone, now);
-        return { row, timing, group: completed ? 'Completed' : timing.group };
+    const entries = useMemo(() => {
+        const list = rows || [];
+        const displayed = linked ? [list.find(row => row.id === linked.id) || linked, ...list.filter(row => row.id !== linked.id)] : list;
+        return displayed.map(row => ({ row, timing: deadlineDate(row.dueAt, zone) }));
+    }, [rows, linked, zone]);
+    const now = useDeadlineClock(entries.some(({ row }) => !row.completed));
+    const today = deadlineDay(now, zone);
+    const visibleEntries = entries.map(({ row, timing }) => {
+        return { row, timing, state: deadlineState(timing, today, now, row.completed) };
     });
     return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''}`} aria-label="Deadlines">
         <div className={`${styles.heading} ${global && !compact ? styles.pageHeading : ''}`}>
@@ -208,8 +213,9 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && <Link to="/dashboard/university">Open University</Link>}</div>}
 
         <div className={styles.list}>
-            {entries.map(({ row, timing, group }, index) => {
-                const showGroup = global && !compact && entries[index - 1]?.group !== group;
+            {visibleEntries.map(({ row, timing, state }, index) => {
+                const grouped = global && !compact;
+                const showGroup = grouped && visibleEntries[index - 1]?.state !== state;
                 const { provider, name } = deadlineSource(row);
                 const universityUrl = provider && row.url;
                 const roomCalendar = global && data?.rooms?.find(r => r.id === row.roomId)?.token;
@@ -218,8 +224,8 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 const Card = expandable ? 'details' : 'article';
                 const Summary = expandable ? 'summary' : 'div';
                 return <Fragment key={row.id}>
-                    {showGroup && <h2 className={styles.groupHeading} data-overdue={group === 'Overdue'}>{group}</h2>}
-                    <Card className={styles.card} open={expandable && String(row.id) === focusedId || undefined}>
+                    {showGroup && <h2 className={`${styles.groupHeading} ${countdownStyles.tone}`} data-state={state}>{deadlineLabels[state]}</h2>}
+                    <Card className={`${styles.card} ${countdownStyles.tone}`} data-state={state} open={expandable && String(row.id) === focusedId || undefined}>
                         <Summary className={styles.cardSummary}>
                             <span className={styles.itemContent}>
                                 <strong>{row.title}</strong>
@@ -229,8 +235,11 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                                 </span>}
                             </span>
                             <span className={styles.schedule}>
-                                <DeadlineCountdown remaining={timing.remaining} completed={row.completed} />
-                                <time className={styles.when} dateTime={row.dueAt}>{timing.date} · {timing.time}</time>
+                                <DeadlineCountdown remaining={timing.timestamp - now} state={state} />
+                                <span className={styles.dueDate}>
+                                    {!grouped && (state === 'today' || state === 'tomorrow') && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
+                                    <time className={styles.when} dateTime={row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
+                                </span>
                             </span>
                             {expandable && <svg className={styles.chevron} viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>}
                         </Summary>

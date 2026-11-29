@@ -1,20 +1,32 @@
 import { useEffect, useState } from 'react';
 
-const minute = 60_000;
 const day = 86_400_000;
 const formatters = new Map();
+
+export const deadlineLabels = {
+    overdue: 'Overdue',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    upcoming: 'Coming up',
+    completed: 'Completed',
+};
 
 export function useDeadlineClock(enabled = true) {
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
         if (!enabled) return;
+        let timer;
         function tick() {
-            if (!document.hidden) setNow(Date.now());
+            clearTimeout(timer);
+            if (document.hidden) return;
+            const current = Date.now();
+            setNow(current);
+            timer = setTimeout(tick, 1000 - current % 1000);
         }
-        const timer = setInterval(tick, 10_000);
+        timer = setTimeout(tick, 0);
         document.addEventListener('visibilitychange', tick);
         return () => {
-            clearInterval(timer);
+            clearTimeout(timer);
             document.removeEventListener('visibilitychange', tick);
         };
     }, [enabled]);
@@ -32,41 +44,38 @@ function formatsFor(zone) {
     return formatters.get(zone);
 }
 
-function calendarDay(formatter, value) {
-    const parts = Object.fromEntries(formatter.formatToParts(value).map(part => [part.type, part.value]));
+export function deadlineDay(value, zone) {
+    const parts = Object.fromEntries(formatsFor(zone).calendar.formatToParts(value).map(part => [part.type, part.value]));
     return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
 }
 
 // Calendar groups follow the selected time zone. Time remaining uses elapsed time.
-export function deadlineTime(value, zone, now) {
+export function deadlineDate(value, zone) {
     const due = new Date(value);
     const formats = formatsFor(zone);
-    const daysAway = (calendarDay(formats.calendar, due) - calendarDay(formats.calendar, now)) / day;
-    const remaining = due.getTime() - now;
     return {
         date: formats.date.format(due),
         time: formats.time.format(due),
-        group: remaining <= 0 ? 'Overdue' : daysAway === 0 ? 'Today' : daysAway === 1 ? 'Tomorrow' : 'Coming up',
-        remaining,
+        day: deadlineDay(due, zone),
+        timestamp: due.getTime(),
     };
 }
 
-export function deadlineCountdown(remaining, completed) {
-    if (completed) return { state: 'completed', text: 'Completed' };
-    if (remaining <= 0) return { state: 'overdue', text: 'Overdue' };
-    const state = remaining <= 60 * minute ? 'soon' : 'upcoming';
-    const total = Math.floor(remaining / minute);
-    if (total === 0) return { state, text: '<1m left', label: 'Less than one minute left' };
-    const units = [
-        [Math.floor(total / 1440), 'd', 'day'],
-        [Math.floor(total / 60) % 24, 'h', 'hour'],
-        [total % 60, 'm', 'minute'],
-    ].filter(([value]) => value > 0);
-    return {
-        state,
-        text: units.map(([value, short]) => `${value}${short}`).join(' ') + ' left',
-        label: units.map(([value, , name]) => `${value} ${name}${value === 1 ? '' : 's'}`).join(', ') + ' left',
-    };
+export function deadlineState(due, today, now, completed) {
+    if (completed) return 'completed';
+    if (due.timestamp <= now) return 'overdue';
+    if (due.day === today) return 'today';
+    return due.day === today + day ? 'tomorrow' : 'upcoming';
+}
+
+export function deadlineCountdown(remaining) {
+    const seconds = Math.ceil(remaining / 1000);
+    return [
+        { value: Math.floor(seconds / 86400), short: 'Days', unit: 'day' },
+        { value: Math.floor(seconds / 3600) % 24, short: 'Hrs', unit: 'hour' },
+        { value: Math.floor(seconds / 60) % 60, short: 'Min', unit: 'minute' },
+        { value: seconds % 60, short: 'Sec', unit: 'second' },
+    ];
 }
 
 export function deadlineSource(row) {

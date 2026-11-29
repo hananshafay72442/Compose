@@ -1,18 +1,60 @@
+.tone {
+    --deadline-wash: color-mix(in srgb, var(--deadline-ink) 4%, var(--surface));
+    --deadline-hover: color-mix(in srgb, var(--deadline-ink) 8%, var(--surface));
+    --deadline-line: color-mix(in srgb, var(--deadline-ink) 23%, var(--surface));
+    --deadline-fill: color-mix(in srgb, var(--deadline-ink) 11%, var(--surface));
+}
+.tone[data-state='today'] { --deadline-ink: #854610; }
+.tone[data-state='tomorrow'] { --deadline-ink: #14675c; }
+.tone[data-state='upcoming'] { --deadline-ink: #543ca0; }
+.tone[data-state='overdue'] { --deadline-ink: var(--error); }
+.tone[data-state='completed'] { --deadline-ink: var(--success); }
+:global(:root[data-theme='dark']) .tone[data-state='today'] { --deadline-ink: #ffc58d; }
+:global(:root[data-theme='dark']) .tone[data-state='tomorrow'] { --deadline-ink: #95ded1; }
+:global(:root[data-theme='dark']) .tone[data-state='upcoming'] { --deadline-ink: #ccbbff; }
+
 .countdown {
     display:inline-flex;
     align-items:center;
-    gap:4px;
-    padding:3px 8px;
+    max-inline-size:100%;
+    border-radius:8px;
+    padding:6px 3px 5px;
+    background:var(--deadline-fill);
+    color:var(--deadline-ink);
+}
+.unit {
+    display:grid;
+    justify-items:center;
+    gap:2px;
+    min-inline-size:33px;
+    padding-inline:5px;
+}
+.unit + .unit { border-inline-start:1px solid var(--deadline-line); }
+.unit b {
+    font:700 1.25rem/1 var(--font-display);
+    font-variant-numeric:tabular-nums;
+    letter-spacing:-.03em;
+}
+.unit small {
+    font-size:.5625rem;
+    font-weight:750;
+    line-height:1.2;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+}
+.status {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    padding:5px 8px;
     border-radius:6px;
-    background:var(--accent-soft);
-    color:var(--accent-strong);
-    font-size:.8125rem;
+    background:var(--deadline-fill);
+    color:var(--deadline-ink);
+    font-size:.75rem;
     line-height:1.35;
     font-weight:700;
-    font-variant-numeric:tabular-nums;
-    white-space:nowrap;
 }
-.countdown svg {
+.status svg {
     width:14px;
     height:14px;
     flex:none;
@@ -21,12 +63,4 @@
     stroke-width:1.35;
     stroke-linecap:round;
     stroke-linejoin:round;
-}
-.countdown[data-state='soon'],.countdown[data-state='overdue'] {
-    background:var(--error-surface);
-    color:var(--error);
-}
-.countdown[data-state='completed'] {
-    background:var(--success-surface);
-    color:var(--success);
 }
