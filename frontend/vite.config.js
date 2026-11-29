@@ -1,8 +1,18 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { routePaths } from './src/app/routePaths.js'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'compose-route-paths',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'route-paths.json',
+        source: JSON.stringify(Object.values(routePaths)),
+      })
+    },
+  }],
   server: {
     proxy: {
       '/api': 'http://127.0.0.1:5000',

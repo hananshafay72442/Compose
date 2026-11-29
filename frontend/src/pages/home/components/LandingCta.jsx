@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import styles from './LandingCta.module.css';
 
-export default function LandingCta({ children, className = '', to }) {
+export default function LandingCta({ children, className = '', to, onClick }) {
     function setRippleOrigin(event) {
         const link = event.currentTarget;
         const bounds = link.getBoundingClientRect();
@@ -18,11 +18,13 @@ export default function LandingCta({ children, className = '', to }) {
         delete event.currentTarget.dataset.pressed;
     }
 
+    const Control = to ? Link : 'button';
+    const destination = to ? { to } : { type: 'button' };
     return (
-        <Link to={to} className={`${styles.link} ${className}`}
+        <Control {...destination} className={`${styles.link} ${className}`} onClick={onClick}
             onPointerEnter={setRippleOrigin} onPointerDown={startPress}
             onPointerUp={endPress} onPointerCancel={endPress}>
             <span>{children}</span>
-        </Link>
+        </Control>
     );
 }

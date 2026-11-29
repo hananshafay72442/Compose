@@ -1,11 +1,12 @@
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx';
 import { signOut } from '../../features/notifications/browserPush';
 import styles from './Navbar.module.css';
 
 export default function Navbar({ className = '', user }) {
+    const sectionBase = useLocation().pathname === '/' ? '' : '/';
     const navRef = useRef(null);
     const menuButtonRef = useRef(null);
     const accountRef = useRef(null);
@@ -143,7 +144,7 @@ export default function Navbar({ className = '', user }) {
                         </Link>
                     </li>
                     <li>
-                        <a href="#about" {...magneticProps} onClick={closeMenu}>
+                        <a href={sectionBase + '#about'} {...magneticProps} onClick={closeMenu}>
                             <span>About</span>
                         </a>
                     </li>
@@ -153,7 +154,7 @@ export default function Navbar({ className = '', user }) {
                         </Link>
                     </li>
                     <li>
-                        <a href="#how-it-works" {...magneticProps} onClick={closeMenu}>
+                        <a href={sectionBase + '#how-it-works'} {...magneticProps} onClick={closeMenu}>
                             <span>How it works</span>
                         </a>
                     </li>

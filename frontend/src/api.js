@@ -29,6 +29,9 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
     if (method !== 'GET') headers['X-CSRFToken'] = await token();
     const response = await fetch('/api' + path, {
       method, body, headers, signal, credentials: 'same-origin', cache: 'no-store',
+    }).catch(cause => {
+      if (signal?.aborted || cause.name === 'AbortError') throw cause;
+      throw Object.assign(new Error('Could not reach the server. Please try again.', { cause }), { code: 'network_error' });
     });
     if (response.ok) return response;
     const result = await response.json().catch(() => ({}));

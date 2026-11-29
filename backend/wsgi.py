@@ -1,3 +1,4 @@
+import json
 import mimetypes
 import os
 import re
@@ -23,6 +24,20 @@ def health():
 
 frontend_dist = Path(__file__).resolve().parent / "frontend_dist"
 FINGERPRINT = re.compile(r'-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$')
+route_manifest = frontend_dist / "route-paths.json"
+
+
+def compile_route(path):
+    return re.compile(
+        "/".join("[^/]+" if part.startswith(":") else re.escape(part) for part in path.split("/")),
+        re.IGNORECASE,
+    )
+
+
+frontend_routes = (
+    tuple(map(compile_route, json.loads(route_manifest.read_text(encoding="utf-8"))))
+    if route_manifest.is_file() else ()
+)
 
 if (frontend_dist / "index.html").is_file():
     @app.get("/")
@@ -52,9 +67,16 @@ if (frontend_dist / "index.html").is_file():
                     response.vary.add('Accept-Encoding')
                 return response
             except NotFound:
-                if prefix == "assets" or Path(path).suffix:
+                document_request = any(mime == "text/html" and quality > 0 for mime, quality in request.accept_mimetypes)
+                if prefix == "assets" or (Path(path).suffix and not document_request):
                     raise
-        response=send_from_directory(frontend_dist, "index.html")
+        route = "/" + path.rstrip("/")
+        missing = bool(frontend_routes) and not any(pattern.fullmatch(route) for pattern in frontend_routes)
+        response = send_from_directory(frontend_dist, "index.html", conditional=not missing)
+        if missing:
+            response.status_code = 404
+        if prefix.lower() == "errors":
+            response.headers["X-Robots-Tag"] = "noindex"
         response.headers['Cache-Control']='no-cache'
         return response
 

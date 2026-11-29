@@ -105,7 +105,7 @@ function RoomWorkspace({ token }) {
             return data;
         }).catch(err => {
             if (!signal?.aborted) {
-                if (err.status === 401 || err.status === 404) setWorkspace(null);
+                if ([401, 403, 404].includes(err.status)) setWorkspace(null);
                 setError(err);
             }
             throw err;
@@ -235,12 +235,13 @@ function RoomWorkspace({ token }) {
         refresh().catch(() => {});
     }
 
+    if (error && !workspace) throw error;
+
     return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen}>
         {error && <div className={styles.errorBanner}>
-            {!workspace && <BackToRooms />}
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
-        {!workspace ? !error && <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell}>
+        {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell}>
             <header className={styles.workspaceHeader}>
                 <BackToRooms />
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}

@@ -1,4 +1,5 @@
 import { createBrowserRouter, redirect } from 'react-router';
+import { routePaths } from './routePaths';
 import { getUser } from '../features/auth/authApi';
 
 import HomePage from '../pages/home/HomePage.jsx';
@@ -6,8 +7,8 @@ import LoginPage from '../pages/login/LoginPage.jsx';
 import RegisterPage from '../pages/register/RegisterPage.jsx';
 
 import DashboardLayout from '../layouts/dashboard/DashboardLayout.jsx';
-import RoomError from '../features/rooms/RoomError';
 import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
+import { ErrorPreviewPage, NotFoundPage, RouteErrorPage } from '../pages/errors/ErrorPage';
 
 function loadPublicUser({ request }) {
     // Keep public pages available if the session check is temporarily unavailable.
@@ -19,14 +20,16 @@ async function redirectSignedIn(args) {
     return user ? redirect('/dashboard') : null;
 }
 
-export const router = createBrowserRouter([
-    { path: '/', Component: HomePage, loader: loadPublicUser },
-    { path: '/login', Component: LoginPage, loader: redirectSignedIn },
-    { path: '/register', Component: RegisterPage, loader: redirectSignedIn },
-    { path: '/verify-email', Component: RegisterPage },
+const routes = [
+    { path: routePaths.home, Component: HomePage, loader: loadPublicUser },
+    { path: routePaths.login, Component: LoginPage, loader: redirectSignedIn },
+    { path: routePaths.register, Component: RegisterPage, loader: redirectSignedIn },
+    { path: routePaths.verifyEmail, Component: RegisterPage },
+    { path: routePaths.errorPreview, Component: ErrorPreviewPage },
 
     {
-        path: '/dashboard',
+        path: routePaths.dashboard,
+        id: 'dashboard',
         Component: DashboardLayout,
         shouldRevalidate: () => false,
 
@@ -44,23 +47,25 @@ export const router = createBrowserRouter([
         children: [
             { index: true, lazy: async () => ({ Component: (await import('../pages/dashboard/DashboardPage.jsx')).default }) },
             {
-                path: 'rooms',
-                errorElement: <RoomError />,
+                path: routePaths.rooms,
                 children: [
                     { index: true, lazy: async () => ({ Component: (await import('../pages/rooms/RoomPage.jsx')).default }) },
-                    { path: 'new', lazy: async () => ({ Component: (await import('../features/rooms/RoomCreate')).default }) },
-                    { path: 'join', lazy: async () => ({ Component: (await import('../features/rooms/RoomJoin')).default }) },
-                    { path: ':token', lazy: async () => ({ Component: (await import('../features/rooms/RoomDetail')).default }) },
+                    { path: routePaths.newRoom, lazy: async () => ({ Component: (await import('../features/rooms/RoomCreate')).default }) },
+                    { path: routePaths.joinRoom, lazy: async () => ({ Component: (await import('../features/rooms/RoomJoin')).default }) },
+                    { path: routePaths.room, lazy: async () => ({ Component: (await import('../features/rooms/RoomDetail')).default }) },
                 ],
             },
-            { path: 'notifications', lazy: async () => ({ Component: (await import('../features/notifications/NotificationsPage')).default }) },
-            { path: 'university', lazy: async () => ({ Component: (await import('../pages/moellim/MoellimPage')).default }) },
-            { path: 'moellim', loader: ({ request }) => redirect('/dashboard/university' + new URL(request.url).search) },
-            { path: 'support', lazy: async () => ({ Component: (await import('../pages/support/SupportPage')).default }) },
-            { path: 'settings', Component: SettingsPage },
-            { path: 'profile', Component: ProfilePage },
-            { path: 'deadlines', Component: DeadlinesPage },
-            { path: 'events', loader: ({ request }) => redirect('/dashboard/deadlines' + new URL(request.url).search) },
+            { path: routePaths.notifications, lazy: async () => ({ Component: (await import('../features/notifications/NotificationsPage')).default }) },
+            { path: routePaths.university, lazy: async () => ({ Component: (await import('../pages/moellim/MoellimPage')).default }) },
+            { path: routePaths.moellim, loader: ({ request }) => redirect('/dashboard/university' + new URL(request.url).search) },
+            { path: routePaths.support, lazy: async () => ({ Component: (await import('../pages/support/SupportPage')).default }) },
+            { path: routePaths.settings, Component: SettingsPage },
+            { path: routePaths.profile, Component: ProfilePage },
+            { path: routePaths.deadlines, Component: DeadlinesPage },
+            { path: routePaths.events, loader: ({ request }) => redirect('/dashboard/deadlines' + new URL(request.url).search) },
         ],
     },
-]);
+    { path: '*', Component: NotFoundPage },
+];
+
+export const router = createBrowserRouter([{ ErrorBoundary: RouteErrorPage, children: routes }]);

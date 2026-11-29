@@ -1,0 +1,21 @@
+// Vite publishes these paths with the build so Flask can return a status for direct visits.
+export const routePaths = {
+    home: '/',
+    login: '/login',
+    register: '/register',
+    verifyEmail: '/verify-email',
+    errorPreview: '/errors/:code',
+    dashboard: '/dashboard',
+    rooms: '/dashboard/rooms',
+    newRoom: '/dashboard/rooms/new',
+    joinRoom: '/dashboard/rooms/join',
+    room: '/dashboard/rooms/:token',
+    notifications: '/dashboard/notifications',
+    university: '/dashboard/university',
+    moellim: '/dashboard/moellim',
+    support: '/dashboard/support',
+    settings: '/dashboard/settings',
+    profile: '/dashboard/profile',
+    deadlines: '/dashboard/deadlines',
+    events: '/dashboard/events',
+};

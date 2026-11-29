@@ -65,6 +65,9 @@ export async function getUser(signal) {
         credentials: 'same-origin',
         cache: 'no-store',
         signal,
+    }).catch(cause => {
+        if (signal?.aborted) throw cause;
+        throw Object.assign(new Error('Could not reach the server.', { cause }), { code: 'network_error' });
     });
 
     if (response.status === 401) {
@@ -72,7 +75,7 @@ export async function getUser(signal) {
     }
 
     if (!response.ok) {
-        throw new Error('Could not load your account.');
+        throw Object.assign(new Error('Could not load your account.'), { status: response.status });
     }
 
     const data = await response.json();
