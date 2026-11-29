@@ -70,5 +70,5 @@ with app.app_context():
     db.session.commit()
     # Sign a session for the two isolated browser contexts only, without changing app routes.
     ser=app.session_interface.get_signing_serializer(app)
-    Path('/tmp/compose-film.json').write_text(json.dumps({'cookie':ser.dumps({'user_id':a,'version':0}), 'second':ser.dumps({'user_id':b,'version':0}),'room':'314159','group':group.id,'document':doc.id,'pins':[p.id for p in pins]}))
+    Path('/tmp/compose-film.json').write_text(json.dumps({'cookie':ser.dumps({'user_id':a,'version':0}), 'second':ser.dumps({'user_id':b,'version':0}),'room':'314159','group':group.id,'document':doc.id,'folder':folder.id,'pins':[p.id for p in pins]}))
 socketio.run(app,host='127.0.0.1',port=5000,allow_unsafe_werkzeug=True)

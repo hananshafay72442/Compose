@@ -3,7 +3,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 const root='http://127.0.0.1:5173';
 async function waitFor(fn){for(let i=0;i<120;i++){try{const v=await fn();if(v)return v;}catch{}await new Promise(r=>setTimeout(r,1000));}throw Error('Demo server not ready');}
 const demo=await waitFor(async()=>JSON.parse(await readFile('/tmp/compose-film.json','utf8')));
-await waitFor(async()=>(await fetch(root)).ok);
+await waitFor(async()=>(await fetch(root+'/api/auth/csrf')).ok);
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const route='/dashboard/rooms/'+demo.room;
 for(const [format,width,height] of [['landscape',1920,1080],['portrait',1080,1920]]){
@@ -50,16 +50,18 @@ for(const [format,width,height] of [['landscape',1920,1080],['portrait',1080,192
  // Show the real library and its existing sharing control; no third-party video frames.
  await snap('video',route+'?view=videos','Watch, annotate, discuss.');
  await snap('video-after',null,'Watch, annotate, discuss.');
- await snap('library',route+'?view=library','Interview findings');
+ await snap('library',route+'?view=library&folder='+demo.folder,'Interview findings');
  await snap('university','/dashboard/university','Moellim');
  await snap('pulse',route+'?view=pulse','Contribution Pulse');
  await snap('notifications','/dashboard/notifications',null);
  await snap('violet','/dashboard','Prototype review');
+ if((await page.locator('html').getAttribute('data-palette'))!=='violet')throw Error('Violet palette not active');
  // Actual toggle controls, not recolored screenshots.
  for(const [id,label] of [['cobalt','Cobalt'],['green','Green']]){
    await page.getByRole('button',{name:'Choose accent color'}).click();
    await page.getByRole('button',{name:label,exact:true}).click();
    await page.mouse.move(20,20);await page.waitForTimeout(850);
+   if((await page.locator('html').getAttribute('data-palette'))!==id)throw Error('Palette did not change: '+id);
    await snap(id,null,'Prototype review');
  }
  await page.getByRole('button',{name:'Dark mode'}).click();await page.mouse.move(20,20);await page.waitForTimeout(750);
