@@ -62,7 +62,7 @@ with app.app_context():
       ('arrow',[(350,210),(450,210)],'#6452eb',None),('rectangle',[(450,160),(650,260)],'#245be2',None),
       ('text',[(485,205)],'#245be2','Prototype'),('arrow',[(650,210),(750,210)],'#245be2',None),
       ('ellipse',[(750,155),(930,270)],'#23734f',None),('text',[(795,205)],'#23734f','Test')]):
-        elem={'tool':tool,'points':[{'x':x,'y':y} for x,y in points],'color':color,'strokeWidth':4 if tool!='text' else 22}
+        elem={'tool':tool,'points':[{'x':x,'y':y} for x,y in points],'color':color,'strokeWidth':4 if tool!='text' else 2.5}
         if label: elem['text']=label
         db.session.add(BoardElement(room_id=r,author_id=a,action_key=str(uuid4()),element=elem))
     db.session.flush()

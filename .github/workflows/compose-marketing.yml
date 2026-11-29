@@ -29,13 +29,14 @@ jobs:
           npm --prefix frontend ci
           npm --prefix collaboration install --no-audit --no-fund
           npm --prefix collaboration run build:client
-          # Vite refuses literal imports of public JS files. Fix only the disposable runner checkout.
+          # Use a real Vite source module in the disposable checkout, not an import from public/.
+          cp frontend/public/compose-collaboration.js frontend/src/features/collaboration/compose-collaboration.mjs
           python - <<'PY'
           from pathlib import Path
           p=Path('frontend/src/features/collaboration/RoomDocuments.jsx')
           s=p.read_text();old="const lib=await import(/* @vite-ignore */ '/compose-collaboration.js');"
           assert old in s
-          p.write_text(s.replace(old,"const clientUrl='/compose-collaboration.js'; const lib=await import(/* @vite-ignore */ clientUrl);"))
+          p.write_text(s.replace(old,"const lib=await import('./compose-collaboration.mjs');"))
           PY
           npm --prefix marketing-video install --no-audit --no-fund
           cd marketing-video
@@ -58,8 +59,8 @@ jobs:
           npx remotion still src/index.jsx Landscape out/stills/hook.png --frame=20
           npx remotion still src/index.jsx Landscape out/stills/board.png --frame=250
           npx remotion still src/index.jsx Landscape out/stills/themes.png --frame=613
-          npx remotion render src/index.jsx Landscape out/Compose-landscape-draft.mp4 --codec=h264 --concurrency=2
-          npx remotion render src/index.jsx Portrait out/Compose-portrait-draft.mp4 --codec=h264 --concurrency=2
+          npx remotion render src/index.jsx Landscape out/Compose-landscape-draft.mp4 --codec=h264 --concurrency=3
+          npx remotion render src/index.jsx Portrait out/Compose-portrait-draft.mp4 --codec=h264 --concurrency=3
           ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name out/Compose-landscape-draft.mp4
           ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name out/Compose-portrait-draft.mp4
       - name: Upload video drafts and key stills
