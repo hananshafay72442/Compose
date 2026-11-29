@@ -1,0 +1,32 @@
+name: Compose live collaboration smoke
+on:
+  push:
+    branches: ['testing/live-collaboration']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compose-live-collaboration
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install requests 'python-socketio[client]'
+      - run: npm --prefix collaboration install --no-audit --no-fund
+      - name: Three-user live collaboration verification
+        run: python backend/load_testing/live_collaboration.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-live-collaboration-results
+          path: live-smoke-results.json
+          if-no-files-found: warn
