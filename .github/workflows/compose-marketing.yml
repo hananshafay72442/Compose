@@ -1,0 +1,70 @@
+name: Compose marketing draft
+on:
+  push:
+    branches: ['marketing-video/render-draft']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COLLAB_INTERNAL_SECRET: local-demo-only-not-a-production-secret-1234
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install application and rendering dependencies
+        run: |
+          pip install -r backend/requirements.txt
+          npm --prefix frontend ci
+          npm --prefix collaboration install --no-audit --no-fund
+          npm --prefix collaboration run build:client
+          npm --prefix marketing-video install --no-audit --no-fund
+          cd marketing-video
+          npx playwright install --with-deps chromium
+      - name: Start isolated demo and capture authentic UI
+        run: |
+          PYTHONPATH=backend python marketing-video/seed.py > /tmp/compose-demo.log 2>&1 &
+          node collaboration/server.mjs > /tmp/compose-collab.log 2>&1 &
+          npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 > /tmp/compose-vite.log 2>&1 &
+          cd marketing-video
+          node capture.mjs
+      - name: Render stills and two preview videos
+        run: |
+          cd marketing-video
+          mkdir -p public/fonts out/stills
+          cp ../frontend/src/assets/fonts/space-grotesk/space-grotesk-variable.ttf public/fonts/
+          cp ../frontend/src/assets/fonts/manrope/manrope-variable.ttf public/fonts/
+          cp ../frontend/src/brand/logo/icons/compose.svg public/compose-icon.svg
+          python soundtrack.py
+          npx remotion still src/index.jsx Landscape out/stills/hook.png --frame=20
+          npx remotion still src/index.jsx Landscape out/stills/board.png --frame=250
+          npx remotion still src/index.jsx Landscape out/stills/themes.png --frame=613
+          npx remotion render src/index.jsx Landscape out/Compose-landscape-draft.mp4 --codec=h264 --concurrency=2
+          npx remotion render src/index.jsx Portrait out/Compose-portrait-draft.mp4 --codec=h264 --concurrency=2
+          ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name out/Compose-landscape-draft.mp4
+          ffprobe -v error -show_entries format=duration -show_entries stream=width,height,codec_name out/Compose-portrait-draft.mp4
+      - name: Upload video drafts and key stills
+        uses: actions/upload-artifact@v4
+        with:
+          name: Compose-marketing-drafts
+          path: marketing-video/out/
+          if-no-files-found: error
+      - name: Upload capture diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Compose-capture-diagnostics
+          path: |
+            /tmp/compose-demo.log
+            /tmp/compose-collab.log
+            /tmp/compose-vite.log
+            marketing-video/public/captures/
+          if-no-files-found: ignore

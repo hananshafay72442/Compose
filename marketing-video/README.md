@@ -1,0 +1,2 @@
+# Compose marketing draft
+Isolated demo fixture, actual app screenshots and frame-driven Remotion film. No production credentials; no external university connection; Video Workbench scene shows the actual sharing UI without third-party footage. The push-triggered workflow renders two MP4 drafts and stills, uploaded as an Actions artifact. Review visuals before release. Do not merge to main.

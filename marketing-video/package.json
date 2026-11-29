@@ -1,0 +1,12 @@
+{
+  "name": "compose-marketing-video",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@remotion/cli": "4.0.320",
+    "remotion": "4.0.320",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "playwright": "^1.51.0"
+  }
+}
