@@ -1,0 +1,32 @@
+name: Compose collaboration regression
+on:
+  push:
+    branches: ['testing/collaboration-regression']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r backend/requirements.txt
+      - name: Bridge, document, messaging and board regressions
+        working-directory: backend
+        run: |
+          python -m unittest discover -s tests -p 'test_room_push_collaboration.py' -v
+          python -m unittest discover -s tests -p 'test_documents_pulse.py' -v
+          python -m unittest discover -s tests -p 'test_messaging.py' -v
+          python -m unittest discover -s tests -p 'test_visual_board.py' -v
+      - name: Yjs schema regression tests
+        working-directory: collaboration
+        run: |
+          npm install --no-audit --no-fund
+          npm test

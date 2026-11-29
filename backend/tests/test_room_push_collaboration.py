@@ -29,6 +29,36 @@ class PushCollaborationTest(unittest.TestCase):
         self.sign_in(3)
         self.assertEqual(self.write(path,{}).status_code,404)
 
+    def test_authorize_rechecks_membership_version_and_archive(self):
+        from app.models import Room, RoomMember, User
+        self.app.config['COLLAB_INTERNAL_SECRET']='s'*64
+        response=self.write(self.base+'/documents',{'title':'Authorization regression'})
+        self.assertEqual(response.status_code,201)
+        name='doc-'+str(response.json['id'])
+        headers={'X-Collaboration-Secret':'s'*64}
+        version=db.session.get(User,2).session_version
+        path='/internal/collaboration/authorize'
+        body={'document':name,'uid':2,'version':version}
+        def authorize(**changes):
+            return self.client.post(path,json={**body,**changes},headers=headers)
+        allowed=authorize()
+        self.assertEqual(allowed.status_code,200)
+        self.assertEqual(allowed.json,{'uid':2,'version':version,'name':'Member','readOnly':False})
+        self.assertEqual(self.client.post(path,json=body).status_code,404)
+        self.assertEqual(authorize(uid=3).status_code,403)
+        self.assertEqual(authorize(version=version+1).status_code,403)
+        self.assertEqual(authorize(document='invalid').status_code,404)
+        self.assertEqual(authorize(uid=True).status_code,403)
+        room=db.session.get(Room,self.room_id)
+        room.archived_at=utc_now()
+        db.session.commit()
+        self.assertTrue(authorize().json['readOnly'])
+        room.archived_at=None
+        member=db.session.get(RoomMember,(self.room_id,2))
+        db.session.delete(member)
+        db.session.commit()
+        self.assertEqual(authorize().status_code,403)
+
     def test_room_alert_queues_and_deduplicates_device_push(self):
         self.app.config.update(VAPID_PRIVATE_KEY='test',VAPID_PUBLIC_KEY='test',VAPID_SUBJECT='mailto:test@example.com')
         settings=db.session.get(UserSettings,2)

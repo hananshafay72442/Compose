@@ -2,6 +2,7 @@
 import base64,hmac,re
 from flask import Blueprint,current_app,request,abort
 from itsdangerous import URLSafeTimedSerializer,BadSignature
+from sqlalchemy import select
 from .extensions import db,csrf
 from .models import Room,RoomMember,RoomDocument,User
 from .models.messaging import utc_now
