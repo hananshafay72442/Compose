@@ -1,0 +1,52 @@
+.drawing {
+    --ink: var(--text);
+    --paper: color-mix(in srgb, var(--surface) 90%, var(--accent-soft));
+    --soft-paper: color-mix(in srgb, var(--surface) 58%, var(--accent-soft));
+    --door: color-mix(in srgb, var(--accent) 73%, var(--surface));
+    display: block;
+    width: min(100%, 470px);
+    height: auto;
+    overflow: hidden;
+    color: var(--ink);
+}
+.linework {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.paper { fill: var(--paper); }
+.faintPaper, .arch { fill: var(--soft-paper); }
+.inside { fill: color-mix(in srgb, var(--accent-soft) 86%, var(--surface)); stroke-width: 1.7; }
+.inkFill { fill: var(--ink); }
+.doorColor { fill: var(--door); }
+.panelInset { fill: color-mix(in srgb, var(--door) 87%, var(--paper)); stroke-width: 1.35; }
+.doorstep { fill: var(--soft-paper); stroke-width: 1.4; }
+.thinInk { stroke-width: 1.45; }
+.softInk { stroke-width: 1.4; opacity: .66; }
+.door { transform-origin: 256px 157px; }
+.creation, .work { opacity: 0; transition: opacity .32s ease; }
+[data-scene='0'] .creation, [data-scene='2'] .work { opacity: 1; }
+[data-scene='0'] .door { animation: openDoor .64s var(--landing-motion); }
+.spark { transform-box: fill-box; transform-origin: center; animation: stamp .58s var(--landing-motion); }
+.flightPath { stroke-width: 1.6; stroke-dasharray: 2 5; animation: revealFlight .65s ease; }
+.airplane { animation: sendPlane .78s var(--landing-motion); }
+
+@keyframes openDoor {
+    0% { transform: scaleX(.28); }
+    76% { transform: scaleX(1.06); }
+}
+@keyframes stamp {
+    0% { opacity: 0; transform: scale(.55) rotate(-14deg); }
+    65% { transform: scale(1.1) rotate(4deg); }
+}
+@keyframes sendPlane {
+    0% { opacity: 0; transform: translate(-56px, 34px) rotate(8deg); }
+    68% { transform: translate(2px, -2px); }
+}
+@keyframes revealFlight { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .drawing * { animation: none !important; transition: none !important; }
+}

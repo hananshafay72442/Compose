@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import LandingArt, { LandingIcon } from './LandingArt';
 import LandingCta from './LandingCta';
+import RoomSetupArt from './RoomSetupArt';
 import styles from './LandingDetails.module.css';
 
 const views = [
@@ -94,30 +95,39 @@ export function GettingStarted({ signedIn }) {
 
     return (
         <section id="how-it-works" className={styles.startSection} aria-labelledby="start-title">
-            <div className={styles.startLead}>
-                <h2 id="start-title">Start with<br /> a room.</h2>
-                <p>Set up a place for the next thing your team is working on.</p>
-                <LandingCta to={signedIn ? '/dashboard/rooms/new' : '/register'} className={styles.startLink}>
-                    {signedIn ? 'Create a room' : 'Create an account'}
-                </LandingCta>
-            </div>
-            <div className={styles.steps}>
-                {steps.map((step, index) => {
-                    const open = opened === index;
-                    return <div key={step.title} className={styles.step} data-open={open}>
-                        <h3>
-                            <button type="button" aria-expanded={open} aria-controls={`${id}-${index}`}
-                                onClick={() => setOpened(open ? null : index)}>
-                                <span className={styles.stepNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                                <span>{step.title}</span>
-                                <span className={styles.stepIcon} aria-hidden="true" />
-                            </button>
-                        </h3>
-                        <div id={`${id}-${index}`} className={styles.stepPanel} aria-hidden={!open}>
-                            <div><p>{step.text}</p></div>
-                        </div>
-                    </div>;
-                })}
+            <div className={styles.startInner}>
+                <div className={styles.startLead}>
+                    <h2 id="start-title">Start with<br /> a room.</h2>
+                    <p>Set up a place for the next thing your team is working on.</p>
+                    <LandingCta to={signedIn ? '/dashboard/rooms/new' : '/register'} className={styles.startLink}>
+                        {signedIn ? 'Create a room' : 'Create an account'}
+                    </LandingCta>
+                </div>
+                <div className={styles.startArt}><RoomSetupArt step={opened} /></div>
+                <ol className={styles.steps}>
+                    {steps.map((step, index) => {
+                        const open = opened === index;
+                        const panelId = `${id}-${index}`;
+                        return <li key={step.title} className={styles.step} data-open={open}>
+                            <h3>
+                                <button type="button" aria-expanded={open} aria-controls={panelId}
+                                    onClick={() => setOpened(open ? null : index)}>
+                                    <span className={styles.stepNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                                    <span>{step.title}</span>
+                                    <span className={styles.stepIcon} aria-hidden="true" />
+                                </button>
+                            </h3>
+                            <div id={panelId} className={styles.stepPanel} aria-hidden={!open}>
+                                <div>
+                                    <div className={styles.stepReply}>
+                                        <p>{step.text}</p>
+                                        <span className={styles.replyIcon} aria-hidden="true"><LandingIcon name="chat" /></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>;
+                    })}
+                </ol>
             </div>
         </section>
     );
