@@ -20,13 +20,14 @@ export default function RegisterPage() {
     const next = finishing ? link.get('next') : new URLSearchParams(location.search).get('next');
     const nextQuery = next ? '?' + new URLSearchParams({ next }) : '';
     const [verificationRequired, setVerificationRequired] = useState(null);
+    const [loadTestMode, setLoadTestMode] = useState(false);
     const [mailSent, setMailSent] = useState(false);
 
     useEffect(() => {
         if (finishing) return;
         const controller = new AbortController();
         verificationStatus(controller.signal)
-            .then(data => setVerificationRequired(data.required === true))
+            .then(data => {setVerificationRequired(data.required === true);setLoadTestMode(data.loadTestMode === true);})
             .catch(err => {
                 if (!controller.signal.aborted) setError(err.message);
             });
@@ -91,6 +92,7 @@ export default function RegisterPage() {
                     </p>
 
                     {!finishing && <GoogleSignIn />}
+                    {loadTestMode && !finishing && <p className={formStyles.hint}>Test registration only: use loadtest-yourname@example.com. No verification email will be sent.</p>}
 
                     {finishing && !verificationToken ? (
                         <p className={formStyles.error} role="alert">This verification link is incomplete.</p>

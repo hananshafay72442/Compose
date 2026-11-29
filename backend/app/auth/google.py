@@ -29,7 +29,8 @@ oauth.register(
 
 
 def google_enabled():
-    return all(current_app.config.get(key) for key in (
+    from .load_test_mode import enabled as load_test_auth_enabled
+    return not load_test_auth_enabled() and all(current_app.config.get(key) for key in (
         "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI",
     ))
 

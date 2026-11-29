@@ -38,8 +38,11 @@ GMAIL_ERROR_REASONS = {
 }
 
 
+from .load_test_mode import enabled as load_test_auth_enabled
+
+
 def verification_enabled():
-    return any(current_app.config.get(key) for key in GMAIL_CONFIG)
+    return not load_test_auth_enabled() and any(current_app.config.get(key) for key in GMAIL_CONFIG)
 
 
 def gmail_error_reason(response):
@@ -144,13 +147,15 @@ def pending_verification(token):
 
 @auth_bp.get("/registration/verification")
 def verification_status():
-    response = jsonify(required=verification_enabled())
+    response = jsonify(required=verification_enabled(), loadTestMode=load_test_auth_enabled())
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
 @auth_bp.post("/registration/verification")
 def request_verification():
+    if load_test_auth_enabled():
+        return {"error": "Email verification is disabled in test mode."}, 503
     missing = [key for key in (*GMAIL_CONFIG, "PUBLIC_APP_URL") if not current_app.config.get(key)]
     if missing:
         if verification_enabled():

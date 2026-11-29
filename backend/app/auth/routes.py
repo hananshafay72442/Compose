@@ -1,4 +1,5 @@
-from flask import jsonify, request, session
+from flask import jsonify, request, session, current_app
+from .load_test_mode import enabled as load_test_auth_enabled, is_test_email
 from flask_wtf.csrf import generate_csrf
 from .email_verification import pending_verification, verification_enabled
 from .forms import RegistrationForm, LoginForm
@@ -35,7 +36,12 @@ def register():
     payload["name"] = payload.get("name", "").strip()
     payload["email"] = payload.get("email", "").strip().lower()
     verification = None
-    if verification_enabled() or "verification_token" in payload:
+    if load_test_auth_enabled():
+        if not is_test_email(payload["email"]):
+            return {"error": "Test registration requires loadtest-<name>@example.com."}, 400
+        if "verification_token" in payload:
+            return {"error": "Email verification is disabled in test mode."}, 400
+    elif verification_enabled() or "verification_token" in payload:
         verification = pending_verification(payload.get("verification_token"))
         if verification is None:
             return {"error": "This verification link has expired or already been used. Request a new one."}, 400

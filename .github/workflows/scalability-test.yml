@@ -1,0 +1,36 @@
+name: Compose isolated scalability checks
+on:
+  push:
+    branches: ['testing/scalability']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - name: Authentication and limiter regression tests
+        working-directory: backend
+        run: python -m unittest discover -s tests -p 'test_load_test_auth.py' -v && python -m unittest discover -s tests -p 'test_performance_limits.py' -v
+      - name: Run bounded HTTP benchmark against a disposable database
+        working-directory: backend
+        run: |
+          gunicorn --bind 127.0.0.1:5099 --workers 1 --threads 8 load_testing.server:app > load-testing-server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          python load_testing/run.py
+      - name: Save benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-scalability-results
+          path: |
+            backend/load-testing-results.json
+            backend/load-testing-server.log
+          if-no-files-found: ignore
