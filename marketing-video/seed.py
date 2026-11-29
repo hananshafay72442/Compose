@@ -17,6 +17,9 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS=False
     PERFORMANCE_LIMITS_ENABLED=False
     PUBLIC_APP_URL='http://127.0.0.1:5173'
+    MOODLE_URL='https://moellim.riphah.edu.pk'
+    MOODLE_TOKEN_KEY=''
+    MOODLE_SERVICE='moodle_mobile_app'
     COLLAB_INTERNAL_SECRET=os.environ['COLLAB_INTERNAL_SECRET']
 app=create_app(Config)
 with app.app_context():

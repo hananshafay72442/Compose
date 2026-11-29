@@ -14,11 +14,11 @@ for(const [format,width,height] of [['landscape',1920,1080],['portrait',1080,192
  page.on('pageerror',e=>console.error('Page error',e.message));
  async function snap(id,path,expect){
    if(path)await page.goto(root+path,{waitUntil:'domcontentloaded'});
-   if(expect)await page.getByText(expect,{exact:false}).first().waitFor({state:'visible',timeout:25000});
+   if(expect){try{await page.getByText(expect,{exact:false}).first().waitFor({state:'visible',timeout:25000});}catch(e){await page.screenshot({path:dir+'/FAILED-'+id+'.png'});console.error('Capture failed:',id,(await page.locator('body').innerText()).slice(0,1500));throw e;}}
    await page.evaluate(()=>document.fonts.ready);
    await page.waitForTimeout(750);
    if(page.url().includes('/login'))throw Error('Demo session not authorized');
-   await page.screenshot({path:dir+'/'+id+'.png',animations:'disabled'});
+   await page.screenshot({path:dir+'/'+id+'.png',animations:'disabled'});console.log('Captured',format,id);
  }
  await snap('dashboard','/dashboard','Prototype review');
  await snap('rooms','/dashboard/rooms','Atlas Studio');

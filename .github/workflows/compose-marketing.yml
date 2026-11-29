@@ -29,6 +29,14 @@ jobs:
           npm --prefix frontend ci
           npm --prefix collaboration install --no-audit --no-fund
           npm --prefix collaboration run build:client
+          # Vite refuses literal imports of public JS files. Fix only the disposable runner checkout.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('frontend/src/features/collaboration/RoomDocuments.jsx')
+          s=p.read_text();old="const lib=await import(/* @vite-ignore */ '/compose-collaboration.js');"
+          assert old in s
+          p.write_text(s.replace(old,"const clientUrl='/compose-collaboration.js'; const lib=await import(/* @vite-ignore */ clientUrl);"))
+          PY
           npm --prefix marketing-video install --no-audit --no-fund
           cd marketing-video
           npx playwright install --with-deps chromium
