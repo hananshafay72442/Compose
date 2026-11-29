@@ -147,7 +147,10 @@ def pending_verification(token):
 
 @auth_bp.get("/registration/verification")
 def verification_status():
-    response = jsonify(required=verification_enabled(), loadTestMode=load_test_auth_enabled())
+    result = {"required": verification_enabled()}
+    if load_test_auth_enabled():
+        result["loadTestMode"] = True
+    response = jsonify(result)
     response.headers["Cache-Control"] = "no-store"
     return response
 
