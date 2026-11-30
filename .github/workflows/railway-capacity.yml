@@ -1,0 +1,35 @@
+name: Railway bounded capacity test
+on:
+  push:
+    branches: ['testing/railway-capacity']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compose-railway-capacity
+  cancel-in-progress: false
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r backend/load_testing/capacity-requirements.txt
+      - run: npm --prefix collaboration install --no-audit --no-fund
+      - name: Check stop conditions and cleanup scope
+        run: python -m unittest discover -s backend/load_testing -p test_capacity.py -v
+      - name: Bounded live test (owner-authorized)
+        run: python backend/load_testing/capacity.py --run-live --max-users 50 --seconds 45 --modes http,documents,chat --max-minutes 18 --output capacity-results.json
+      - name: Upload sanitized report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: railway-capacity-results
+          path: capacity-results.json
+          if-no-files-found: warn
