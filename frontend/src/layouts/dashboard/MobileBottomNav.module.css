@@ -1,4 +1,9 @@
 .bar {
+    --tab-icon-width: 54px;
+    --tab-icon-height: 30px;
+    --tab-gap: 4px;
+    --tab-label-size: clamp(10px, 2.8vw, 12px);
+    --tab-label-height: calc(var(--tab-label-size) * 1.2);
     position: fixed;
     inset: auto 0 0;
     z-index: 40;
@@ -18,7 +23,7 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 4px;
+    gap: var(--tab-gap);
     min-width: 0;
     min-height: 52px;
     padding: 0 1px;
@@ -31,8 +36,8 @@
 .icon {
     display: grid;
     place-items: center;
-    width: min(100%, 54px);
-    height: 30px;
+    width: min(100%, var(--tab-icon-width));
+    height: var(--tab-icon-height);
     border-radius: 999px;
     transition: background-color 160ms ease, transform 160ms ease;
 }
@@ -47,14 +52,31 @@
 }
 .label {
     max-width: 100%;
-    font-size: clamp(10px, 2.8vw, 12px);
-    line-height: 1.2;
+    font-size: var(--tab-label-size);
+    line-height: var(--tab-label-height);
     font-weight: 650;
     white-space: nowrap;
 }
 .tab[aria-current='page'] { color: var(--accent-strong); }
-.indicator { position:absolute; top:7px; left:max(4px, env(safe-area-inset-left, 0px)); width:calc((100% - max(4px, env(safe-area-inset-left, 0px)) - max(4px, env(safe-area-inset-right, 0px))) / 5); height:30px; display:grid; place-items:center; pointer-events:none; transform:translateX(calc(var(--mobile-tab-position,0) * 100%)); transition:transform 220ms cubic-bezier(.22,.75,.25,1); }
-.indicator::before { content:''; width:min(100%,54px); height:30px; border-radius:999px; background:var(--accent-selection); }
+.indicator {
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    /* Center in the icon slot of the same grid cell used by the tab. */
+    padding-bottom: calc(var(--tab-gap) + var(--tab-label-height));
+    pointer-events: none;
+    transform: translateX(calc(var(--mobile-tab-position, 0) * 100%));
+    transition: transform 220ms cubic-bezier(.22, .75, .25, 1);
+}
+.indicator::before {
+    content: '';
+    width: min(100%, var(--tab-icon-width));
+    height: var(--tab-icon-height);
+    border-radius: 999px;
+    background: var(--accent-selection);
+}
 .indicator[hidden] { display:none; }
 .bar[data-swiping] .indicator { transition:none; }
 .tab[aria-current='page'] .label { font-weight: 800; }
