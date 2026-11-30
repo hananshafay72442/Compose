@@ -74,16 +74,17 @@ def workspace(token):
     groups = db.session.scalars(select(RoomGroup).where(
         RoomGroup.room_id == room.id).order_by(RoomGroup.id)).all()
     previews = conversation_previews(room.id)
-    members = db.session.execute(select(User, RoomMember).join(
+    members = db.session.execute(select(User.id, User.name, User.avatar,
+        RoomMember.role, RoomMember.can_message).join(
         RoomMember, RoomMember.user_id == User.id).where(
         RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
     return {"room": room_data(room, member.user_id, workspace=True),
             "groups": [{**group_data(group), "lastMessage": previews.get(group.id)} for group in groups],
-            "members": [{"id": user.id, "name": user.name, "avatar": user.avatar,
-                         "role": "owner" if room.owner_id == user.id else row.role,
+            "members": [{"id": row.id, "name": row.name, "avatar": row.avatar,
+                         "role": "owner" if room.owner_id == row.id else row.role,
                          "canMessage": row.can_message,
-                         "online": bool(next(socketio.server.manager.get_participants('/', f'user:{user.id}'), None))}
-                        for user, row in members]}
+                         "online": bool(next(socketio.server.manager.get_participants('/', f'user:{row.id}'), None))}
+                        for row in members]}
 
 
 @rooms_bp.patch("/<token>/settings")

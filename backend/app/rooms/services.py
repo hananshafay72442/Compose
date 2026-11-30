@@ -46,9 +46,13 @@ def room_data(room, user_id, *, workspace=False):
 
 
 def list_rooms(user_id):
-    # Count all members while filtering the room list to the signed-in user's rooms.
+    # Scope the aggregation before counting; unrelated rooms need no work.
+    visible_rooms = select(RoomMember.room_id).where(
+        RoomMember.user_id == user_id
+    ).correlate(None)
     counts = (
         select(RoomMember.room_id, func.count().label("member_count"))
+        .where(RoomMember.room_id.in_(visible_rooms))
         .group_by(RoomMember.room_id).subquery()
     )
     rows = db.session.execute(

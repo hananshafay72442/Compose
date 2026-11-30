@@ -1,12 +1,12 @@
 from sqlalchemy import select
-from sqlalchemy.orm import load_only
+from sqlalchemy.orm import joinedload, load_only
 
 from ..extensions import db
 from ..models import Announcements, MessageAttachment, Note, Recording, RoomDeadline, RoomMessage, RoomTask, VisualPin, Resource, ResourceFolder, RoomDocument
 from .permissions import RoomAccessError
 
 
-def available_work(room, kind, item_id=None):
+def work_query(room, kind):
     if kind == "message":
         model = RoomMessage
         query = select(model).where(model.room_id == room.id, model.deleted_at.is_(None),
@@ -27,14 +27,44 @@ def available_work(room, kind, item_id=None):
     else:
         model = {"task": RoomTask, "pin": VisualPin, "deadline": RoomDeadline, "announcement": Announcements, "document": RoomDocument}.get(kind)
         if model is None:
-            return []
+            return None
         query = select(model).where(model.room_id == room.id)
     if kind == 'document':
         query = query.options(load_only(RoomDocument.id,RoomDocument.title))
+    if kind == 'resource':
+        query = query.options(load_only(Resource.id, Resource.title, Resource.kind,
+                                       Resource.file_name, Resource.size_bytes))
+    if kind == 'file':
+        query = query.options(joinedload(MessageAttachment.message).load_only(RoomMessage.group_id))
+    return model, query
+
+
+def available_work(room, kind, item_id=None):
+    spec = work_query(room, kind)
+    if spec is None:
+        return []
+    model, query = spec
     if item_id is not None:
         query = query.where(model.id == item_id)
     rows = db.session.scalars(query.order_by(model.id.desc()).limit(40))
     return [source_data(room.token, kind, row) for row in rows]
+
+
+def resolve_sources(room, values):
+    """Resolve a page's shared items in batches, retaining room visibility checks."""
+    grouped = {}
+    for value in values:
+        if value:
+            grouped.setdefault(value['kind'], set()).add(value['id'])
+    resolved = {}
+    for kind, ids in grouped.items():
+        spec = work_query(room, kind)
+        if spec is None:
+            continue
+        model, query = spec
+        for row in db.session.scalars(query.where(model.id.in_(ids))):
+            resolved[(kind, row.id)] = source_data(room.token, kind, row)
+    return resolved
 
 
 def source_data(token, kind, row):

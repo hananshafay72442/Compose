@@ -12,6 +12,14 @@ From `frontend`, run `npm ci --include=dev`, the Node tests in `tests/`, and `np
 
 The Launch checks workflow runs backend regressions and the frontend production build. The [capacity workflow](capacity.md) is manual-only and sends live traffic; do not confuse it with ordinary CI.
 
+## Query scaling checks
+
+`backend/tests/test_query_scaling.py` uses small disposable databases to check room-list counts and shared-item query growth. A history page containing 50 distinct shared folders must resolve them with one source query, and chat search must also batch its source lookups. Foreign-room, pending and missing sources remain hidden.
+
+Room-list member counts are restricted to the signed-in user's rooms before aggregation. Workspace member lists fetch display and permission fields rather than complete account records. Shared resource previews omit resource bodies. Existing unique email indexes, cursor-paged message history and bounded connection pooling remain in place.
+
+These regressions check query behavior and correctness, not latency with 100,000 accounts or sustained production capacity. No large synthetic dataset is needed to run them.
+
 ## Manual release checklist
 
 - Two users in separate rooms cannot read each other's private content.

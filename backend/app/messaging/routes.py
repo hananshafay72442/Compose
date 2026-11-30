@@ -10,7 +10,7 @@ from .file_rules import MAX_FILE_BYTES, discard_file, download_attachment, save_
 from .services import MessagingError, message_context, message_query, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
-from ..rooms.work_sources import resolve_source, validate_source
+from ..rooms.work_sources import resolve_source, resolve_sources, validate_source
 from ..extensions import db
 from ..models import RoomMember, RoomReport
 from ..models.messaging import MessageAttachment, MessageReaction, RoomMessage, utc_now
@@ -57,16 +57,21 @@ def history(room_id, group_id):
             raise MessagingError("Invalid history cursor.")
         query = query.where(RoomMessage.id < int(before))
     rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(51)).all()
-    return {"messages": [discussion_data(room, row, member.user_id) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+    sources = resolve_sources(room, (row.work_source for row in rows[:50]))
+    return {"messages": [discussion_data(room, row, member.user_id, sources) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
 
 
-def discussion_data(room, row, user_id):
+def discussion_data(room, row, user_id, sources=None):
     reactions = {}
     for reaction in row.reactions:
         item = reactions.setdefault(reaction.emoji, {'emoji': reaction.emoji, 'count': 0, 'mine': False})
         item['count'] += 1
         item['mine'] |= reaction.user_id == user_id
-    return {**row.to_dict(), "source": resolve_source(room, row.work_source),
+    if sources is None:
+        source = resolve_source(room, row.work_source)
+    else:
+        source = sources.get((row.work_source['kind'], row.work_source['id'])) if row.work_source else None
+    return {**row.to_dict(), "source": source,
             "reactions": list(reactions.values())}
 
 
@@ -91,8 +96,9 @@ def search_messages(room_id, group_id):
     if not 2 <= len(term) <= 100:
         raise MessagingError('Enter between 2 and 100 characters.')
     query = message_query(room_id, group_id).where(RoomMessage.body.icontains(term, autoescape=True))
-    rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(25))
-    return {'messages': [discussion_data(room, row, member.user_id) for row in rows]}
+    rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(25)).all()
+    sources = resolve_sources(room, (row.work_source for row in rows))
+    return {'messages': [discussion_data(room, row, member.user_id, sources) for row in rows]}
 
 
 @messaging_bp.patch(ROOT + "/<int:message_id>")
