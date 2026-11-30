@@ -43,8 +43,8 @@ try {
 } catch(e){report.error=e.message;}
 finally {
   latencies.sort((a,b)=>a-b);
-  report.p50_ms=latencies[Math.max(0,Math.ceil(latencies.length*.5)-1)]??null;
-  report.p95_ms=latencies[Math.max(0,Math.ceil(latencies.length*.95)-1)]??null;
+  report.p50_ms=tickets.length>1 ? latencies[Math.max(0,Math.ceil(latencies.length*.5)-1)]??null : null;
+  report.p95_ms=tickets.length>1 ? latencies[Math.max(0,Math.ceil(latencies.length*.95)-1)]??null : null;
   report.waves=latencies.length;report.markers=markers;
   for(const c of clients){c.provider.destroy();c.doc.destroy();}
 }

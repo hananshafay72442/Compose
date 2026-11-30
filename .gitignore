@@ -184,3 +184,7 @@ desktop.ini
 # Generated local collaboration build
 collaboration/node_modules/
 frontend/public/compose-collaboration.js
+
+# Capacity-test credentials and local environment
+*.private.json
+.capacity-venv/

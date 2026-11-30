@@ -277,11 +277,19 @@ class Capacity:
                              'seconds': self.args.seconds, 'run': self.run}).encode()), self.args.seconds+35)
             result = json.loads(stdout)
             # Verify that converged edits were persisted, not just shared in memory.
-            await asyncio.sleep(4)
-            data, _ = await self.call(self.users[0], 'GET', self.root+f'/documents/{self.doc["id"]}', setup=True)
-            text = '\n'.join(b['text'] for b in data['blocks'])
-            result['persisted'] = all(marker in text for marker in result.pop('markers', [])) and result.get('edits', 0) > 0
-            result['passed'] = bool(result.get('passed') and result['persisted'] and result.get('p95_ms', math.inf) <= 1000)
+            markers = result.pop('markers', [])
+            deadline = time.monotonic()+20
+            result['persisted'] = False
+            while time.monotonic() < deadline:
+                await asyncio.sleep(2)
+                data, _ = await self.call(self.users[0], 'GET', self.root+f'/documents/{self.doc["id"]}', setup=True)
+                text = '\n'.join(b['text'] for b in data['blocks'])
+                if markers and all(marker in text for marker in markers):
+                    result['persisted'] = True
+                    break
+            # A single writer has no remote peer, so its local echo is not network convergence.
+            remote_ok = n == 1 or (result.get('p95_ms') is not None and result['p95_ms'] <= 1000)
+            result['passed'] = bool(result.get('passed') and result['persisted'] and remote_ok)
             return result
         finally:
             if proc.returncode is None:
@@ -385,7 +393,7 @@ class Capacity:
             await self.fixture()
             monitor = asyncio.create_task(self.health())
             for mode in self.args.modes.split(','):
-                for n in STAGES:
+                for n in map(int, self.args.stages.split(',')):
                     if n > self.args.max_users or self.abort.is_set():
                         break
                     await self.ensure_users(n)
@@ -451,6 +459,7 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run-live', action='store_true', help='Explicitly run against createcompose.com')
     parser.add_argument('--max-users', type=int, default=50)
+    parser.add_argument('--stages', default=','.join(map(str, STAGES)), help='Increasing user counts; e.g. 1,2,3,4,5 near a boundary')
     parser.add_argument('--seconds', type=int, default=60, help='Steady-state duration per stage')
     parser.add_argument('--warmup', type=int, default=10)
     parser.add_argument('--pace', type=float, default=2)
@@ -467,6 +476,14 @@ def arguments():
         parser.error('Users: 1–100; stage: 10–300 s; pace >=1 s; warmup >=0.')
     if not set(args.modes.split(',')) <= {'http', 'chat', 'documents'}:
         parser.error('Unknown mode')
+    try:
+        stages = list(map(int, args.stages.split(',')))
+        if stages != sorted(set(stages)) or not stages or min(stages)<1 or max(stages)>100:
+            raise ValueError()
+    except ValueError:
+        parser.error('Stages must be unique increasing integers from 1 to 100.')
+    if not 500 <= args.p95_ms <= 10000 or not 1 <= args.max_minutes <= 20 or not 100 <= args.max_requests <= 50000:
+        parser.error('p95: 500–10000 ms; time: 1–20 minutes; requests: 100–50000.')
     return args
 
 
@@ -484,4 +501,7 @@ if __name__ == '__main__':
             await test.recover(args.cleanup_file)
         else:
             await test.run_all()
+        # A measured workload limit is a valid result. Broken setup or incomplete cleanup is not.
+        if test.report.get('error') or any(c.get('status') == 'failed' or c.get('room') == 'failed' for c in test.report['cleanup']):
+            raise SystemExit(2)
     asyncio.run(main())

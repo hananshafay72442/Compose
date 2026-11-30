@@ -18,6 +18,8 @@ python backend/load_testing/capacity.py --run-live --max-users 50 --seconds 60 -
 
 Nothing runs from an ordinary application start or CI push. This is an explicit live test. It uses existing registration, password hashing, CSRF, permissions and normal sessions. It does **not** enable `FLASK_LOAD_TEST_AUTH`, alter OAuth, or change hosting resources. If verification is required, it refuses before creating accounts; use dedicated verified fixtures in a future extension rather than weakening production authentication.
 
+The **Railway bounded capacity test** GitHub Actions workflow is manual-only (`workflow_dispatch`). Open Actions, select the workflow and choose **Run workflow**. Its inputs select the user cap, stage length, API latency ceiling and modes. The workflow defaults to a 5-second API ceiling for limit discovery, while the Python CLI defaults to the stricter 2-second target. Every report records the chosen values. Trial credit is consumed by actual platform usage during the test; no service upgrade or paid resource is created.
+
 ## Workloads and pass criteria
 
 | Mode | Activity | Passing stage |
@@ -37,6 +39,10 @@ Press Ctrl+C once for a graceful stop and cleanup. Temporary credentials are jou
 ## Interpretation
 
 `largest_passing_stage` is a measured lower bound for each workload and this run's duration/data, **not** a maximum-user guarantee. The next failed stage brackets a performance threshold; repeat near that boundary, then use a 5-minute soak (`--seconds 300`) to validate a candidate operating level. Passing the cap means the limit was not reached. A chat connection failure is a functional/concurrency limit for that scenario, not evidence that the entire website supports only that many visitors. API-only and document modes can be run separately with `--modes http` or `--modes documents`.
+
+One document client measures initial connection and persistence only; local Yjs echo is not remote convergence, so its convergence percentiles are null. With two or more clients, convergence requires every peer to have identical content containing every marker. Persistence is polled for up to 20 seconds after clients finish, allowing delayed server saves; failure means the markers were not verified within that window, not proof of permanent loss.
+
+For a finer boundary, specify counts explicitly: `--stages 1,2,3,4,5 --max-users 5`. Raising only `--max-users` does not add intermediate stages. Use `--p95-ms 5000` for a separate 5-second limit-discovery pass; keep those results separate from the stricter 2-second target.
 
 Before, during, and after the test record Railway CPU, memory, HTTP error rate, latency and deployment ID. Stop on restart/OOM, health failures, or a clearly saturated resource. Recheck `/api/health` and the original deployment ID afterward. Resource metrics can lag behind live requests. Keep a separate note of request timestamps and platform metric windows so observations are not mistaken for exact causal measurements.
 

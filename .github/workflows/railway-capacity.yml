@@ -1,8 +1,24 @@
 name: Railway bounded capacity test
 on:
-  push:
-    branches: ['testing/railway-capacity']
   workflow_dispatch:
+    inputs:
+      max_users:
+        description: 'Maximum simulated users (1–100)'
+        default: '50'
+        required: true
+      seconds:
+        description: 'Measured seconds per stage (10–300)'
+        default: '60'
+        required: true
+      p95_ms:
+        description: 'API p95 ceiling in milliseconds (2000 for strict usability)'
+        default: '5000'
+        required: true
+      modes:
+        description: 'Workloads'
+        type: choice
+        options: ['http,documents,chat', 'http', 'documents', 'chat', 'http,chat']
+        default: 'http,documents,chat'
 permissions:
   contents: read
 concurrency:
@@ -25,7 +41,12 @@ jobs:
       - name: Check stop conditions and cleanup scope
         run: python -m unittest discover -s backend/load_testing -p test_capacity.py -v
       - name: Bounded live test (owner-authorized)
-        run: python backend/load_testing/capacity.py --run-live --max-users 20 --seconds 30 --modes http,chat --p95-ms 5000 --max-minutes 12 --output capacity-results.json
+        env:
+          MAX_USERS: ${{ inputs.max_users }}
+          STAGE_SECONDS: ${{ inputs.seconds }}
+          P95_MS: ${{ inputs.p95_ms }}
+          MODES: ${{ inputs.modes }}
+        run: python backend/load_testing/capacity.py --run-live --max-users "$MAX_USERS" --seconds "$STAGE_SECONDS" --modes "$MODES" --p95-ms "$P95_MS" --max-minutes 15 --output capacity-results.json
       - name: Upload sanitized report
         if: always()
         uses: actions/upload-artifact@v4
