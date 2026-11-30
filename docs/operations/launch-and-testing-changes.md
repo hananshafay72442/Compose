@@ -41,6 +41,8 @@ The latest completed 50-user HTTP stage measured **414 successful requests, zero
 
 The registration and verification-completion pages now share the redesigned login card, curved mobile separator, responsive spacing and larger mobile form controls. Existing verification, password confirmation, loading/error states, navigation and robot interactions are retained. Google sign-in and Gmail registration verification are separate integrations; both require their corresponding production settings.
 
+The existing Gmail and Google OAuth credentials were copied from Render to Railway, the callback was set to `https://createcompose.com/api/auth/google/callback`, and test-only authentication was explicitly disabled. Live status endpoints report email verification required and Google sign-in enabled; the registration page displays both options. Actual verification-email delivery has not been tested. Google currently rejects sign-in with `redirect_uri_mismatch`: add that exact callback to the existing OAuth client's authorized redirect URIs in Google Cloud Console. Console access was unavailable in this environment, so that external configuration step remains unfinished.
+
 ## Still unverified or on hold
 
 Real-device push/email delivery, complete mobile acceptance, scored Lighthouse/PageSpeed reports, large-dataset and sustained workload tests, distributed rate limits, comprehensive security review, database restoration, a password-reset feature, operational alert delivery and rollback drills remain separate work. Search Console ownership/indexing is external account state; adding discovery files alone does not prove indexing. The Google tag is not proof of completed analytics/privacy setup.
