@@ -31,7 +31,7 @@ export default function LoginPage() {
     }
 
     return (
-        <div className={`${styles.page} ${styles.loginPage}`}>
+        <div className={`${styles.page} ${styles.authPage}`}>
             <header className={styles.header}>
                 <Link to="/" aria-label="Compose home">
                     <ComposeLogo palette="theme" width={136} label="" />
@@ -43,7 +43,7 @@ export default function LoginPage() {
                 <AuthCompanion showPassword={showPassword} />
 
                 <section className={styles.formPanel} aria-labelledby="login-heading">
-                    <svg className={styles.loginCutout} viewBox="0 0 360 36" preserveAspectRatio="none"
+                    <svg className={styles.cardCutout} viewBox="0 0 360 36" preserveAspectRatio="none"
                         aria-hidden="true" focusable="false">
                         <path d="M0 1H66C92 1 104 8 120 18C140 31 157 35 180 35C203 35 220 31 240 18C256 8 268 1 294 1H360V37H0Z" />
                         <path d="M0 1H66C92 1 104 8 120 18C140 31 157 35 180 35C203 35 220 31 240 18C256 8 268 1 294 1H360" fill="none" vectorEffect="non-scaling-stroke" />

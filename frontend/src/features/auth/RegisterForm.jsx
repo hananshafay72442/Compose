@@ -30,7 +30,7 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
     }
 
     return (
-        <form className={styles.form} onSubmit={handleSubmit} aria-busy={isSubmitting}>
+        <form className={`${styles.form} ${styles.authForm}`} onSubmit={handleSubmit} aria-busy={isSubmitting}>
             {error && <p ref={errorRef} tabIndex={-1} className={styles.error} role="alert">{error}</p>}
             <fieldset className={styles.fields} disabled={isSubmitting} aria-label="Account details">
                 <div className={styles.field}>

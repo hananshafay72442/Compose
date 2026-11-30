@@ -74,7 +74,7 @@ export default function RegisterPage() {
     }
 
     return (
-        <div className={styles.page}>
+        <div className={`${styles.page} ${styles.authPage}`}>
             <header className={styles.header}>
                 <Link to="/" aria-label="Compose home">
                     <ComposeLogo palette="theme" width={136} label="" />
@@ -86,6 +86,11 @@ export default function RegisterPage() {
                 <AuthCompanion showPassword={showPassword} />
 
                 <section className={styles.formPanel} aria-labelledby="register-heading">
+                    <svg className={styles.cardCutout} viewBox="0 0 360 36" preserveAspectRatio="none"
+                        aria-hidden="true" focusable="false">
+                        <path d="M0 1H66C92 1 104 8 120 18C140 31 157 35 180 35C203 35 220 31 240 18C256 8 268 1 294 1H360V37H0Z" />
+                        <path d="M0 1H66C92 1 104 8 120 18C140 31 157 35 180 35C203 35 220 31 240 18C256 8 268 1 294 1H360" fill="none" vectorEffect="non-scaling-stroke" />
+                    </svg>
                     <h1 id="register-heading">{finishing ? 'Finish creating your account.' : 'Create your account.'}</h1>
                     <p className={styles.description}>
                         {finishing ? 'Choose a password to complete email verification.' : 'A shared space for you and your team.'}
@@ -106,7 +111,7 @@ export default function RegisterPage() {
                             error={error}
                         />
                     ) : verificationRequired ? (
-                        <form className={formStyles.form} onSubmit={handleVerificationRequest} aria-busy={isSubmitting}>
+                        <form className={`${formStyles.form} ${formStyles.authForm}`} onSubmit={handleVerificationRequest} aria-busy={isSubmitting}>
                             {mailSent && <p className={formStyles.success} role="status">
                                 Check your inbox and spam folder for an email from Compose. Open the link to finish creating your account. You can resend the link after a minute.
                             </p>}
