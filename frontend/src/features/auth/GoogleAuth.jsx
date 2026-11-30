@@ -49,7 +49,8 @@ export function GoogleSignIn() {
     if (!enabled && !message) return null;
     return (
         <div className={styles.signIn}>
-            {enabled && <a className={styles.button} href={href}><GoogleIcon />Continue with Google</a>}
+            {enabled && <><div className={styles.divider}><span>or</span></div>
+                <a className={styles.button} href={href}><GoogleIcon />Continue with Google</a></>}
             {message && <p className={styles.error} role="alert">{message}</p>}
         </div>
     );

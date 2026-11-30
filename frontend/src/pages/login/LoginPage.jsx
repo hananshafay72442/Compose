@@ -51,8 +51,6 @@ export default function LoginPage() {
                     <h1 id="login-heading">Welcome back.</h1>
                     <p className={styles.description}>Sign in to your Compose workspace.</p>
 
-                    <GoogleSignIn />
-
                     <LoginForm
                         showPassword={showPassword}
                         onShowPasswordChange={setShowPassword}
@@ -62,6 +60,8 @@ export default function LoginPage() {
                         message={location.state?.message}
                         defaultEmail={location.state?.email || ''}
                     />
+
+                    <GoogleSignIn />
 
                     <p className={styles.switchPage}>
                         New to Compose? <Link to={"/register" + location.search}>Create an account</Link>

@@ -117,3 +117,18 @@
  .empty { padding:20px; }
 }
 @media(prefers-reduced-motion:reduce) { .inkCheck,.pencil,.clockHand { animation:none; } .card,.chevron { transition:none; } }
+
+.doneButton { flex:none; align-self:center; border:1px solid var(--auth-border); background:var(--surface); color:var(--auth-ink); border-radius:9px; min-height:40px; padding:8px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.doneButton:hover { background:var(--accent-soft); border-color:var(--accent); }
+.doneButton:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.cardSummary:has(.doneButton) { grid-template-columns:minmax(0,1fr) auto auto auto; }
+@container(max-width:480px) {
+    .cardSummary:has(.doneButton) { grid-template-columns:minmax(0,1fr) auto auto; }
+    .doneButton { grid-column:2; grid-row:1; }
+    .cardSummary:has(.doneButton) .chevron { grid-column:3; }
+}
+@media(max-width:720px) {
+    .cardSummary:has(.doneButton) { grid-template-columns:minmax(0,1fr) auto auto; }
+    .doneButton { grid-column:2; grid-row:1; }
+    .cardSummary:has(.doneButton) .chevron { grid-column:3; }
+}

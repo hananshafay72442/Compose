@@ -68,7 +68,7 @@ def deadline_data(row):
     brand = {'moellim': 'Moellim', 'moodle': 'Moodle', 'canvas': 'Canvas'}.get(connection.provider if connection else 'moellim', 'University')
     return {'id': f'moodle-{row.id}', 'source': 'moellim', 'title': row.title,
             'roomName': brand + ' · ' + row.course, 'description': row.description,
-            'dueAt': row.due_at.isoformat() + 'Z', 'completed': False, 'canEdit': False,
+            'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None, 'canEdit': False, 'canComplete': True,
             'url': row.url, 'composeUrl': f'/dashboard/moellim?activity={row.id}',
             'overdue': row.due_at < utc_now()}
 
@@ -218,3 +218,16 @@ def register_commands(app):
     def worker():
         from ..background_workers import university_loop
         university_loop(app)
+
+
+@moellim_bp.put('/activities/<int:activity_id>/completion')
+def complete_activity(activity_id):
+    user, data = current_user(), payload()
+    row = db.session.get(MoodleActivity, activity_id, with_for_update=True)
+    if not row or row.user_id != user.id or row.due_at is None:
+        raise RoomAccessError('Deadline not found.', 404)
+    if type(data.get('completed')) is not bool:
+        raise RoomAccessError('Completed must be true or false.')
+    row.completed_at = (row.completed_at or utc_now()) if data['completed'] else None
+    db.session.commit()
+    return deadline_data(row)

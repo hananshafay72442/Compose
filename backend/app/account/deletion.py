@@ -6,7 +6,7 @@ from ..extensions import db, socketio
 from ..models import (
     Announcements, BoardElement, EventNotification, EventReminderPreference, Note,
     PushDelivery, RoomPushDelivery, PushSubscription, Recording, Room, RoomDeadline, RoomEvent,
-    RoomMember, RoomMessage, User, UserSettings, VisualComment, VisualPin,
+    RoomMember, RoomMessage, User, UserSettings, DeadlineCompletion, VisualComment, VisualPin,
     DocumentPresence, DocumentComment, DocumentCheckpoint, RoomDocument, Contribution,
 )
 from ..models.email_verification import EmailVerification
@@ -67,7 +67,7 @@ def delete_account(user):
         PushDelivery.subscription_id.in_(subscriptions),
         PushDelivery.notification_id.in_(notifications),
     )))
-    for model in (EventReminderPreference, EventNotification, PushSubscription, RoomMember, UserSettings):
+    for model in (EventReminderPreference, EventNotification, PushSubscription, DeadlineCompletion, RoomMember, UserSettings):
         db.session.execute(delete(model).where(model.user_id == user_id))
     db.session.execute(delete(EmailVerification).where(EmailVerification.email == user.email))
     db.session.delete(user)

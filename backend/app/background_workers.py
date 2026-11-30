@@ -18,6 +18,12 @@ def reminder_loop(app):
                 if time.monotonic()>=next_scan:
                     next_scan=time.monotonic()+30
                     generate_offline_deadlines()
+                    from .moellim.worker import generate_deadline_reminders, deliver_push
+                    generate_deadline_reminders()
+                    deliver_push()
+                    from .notifications.services import generate_due, deliver_push as deliver_event_push
+                    generate_due()
+                    deliver_event_push()
                 deliver_room_push()
             except Exception:
                 db.session.rollback()

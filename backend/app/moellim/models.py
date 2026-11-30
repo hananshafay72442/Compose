@@ -39,14 +39,16 @@ class MoodleActivity(db.Model):
     notified: Mapped[bool] = mapped_column(default=False)
     read_at: Mapped[datetime | None] = mapped_column()
     dismissed_at: Mapped[datetime | None] = mapped_column()
+    completed_at: Mapped[datetime | None] = mapped_column()
 
 
 class MoodlePush(db.Model):
     __tablename__ = 'moodle_push_deliveries'
-    __table_args__ = (UniqueConstraint('activity_id', 'subscription_id', name='uq_moodle_push'),)
+    __table_args__ = (UniqueConstraint('activity_id', 'subscription_id', 'event_key', name='uq_moodle_push_event'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     activity_id: Mapped[int] = mapped_column(ForeignKey('moodle_activities.id', ondelete='CASCADE'))
     subscription_id: Mapped[int] = mapped_column(ForeignKey('push_subscriptions.id', ondelete='CASCADE'))
+    event_key: Mapped[str] = mapped_column(String(150), default='activity', server_default='activity')
     attempts: Mapped[int] = mapped_column(default=0)
     available_at: Mapped[datetime] = mapped_column(default=utc_now, index=True)
     sent_at: Mapped[datetime | None] = mapped_column()

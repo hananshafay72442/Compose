@@ -19,7 +19,7 @@ export default function SettingsPage() {
     </section>;
 }
 function Preferences({ userId, settings, saveSettings }) {
-    const [values,setValues] = useState({...settings,deadlineReminderMinutes:settings.deadlineReminderMinutes ?? 1440,timezone:settings.timezone || timeZone()});
+    const [values,setValues] = useState({...settings,deadlineReminderMinutes:settings.deadlineReminderMinutes ?? 1440,deadlineFifteenEnabled:settings.deadlineFifteenEnabled ?? true,deadlineDueEnabled:settings.deadlineDueEnabled ?? true,timezone:settings.timezone || timeZone()});
     const [busy,setBusy] = useState(false), [status,setStatus] = useState(''), [error,setError] = useState('');
     const [pushConfig,setPushConfig] = useState(null), [pushBusy,setPushBusy] = useState(false);
     const [deviceEnabled,setDeviceEnabled] = useState(false);
@@ -36,7 +36,7 @@ function Preferences({ userId, settings, saveSettings }) {
     function change(key,value) { setValues(current => ({...current,[key]:value})); setStatus(''); }
     async function save(event) {
         event.preventDefault(); setBusy(true); setStatus(''); setError('');
-        try { await saveSettings({notificationsEnabled:values.notificationsEnabled,deadlineReminderMinutes:values.deadlineReminderMinutes,timezone:values.timezone}); setStatus('Settings saved.'); }
+        try { await saveSettings({notificationsEnabled:values.notificationsEnabled,deadlineReminderMinutes:values.deadlineReminderMinutes,deadlineFifteenEnabled:values.deadlineFifteenEnabled,deadlineDueEnabled:values.deadlineDueEnabled,timezone:values.timezone}); setStatus('Settings saved.'); }
         catch(err) {setError(err.message);} finally {setBusy(false);}
     }
     async function browserAlerts(enable) {
@@ -62,6 +62,8 @@ function Preferences({ userId, settings, saveSettings }) {
     return <><form className={styles.card} onSubmit={save}><h2>Notifications & reminders</h2>
         <label className={styles.toggle}><span><strong>Room notifications</strong><small>Receive new chat messages, deadline reminders, mentions, replies, assignments and review decisions. The Compose inbox remains available.</small></span><Switch aria-label="Room notifications" checked={values.notificationsEnabled} onChange={event => change('notificationsEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
         <label className={styles.field}>Deadline reminder<select value={values.deadlineReminderMinutes} onChange={event => change('deadlineReminderMinutes', Number(event.target.value))} disabled={busy || pushBusy}><option value={0}>Off</option>{REMINDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small className={styles.hint}>Choose when Compose reminds you about deadlines in your rooms.</small></label>
+        <label className={styles.toggle}><span><strong>15-minute deadline alert</strong><small>Remind me 15 minutes before a deadline, independently of my chosen reminder.</small></span><Switch aria-label="15-minute deadline alert" checked={values.deadlineFifteenEnabled} onChange={event => change('deadlineFifteenEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
+        <label className={styles.toggle}><span><strong>Deadline due-time alert</strong><small>Notify me when an unfinished deadline reaches its due time. This does not mark the work as done.</small></span><Switch aria-label="Deadline due-time alert" checked={values.deadlineDueEnabled} onChange={event => change('deadlineDueEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
         <label className={styles.field}>Display time zone<select value={values.timezone} onChange={event => change('timezone',event.target.value)} disabled={busy || pushBusy}>{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}</select><small className={styles.hint}>Deadlines are shown in this time zone. New due times are entered in your device’s time zone.</small></label>
         <button className={styles.primary} type="submit" disabled={busy || pushBusy}>{busy ? 'Saving…' : 'Save settings'}</button>
     </form>

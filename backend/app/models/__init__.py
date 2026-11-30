@@ -9,7 +9,7 @@ from .events import RoomEvent, EventReminderPreference
 from .notifications import UserSettings, EventNotification, PushSubscription, PushDelivery, RoomPushDelivery
 
 from .announcements import Announcements
-from .deadlines import RoomDeadline
+from .deadlines import RoomDeadline, DeadlineCompletion
 from .visual_board import VisualPin, VisualComment, VisualThread
 from .moderation import RoomAccessRequest, RoomAudit, RoomReport
 from .workspace import RoomAlert, RoomAlertSetting, RoomTask

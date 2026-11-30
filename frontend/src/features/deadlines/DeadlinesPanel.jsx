@@ -92,7 +92,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         setError('');
         try {
             const result = await api(path, { method, body });
-            if (focused && path.endsWith(`/${focused.id}`)) setFocused(method === 'DELETE' ? null : result);
+            if (focused && (path.endsWith(`/${focused.id}`) || result?.id === focused.id)) setFocused(method === 'DELETE' ? null : result);
             await load();
             setEditor(null);
             window.dispatchEvent(new Event('compose:deadlines-changed'));
@@ -179,7 +179,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
             {!global && <Link className={styles.calendarLink} to="?view=calendar">Calendar</Link>}
             <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
         </div>}
-        {global && completed && <p className={styles.statusNote}>Completed room deadlines appear here. University work follows your university’s pending-work list.</p>}
+        {global && completed && <p className={styles.statusNote}>Your completed deadlines appear here. Marking university work done in Compose does not submit it to your university.</p>}
 
 
         {editor && !readOnly && (editor.id || data?.canCreate) && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
@@ -217,7 +217,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 const grouped = global && !compact;
                 const showGroup = grouped && visibleEntries[index - 1]?.state !== state;
                 const { provider, name } = deadlineSource(row);
-                const universityUrl = provider && row.url;
+                const universityUrl = row.url;
                 const roomCalendar = global && data?.rooms?.find(r => r.id === row.roomId)?.token;
                 const canEdit = !readOnly && row.canEdit;
                 const expandable = Boolean(row.description || universityUrl || roomCalendar || canEdit);
@@ -241,6 +241,11 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                                     <time className={styles.when} dateTime={row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
                                 </span>
                             </span>
+                            {!readOnly && row.canComplete && <button type="button" className={styles.doneButton} disabled={busy}
+                                aria-label={`${row.completed ? 'Reopen' : 'Mark done'}: ${row.title}`}
+                                onClick={event => { event.preventDefault(); event.stopPropagation(); mutate(
+                                    row.source === 'moellim' ? `/moellim/activities/${String(row.id).replace('moodle-', '')}/completion` : `/rooms/${row.roomId || roomId}/deadlines/${row.id}/completion`,
+                                    'PUT', {completed: !row.completed}); }}>{row.completed ? 'Undo' : 'Done'}</button>}
                             {expandable && <svg className={styles.chevron} viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>}
                         </Summary>
                         {expandable && <div className={styles.details}>
@@ -250,7 +255,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                             {canEdit && <div className={styles.cardActions}>
                                 <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
                                 <button type="button" disabled={busy} onClick={() => mutate(`/rooms/${row.roomId || roomId}/deadlines/${row.id}`, 'PATCH', { completed: !row.completed })}>
-                                    {row.completed ? 'Reopen deadline' : 'Mark complete'}
+                                    {row.completed ? 'Reopen for room' : 'Complete for room'}
                                 </button>
                                 <button type="button" className={styles.deleteButton} disabled={busy} onClick={() => remove(row)}>Delete deadline</button>
                             </div>}

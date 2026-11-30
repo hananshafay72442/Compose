@@ -96,7 +96,6 @@ export default function RegisterPage() {
                         {finishing ? 'Choose a password to complete email verification.' : 'A shared space for you and your team.'}
                     </p>
 
-                    {!finishing && <GoogleSignIn />}
                     {loadTestMode && !finishing && <p className={formStyles.hint}>Test registration only: use loadtest-yourname@example.com. No verification email will be sent.</p>}
 
                     {finishing && !verificationToken ? (
@@ -129,6 +128,8 @@ export default function RegisterPage() {
                     ) : error ? (
                         <p className={formStyles.error} role="alert">{error} Reload to try again.</p>
                     ) : <p role="status">Loading signup options…</p>}
+
+                    {!finishing && <GoogleSignIn />}
 
                     {finishing && (
                         <p className={styles.switchPage}>

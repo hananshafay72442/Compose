@@ -41,6 +41,8 @@ def settings_data(user_id):
     return {'notificationsEnabled': row.notifications_enabled if row else True,
             'reminderMinutes': row.reminder_minutes if row else 30,
             'deadlineReminderMinutes': row.deadline_reminder_minutes if row else DEFAULT_DEADLINE_REMINDER_MINUTES,
+            'deadlineFifteenEnabled': row.deadline_fifteen_enabled if row else True,
+            'deadlineDueEnabled': row.deadline_due_enabled if row else True,
             'timezone': row.timezone if row else None,
             'pushEnabled': row.push_enabled if row else False}
 
@@ -131,7 +133,8 @@ def settings():
     if row is None:
         row = UserSettings(user_id=user.id)
         db.session.add(row)
-    for key, column in [('notificationsEnabled', 'notifications_enabled'), ('pushEnabled', 'push_enabled')]:
+    for key, column in [('notificationsEnabled', 'notifications_enabled'), ('pushEnabled', 'push_enabled'),
+                        ('deadlineFifteenEnabled', 'deadline_fifteen_enabled'), ('deadlineDueEnabled', 'deadline_due_enabled')]:
         if key in data:
             if type(data[key]) is not bool:
                 raise RoomAccessError(f'{key} must be true or false.')

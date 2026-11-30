@@ -81,7 +81,7 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/account').json['settings']['deadlineReminderMinutes'], 1440)
         for uid, minutes in [(1, 15), (2, 10080), (4, 0)]:
             self.sign_in(uid)
-            result = self.write('/api/account/settings', {'deadlineReminderMinutes': minutes, 'pushEnabled': True}, 'PATCH')
+            result = self.write('/api/account/settings', {'deadlineReminderMinutes': minutes, 'pushEnabled': True, 'deadlineFifteenEnabled': False, 'deadlineDueEnabled': False}, 'PATCH')
             self.assertEqual(result.json['settings']['deadlineReminderMinutes'], minutes)
             db.session.add(PushSubscription(user_id=uid, endpoint_hash=str(uid) * 64,
                 endpoint=f'https://fcm.googleapis.com/fcm/send/test-{uid}', p256dh='test', auth='test'))

@@ -1,7 +1,7 @@
 .signIn {
-    margin-block: 16px;
+    margin-block: 22px 4px;
     display: grid;
-    gap: 10px;
+    gap: 18px;
 }
 
 .button {
@@ -9,21 +9,26 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    min-height: 44px;
+    min-height: 50px;
     padding: 0 16px;
-    border: 1px solid #747775;
+    border: 1px solid var(--auth-border);
     border-radius: var(--radius-control);
-    background: #fff;
-    color: #1f1f1f;
-    font: 500 14px/1.4 Roboto, Arial, sans-serif;
+    background: var(--surface);
+    color: var(--auth-ink);
+    font: 650 14px/1.4 var(--font-body);
     text-decoration: none;
     cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.button:hover { background: #f8fafd; }
+.button:hover { background: var(--auth-password-hover); border-color: var(--auth-field-hover); box-shadow: 0 3px 12px var(--shadow-soft); }
 .button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .button:disabled { opacity: .65; cursor: wait; }
 .button svg { flex: none; }
 .link { display: grid; justify-items: start; gap: 10px; }
 .link > p { font-size: 14px; }
 .error { color: var(--error); font-size: 13px; line-height: 1.5; }
+
+.divider { display:flex; align-items:center; gap:14px; color:var(--auth-muted); font-size:12px; }
+.divider::before,.divider::after { content:''; height:1px; flex:1; background:var(--auth-border); }
+@media(prefers-reduced-motion:reduce) { .button { transition:none; } }

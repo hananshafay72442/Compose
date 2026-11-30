@@ -117,6 +117,36 @@ def synchronize_due(now=None, user_id=None):
                 db.session.commit()
 
 
+def generate_deadline_reminders(now=None):
+    from ..notifications.deadline_schedule import stages, window
+    from sqlalchemy.exc import IntegrityError
+    now = now or utc_now()
+    rows = db.session.scalars(select(MoodleActivity).where(
+        MoodleActivity.completed_at.is_(None), MoodleActivity.due_at > now - timedelta(hours=24),
+        MoodleActivity.due_at <= now + timedelta(days=7)))
+    for activity in rows:
+        settings = db.session.get(UserSettings, activity.user_id)
+        connection = db.session.get(MoodleConnection, activity.user_id)
+        if not settings or not settings.notifications_enabled or not settings.push_enabled or not connection or not connection.enabled or not connection.notify:
+            continue
+        for kind, lead in stages(settings):
+            start, end = window(kind, activity.due_at, settings)
+            if not start <= now < end:
+                continue
+            key = f'{kind}:{activity.due_at.isoformat()}'
+            for sid in db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id == activity.user_id)):
+                if db.session.scalar(select(MoodlePush.id).where(MoodlePush.activity_id == activity.id,
+                        MoodlePush.subscription_id == sid, MoodlePush.event_key == key)):
+                    continue
+                try:
+                    with db.session.begin_nested():
+                        db.session.add(MoodlePush(activity_id=activity.id, subscription_id=sid, event_key=key))
+                        db.session.flush()
+                except IntegrityError:
+                    pass
+    db.session.commit()
+
+
 def deliver_push(now=None, sender=None):
     if not push_configured():
         return 0
@@ -139,17 +169,32 @@ def deliver_push(now=None, sender=None):
         sub = db.session.get(PushSubscription, job.subscription_id)
         connection = db.session.get(MoodleConnection, activity.user_id) if activity else None
         settings = db.session.get(UserSettings, activity.user_id) if activity else None
-        if not activity or not sub or sub.user_id != activity.user_id or not connection or not connection.notify or not settings or not settings.push_enabled:
+        if not activity or not sub or sub.user_id != activity.user_id or not connection or not connection.notify or not settings or not settings.push_enabled or not settings.notifications_enabled:
             job.sent_at = now
             db.session.commit()
             continue
+        reminder_kind = None
+        if job.event_key != 'activity':
+            from ..notifications.deadline_schedule import window
+            reminder_kind, _, snapshot = job.event_key.partition(':')
+            timing = window(reminder_kind, activity.due_at, settings) if activity.due_at else None
+            if (activity.completed_at or not activity.due_at or snapshot != activity.due_at.isoformat() or
+                    timing is None or now >= timing[1]):
+                job.sent_at = now
+                db.session.commit()
+                continue
+            if now < timing[0]:
+                job.available_at = timing[0]
+                job.attempts -= 1
+                db.session.commit()
+                continue
         try:
             valid_endpoint(sub.endpoint)
             sender(subscription_info={'endpoint': sub.endpoint, 'keys': {'p256dh': sub.p256dh, 'auth': sub.auth}},
-                   data=json.dumps({'title': activity.title, 'body': f'Moellim · {activity.course}',
-                     'url': f'/dashboard/moellim?activity={activity.id}', 'tag': f'moodle-{activity.id}'}),
+                   data=json.dumps({'title': ({'due':'Deadline reminder','due15':'Due in 15 minutes','due_now':'Deadline reached'}.get(reminder_kind, activity.title)), 'body': (activity.title + '\n' if reminder_kind else '') + f'Moellim · {activity.course}',
+                     'url': f'/dashboard/moellim?activity={activity.id}', 'tag': f'moodle-{activity.id}-{job.event_key}'}),
                    vapid_private_key=current_app.config['VAPID_PRIVATE_KEY'],
-                   vapid_claims={'sub': current_app.config['VAPID_SUBJECT']}, ttl=3600, timeout=5)
+                   vapid_claims={'sub': current_app.config['VAPID_SUBJECT']}, ttl=max(1, min(3600, int((timing[1]-now).total_seconds()))) if reminder_kind else 3600, timeout=5)
             job.sent_at = now
             sent += 1
         except WebPushException as error:

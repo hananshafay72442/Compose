@@ -53,7 +53,7 @@ export default function Sidebar({ user, className = '', children }) {
             </nav>
 
             <nav className={styles.bottomNavigation} aria-label="Account navigation">
-                <NavLink to="/dashboard/support" className={styles.supportCard} onPointerDown={supportRipple} onKeyDown={supportRipple}>
+                <NavLink to="/dashboard/support" className={styles.supportCard} onPointerEnter={event => { if (event.pointerType !== 'touch') supportRipple(event); }} onPointerDown={supportRipple} onKeyDown={supportRipple}>
                     <SupportGuide className={styles.supportArt} />
                     <span data-support-button className={styles.supportButton}><SupportIcon /><span>Support</span><span aria-hidden="true">→</span></span>
                 </NavLink>

@@ -39,26 +39,35 @@ def invalidate(users):
 
 def generate_deadline_alerts(user, now=None):
     now = now or utc_now()
-    minutes = deadline_reminder_minutes(db.session.get(UserSettings, user))
-    for model, kind, lead in ((RoomDeadline, "deadline", minutes), (RoomTask, "task", 1440)):
-        if not lead:
-            continue
-        query = select(model).join(Room, model.room_id == Room.id).join(RoomMember,
-            (RoomMember.room_id == Room.id) & (RoomMember.user_id == user))
-        query = query.where(Room.archived_at.is_(None), model.due_at > now,
-                            model.due_at <= now + timedelta(minutes=lead))
-        query = query.where(RoomDeadline.completed_at.is_(None)) if kind == "deadline" else query.where(
-            RoomTask.assignee_id == user, RoomTask.status != "completed")
-        rows=list(db.session.scalars(query))
-        keyed=[(row,f"due:{kind}:{row.id}:{row.due_at.isoformat()}") for row in rows]
-        existing=set()
-        keys=[key for _,key in keyed]
-        for start in range(0,len(keys),500):
-            existing.update(db.session.execute(select(RoomAlert.room_id,RoomAlert.event_key).where(RoomAlert.user_id==user,RoomAlert.event_key.in_(keys[start:start+500]))).all())
-        for row,key in keyed:
-            if (row.room_id,key) not in existing:
-                enqueue(row.room_id, user, key, "due", f"{kind}:{row.id}", row.title,
-                        {"kind": kind, "id": row.id})
+    from ..models.deadlines import completed_for
+    from .deadline_schedule import stages
+    settings = db.session.get(UserSettings, user)
+    for model, kind in ((RoomDeadline, 'deadline'), (RoomTask, 'task')):
+        plan = stages(settings) if kind == 'deadline' else [('due', 1440)]
+        for notice, lead in plan:
+            query = select(model).join(Room, model.room_id == Room.id).join(RoomMember,
+                (RoomMember.room_id == Room.id) & (RoomMember.user_id == user))
+            query = query.where(Room.archived_at.is_(None))
+            if notice == 'due_now':
+                query = query.where(model.due_at <= now, model.due_at > now - timedelta(hours=24))
+            else:
+                query = query.where(model.due_at > now, model.due_at <= now + timedelta(minutes=lead))
+            query = query.where(RoomDeadline.completed_at.is_(None), ~completed_for(user)) if kind == 'deadline' else query.where(
+                RoomTask.assignee_id == user, RoomTask.status != 'completed')
+            if kind == 'deadline':
+                from ..moellim.sharing import without_personal_copies
+                query = without_personal_copies(query, user)
+            rows = list(db.session.scalars(query))
+            keyed = [(row, f"{notice}:{kind}:{row.id}:{row.due_at.isoformat()}") for row in rows]
+            keys = [key for _, key in keyed]
+            existing = set()
+            for start in range(0, len(keys), 500):
+                existing.update(db.session.execute(select(RoomAlert.room_id, RoomAlert.event_key).where(
+                    RoomAlert.user_id == user, RoomAlert.event_key.in_(keys[start:start+500]))).all())
+            for row, key in keyed:
+                if (row.room_id, key) not in existing:
+                    enqueue(row.room_id, user, key, notice, f"{kind}:{row.id}", row.title,
+                            {'kind': kind, 'id': row.id})
     db.session.commit()
 
 

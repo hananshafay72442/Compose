@@ -1,5 +1,13 @@
 # Workspaces and tools
 
+## Deadline completion and reminders
+
+Every member can use **Done** on a deadline card to finish it for themselves, then **Undo** from the completed view. University work can also be marked done locally; this does not submit work to Moellim. Room creators/admins retain a separate **Complete for room** action. Room-shared university deadlines expose an external platform link.
+
+Settings provides a chosen reminder time plus independent switches for a 15-minute alert and a due-time alert. Matching 15-minute reminders are combined. Finished work, changed dates, disabled preferences, muted rooms and revoked memberships are checked again before push delivery. A due-time alert means the due time has arrived; it does not complete the work.
+
+The background worker scans approximately every 30 seconds. Device notifications also require browser permission, a registered device subscription and browser alerts enabled; push-provider and operating-system scheduling can add delay. Automated tests use controlled timestamps and mock push delivery, not a real device notification tray.
+
 ## Rooms and conversations
 
 Users create rooms or join by invitation. Room owners manage ownership and administrator roles. Room/group settings control messaging, uploads and other tools; membership checks apply to private APIs. Leaving or removal revokes access to room channels. Owners transfer ownership or delete the room instead of leaving directly.

@@ -1,21 +1,21 @@
 from datetime import timezone
 
 from flask import Blueprint, request
-from sqlalchemy import func, select, literal, union_all
+from sqlalchemy import func, select, literal, union_all, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..account import current_user
 from ..extensions import db
 from ..models import Room, RoomMember
 from ..models.announcements import Announcements
-from ..models.deadlines import RoomDeadline
+from ..models.deadlines import RoomDeadline, completed_for
 from ..models.events import RoomEvent
 from ..moellim.models import MoodleActivity
 from ..moellim.sharing import without_personal_copies
 from ..moellim import deadline_data as moodle_deadline_data
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS
-from ..deadlines.routes import deadline_data
+from ..deadlines.routes import deadline_data, load_completions
 
 dashboard_bp = Blueprint('dashboard', __name__, url_prefix='/api/dashboard')
 PREVIEW_LIMIT = 5
@@ -68,7 +68,7 @@ def overview():
         .where(RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at >= now)
         .order_by(RoomEvent.starts_at, RoomEvent.id).limit(PREVIEW_LIMIT)).all()
     deadlines = db.session.execute(without_personal_copies(visible(RoomDeadline), user.id)
-        .where(RoomDeadline.completed_at.is_(None))
+        .where(RoomDeadline.completed_at.is_(None), ~completed_for(user.id))
         .order_by(RoomDeadline.due_at, RoomDeadline.id).limit(PREVIEW_LIMIT)).all()
     room_count = db.session.scalar(select(func.count()).select_from(RoomMember)
         .where(RoomMember.user_id == user.id))
@@ -83,7 +83,7 @@ def overview():
         'deadlines': sorted([{**room_item(row, room), 'dueAt': timestamp(row.due_at),
                        'overdue': row.due_at < now} for row, room in deadlines] +
                        [moodle_deadline_data(row) for row in db.session.scalars(select(MoodleActivity).where(
-                           MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None))
+                           MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None), MoodleActivity.completed_at.is_(None))
                            .order_by(MoodleActivity.due_at, MoodleActivity.id).limit(PREVIEW_LIMIT))],
                        key=lambda item: (item['dueAt'], str(item['id'])))[:PREVIEW_LIMIT],
     }
@@ -113,8 +113,8 @@ def deadlines():
         raise RoomAccessError('Room not found, or you have not joined it yet.', 404)
     ids = [room_id] if room_id is not None else list(rooms)
     query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
-    query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true'
-                        else RoomDeadline.completed_at.is_(None))
+    done = or_(RoomDeadline.completed_at.is_not(None), completed_for(user.id))
+    query = query.where(done if completed == 'true' else ~done)
     if source == 'all' and room_id is None and completed == 'false':
         query = without_personal_copies(query, user.id)
     if source == 'moellim':
@@ -124,7 +124,8 @@ def deadlines():
     moodle_query = select(literal('moellim').label('source'), MoodleActivity.id.label('id'),
                           MoodleActivity.due_at.label('due_at')).where(
         MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None))
-    if completed == 'true' or room_id is not None or source == 'room':
+    moodle_query = moodle_query.where(MoodleActivity.completed_at.is_not(None) if completed == 'true' else MoodleActivity.completed_at.is_(None))
+    if room_id is not None or source == 'room':
         moodle_query = moodle_query.where(literal(False))
     timeline = union_all(room_query, moodle_query).subquery()
     page = db.session.execute(select(timeline).order_by(timeline.c.due_at, timeline.c.source, timeline.c.id)
@@ -133,6 +134,7 @@ def deadlines():
         RoomDeadline.id.in_([item.id for item in page if item.source == 'room'])))}
     moodle_rows = {row.id: row for row in db.session.scalars(select(MoodleActivity).where(
         MoodleActivity.id.in_([item.id for item in page if item.source == 'moellim'])))}
+    load_completions(list(room_rows.values()), user.id)
     def room_info(room):
         return {'id': room.id, 'token': room.token, 'name': room.room_name,
                 'archived': room.archived_at is not None,

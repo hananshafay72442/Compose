@@ -10,7 +10,7 @@ from ..models import (Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,Ro
 from ..models.messaging import RoomMessage, utc_now
 from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts, preview
 
-LABELS={'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
+LABELS={'due15':'Due in 15 minutes', 'due_now':'Deadline reached', 'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
         'assignment':'Task assignment','approval':'Review decision'}
 
 def push_configured():
@@ -21,7 +21,7 @@ def generate_offline_deadlines(now=None):
     now=now or utc_now()
     # Generate notices for all eligible room members, not just signed-in browsers.
     candidates=select(RoomMember.user_id).join(RoomDeadline,RoomDeadline.room_id==RoomMember.room_id).join(Room,Room.id==RoomMember.room_id).where(
-        Room.archived_at.is_(None),RoomDeadline.completed_at.is_(None),RoomDeadline.due_at>now,RoomDeadline.due_at<=now+timedelta(days=7))
+        Room.archived_at.is_(None),RoomDeadline.completed_at.is_(None),RoomDeadline.due_at>now-timedelta(hours=24),RoomDeadline.due_at<=now+timedelta(days=7))
     tasks=select(RoomTask.assignee_id).join(Room,Room.id==RoomTask.room_id).where(
         Room.archived_at.is_(None),RoomTask.assignee_id.is_not(None),RoomTask.status!='completed',
         RoomTask.due_at>now,RoomTask.due_at<=now+timedelta(hours=24))
@@ -35,7 +35,7 @@ def delivery_window(alert, sub, now):
     # the worker delivered it. Other alert types retain read suppression.
     if alert.read_at and alert.kind not in ('message','mention','reply'):
         return None
-    if alert.kind != 'due' and alert.created_at < now - timedelta(days=1):
+    if alert.kind not in ('due','due15','due_now') and alert.created_at < now - timedelta(days=1):
         return None
     room=db.session.get(Room,alert.room_id)
     settings=db.session.get(UserSettings,alert.user_id)
@@ -48,21 +48,25 @@ def delivery_window(alert, sub, now):
             return None
     ready_at = now
     expires_at = None
-    if alert.kind=='due':
+    if alert.kind in ('due','due15','due_now'):
         source=alert.source
         model=RoomDeadline if source.get('kind')=='deadline' else RoomTask if source.get('kind')=='task' else None
         row=db.session.get(model,source.get('id')) if model else None
-        if not row or row.room_id!=room.id or not row.due_at or row.due_at<=now:
+        if not row or row.room_id!=room.id or not row.due_at or (row.due_at<=now and alert.kind != 'due_now'):
             return None
         if model is RoomDeadline and row.completed_at or model is RoomTask and (row.status=='completed' or row.assignee_id!=alert.user_id):
             return None
-        if alert.event_key!=f"due:{source['kind']}:{row.id}:{row.due_at.isoformat()}":
+        if alert.event_key!=f"{alert.kind}:{source['kind']}:{row.id}:{row.due_at.isoformat()}":
             return None
         if model is RoomDeadline:
-            minutes = deadline_reminder_minutes(settings)
-            if not minutes:
+            from ..models.deadlines import DeadlineCompletion
+            from .deadline_schedule import window
+            if db.session.get(DeadlineCompletion, (row.id, alert.user_id)):
                 return None
-            ready_at = row.due_at - timedelta(minutes=minutes)
+            timing = window(alert.kind, row.due_at, settings)
+            if timing is None or now >= timing[1]:
+                return None
+            return timing
         expires_at = row.due_at
     return ready_at, expires_at
 

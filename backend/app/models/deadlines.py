@@ -19,3 +19,17 @@ class RoomDeadline(db.Model):
     due_at: Mapped[datetime] = mapped_column(DateTime)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class DeadlineCompletion(db.Model):
+    __tablename__ = 'deadline_completions'
+    deadline_id: Mapped[int] = mapped_column(ForeignKey('room_deadlines.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True, index=True)
+    completed_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+def completed_for(user_id):
+    from sqlalchemy import select, exists
+    return exists(select(DeadlineCompletion.deadline_id).where(
+        DeadlineCompletion.deadline_id == RoomDeadline.id,
+        DeadlineCompletion.user_id == user_id)).correlate(RoomDeadline)

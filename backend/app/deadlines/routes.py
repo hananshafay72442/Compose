@@ -1,23 +1,51 @@
 from datetime import datetime, timedelta, timezone
 
 from flask import request
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from . import deadlines_bp
 from ..extensions import db
-from ..models.deadlines import RoomDeadline
+from ..models.deadlines import RoomDeadline, DeadlineCompletion, completed_for
 from ..models.messaging import utc_now
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 from ..rooms.moderation_services import record_action
 
 
+def load_completions(rows, user_id):
+    ids = [row.id for row in rows]
+    done = dict(db.session.execute(select(DeadlineCompletion.deadline_id, DeadlineCompletion.completed_at).where(
+        DeadlineCompletion.user_id == user_id, DeadlineCompletion.deadline_id.in_(ids))).all()) if ids else {}
+    for row in rows:
+        row._completion_status = (user_id, done.get(row.id))
+
+
 def deadline_data(row, user_id, role):
+    cached = getattr(row, '_completion_status', None)
+    if cached and cached[0] == user_id:
+        personal = cached[1]
+    else:
+        progress = db.session.get(DeadlineCompletion, (row.id, user_id))
+        personal = progress.completed_at if progress else None
+    import re
+    from urllib.parse import urlsplit
+    links = re.findall(r'https?://[^\s<>]+', row.description or '')
+    url = None
+    for candidate in links:
+        try:
+            parsed = urlsplit(candidate)
+            if parsed.scheme in ('https', 'http') and parsed.hostname:
+                url = candidate
+                break
+        except ValueError:
+            continue
+    completed_at = row.completed_at or personal
     return {
+        'canComplete': row.completed_at is None, 'url': url,
         'id': row.id, 'roomId': row.room_id, 'title': row.title,
         'description': row.description, 'dueAt': row.due_at.isoformat() + 'Z',
-        'completed': row.completed_at is not None,
-        'completedAt': row.completed_at.isoformat() + 'Z' if row.completed_at else None,
+        'completed': completed_at is not None,
+        'completedAt': completed_at.isoformat() + 'Z' if completed_at else None,
         'canEdit': row.creator_id == user_id or role in MODERATORS,
     }
 
@@ -107,8 +135,10 @@ def list_deadlines(room_id):
     except ValueError:
         raise RoomAccessError('Invalid deadline page.') from None
     query = select(RoomDeadline).where(RoomDeadline.room_id == room.id)
-    query = query.where(RoomDeadline.completed_at.is_not(None) if completed == 'true' else RoomDeadline.completed_at.is_(None))
+    done = or_(RoomDeadline.completed_at.is_not(None), completed_for(member.user_id))
+    query = query.where(done if completed == 'true' else ~done)
     rows = db.session.scalars(query.order_by(RoomDeadline.due_at, RoomDeadline.id).offset(offset).limit(limit + 1)).all()
+    load_completions(rows, member.user_id)
     return {'deadlines': [deadline_data(row, member.user_id, role) for row in rows[:limit]],
             'nextOffset': offset + limit if len(rows) > limit else None, 'canCreate': can_create(room, role)}
 
@@ -152,3 +182,24 @@ def delete_deadline(room_id, deadline_id):
     db.session.delete(editable(room.id, deadline_id, member.user_id, role))
     db.session.commit()
     return {'ok': True}
+
+
+@deadlines_bp.put('/<int:deadline_id>/completion')
+def complete_personal(room_id, deadline_id):
+    room, member, role = require_room(room_id=room_id)
+    deadline = db.session.get(RoomDeadline, deadline_id)
+    if not deadline or deadline.room_id != room.id:
+        raise RoomAccessError('Deadline not found.', 404)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get('completed')) is not bool:
+        raise RoomAccessError('Completed must be true or false.')
+    # Lock the member row to serialize repeated updates for this person's status.
+    db.session.get(type(member), (room.id, member.user_id), with_for_update=True)
+    row = db.session.get(DeadlineCompletion, (deadline.id, member.user_id))
+    if data['completed'] and row is None:
+        db.session.add(DeadlineCompletion(deadline_id=deadline.id, user_id=member.user_id))
+    elif not data['completed'] and row:
+        db.session.delete(row)
+    db.session.commit()
+    load_completions([deadline], member.user_id)
+    return deadline_data(deadline, member.user_id, role)

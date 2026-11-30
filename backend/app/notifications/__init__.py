@@ -24,6 +24,9 @@ def register_commands(app):
         from .room_push import generate_offline_deadlines, deliver_room_push
         from ..messaging.scheduled import dispatch_scheduled
         generate_offline_deadlines()
+        from ..moellim.worker import generate_deadline_reminders, deliver_push
+        generate_deadline_reminders()
+        deliver_push()
         click.echo(f'Sent {dispatch_scheduled()} scheduled messages.')
         click.echo(f'Sent {deliver_room_push()} room pushes.')
 

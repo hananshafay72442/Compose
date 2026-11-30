@@ -17,6 +17,8 @@ class UserSettings(db.Model):
         default=DEFAULT_DEADLINE_REMINDER_MINUTES, server_default=str(DEFAULT_DEADLINE_REMINDER_MINUTES))
     timezone: Mapped[str] = mapped_column(String(64), default='UTC')
     push_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    deadline_fifteen_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default='1')
+    deadline_due_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default='1')
 
 
 class EventNotification(db.Model):
