@@ -13,7 +13,7 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin,
     }
 
     return (
-        <form className={styles.form} onSubmit={handleSubmit} aria-busy={isSubmitting}>
+        <form className={`${styles.form} ${styles.loginForm}`} onSubmit={handleSubmit} aria-busy={isSubmitting}>
             {message && !error && <p className={styles.success} role="status">{message}</p>}
             {error && <p ref={errorRef} tabIndex={-1} className={styles.error} role="alert">{error}</p>}
             <fieldset className={styles.fields} disabled={isSubmitting} aria-label="Sign in details">

@@ -115,6 +115,14 @@
 @media (max-width: 720px) {
     .field input { font-size: 16px; }
     .form { margin-top: 24px; }
+    .loginForm, .loginForm .fields { gap: 15px; }
+    .loginForm { margin-top: 20px; }
+    .loginForm .field { gap: 6px; }
+    .loginForm .field label { font-size: .875rem; }
+    .loginForm .field input { min-height: 52px; padding-block: 12px; }
+    .loginForm .field input::placeholder { color: var(--auth-muted); }
+    .loginForm .passwordToggle { top: 50%; transform: translateY(-50%); font-size: .8125rem; }
+    .loginForm .submitButton { min-height: 52px; font-size: .9375rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     .field input, .passwordToggle, .submitButton, .buttonIcon { transition: none; }
