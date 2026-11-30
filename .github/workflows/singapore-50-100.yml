@@ -1,4 +1,4 @@
-name: Singapore 50 and 100 API users
+name: Stop remaining capacity test
 on:
   push:
     branches: ['testing/singapore-50-100']
@@ -6,22 +6,9 @@ permissions:
   contents: read
 concurrency:
   group: compose-railway-capacity
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
-  capacity:
+  stop:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install -r backend/load_testing/capacity-requirements.txt
-      - name: Test 50 users then 100 users
-        run: python backend/load_testing/singapore_50_100.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: singapore-50-100
-          path: singapore-50-100.json
-          if-no-files-found: warn
+      - run: echo 'No additional load requested; previous capacity run cancelled.'
