@@ -24,6 +24,8 @@ def create_app(config_class=None):
     install_auth_limits(app)
     migrate.init_app(app, db)
     socketio.init_app(app)
+    from .performance_limits import install_socket_limits
+    install_socket_limits(app)
 
     from . import models
 
