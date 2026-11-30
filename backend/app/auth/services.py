@@ -3,7 +3,7 @@ from time import time
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from flask import session
-from ..auth_limits import login_password_slot, password_slot
+from ..auth_limits import account_key, login_cooldowns, login_password_slot, password_slot
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from ..extensions import db
@@ -101,12 +101,21 @@ def register_user(name, email, password, verification=None):
 
 def authenticate_user(email, password):
     email = email.strip()
+    cooldowns = login_cooldowns()
+    key = account_key(email)
 
     with login_password_slot():
+        if cooldowns is not None:
+            # Earlier requests may have reached the failure limit while this one waited.
+            cooldowns.check(key)
         user = db.session.scalar(
             db.select(User).where(User.email == email)
         )
         if user is None or not _verify_password(user.password_hash, password):
+            if cooldowns is not None:
+                cooldowns.failed(key)
             raise InvalidCredentialsError("Invalid email or password.")
+        if cooldowns is not None:
+            cooldowns.clear(key)
 
     return user

@@ -13,6 +13,8 @@ The harness uses a disposable SQLite database with 27 synthetic accounts, 100 ta
 
 Current limits: search 10 burst / 30 per minute; Pulse and activity 8 / 30; resource listing 15 / 60; upload 6 / 15; download 8 / 30; three file preparation slots. These are per-account/per-process limits. Login has a global burst and a per-minute rate of 24, with an additional per-account limit. It waits up to five seconds for the single password verification slot. The harness paces sign-ins during setup.
 
+Three failed password sign-ins trigger a 30-second cooldown for the submitted account. Further rounds of three failures raise the cooldown to 60 seconds, then 120 seconds. Successful password sign-in or 15 minutes without a failed guess clears the failure history. Active cooldowns return `429` with a `Retry-After` header.
+
 The deployed launcher defaults to 112 Gunicorn threads. Up to 80 Socket.IO WebSockets or polls can occupy threads at once, leaving 32 threads for HTTP, including waiting sign-ins. One room tab can open multiple Socket.IO connections. If testing with a different Gunicorn thread count, set `COMPOSE_WEB_THREADS` to match it.
 
 The harness covers HTTP. Measure capacity on an isolated staging instance with MySQL, representative data, and monitoring, including concurrent sign-ins, room subscriptions, and collaboration.
