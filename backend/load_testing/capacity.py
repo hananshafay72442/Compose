@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import secrets
 import signal
 import sys
@@ -100,7 +101,8 @@ class Capacity:
             if method != 'GET':
                 headers['X-CSRFToken'] = u['csrf']
             async with u['session'].request(method, BASE+path, json=body, headers=headers,
-                                           allow_redirects=False) as response:
+                                           allow_redirects=False,
+                                           timeout=aiohttp.ClientTimeout(total=30 if setup else 8)) as response:
                 status = response.status
                 raw = await response.read()
                 size = len(raw)
@@ -133,6 +135,8 @@ class Capacity:
 
     async def ensure_users(self, n):
         while len(self.users) < n:
+            if self.abort.is_set() or time.monotonic()-self.begin > self.args.max_minutes*60:
+                raise RuntimeError('Stopped fixture creation at health/time budget')
             i = len(self.users)
             u = await self.session(f'loadtest-{self.run}-{i}@example.com', secrets.token_urlsafe(24))
             await self.call(u, 'POST', '/api/auth/registration',
@@ -213,6 +217,8 @@ class Capacity:
         while time.monotonic() < until and not self.abort.is_set():
             start = time.monotonic()
             path, label = choices[cycle % len(choices)]
+            if mode == 'chat' and u.pop('history_dirty', False):
+                path, label = self.messages, 'history_after_event'
             if mode == 'chat' and cycle % 12 == index % 12:
                 await self.call(u, 'POST', self.messages, {'body': f'{self.name} {index}:{cycle}',
                                 'clientId': str(uuid.uuid4())}, label='send_message', expected=(201,))
@@ -238,10 +244,11 @@ class Capacity:
                                           request_timeout=5, logger=False, engineio_logger=False)
             self.sockets.append(client)
             # Invalidation is measured; normal history reads are paced separately.
-            @client.on('msg:changed')
-            async def changed(data):
+            async def changed(data, user=u):
                 if data.get('roomId') == self.room_id:
                     self.current['socket_events'] = self.current.get('socket_events', 0)+1
+                    user['history_dirty'] = True
+            client.on('msg:changed', handler=changed)
             await client.connect(BASE, auth={'csrfToken': u['csrf']}, transports=['websocket'], wait_timeout=6)
             joined = await client.call('msg:join', {'roomId': self.room_id, 'groupId': self.group}, timeout=5)
             if not joined.get('ok'):
@@ -309,7 +316,14 @@ class Capacity:
             else:
                 steady_start = time.monotonic()+self.args.warmup
                 end = steady_start+self.args.seconds
-                await asyncio.gather(*(self.worker(i, end, steady_start, mode) for i in range(n)))
+                tasks = [asyncio.create_task(self.worker(i, end, steady_start, mode)) for i in range(n)]
+                try:
+                    await asyncio.gather(*tasks)
+                finally:
+                    for task in tasks:
+                        if not task.done():
+                            task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
                 measured = [r for r in self.rows if r['at'] >= steady_start-self.begin]
                 self.current.update(summary(measured))
                 self.current['endpoints'] = {key: summary([r for r in measured if r['label'] == key])
@@ -349,6 +363,8 @@ class Capacity:
         for u in reversed(self.users):
             try:
                 # Re-login handles sessions whose login changed or whose cookies expired.
+                data, _ = await self.call(u, 'GET', '/api/auth/csrf', setup=True)
+                u['csrf'] = data['csrf_token']
                 await self.call(u, 'POST', '/api/auth/login', {'email': u['email'], 'password': u['password']}, setup=True)
                 data, _ = await self.call(u, 'GET', '/api/auth/csrf', setup=True)
                 u['csrf'] = data['csrf_token']
@@ -358,7 +374,7 @@ class Capacity:
                 await self.call(u, 'DELETE', '/api/account', {'confirmation': 'DELETE'}, setup=True)
                 self.report['cleanup'].append({'account_index': self.users.index(u), 'status': 'deleted'})
             except Exception as e:
-                self.report['cleanup'].append({'account_index': self.users.index(u), 'status': 'failed', 'error': type(e).__name__})
+                self.report['cleanup'].append({'account_index': self.users.index(u), 'status': 'failed', 'error': str(e)[:160]})
             await u['session'].close()
         if all(c.get('status') != 'failed' and c.get('room') != 'failed' for c in self.report['cleanup']):
             self.state.unlink(missing_ok=True)
@@ -395,6 +411,41 @@ class Capacity:
             print(json.dumps({'report': self.args.output, 'largest_passing_stage': self.report['largest_passing_stage'],
                               'error': self.report.get('error'), 'emergency_stop': self.report.get('emergency_stop')}), flush=True)
 
+    async def recover(self, source):
+        value = json.loads(Path(source).read_text())
+        run = value.get('run', '')
+        if not re.fullmatch('[0-9a-f]{10}', run) or value.get('name') != f'Capacity test {run}':
+            raise ValueError('Not a capacity-test journal')
+        accounts = value.get('accounts', [])
+        if not accounts or any(not re.fullmatch(f'loadtest-{run}-[0-9]+@example.com', u.get('email', '')) for u in accounts):
+            raise ValueError('Recovery account scope mismatch')
+        self.run, self.name = run, value['name']
+        self.report['run'] = run
+        self.report['recovery_only'] = True
+        for account in accounts:
+            u = await self.session(account['email'], account['password'])
+            data, row = await self.call(u, 'POST', '/api/auth/login',
+                        {'email': u['email'], 'password': u['password']}, expected=(200, 401))
+            if row['status'] == 401:
+                # Explicitly distinguish inability to sign in from direct proof of deletion.
+                self.report['cleanup'].append({'account_index': len(self.users)-1, 'status': 'credentials_no_longer_valid'})
+                u['inactive'] = True
+            elif row['status'] != 200:
+                raise RuntimeError('Recovery login unavailable')
+            else:
+                data, _ = await self.call(u, 'GET', '/api/auth/csrf', setup=True)
+                u['csrf'] = data['csrf_token']
+        if not self.users[0].get('inactive'):
+            self.room = value.get('room')
+        active, inactive = [u for u in self.users if not u.get('inactive')], [u for u in self.users if u.get('inactive')]
+        self.users = active
+        try:
+            await self.cleanup()
+        finally:
+            for u in inactive:
+                await u['session'].close()
+            self.save()
+
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -408,6 +459,7 @@ def arguments():
     parser.add_argument('--max-minutes', type=int, default=20)
     parser.add_argument('--modes', default='http,chat,documents')
     parser.add_argument('--output', default='capacity-results.json')
+    parser.add_argument('--cleanup-file', help='Recover only the fixtures in a private journal; no load or registration')
     args = parser.parse_args()
     if not args.run_live:
         parser.error('Read docs/CAPACITY_TESTING.md, then pass --run-live.')
@@ -424,6 +476,12 @@ if __name__ == '__main__':
         test = Capacity(args)
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, test.abort.set)
-        await test.run_all()
+            try:
+                loop.add_signal_handler(sig, test.abort.set)
+            except NotImplementedError:
+                signal.signal(sig, lambda *_: loop.call_soon_threadsafe(test.abort.set))
+        if args.cleanup_file:
+            await test.recover(args.cleanup_file)
+        else:
+            await test.run_all()
     asyncio.run(main())

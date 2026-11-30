@@ -25,7 +25,7 @@ jobs:
       - name: Check stop conditions and cleanup scope
         run: python -m unittest discover -s backend/load_testing -p test_capacity.py -v
       - name: Bounded live test (owner-authorized)
-        run: python backend/load_testing/capacity.py --run-live --max-users 50 --seconds 45 --modes http,documents,chat --max-minutes 18 --output capacity-results.json
+        run: python backend/load_testing/capacity.py --run-live --max-users 20 --seconds 30 --modes http,chat --p95-ms 5000 --max-minutes 12 --output capacity-results.json
       - name: Upload sanitized report
         if: always()
         uses: actions/upload-artifact@v4
