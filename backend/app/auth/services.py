@@ -3,7 +3,7 @@ from time import time
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from flask import session
-from ..auth_limits import password_slot
+from ..auth_limits import login_password_slot, password_slot
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from ..extensions import db
@@ -34,16 +34,20 @@ def hash_password(password):
     with password_slot():
         return password_hasher.hash(password)
 
-def verify_password(password_hash, password):
+def _verify_password(password_hash, password):
     if password_hash is None:
         return False
     try:
-        with password_slot():
-            password_hasher.verify(password_hash, password)
+        return password_hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
 
-    return True
+
+def verify_password(password_hash, password):
+    if password_hash is None:
+        return False
+    with password_slot():
+        return _verify_password(password_hash, password)
 
 class EmailAlreadyRegisteredError(Exception):
     pass
@@ -98,18 +102,11 @@ def register_user(name, email, password, verification=None):
 def authenticate_user(email, password):
     email = email.strip()
 
-    user = db.session.scalar(
-        db.select(User).where(User.email == email)
-    )
-
-    if user is None:
-        raise InvalidCredentialsError(
-            "Invalid email or password."
+    with login_password_slot():
+        user = db.session.scalar(
+            db.select(User).where(User.email == email)
         )
-
-    if not verify_password(user.password_hash, password):
-        raise InvalidCredentialsError(
-            "Invalid email or password."
-        )
+        if user is None or not _verify_password(user.password_hash, password):
+            raise InvalidCredentialsError("Invalid email or password.")
 
     return user

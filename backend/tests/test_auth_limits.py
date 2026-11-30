@@ -1,10 +1,12 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore, Event
 from unittest.mock import patch
 from flask import g
 from app import create_app
 from app.extensions import db
 from app.auth.services import InvalidCredentialsError,hash_password,verify_password
-from app.auth_limits import password_slot,PasswordWorkBusy
+from app.auth_limits import login_password_slot, password_slot, PasswordWorkBusy
 
 class AuthLimitsTest(unittest.TestCase):
     def setUp(self):
@@ -59,6 +61,34 @@ class AuthLimitsTest(unittest.TestCase):
             self.assertEqual(r.status_code,503)
             self.assertEqual(r.headers['Retry-After'],'3')
         self.assertEqual(self.post('registration',body).status_code,201)
+
+    def test_login_waits_for_serial_password_slot(self):
+        waiting = Event()
+        entered = Event()
+
+        def login():
+            waiting.set()
+            with login_password_slot():
+                entered.set()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with password_slot():
+                submitted = pool.submit(login)
+                self.assertTrue(waiting.wait(1))
+                self.assertFalse(entered.wait(0.05))
+            submitted.result(timeout=1)
+        self.assertTrue(entered.is_set())
+
+    def test_login_timeout_releases_queue_capacity(self):
+        with patch('app.auth_limits._login_requests', BoundedSemaphore(1)):
+            with patch('app.auth_limits.LOGIN_WAIT_SECONDS', 0), password_slot():
+                with self.assertRaises(PasswordWorkBusy):
+                    with login_password_slot():
+                        self.fail('Concurrent password work must stay serialized')
+            with login_password_slot():
+                with self.assertRaises(PasswordWorkBusy):
+                    with login_password_slot():
+                        self.fail('The login queue must stay bounded')
 
     def test_registration_identity_limit(self):
         for i in range(3):

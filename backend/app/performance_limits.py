@@ -1,8 +1,10 @@
 """Bound expensive authenticated HTTP work on the single web worker."""
 from collections import OrderedDict
-from threading import BoundedSemaphore,Lock
+from os import environ
+from threading import BoundedSemaphore, Lock
 from time import monotonic
-from flask import g,request,session
+from flask import Response, g, request, session
+from werkzeug.wsgi import ClosingIterator
 
 class TokenBudget:
     def __init__(self,capacity=10000):
@@ -20,6 +22,30 @@ class TokenBudget:
             self.items.move_to_end(key)
             while len(self.items)>self.capacity: self.items.popitem(last=False)
             return accepted
+
+def install_socket_limits(app):
+    upstream = app.wsgi_app
+    # Reserve threads for up to 24 admitted logins and ordinary room requests.
+    web_threads = int(environ.get("COMPOSE_WEB_THREADS", "112"))
+    reserved_threads = min(32, max(1, web_threads // 2))
+    socket_slots = BoundedSemaphore(web_threads - reserved_threads)
+    busy = Response("Real-time connections are busy. Please try again shortly.",
+                    status=503, headers={"Retry-After": "3", "Cache-Control": "no-store"})
+
+    def dispatch(environ, start_response):
+        path = environ.get("PATH_INFO", "")
+        if path != "/socket.io" and not path.startswith("/socket.io/"):
+            return upstream(environ, start_response)
+        if not socket_slots.acquire(blocking=False):
+            return busy(environ, start_response)
+        try:
+            return ClosingIterator(upstream(environ, start_response), socket_slots.release)
+        except BaseException:
+            socket_slots.release()
+            raise
+
+    app.wsgi_app = dispatch
+
 
 def install(app):
     budget=TokenBudget()

@@ -38,8 +38,12 @@ def main():
         except requests.RequestException:pass
         time.sleep(1)
     else: raise RuntimeError('Isolated server did not start')
-    users=[login(i) for i in range(27)]
+    users=[]
     try:
+        for i in range(27):
+            if i:
+                time.sleep(0.35)  # Leave time for the global sign-in budget to refill.
+            users.append(login(i))
         # One endpoint burst, then verify account isolation and token refill.
         path=ROOM+'/search?q=Project'
         burst=[timed(users[0],path) for _ in range(15)]
@@ -60,7 +64,7 @@ def main():
                 rows=[row for group in pool.map(worker,users[2:2+n]) for row in group]
             elapsed=time.perf_counter()-begin
             stages.append({'concurrent_users':n,'elapsed_s':round(elapsed,2),'requests_per_second':round(len(rows)/elapsed,2),**describe(rows),'endpoints':{path:describe([r for r in rows if r['path']==path]) for path in endpoints}})
-        result={'environment':'localhost, SQLite synthetic data, one Gunicorn worker, eight threads; not Render/TiDB production','rate_limit':rate,'stages':stages}
+        result={'environment':'localhost, synthetic test data','rate_limit':rate,'stages':stages}
         Path('load-testing-results.json').write_text(json.dumps(result,indent=2))
         print(json.dumps(result,indent=2))
         if not rate['passed'] or any(s['errors'] for s in stages):raise SystemExit(1)

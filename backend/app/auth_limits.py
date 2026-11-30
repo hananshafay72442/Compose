@@ -2,27 +2,45 @@
 from contextlib import contextmanager
 from hashlib import sha256
 from threading import BoundedSemaphore
-from flask import g, request, session, current_app
+from flask import request, session
 from .performance_limits import TokenBudget
 
-# A single Argon2 operation at a time protects the small memory allocation.
-# Do not change Argon2 parameters or stored hashes.
-_hash_slots=BoundedSemaphore(1)
+LOGIN_BURST = 24
+LOGIN_WAIT_SECONDS = 5
+
+# Serialize Argon2 work to bound memory, including registration and password changes.
+_hash_slots = BoundedSemaphore(1)
+_login_requests = BoundedSemaphore(LOGIN_BURST)
+
+
 class PasswordWorkBusy(Exception):
     pass
 
+
 @contextmanager
-def password_slot():
-    if not _hash_slots.acquire(blocking=False):
+def password_slot(*, timeout=0):
+    if not _hash_slots.acquire(timeout=timeout):
         raise PasswordWorkBusy()
     try:
         yield
     finally:
         _hash_slots.release()
 
+
+@contextmanager
+def login_password_slot():
+    if not _login_requests.acquire(blocking=False):
+        raise PasswordWorkBusy()
+    try:
+        with password_slot(timeout=LOGIN_WAIT_SECONDS):
+            yield
+    finally:
+        _login_requests.release()
+
+
 # Separate fixed global buckets are never evicted by identity churn.
 RULES={
-    ('POST','/api/auth/login'):('login',24,24,5,5),
+    ('POST','/api/auth/login'):('login',LOGIN_BURST,24,5,5),
     ('POST','/api/auth/registration'):('registration',12,12,3,3),
     ('POST','/api/auth/registration/verification'):('verification',12,12,3,3),
     ('GET','/api/auth/google/start'):('google-start',20,20,0,0),

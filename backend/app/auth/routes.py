@@ -94,6 +94,8 @@ def login():
     if not form.validate():
         return {"error": form.errors}, 400
 
+    # Session validation may have opened a connection before this request waits for Argon2.
+    db.session.remove()
     try:
         user = authenticate_user(
             email=form.email.data,
