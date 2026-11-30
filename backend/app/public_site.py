@@ -1,0 +1,47 @@
+"""Public discovery, canonical addresses, and safe response headers."""
+from urllib.parse import urlsplit
+from xml.sax.saxutils import escape
+
+from flask import Response, redirect, request
+
+
+def install_public_site(app):
+    origin = 'https://createcompose.com'
+    aliases = {'createcompose.com', 'www.createcompose.com',
+               'compose-production-a2fe0113.up.railway.app', 'compose-lpcn.onrender.com'}
+
+    @app.before_request
+    def canonical_address():
+        # Health probes must work on Railway's internal/public host as well.
+        if request.path == '/api/health' or request.method not in {'GET', 'HEAD'}:
+            return
+        host = request.host.partition(':')[0].lower()
+        if host in aliases and (host != urlsplit(origin).hostname or not request.is_secure):
+            suffix = request.full_path.rstrip('?')
+            return redirect(origin + suffix, code=301)
+
+    @app.after_request
+    def response_headers(response):
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'")
+        if request.is_secure:
+            response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+        if response.status_code >= 400 or request.path.startswith(('/api/', '/dashboard', '/errors/', '/login', '/register', '/verify-email')):
+            response.headers.setdefault('X-Robots-Tag', 'noindex')
+        return response
+
+    @app.get('/robots.txt')
+    def robots():
+        return Response('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /dashboard\n'
+                        'Disallow: /errors/\nDisallow: /verify-email\n'
+                        f'\nSitemap: {origin}/sitemap.xml\n', mimetype='text/plain')
+
+    @app.get('/sitemap.xml')
+    def sitemap():
+        # Private workspaces and account/preview routes are deliberately excluded.
+        return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
+                        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                        f'<url><loc>{escape(origin + "/")}</loc></url></urlset>\n',
+                        mimetype='application/xml')

@@ -1,0 +1,75 @@
+import unittest
+from xml.etree import ElementTree
+
+from flask import Flask
+from app.public_site import install_public_site
+
+
+class PublicSiteTest(unittest.TestCase):
+    def setUp(self):
+        self.app = Flask(__name__)
+        install_public_site(self.app)
+        self.app.add_url_rule('/', 'home', view_func=lambda: 'Compose')
+        self.app.add_url_rule('/api/health', 'health', view_func=lambda: {'status': 'ok'})
+        self.app.add_url_rule('/api/example', 'example', view_func=lambda: {'ok': True})
+        self.client = self.app.test_client()
+
+    def test_only_public_homepage_is_in_sitemap(self):
+        response = self.client.get('/sitemap.xml')
+        self.assertEqual(response.mimetype, 'application/xml')
+        root = ElementTree.fromstring(response.data)
+        self.assertEqual([node.text for node in root.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')],
+                         ['https://createcompose.com/'])
+
+    def test_robots_advertises_sitemap_and_excludes_private_routes(self):
+        response = self.client.get('/robots.txt')
+        self.assertEqual(response.mimetype, 'text/plain')
+        self.assertIn('Sitemap: https://createcompose.com/sitemap.xml', response.text)
+        self.assertIn('Disallow: /dashboard', response.text)
+
+    def test_alias_redirect_preserves_path_and_query_without_external_target(self):
+        for host in ['www.createcompose.com', 'compose-lpcn.onrender.com',
+                     'compose-production-a2fe0113.up.railway.app']:
+            response = self.client.get('/dashboard/rooms?next=https://evil.example',
+                                       base_url='https://' + host)
+            self.assertEqual(response.status_code, 301)
+            self.assertEqual(response.location,
+                             'https://createcompose.com/dashboard/rooms?next=https://evil.example')
+        self.assertEqual(self.client.get('/api/health', base_url='http://compose-production-a2fe0113.up.railway.app').status_code, 200)
+        self.assertEqual(self.client.post('/api/example', base_url='https://compose-lpcn.onrender.com').status_code, 405)
+
+    def test_https_canonical_host_and_unknown_hosts_do_not_loop(self):
+        self.assertEqual(self.client.get('/', base_url='https://createcompose.com').status_code, 200)
+        self.assertEqual(self.client.get('/', base_url='http://createcompose.com').location,
+                         'https://createcompose.com/')
+        self.assertEqual(self.client.get('/', base_url='http://localhost').status_code, 200)
+
+    def test_headers_and_no_public_cross_origin_api_access(self):
+        response = self.client.get('/api/example', base_url='https://createcompose.com',
+                                   headers={'Origin': 'https://evil.example'})
+        self.assertEqual(response.headers['X-Robots-Tag'], 'noindex')
+        self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
+        self.assertIn('max-age=', response.headers['Strict-Transport-Security'])
+        self.assertIsNone(response.headers.get('Access-Control-Allow-Origin'))
+        self.assertIsNone(self.client.get('/').headers.get('X-Robots-Tag'))
+
+    def test_unexpected_api_exception_never_returns_private_diagnostics(self):
+        from app.errors import register_error_handlers
+        from app.extensions import db
+        self.app.config.update(SQLALCHEMY_DATABASE_URI='sqlite://', PROPAGATE_EXCEPTIONS=False)
+        db.init_app(self.app)
+        register_error_handlers(self.app)
+
+        @self.app.get('/api/broken')
+        def broken():
+            raise RuntimeError('private-diagnostic')
+
+        with self.assertLogs(self.app.logger, level='ERROR'):
+            response = self.client.get('/api/broken')
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json['code'], 'server_error')
+        self.assertNotIn(b'private-diagnostic', response.data)
+
+
+if __name__ == '__main__':
+    unittest.main()

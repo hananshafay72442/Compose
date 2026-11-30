@@ -6,7 +6,6 @@ import HomePage from '../pages/home/HomePage.jsx';
 import LoginPage from '../pages/login/LoginPage.jsx';
 import RegisterPage from '../pages/register/RegisterPage.jsx';
 
-import DashboardLayout from '../layouts/dashboard/DashboardLayout.jsx';
 import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 import { ErrorPreviewPage, NotFoundPage, RouteErrorPage } from '../pages/errors/ErrorPage';
 
@@ -30,7 +29,7 @@ const routes = [
     {
         path: routePaths.dashboard,
         id: 'dashboard',
-        Component: DashboardLayout,
+        lazy: async () => ({ Component: (await import('../layouts/dashboard/DashboardLayout.jsx')).default }),
         shouldRevalidate: () => false,
 
         loader: async ({ request }) => {

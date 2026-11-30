@@ -13,12 +13,23 @@ from app.extensions import socketio
 
 app = create_app()
 
-if os.environ.get("RENDER") == "true":
+if os.environ.get("RENDER") == "true" or os.environ.get("RAILWAY_ENVIRONMENT_ID"):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+
+from app.public_site import install_public_site
+install_public_site(app)
 
 
 @app.get("/api/health")
 def health():
+    from sqlalchemy import text
+    from app.extensions import db
+    try:
+        db.session.execute(text('SELECT 1'))
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Database readiness check failed')
+        return {'status': 'unavailable'}, 503
     return {"status": "ok"}
 
 
@@ -72,7 +83,14 @@ if (frontend_dist / "index.html").is_file():
                     raise
         route = "/" + path.rstrip("/")
         missing = bool(frontend_routes) and not any(pattern.fullmatch(route) for pattern in frontend_routes)
-        response = send_from_directory(frontend_dist, "index.html", conditional=not missing)
+        response = send_from_directory(frontend_dist, "index.html", conditional=not missing and not path)
+        if path:
+            # Account/error pages must not inherit the homepage's canonical/schema.
+            response.direct_passthrough = False
+            html = response.get_data(as_text=True)
+            html = re.sub(r'\s*<link rel="canonical"[^>]*>', '', html)
+            html = re.sub(r'\s*<script type="application/ld\+json">.*?</script>', '', html, flags=re.S)
+            response.set_data(html)
         if missing:
             response.status_code = 404
         if prefix.lower() == "errors":
