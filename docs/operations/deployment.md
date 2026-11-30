@@ -1,0 +1,23 @@
+# Deployment
+
+The current production origin is https://createcompose.com on Railway. Deploy the root Dockerfile from the repository. The same image can run on other Docker hosts; do not carry Render-only assumptions into Railway settings.
+
+## Configuration
+
+Set a stable `SECRET_KEY`, database credentials, TLS CA configuration as needed, and `PUBLIC_APP_URL=https://createcompose.com`. Keep OAuth redirect URLs aligned with the origin. Set `FLASK_SESSION_COOKIE_SECURE=true` on HTTPS deployments; HttpOnly and SameSite=Lax are retained. Local HTTP development should leave secure-only cookies disabled.
+
+The container runs `flask --app wsgi db upgrade` before serving requests. `/api/health` checks database readiness; it does not apply migrations. Configure the platform's health check to this path.
+
+New chat attachments and Resource Library file contents are stored in database chunks, so a Railway volume is not required for new uploads. Temporary download files may still use local disk. Migration `aa41c9e7d230` adds chat storage without deleting existing attachment metadata. Legacy filesystem files are read through a fallback if present; files already lost from old containers require restoration from an independent copy. Downgrading exports stored chat bytes to the legacy upload directory before dropping the chunk table and aborts if an export fails. Back up that directory first on an ephemeral host; database-backed durability ends after downgrade.
+
+Background reminder and university jobs start with the combined service by default. Set `RUN_BACKGROUND_WORKERS=false` only when replacement workers are actually deployed. Keep stable encryption, session, VAPID and collaboration secrets.
+
+## Release and rollback
+
+1. Run the [regression checks](../testing/README.md).
+2. Confirm a restorable database backup and review pending migrations.
+3. Deploy, observe terminal deployment success, then check health, sign-in, room access and a test upload/download.
+4. Check a session cookie for Secure, HttpOnly and SameSite=Lax.
+5. Monitor errors, database connections and resource use.
+
+Roll back application code only after checking schema compatibility. Do not blindly downgrade data-bearing migrations. No backup restoration or provider delivery is considered verified merely because a build succeeds.

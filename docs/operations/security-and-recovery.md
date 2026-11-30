@@ -1,0 +1,24 @@
+# Security and recovery
+
+## Existing protections
+
+Session authentication, CSRF on writes, server-side room/group authorization, session-version checks, private API cache controls and basic browser security headers protect the application. Authentication and expensive endpoints have bounded per-process budgets. These budgets do not provide distributed rate limiting or complete denial-of-service protection.
+
+HTTPS deployments need secure cookies; the production default recognizes Railway, Render and HTTPS PUBLIC_APP_URL, with explicit Flask environment configuration available. Keep production debugging disabled. Never log passwords, tokens, session cookies or complete private payloads.
+
+Chat and library uploads check supported formats and sizes and download as attachments. Content validation is not malware scanning, and legacy OLE Office files can contain active content. Do not promise that every accepted document is safe to open.
+
+## Durable data and backups
+
+New chat attachments and library files live in database chunk tables. Documents, rooms, messages and integrations also depend on the database. Keep regular provider-supported backups and validate restoration into an isolated database. This repository cannot establish whether the current TiDB account has a working restore policy.
+
+Preserve encryption/session secrets separately in approved secret storage. Restoring database rows without the appropriate encryption key can leave university credentials unreadable. Never restore a backup over production as a test.
+
+## Incident checklist
+
+- Check deployment state and `/api/health`, then bounded error logs.
+- Identify whether the fault affects database access, authorization, storage, workers or external providers.
+- Preserve relevant timestamps and sanitized diagnostics.
+- Restore only from a verified backup or roll back compatible code.
+- Recheck login, private-room isolation, file downloads and notification preferences.
+- Verify backup restoration, real push/email delivery and mobile/browser behavior separately; passing mocked tests is not sufficient.

@@ -47,3 +47,7 @@ For a finer boundary, specify counts explicitly: `--stages 1,2,3,4,5 --max-users
 Before, during, and after the test record Railway CPU, memory, HTTP error rate, latency and deployment ID. Stop on restart/OOM, health failures, or a clearly saturated resource. Recheck `/api/health` and the original deployment ID afterward. Resource metrics can lag behind live requests. Keep a separate note of request timestamps and platform metric windows so observations are not mistaken for exact causal measurements.
 
 Excluded: large uploads/downloads, browser paint and interaction, real Moellim/provider traffic, push/email delivery, long-term data growth, whiteboard operations, reconnect storms, simultaneous registration/login storms, and sustained multihour operation. The chat test counts invalidations and coalesces history refreshes into the next paced request; it does not prove one-to-one message delivery latency or issue an immediate refresh for every event. Test those separately before promising a full-product SLA.
+
+## Isolated HTTP benchmark
+
+The older localhost harness uses a disposable SQLite database. From backend, start `gunicorn --bind 127.0.0.1:5099 --workers 1 --threads 8 load_testing.server:app`, then run `python load_testing/run.py` in another terminal. Stop the fixture server afterward. It exercises 1, 5, 10 and 25 users but is not a Railway/TiDB measurement. Never retarget this fixture harness at production.

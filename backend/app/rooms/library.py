@@ -209,9 +209,11 @@ def create_resource(token):
         if not dot or ext not in FILE_TYPES: raise RoomAccessError('This file type is not allowed.')
         row.file_name=(secure_filename(stem)[:240] or 'file')+'.'+ext
         row.mime_type=FILE_TYPES[ext]
-        if ext=='pdf':
-            if upload.stream.read(4)!=b'%PDF': raise RoomAccessError('Invalid PDF.')
-            upload.stream.seek(0)
+        from ..upload_validation import validate_upload, UploadTooLarge
+        try:
+            validate_upload(upload.stream, ext)
+        except ValueError as error:
+            raise RoomAccessError(str(error), 413 if isinstance(error, UploadTooLarge) else 400) from error
         remaining=room.upload_limit_bytes-storage_used(room.id) if room.upload_limit_bytes is not None else MAX_FILE_BYTES
         size=0
         i=0

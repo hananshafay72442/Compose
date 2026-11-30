@@ -64,7 +64,7 @@ class Config:
     }
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    SESSION_COOKIE_SECURE = os.getenv("RENDER") == "true"
+    SESSION_COOKIE_SECURE = bool(os.getenv("RAILWAY_ENVIRONMENT_ID")) or os.getenv("RENDER") == "true" or os.getenv("PUBLIC_APP_URL", "").startswith("https://")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     PUBLIC_APP_URL = (os.getenv("PUBLIC_APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173").rstrip("/")

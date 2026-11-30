@@ -420,6 +420,37 @@ class MessagingTest(unittest.TestCase):
         self.assertEqual(legacy.json['preset'], 'university')
         self.assertIsNone(legacy.json['avatar'])
 
+    def test_durable_upload_survives_missing_local_directory(self):
+        import shutil
+        from app.models.messaging import MessageAttachmentChunk
+        content = b'Persistent chat file' * 100000
+        response = self.upload('persistent.txt', content)
+        self.assertEqual(response.status_code, 201, response.json)
+        attachment = response.json['attachment']
+        self.assertGreater(len(db.session.scalars(select(MessageAttachmentChunk).where(
+            MessageAttachmentChunk.attachment_id == attachment['id'])).all()), 1)
+        shutil.rmtree(self.app.config['MESSAGING_UPLOAD_DIR'], ignore_errors=True)
+        download = self.client.get(self.root + '/files/' + str(attachment['id']))
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download.data, content)
+        self.assertIn('attachment', download.headers['Content-Disposition'])
+        download.close()
+        self.assertEqual(self.write(self.root + '/' + str(response.json['id']), method='DELETE').status_code, 200)
+        self.assertEqual(list(db.session.scalars(select(MessageAttachmentChunk))), [])
+
+    def test_file_contents_must_match_extensions(self):
+        import zipfile
+        self.app.config['PERFORMANCE_LIMITS_ENABLED'] = False
+        for extension in ('png', 'jpg', 'doc', 'ppt', 'xls', 'docx', 'xlsx', 'pptx'):
+            self.assertEqual(self.upload('fake.' + extension, b'plain text').status_code, 400)
+        self.assertEqual(self.upload('binary.txt', b'abc\x00def').status_code, 400)
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, 'w') as archive:
+            archive.writestr('[Content_Types].xml', '<Types/>')
+            archive.writestr('word/document.xml', '<document/>')
+        self.assertEqual(self.upload('valid.docx', data.getvalue()).status_code, 201)
+        self.assertEqual(self.upload('wrong.xlsx', data.getvalue()).status_code, 400)
+
 
 if __name__ == '__main__':
     unittest.main()

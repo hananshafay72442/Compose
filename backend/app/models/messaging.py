@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint, false
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, JSON, String, Text, UniqueConstraint, false, LargeBinary
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -79,6 +80,13 @@ class MessageAttachment(db.Model):
         return {"id": self.id, "name": self.original_name,
                 "size": self.size_bytes, "mimeType": self.mime_type}
 
+
+
+class MessageAttachmentChunk(db.Model):
+    __tablename__ = 'message_attachment_chunks'
+    attachment_id: Mapped[int] = mapped_column(ForeignKey('message_attachments.id', ondelete='CASCADE'), primary_key=True)
+    number: Mapped[int] = mapped_column(primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary().with_variant(mysql.MEDIUMBLOB(), 'mysql'))
 
 
 class MessageReaction(db.Model):

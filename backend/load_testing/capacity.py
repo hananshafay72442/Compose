@@ -471,7 +471,7 @@ def arguments():
     parser.add_argument('--cleanup-file', help='Recover only the fixtures in a private journal; no load or registration')
     args = parser.parse_args()
     if not args.run_live:
-        parser.error('Read docs/CAPACITY_TESTING.md, then pass --run-live.')
+        parser.error('Read docs/testing/capacity.md, then pass --run-live.')
     if not 1 <= args.max_users <= 100 or not 10 <= args.seconds <= 300 or args.pace < 1 or args.warmup < 0:
         parser.error('Users: 1–100; stage: 10–300 s; pace >=1 s; warmup >=0.')
     if not set(args.modes.split(',')) <= {'http', 'chat', 'documents'}:
