@@ -4,17 +4,20 @@
     --tab-gap: 4px;
     --tab-label-size: clamp(10px, 2.8vw, 12px);
     --tab-label-height: calc(var(--tab-label-size) * 1.2);
+    --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
     position: fixed;
     inset: auto 0 0;
     z-index: 40;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    min-height: calc(var(--mobile-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
+    min-height: calc(var(--mobile-nav-height, 68px) + var(--nav-safe-bottom));
     padding: 7px max(4px, env(safe-area-inset-right, 0px))
-        calc(7px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+        calc(7px + var(--nav-safe-bottom)) max(4px, env(safe-area-inset-left, 0px));
     background: var(--surface);
+    background: linear-gradient(to bottom,
+        var(--surface) 0 calc(100% - var(--nav-safe-bottom)),
+        transparent calc(100% - var(--nav-safe-bottom)));
     border-top: 1px solid var(--border);
-    box-shadow: 0 -3px 18px var(--shadow-soft);
     font-family: var(--font-body);
 }
 .tab {
