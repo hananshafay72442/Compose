@@ -68,7 +68,7 @@ def register_user(name, email, password, verification=None, *, google_subject=No
     user = User(
         name=name,
         email=email,
-        password_hash=hash_password(password),
+        password_hash=hash_password(password) if password is not None else None,
         email_verified_at=utc_now() if verification is not None or google_subject is not None else None,
         google_sub=google_subject,
         terms_accepted_at=utc_now() if accepted_policies else None,

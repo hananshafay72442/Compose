@@ -92,7 +92,6 @@ export function NotificationProvider({ children }) {
     }, [toast]);
     const refresh = useCallback(() => refreshRef.current?.(), []);
     async function read(id, value = true) {
-        if (id === 'account-password') return;
         writes.current += 1; revision.current += 1;
         try {
             const targets = id ? [endpoints[String(id).startsWith('moodle-') ? 2 : id < 0 ? 1 : 0]] : endpoints;

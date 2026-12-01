@@ -51,7 +51,6 @@ def profile_data(user):
     return {'id': user.id, 'name': user.name, 'email': user.email, 'bio': user.bio, 'avatar': user.avatar,
             'googleLinked': user.google_sub is not None,
             'githubLogin': user.github_login, 'hasPassword': user.password_hash is not None,
-            'setupRequired': user.password_hash is None,
             'recentlyAuthenticated': recently_authenticated(),
             'roomCount': db.session.scalar(select(func.count()).select_from(RoomMember).where(RoomMember.user_id == user.id))}
 
@@ -128,43 +127,30 @@ def change_password():
 
 
 @account_bp.post('/setup')
-def finish_account_setup():
+def add_password():
     """Add the first password only after a recent authenticated sign-in."""
-    from ..auth.forms import RegistrationForm
-    from ..auth.onboarding import POLICY_VERSION, consent_error
+    from ..auth.forms import ResetPasswordForm
     user, data = current_user(lock=True), payload()
     if user.password_hash is not None:
-        raise RoomAccessError('A password is already set. Use Change password in your profile.', 409)
+        raise RoomAccessError('A password is already set. Use Change password in Settings.', 409)
+    if user.google_sub is None:
+        raise RoomAccessError('Link Google before adding a password.', 409)
     if not recently_authenticated():
         return {'error': 'Sign in again with Google before adding your password.',
                 'code': 'reauthentication_required'}, 403
-    invalid_consent = consent_error(data)
-    if invalid_consent:
-        return invalid_consent
-    for key in ('name', 'password', 'confirm_password'):
+    for key in ('password', 'confirm_password'):
         if not isinstance(data.get(key), str):
-            raise RoomAccessError('Enter your name and confirm your new password.')
-    form = RegistrationForm(data={**data, 'name': data['name'].strip(), 'email': user.email})
+            raise RoomAccessError('Enter and confirm your new password.')
+    form = ResetPasswordForm(data=data)
     if not form.validate():
         return {'error': ' '.join(f"{field.replace('_', ' ')}: {' '.join(errors)}" for field, errors in form.errors.items())}, 400
     password_hash = hash_password(form.password.data)
-    now = utc_now()
     # A replay or another tab cannot overwrite an already-set password.
     changed = db.session.execute(db.update(User).where(User.id == user.id,
         User.password_hash.is_(None), User.session_version == session.get('version', 0)).values(
-            name=form.name.data, password_hash=password_hash, terms_accepted_at=now,
-            privacy_acknowledged_at=now, policy_version=POLICY_VERSION,
-            session_version=User.session_version + 1))
+            password_hash=password_hash, session_version=User.session_version + 1))
     if changed.rowcount != 1:
-        db.session.rollback()
-        raise RoomAccessError('Account setup changed in another tab. Reload to continue.', 409)
-    row = db.session.get(UserSettings, user.id)
-    if row is None:
-        row = UserSettings(user_id=user.id)
-        db.session.add(row)
-    row.notifications_enabled = data.get('notifications_enabled', False)
-    if not row.notifications_enabled:
-        row.push_enabled = False
+        raise RoomAccessError('The password changed in another tab. Reload to continue.', 409)
     db.session.commit()
     db.session.refresh(user)
     start_user_session(user)

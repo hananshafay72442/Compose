@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
@@ -54,39 +54,9 @@ function ProfileForm({ user, saveProfile, reload }) {
         </form>
         <GoogleLink linked={user.googleLinked} className={styles.card} />
         <GitHubLink user={user} reload={reload} />
-        {user.hasPassword ? <PasswordForm /> : <section className={styles.card}><h2>Add your password</h2>
-            <p className={styles.hint}>Finish setting up your account with a password. Google sign-in stays available.</p>
-            <Link className={styles.primary} to="/complete-account">Finish account setup</Link></section>}
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
         <DeleteAccount user={user} />
     </>;
-}
-
-function PasswordForm() {
-    const [busy, setBusy] = useState(false);
-    const [state, setState] = useState(null);
-    async function submit(event) {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const body = Object.fromEntries(new FormData(form));
-        setBusy(true);
-        setState(null);
-        try {
-            await api('/account/password', { method: 'PUT', body });
-            form.reset();
-            setState({ message: 'Password changed. Your other sessions have been signed out.' });
-        } catch (err) { setState({ error: err.message }); }
-        finally { setBusy(false); }
-    }
-    return <form className={styles.card} onSubmit={submit}>
-        <h2>Change password</h2>
-        <label className={styles.field}>Current password<input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required disabled={busy} /></label>
-        <label className={styles.field}>New password<input name="newPassword" type="password" autoComplete="new-password" minLength={15} maxLength={128} required disabled={busy} /></label>
-        <label className={styles.field}>Confirm new password<input name="confirmPassword" type="password" autoComplete="new-password" minLength={15} maxLength={128} required disabled={busy} /></label>
-        {state?.error && <p role="alert" className={styles.error}>{state.error}</p>}
-        {state?.message && <p role="status">{state.message}</p>}
-        <button className={styles.primary} disabled={busy} type="submit">{busy ? 'Saving…' : 'Change password'}</button>
-    </form>;
 }
 
 const githubResults = {

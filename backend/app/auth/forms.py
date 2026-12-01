@@ -15,7 +15,7 @@ class VerificationEmailForm(Form):
         ]
     )
 
-class RegistrationForm(VerificationEmailForm):
+class AccountDetailsForm(VerificationEmailForm):
     name = StringField(
         validators=[
             DataRequired(),
@@ -23,6 +23,7 @@ class RegistrationForm(VerificationEmailForm):
         ]
     )
 
+class RegistrationForm(AccountDetailsForm):
     password = PasswordField(
         validators=[
             DataRequired(),

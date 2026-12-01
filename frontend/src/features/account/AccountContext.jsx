@@ -36,7 +36,12 @@ export function AccountProvider({ initialUser, children }) {
             throw err;
         }
     }
-    return <AccountContext.Provider value={{ ...account, error, retry: () => setAttempt(value => value + 1), saveSettings, saveProfile }}>{children}</AccountContext.Provider>;
+    async function addPassword(values) {
+        const result = await api('/account/setup', { method: 'POST', body: values });
+        setAccount(current => ({ ...current, user: result.user }));
+        return result.message;
+    }
+    return <AccountContext.Provider value={{ ...account, error, retry: () => setAttempt(value => value + 1), saveSettings, saveProfile, addPassword }}>{children}</AccountContext.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAccount() { return useContext(AccountContext); }

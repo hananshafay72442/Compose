@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
 import { api } from '../../api';
 import { REMINDERS, timeZone } from '../../features/events/eventTime';
@@ -15,9 +15,60 @@ export default function SettingsPage() {
     return <section className={styles.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
         <AccountNavigation />
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
+        {account.settings && (account.user.hasPassword || account.user.googleLinked) && <PasswordForm user={account.user} addPassword={account.addPassword} />}
         {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}
     </section>;
 }
+
+function PasswordForm({ user, addPassword }) {
+    const [query] = useSearchParams();
+    const [busy, setBusy] = useState(false);
+    const [state, setState] = useState(null);
+    const adding = !user.hasPassword;
+    const needsSignIn = adding && (user.recentlyAuthenticated === false || state?.needsSignIn);
+    const action = adding ? 'Add a password' : 'Change password';
+
+    async function submit(event) {
+        event.preventDefault();
+        if (busy) return;
+        const form = event.currentTarget;
+        const body = Object.fromEntries(new FormData(form));
+        setBusy(true);
+        setState(null);
+        try {
+            let message;
+            if (adding) {
+                message = await addPassword({ password: body.newPassword, confirm_password: body.confirmPassword });
+            } else {
+                await api('/account/password', { method: 'PUT', body });
+                message = 'Password changed. Your other sessions have been signed out.';
+            }
+            form.reset();
+            setState({ message });
+        } catch (err) {
+            setState({ error: err.message, needsSignIn: adding && err.status === 403 });
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return <form className={styles.card} onSubmit={submit}>
+        <h2>{action}</h2>
+        {adding && <p className={styles.hint}>Optional. Add a password to sign in with your email as well as Google.</p>}
+        {adding && query.has('google') && !state?.error && !state?.message && <p className={styles.error} role="alert">Google could not confirm your sign-in. Try again with your linked Google account.</p>}
+        {state?.error && <p role="alert" className={styles.error}>{state.error}</p>}
+        {state?.message && <p role="status" className={styles.status}>{state.message}</p>}
+        {needsSignIn ? (
+            <a className={styles.primary} href="/api/auth/google/reauth">Confirm with Google</a>
+        ) : <>
+            {!adding && <label className={styles.field}>Current password<input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required disabled={busy} /></label>}
+            <label className={styles.field}>New password<input name="newPassword" type="password" autoComplete="new-password" minLength={15} maxLength={128} required disabled={busy} /></label>
+            <label className={styles.field}>Confirm new password<input name="confirmPassword" type="password" autoComplete="new-password" minLength={15} maxLength={128} required disabled={busy} /></label>
+            <button className={styles.primary} disabled={busy} type="submit">{busy ? 'Saving…' : action}</button>
+        </>}
+    </form>;
+}
+
 function Preferences({ userId, settings, saveSettings }) {
     const [values,setValues] = useState({...settings,deadlineReminderMinutes:settings.deadlineReminderMinutes ?? 1440,deadlineFifteenEnabled:settings.deadlineFifteenEnabled ?? true,deadlineDueEnabled:settings.deadlineDueEnabled ?? true,timezone:settings.timezone || timeZone()});
     const [busy,setBusy] = useState(false), [status,setStatus] = useState(''), [error,setError] = useState('');

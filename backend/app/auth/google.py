@@ -16,6 +16,7 @@ from ..extensions import db
 from ..models import User
 
 FLOW_TTL = 600
+PASSWORD_SETTINGS = '/dashboard/settings'
 oauth = OAuth()
 oauth.register(
     name="google",
@@ -59,7 +60,7 @@ def private(response):
 
 
 def finish(code, destination="/dashboard", linking=False):
-    path = '/complete-account' if linking and destination == '/complete-account' else "/dashboard/profile" if linking else "/login"
+    path = destination if linking else '/login'
     parameters = {"google": code}
     if not linking and destination != "/dashboard":
         parameters["next"] = destination
@@ -125,13 +126,13 @@ def google_reauthenticate():
     from .services import session_user
     user = session_user()
     if user is None:
-        return private(redirect('/login?next=/complete-account'))
+        return private(redirect(f'/login?next={PASSWORD_SETTINGS}'))
     if user.google_sub is None or not google_enabled():
-        return private(redirect('/complete-account?google=unavailable'))
+        return finish('unavailable', PASSWORD_SETTINGS, linking=True)
     try:
-        return private(redirect(begin('/complete-account', user.id, purpose='reauth')))
+        return private(redirect(begin(PASSWORD_SETTINGS, user.id, purpose='reauth')))
     except (OAuthError, RequestException, ValueError, RuntimeError):
-        return private(redirect('/complete-account?google=unavailable'))
+        return finish('unavailable', PASSWORD_SETTINGS, linking=True)
 
 
 def verified_google_email(claims):
@@ -188,9 +189,9 @@ def google_callback():
     if reauthenticating:
         user = db.session.get(User, user_id)
         if user is None or user.google_sub != subject or linked_user is None or linked_user.id != user.id:
-            return private(redirect('/complete-account?google=different'))
+            return finish('different', PASSWORD_SETTINGS, linking=True)
         start_user_session(user)
-        return private(redirect('/complete-account'))
+        return private(redirect(PASSWORD_SETTINGS))
     if linking:
         user = db.session.get(User, user_id, with_for_update=True)
         if user is None or not email or user.email.lower() != email:
@@ -210,7 +211,7 @@ def google_callback():
         name = claims.get("name")
         name = name.strip() if isinstance(name, str) else ""
         # Keep a short-lived, signed signup proof. No account or login session
-        # exists until the user supplies a password and policy acknowledgements.
+        # exists until the user confirms their name and policy acknowledgements.
         session.clear()
         session['pending_google_signup'] = {
             'email': email, 'subject': subject, 'name': name[:100],
