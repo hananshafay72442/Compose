@@ -16,7 +16,9 @@ Shipped in the follow-up implementation:
 - Restrictive camera/microphone/geolocation/payment permissions and disabled legacy browser XSS filtering; existing CSP is retained rather than guessing a script allowlist.
 - Dependabot configuration for npm, pip and Actions, plus a weekly/on-push dependency audit workflow with frontend build/tests. Remote checks must complete before dependency status is called clean.
 
-Still unresolved: publish an operator identity and public contact address (especially for users unable to sign in); inspect GTM events/vendors; confirm actual provider retention/backup schedules and jurisdiction-specific obligations. Feedback presently requires sign-in. No legal certification, complete accessibility conformance, distributed limiter, malware scanner, or complete penetration test is claimed. The priority checklist below remains open where broader verification is needed.
+Operator/contact details supplied by the owner: Compose Team, `trilogicode@gmail.com`. Published on the trust/feedback pages and landing footer; email is an alternative for users unable to sign in. Email delivery and response handling have not been tested.
+
+Still unresolved: inspect GTM events/vendors; confirm actual provider retention/backup schedules and jurisdiction-specific obligations. Feedback presently requires sign-in. No legal certification, complete accessibility conformance, distributed limiter, malware scanner, or complete penetration test is claimed. The priority checklist below remains open where broader verification is needed.
 
 ## Priority work
 

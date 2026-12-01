@@ -9,6 +9,6 @@ export default function TrustLayout({ title, intro, feedback, children }) {
         <div className={styles.hero}><div><p className={styles.eyebrow}>{feedback ? 'Made better together' : 'Compose · Trust & choices'}</p><h1>{title}</h1><p>{intro}</p></div><TrustAnimal feedback={feedback}/></div>
         <nav className={styles.tabs} aria-label="Information and feedback">{[['privacy','Privacy'],['terms','Terms'],['cookies','Cookies & choices'],['accessibility','Accessibility'],['feedback','Feedback']].map(([path, label]) => <NavLink key={path} to={'/' + path}>{label}</NavLink>)}</nav>
         <main id="trust-main" tabIndex={-1}>{children}</main>
-        <footer className={styles.bottom}>Compose · A room for the whole project. <Link to="/feedback">Questions or concerns?</Link></footer>
+        <footer className={styles.bottom}>Operated by Compose Team · <a href="mailto:trilogicode@gmail.com">trilogicode@gmail.com</a> · <Link to="/feedback">Feedback</Link></footer>
     </div>;
 }

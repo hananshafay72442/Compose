@@ -36,6 +36,7 @@ export default function Footer({ signedIn }) {
                     </>}
                     <FooterLink to="/dashboard">Dashboard</FooterLink>
                     <FooterLink to="/feedback">Give feedback</FooterLink>
+                    <FooterLink href="mailto:trilogicode@gmail.com">Contact Compose Team</FooterLink>
                     <FooterLink to="/privacy">Privacy</FooterLink>
                     <FooterLink to="/terms">Terms</FooterLink>
                     <FooterLink to="/cookies">Cookies & choices</FooterLink>
