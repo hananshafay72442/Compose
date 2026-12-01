@@ -6,6 +6,7 @@ Start with [local setup](getting-started.md). Use [architecture](architecture.md
 | --- | --- |
 | [Workspaces and tools](features/workspaces.md) | Rooms, messaging, uploads, documents, whiteboard, video and contribution tracking |
 | [University and notifications](features/integrations.md) | Course synchronization, credentials, deadlines and device notifications |
+| [Video review backlog](operations/video-review-backlog.md) | Prioritized security, privacy and accessibility work from the two reviewed videos |
 | [Security and recovery](operations/security-and-recovery.md) | Sessions, file storage, permissions, backups and incident checks |
 | [Testing](testing/README.md) | Regression checks and manual release checklist |
 | [Capacity testing](testing/capacity.md) | Explicit live load-test instructions and limits |
