@@ -24,24 +24,27 @@ async function request(path, options = {}) {
                 .join(' ');
         }
 
-        throw new Error(message);
+        throw Object.assign(new Error(message), { status: response.status, code: data.code });
     }
 
     return data;
 }
 
 async function submit(path, fields) {
-    // Fetch a fresh token because logging in clears the previous session.
-    const { csrf_token } = await request('/csrf', { cache: 'no-store' });
-
-    return request(path, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrf_token,
-        },
-        body: JSON.stringify(fields),
-    });
+    // Retry only an explicit CSRF rejection: Flask rejects it before running the action.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        const { csrf_token } = await request('/csrf', { cache: 'no-store' });
+        try {
+            return await request(path, {
+                method: 'POST', cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf_token },
+                body: JSON.stringify(fields),
+            });
+        } catch (error) {
+            if (attempt === 0 && error.status === 400 && error.code === 'csrf_error') continue;
+            throw error;
+        }
+    }
 }
 
 export function login(fields) {

@@ -117,3 +117,18 @@ class PasswordResetTest(unittest.TestCase):
             self.assertIn('Reset password', html)
             self.assertIn('30 minutes', html)
             self.assertNotIn('Verify email address', html)
+
+    def test_https_recovery_requires_and_accepts_same_origin_referrer(self):
+        # Match Flask-WTF's production HTTPS checks, not just HTTP fixture requests.
+        origin = 'https://compose.example.com'
+        g.pop('csrf_token', None)
+        token = self.client.get('/api/auth/csrf', base_url=origin).json['csrf_token']
+        headers = {'X-CSRFToken': token}
+        denied = self.client.post(FORGOT, json={'email': 'no-account@example.com'}, headers=headers, base_url=origin)
+        self.assertEqual(denied.status_code, 400)
+        headers['Referer'] = origin + '/forgot-password'
+        accepted = self.client.post(FORGOT, json={'email': 'no-account@example.com'}, headers=headers, base_url=origin)
+        self.assertEqual(accepted.status_code, 202, accepted.json)
+        headers['Referer'] = 'https://other.example/forgot-password'
+        denied = self.client.post(FORGOT, json={'email': 'no-account@example.com'}, headers=headers, base_url=origin)
+        self.assertEqual(denied.status_code, 400)

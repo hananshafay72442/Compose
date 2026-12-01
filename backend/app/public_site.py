@@ -32,7 +32,7 @@ def install_public_site(app):
             response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
         if request.path in {'/forgot-password', '/reset-password'}:
             response.headers['Cache-Control'] = 'no-store'
-            response.headers['Referrer-Policy'] = 'no-referrer'
+            response.headers['Referrer-Policy'] = 'same-origin'
         if response.status_code >= 400 or request.path.startswith(('/api/', '/dashboard', '/errors/', '/login', '/register', '/verify-email', '/forgot-password', '/reset-password')):
             response.headers.setdefault('X-Robots-Tag', 'noindex')
         return response
