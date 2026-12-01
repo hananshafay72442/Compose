@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router';
 import styles from './AuthForm.module.css';
 
 export default function LoginForm({ showPassword, onShowPasswordChange, onLogin, isSubmitting, error, message, defaultEmail = '' }) {
@@ -37,6 +38,7 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin,
                     </div>
                 </div>
             </fieldset>
+            <Link to="/forgot-password" className={styles.hint}>Forgot password?</Link>
             <button className={styles.submitButton} type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Signing in…' : 'Sign in'}
                 <span className={styles.buttonIcon} data-loading={isSubmitting} aria-hidden="true">→</span>

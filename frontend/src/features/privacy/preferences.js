@@ -11,6 +11,7 @@ export function savePreferences(analytics) {
     return value;
 }
 export function loadAnalytics(preferences = readPreferences()) {
+    if (['/reset-password', '/forgot-password', '/verify-email'].includes(location.pathname)) return;
     if (!preferences?.analytics || document.getElementById('compose-analytics')) return;
     window.dataLayer = window.dataLayer || [];
     // The container must contain analytics only. Advertising needs a separate choice.

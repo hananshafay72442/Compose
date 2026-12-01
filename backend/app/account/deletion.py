@@ -57,6 +57,9 @@ def delete_account(user):
     from ..moellim import disconnect_user
     disconnect_user(user_id)
 
+    from ..models.password_reset import PasswordReset
+    db.session.execute(delete(PasswordReset).where(PasswordReset.email == user.email))
+
     from ..support import SupportTicket
     db.session.execute(delete(SupportTicket).where(SupportTicket.user_id == user_id))
 

@@ -30,14 +30,17 @@ def install_public_site(app):
         response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'")
         if request.is_secure:
             response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
-        if response.status_code >= 400 or request.path.startswith(('/api/', '/dashboard', '/errors/', '/login', '/register', '/verify-email')):
+        if request.path in {'/forgot-password', '/reset-password'}:
+            response.headers['Cache-Control'] = 'no-store'
+            response.headers['Referrer-Policy'] = 'no-referrer'
+        if response.status_code >= 400 or request.path.startswith(('/api/', '/dashboard', '/errors/', '/login', '/register', '/verify-email', '/forgot-password', '/reset-password')):
             response.headers.setdefault('X-Robots-Tag', 'noindex')
         return response
 
     @app.get('/robots.txt')
     def robots():
         return Response('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /dashboard\n'
-                        'Disallow: /errors/\nDisallow: /verify-email\n'
+                        'Disallow: /errors/\nDisallow: /verify-email\nDisallow: /reset-password\nDisallow: /forgot-password\n'
                         f'\nSitemap: {origin}/sitemap.xml\n', mimetype='text/plain')
 
     @app.get('/sitemap.xml')

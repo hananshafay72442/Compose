@@ -47,11 +47,24 @@ def university_loop(app):
                 db.session.remove()
         time.sleep(10)
 
+def recovery_loop(app):
+    from .auth.password_reset import dispatch_password_resets
+    while True:
+        with app.app_context():
+            try:
+                dispatch_password_resets()
+            except Exception:
+                db.session.rollback()
+                app.logger.error('Password recovery worker failed. Check email and database configuration.')
+            finally:
+                db.session.remove()
+        time.sleep(10)
+
 def register_commands(app):
     @app.cli.command('background-workers')
     def combined():
         """Run independent reminder and university loops in a single process."""
-        threads=[Thread(target=fn,args=(app,),daemon=True,name=fn.__name__) for fn in (reminder_loop,university_loop)]
+        threads=[Thread(target=fn,args=(app,),daemon=True,name=fn.__name__) for fn in (reminder_loop,university_loop,recovery_loop)]
         for thread in threads:thread.start()
         # Exit if a worker dies unexpectedly, allowing the process supervisor to recover.
         while all(thread.is_alive() for thread in threads):

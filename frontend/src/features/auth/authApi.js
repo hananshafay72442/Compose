@@ -82,3 +82,10 @@ export async function getUser(signal) {
 
     return data.user;
 }
+
+export function requestPasswordReset(email) {
+    return submit('/password/forgot', { email });
+}
+export function resetPassword(fields) {
+    return submit('/password/reset', fields);
+}

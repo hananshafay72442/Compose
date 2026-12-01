@@ -9,7 +9,7 @@ from time import time
 from urllib.parse import urlencode
 
 import requests
-from flask import current_app, jsonify, render_template, request, send_from_directory, session, url_for
+from flask import current_app, jsonify, render_template, request, send_from_directory, session
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -68,24 +68,23 @@ def verification_email_image(filename):
     return send_from_directory(Path(current_app.static_folder) / "email", filename, max_age=86400)
 
 
-def send_link(to_email, url):
+def send_link(to_email, url, *, purpose="verification"):
     config = current_app.config
     expires_in_minutes = LINK_LIFETIME // timedelta(minutes=1)
     message = EmailMessage(policy=SMTP)
     message["From"] = f'Compose <{config["GMAIL_SENDER_EMAIL"]}>'
     message["To"] = to_email
-    message["Subject"] = "Verify your email for Compose"
-    message.set_content(
-        f"Open this link to verify your email and finish creating your Compose account:\n\n{url}"
-        f"\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, you can ignore this email."
-    )
+    resetting = purpose == "reset"
+    message["Subject"] = "Reset your Compose password" if resetting else "Verify your email for Compose"
+    instruction = "Open this link to reset your Compose password:" if resetting else "Open this link to verify your email and finish creating your Compose account:"
+    message.set_content(f"{instruction}\n\n{url}\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, ignore this email.")
     image_origin = config.get("VERIFICATION_IMAGE_ORIGIN") or config["PUBLIC_APP_URL"]
     html = render_template(
-        "auth/verification_email.html",
+        "auth/password_reset_email.html" if resetting else "auth/verification_email.html",
         verification_url=url,
         expires_in_minutes=expires_in_minutes,
-        wordmark_url=image_origin + url_for(".verification_email_image", filename="wordmark.png"),
-        envelope_url=image_origin + url_for(".verification_email_image", filename="envelope.png"),
+        wordmark_url=image_origin + "/api/auth/verification-email-images/wordmark.png",
+        envelope_url=image_origin + "/api/auth/verification-email-images/envelope.png",
     )
     message.add_alternative(html, subtype="html")
     raw_message = urlsafe_b64encode(message.as_bytes()).decode("ascii")

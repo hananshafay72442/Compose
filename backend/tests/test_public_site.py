@@ -72,6 +72,9 @@ class PublicSiteTest(unittest.TestCase):
         self.assertEqual(response.json['code'], 'server_error')
         self.assertNotIn(b'private-diagnostic', response.data)
 
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_password_recovery_is_private_and_has_no_referrer(self):
+        for path in ('/forgot-password', '/reset-password'):
+            response = self.client.get(path)
+            self.assertEqual(response.headers['Cache-Control'], 'no-store')
+            self.assertEqual(response.headers['Referrer-Policy'], 'no-referrer')
+            self.assertEqual(response.headers['X-Robots-Tag'], 'noindex')

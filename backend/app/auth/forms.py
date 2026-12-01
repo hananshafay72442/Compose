@@ -52,3 +52,7 @@ class LoginForm(Form):
             Length(max=128),
         ]
     )
+
+class ResetPasswordForm(Form):
+    password = PasswordField(validators=[DataRequired(), Length(min=15, max=128)])
+    confirm_password = PasswordField(validators=[DataRequired(), EqualTo('password', message='Passwords must match.')])

@@ -22,6 +22,8 @@ def password_slot():
 
 # Separate fixed global buckets are never evicted by identity churn.
 RULES={
+    ('POST','/api/auth/password/forgot'):('forgot-password',12,12,3,1),
+    ('POST','/api/auth/password/reset'):('reset-password',12,12,0,0),
     ('POST','/api/auth/login'):('login',24,24,5,5),
     ('POST','/api/auth/registration'):('registration',12,12,3,3),
     ('POST','/api/auth/registration/verification'):('verification',12,12,3,3),

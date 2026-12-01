@@ -45,6 +45,8 @@ The existing Gmail and Google OAuth credentials were copied from Render to Railw
 
 ## Still unverified or on hold
 
-Real-device push/email delivery, complete mobile acceptance, scored Lighthouse/PageSpeed reports, large-dataset and sustained workload tests, distributed rate limits, comprehensive security review, database restoration, a password-reset feature, operational alert delivery and rollback drills remain separate work. Search Console ownership/indexing is external account state; adding discovery files alone does not prove indexing. The Google tag is not proof of completed analytics/privacy setup.
+Real-device push/email delivery, complete mobile acceptance, scored Lighthouse/PageSpeed reports, large-dataset and sustained workload tests, distributed rate limits, comprehensive security review, database restoration, operational alert delivery and rollback drills remain separate work. Search Console ownership/indexing is external account state; adding discovery files alone does not prove indexing. The Google tag is not proof of completed analytics/privacy setup.
 
 See [capacity methods](../testing/capacity.md), [historical capacity results](../testing/capacity-results.md) and [security/recovery](security-and-recovery.md).
+
+Password recovery is now implemented with queued Gmail delivery, hashed single-use tokens, 30-minute expiry, session revocation, cooldowns and matching frontend pages. See [security and recovery](security-and-recovery.md#forgotten-passwords) for operational limits. Live mailbox delivery remains unverified.
