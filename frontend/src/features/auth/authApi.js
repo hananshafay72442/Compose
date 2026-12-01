@@ -63,6 +63,10 @@ export function requestVerification(email, next) {
     return submit('/registration/verification', { email, next });
 }
 
+export function registrationContext(verificationToken) {
+    return submit('/registration/context', verificationToken ? { verification_token: verificationToken } : {});
+}
+
 export async function getUser(signal) {
     const response = await fetch('/api/auth/me', {
         credentials: 'same-origin',

@@ -35,12 +35,20 @@ def register():
 
     payload["name"] = payload.get("name", "").strip()
     payload["email"] = payload.get("email", "").strip().lower()
+    from .onboarding import pending_google_signup, consent_error
+    invalid_consent = consent_error(payload)
+    if invalid_consent:
+        return invalid_consent
+    google_proof = pending_google_signup() if 'verification_token' not in payload else None
     verification = None
     if load_test_auth_enabled():
+        google_proof = None
         if not is_test_email(payload["email"]):
             return {"error": "Test registration requires loadtest-<name>@example.com."}, 400
         if "verification_token" in payload:
             return {"error": "Email verification is disabled in test mode."}, 400
+    elif google_proof:
+        payload['email'] = google_proof['email']
     elif verification_enabled() or "verification_token" in payload:
         verification = pending_verification(payload.get("verification_token"))
         if verification is None:
@@ -58,12 +66,19 @@ def register():
             email=form.email.data,
             password=form.password.data,
             verification=verification,
+            google_subject=google_proof['subject'] if google_proof else None,
+            accepted_policies=True,
+            notifications_enabled=payload.get('notifications_enabled', False),
         )
     except EmailAlreadyRegisteredError as error:
         return {"errors": str(error)}, 409
 
+    if google_proof:
+        start_user_session(user)
+
     response = jsonify({
         "message": "Account created.",
+        "signedIn": bool(google_proof),
         "user": {
             "id": user.id,
             "name": user.name,
@@ -146,6 +161,7 @@ def get_current_user():
                 "name": user.name,
                 "avatar": user.avatar,
                 "email": user.email,
+                "hasPassword": user.password_hash is not None,
             }
         })
 

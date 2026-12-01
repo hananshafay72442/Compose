@@ -34,7 +34,7 @@ class LoadTestAuthTest(unittest.TestCase):
         return self.client.post('/api/auth/'+path,json=body,headers={'X-CSRFToken':token})
 
     def signup(self,email,**extra):
-        return self.post('registration',{'name':'Load Test','email':email,'password':'load-test-password-1234','confirm_password':'load-test-password-1234',**extra})
+        return self.post('registration',{'name':'Load Test','email':email,'password':'load-test-password-1234','confirm_password':'load-test-password-1234','accepted_terms':True,'acknowledged_privacy':True,**extra})
 
     def test_synthetic_signup_and_password_login_only(self):
         self.assertEqual(self.client.get('/api/auth/registration/verification').json['required'],False)

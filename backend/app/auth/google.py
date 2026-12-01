@@ -59,14 +59,14 @@ def private(response):
 
 
 def finish(code, destination="/dashboard", linking=False):
-    path = "/dashboard/profile" if linking else "/login"
+    path = '/complete-account' if linking and destination == '/complete-account' else "/dashboard/profile" if linking else "/login"
     parameters = {"google": code}
     if not linking and destination != "/dashboard":
         parameters["next"] = destination
     return private(redirect(f"{path}?{urlencode(parameters)}"))
 
 
-def begin(destination, user_id=None):
+def begin(destination, user_id=None, *, purpose=None):
     client = oauth.google
     redirect_uri = current_app.config["GOOGLE_REDIRECT_URI"]
     authorization = client.create_authorization_url(redirect_uri, prompt="select_account")
@@ -79,6 +79,7 @@ def begin(destination, user_id=None):
         "started_at": int(time.time()),
         "destination": destination,
         "user_id": user_id,
+        "purpose": purpose or ('link' if user_id is not None else 'signin'),
     }
     return authorization["url"]
 
@@ -119,6 +120,20 @@ def google_link():
         return {"error": "Google sign-in is unavailable. Try again later."}, 503
 
 
+@auth_bp.get('/google/reauth')
+def google_reauthenticate():
+    from .services import session_user
+    user = session_user()
+    if user is None:
+        return private(redirect('/login?next=/complete-account'))
+    if user.google_sub is None or not google_enabled():
+        return private(redirect('/complete-account?google=unavailable'))
+    try:
+        return private(redirect(begin('/complete-account', user.id, purpose='reauth')))
+    except (OAuthError, RequestException, ValueError, RuntimeError):
+        return private(redirect('/complete-account?google=unavailable'))
+
+
 def verified_google_email(claims):
     value = claims.get("email")
     if claims.get("email_verified") is not True or not isinstance(value, str):
@@ -144,6 +159,7 @@ def google_callback():
     destination = flow["destination"]
     user_id = flow["user_id"]
     linking = user_id is not None
+    reauthenticating = flow.get('purpose') == 'reauth'
     session.pop("google_flow")
     if not google_enabled():
         return finish("unavailable", destination, linking)
@@ -169,6 +185,12 @@ def google_callback():
         return finish("failed", destination, linking)
     email = verified_google_email(claims)
 
+    if reauthenticating:
+        user = db.session.get(User, user_id)
+        if user is None or user.google_sub != subject or linked_user is None or linked_user.id != user.id:
+            return private(redirect('/complete-account?google=different'))
+        start_user_session(user)
+        return private(redirect('/complete-account'))
     if linking:
         user = db.session.get(User, user_id, with_for_update=True)
         if user is None or not email or user.email.lower() != email:
@@ -187,13 +209,14 @@ def google_callback():
             return finish("existing", destination)
         name = claims.get("name")
         name = name.strip() if isinstance(name, str) else ""
-        user = User(
-            name=(name or email.split("@", 1)[0])[:100],
-            email=email,
-            google_sub=subject,
-            email_verified_at=datetime.now(timezone.utc).replace(tzinfo=None),
-        )
-        db.session.add(user)
+        # Keep a short-lived, signed signup proof. No account or login session
+        # exists until the user supplies a password and policy acknowledgements.
+        session.clear()
+        session['pending_google_signup'] = {
+            'email': email, 'subject': subject, 'name': name[:100],
+            'started': int(time.time()), 'destination': destination,
+        }
+        return private(redirect('/complete-account'))
 
     try:
         db.session.commit()

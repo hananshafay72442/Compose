@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
@@ -14,8 +14,10 @@ import avatarStyles from '../../features/account/avatars/ProfileAvatar.module.cs
 
 export default function ProfilePage() {
     const account = useAccount();
+    const location = useLocation();
     return <section className={styles.page}><header className={styles.heading}><h1>Your profile</h1><p>The name your teammates see across Compose.</p></header>
         <AccountNavigation />
+        {typeof location.state?.message === 'string' && <p className={styles.status} role="status">{location.state.message}</p>}
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
         {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} reload={account.retry} />}
     </section>;
@@ -52,7 +54,9 @@ function ProfileForm({ user, saveProfile, reload }) {
         </form>
         <GoogleLink linked={user.googleLinked} className={styles.card} />
         <GitHubLink user={user} reload={reload} />
-        {user.hasPassword && <PasswordForm />}
+        {user.hasPassword ? <PasswordForm /> : <section className={styles.card}><h2>Add your password</h2>
+            <p className={styles.hint}>Finish setting up your account with a password. Google sign-in stays available.</p>
+            <Link className={styles.primary} to="/complete-account">Finish account setup</Link></section>}
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
         <DeleteAccount user={user} />
     </>;

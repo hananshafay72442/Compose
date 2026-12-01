@@ -42,7 +42,10 @@ from .load_test_mode import enabled as load_test_auth_enabled
 
 
 def verification_enabled():
-    return not load_test_auth_enabled() and any(current_app.config.get(key) for key in GMAIL_CONFIG)
+    # Public signup fails closed even when the mail sender is misconfigured.
+    # Isolated test fixtures can still exercise direct registration without mail.
+    return not load_test_auth_enabled() and (not current_app.testing or any(
+        current_app.config.get(key) for key in GMAIL_CONFIG))
 
 
 def gmail_error_reason(response):
@@ -102,9 +105,23 @@ def send_link(to_email, url, *, purpose="verification"):
             allow_redirects=False,
         )
         if token_response.status_code != 200:
-            current_app.logger.warning("Gmail sender authorization failed (HTTP %d).", token_response.status_code)
+            try:
+                body = token_response.json()
+            except ValueError:
+                body = {}
+            reason = body.get('error') if isinstance(body, dict) else None
+            if reason not in {'invalid_grant', 'invalid_client', 'unauthorized_client', 'invalid_request',
+                              'temporarily_unavailable', 'access_denied'}:
+                reason = 'unknown'
+            # Only allowlisted error codes are logged, never provider text or tokens.
+            current_app.logger.warning('Gmail sender authorization failed (HTTP %d, reason: %s).',
+                                       token_response.status_code, reason)
             return False
-        token = token_response.json()
+        try:
+            token = token_response.json()
+        except ValueError:
+            current_app.logger.warning('Google returned an invalid Gmail token response.')
+            return False
         access_token = token.get("access_token") if isinstance(token, dict) else None
         if not isinstance(access_token, str) or not access_token:
             current_app.logger.warning("Google did not return a Gmail access token.")
@@ -219,4 +236,5 @@ def request_verification():
     db.session.execute(delete(EmailVerification).where(EmailVerification.token_hash == digest))
     db.session.commit()
     session.pop("verification_requested_at", None)
-    return {"error": "Could not send verification email. Please try again shortly."}, 503
+    return {'error': 'Verification email could not be sent. Continue with Google, or contact '
+            'trilogicode@gmail.com if this keeps happening.', 'code': 'email_delivery_unavailable'}, 503

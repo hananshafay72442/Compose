@@ -53,7 +53,7 @@ class AuthLimitsTest(unittest.TestCase):
         self.assertFalse(verify_password(value,'different-password'))
 
     def test_registration_busy_returns_retryable_error(self):
-        body={'name':'Test','email':'test@example.com','password':'a-long-valid-password','confirm_password':'a-long-valid-password'}
+        body={'name':'Test','email':'test@example.com','password':'a-long-valid-password','confirm_password':'a-long-valid-password','accepted_terms':True,'acknowledged_privacy':True}
         with password_slot():
             r=self.post('registration',body)
             self.assertEqual(r.status_code,503)

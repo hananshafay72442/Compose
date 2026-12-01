@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from requests import Response
+from flask import g
 from sqlalchemy import select
 
 from app import create_app
@@ -31,10 +32,12 @@ class GoogleAuthTest(unittest.TestCase):
         class Config:
             TESTING = True
             SECRET_KEY = "test-session-key"
+            AUTH_RATE_LIMITS_ENABLED = False
             SQLALCHEMY_DATABASE_URI = "sqlite://"
             GOOGLE_CLIENT_ID = "test-client"
             GOOGLE_CLIENT_SECRET = "test-secret"
             GOOGLE_REDIRECT_URI = CALLBACK
+            GMAIL_CLIENT_ID = 'configured-signup-requires-proof'
 
         self.app = create_app(Config)
         context = self.app.app_context()
@@ -115,17 +118,31 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.json)
         return self.read_authorization(response.json["url"])
 
+    def complete(self, **overrides):
+        g.pop('csrf_token', None)
+        csrf = self.client.get('/api/auth/csrf').json['csrf_token']
+        return self.client.post('/api/auth/registration', headers={'X-CSRFToken': csrf}, json={
+            'email': 'ignored@example.net', 'name': 'Chosen Compose name',
+            'password': 'a-new-password-for-compose', 'confirm_password': 'a-new-password-for-compose',
+            'accepted_terms': True, 'acknowledged_privacy': True, **overrides})
+
     def test_uses_normal_compose_session_and_reuses_google_identity(self):
         self.assertEqual(self.client.get(f"{GOOGLE_PATH}/status").json, {"enabled": True})
         destination = "/dashboard/rooms/123456?view=overview"
         authorization = self.start(destination)
         response = self.callback(authorization)
-        self.assertEqual(response.location, destination)
+        self.assertEqual(response.location, '/complete-account')
+        self.assertIsNone(db.session.scalar(select(User)))
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        self.assertEqual(self.complete().status_code, 201)
         self.assertIsNotNone(self.client.get_cookie(self.app.config["SESSION_COOKIE_NAME"]).expires)
         user = db.session.scalar(select(User))
         self.assertEqual(user.email, "member@gmail.com")
         self.assertIsNotNone(user.email_verified_at)
-        self.assertIsNone(user.password_hash)
+        self.assertIsNotNone(user.password_hash)
+        self.assertEqual(user.name, 'Chosen Compose name')
+        self.assertIsNotNone(user.terms_accepted_at)
+        self.assertIsNotNone(user.privacy_acknowledged_at)
         self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user.id)
         self.assertTrue(self.client.get("/api/account").json["user"]["recentlyAuthenticated"])
         self.assertEqual(self.exchanges[0]["redirect_uri"], CALLBACK)
@@ -138,7 +155,8 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user_id)
 
     def test_google_only_account_rejects_password_login(self):
-        self.callback(self.start())
+        db.session.add(User(name='Legacy member', email='member@gmail.com', google_sub='google-123'))
+        db.session.commit()
         self.signed_in(None)
         csrf = self.client.get("/api/auth/csrf").json["csrf_token"]
         response = self.client.post("/api/auth/login", headers={"X-CSRFToken": csrf},
@@ -183,7 +201,7 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertEqual(self.callback(authorization).location, "/login?google=expired")
         self.assertEqual(self.exchanges, [])
         authorization = self.start()
-        self.assertEqual(self.callback(authorization).location, "/dashboard")
+        self.assertEqual(self.callback(authorization).location, '/complete-account')
         self.assertEqual(self.callback(authorization).location, "/login?google=expired")
         self.assertEqual(len(self.exchanges), 1)
 
@@ -198,3 +216,48 @@ class GoogleAuthTest(unittest.TestCase):
         self.app.config["GOOGLE_CLIENT_SECRET"] = ""
         self.assertEqual(self.client.get(f"{GOOGLE_PATH}/status").json, {"enabled": False})
         self.assertEqual(self.client.get(f"{GOOGLE_PATH}/start").location, "/login?google=unavailable")
+
+    def test_google_signup_cannot_complete_without_password_confirmation_and_explicit_consents(self):
+        self.callback(self.start())
+        for invalid in ({'accepted_terms': False}, {'acknowledged_privacy': 'true'},
+                        {'password': 'short'}, {'confirm_password': 'different'}):
+            self.assertEqual(self.complete(**invalid).status_code, 400)
+            self.assertIsNone(db.session.scalar(select(User)))
+        self.assertEqual(self.complete().status_code, 201)
+        self.assertEqual(self.complete().status_code, 400)
+        self.assertEqual(len(db.session.scalars(select(User)).all()), 1)
+
+    def test_expired_google_signup_proof_cannot_create_an_account(self):
+        self.callback(self.start())
+        with self.client.session_transaction() as sess:
+            sess['pending_google_signup'] = {**sess['pending_google_signup'], 'started': int(time.time()) - 1801}
+        self.assertEqual(self.complete().status_code, 400)
+        self.assertIsNone(db.session.scalar(select(User)))
+
+    def test_legacy_password_setup_requires_recent_sign_in_with_the_same_google_identity(self):
+        user = User(name='Legacy member', email='member@gmail.com', google_sub='google-123')
+        db.session.add(user); db.session.commit()
+        self.signed_in(user.id)
+        def setup():
+            g.pop('csrf_token', None)
+            csrf = self.client.get('/api/auth/csrf').json['csrf_token']
+            return self.client.post('/api/account/setup', headers={'X-CSRFToken': csrf}, json={
+                'name': 'Chosen name', 'password': 'a-new-password-for-compose',
+                'confirm_password': 'a-new-password-for-compose',
+                'accepted_terms': True, 'acknowledged_privacy': True})
+        self.assertEqual(setup().status_code, 403)
+        auth = self.read_authorization(self.client.get('/api/auth/google/reauth').location)
+        self.assertEqual(self.callback(auth, sub='someone-else').location, '/complete-account?google=different')
+        self.assertEqual(setup().status_code, 403)
+        auth = self.read_authorization(self.client.get('/api/auth/google/reauth').location)
+        self.assertEqual(self.callback(auth).location, '/complete-account')
+        old_version = user.session_version
+        reminder = self.client.get('/api/notifications').json
+        self.assertEqual(reminder['notifications'][0]['id'], 'account-password')
+        self.assertEqual(reminder['unread'], 1)
+        self.assertEqual(setup().status_code, 200)
+        db.session.refresh(user)
+        self.assertIsNotNone(user.password_hash)
+        self.assertEqual(user.session_version, old_version + 1)
+        self.assertEqual(self.client.get('/api/notifications').json['notifications'], [])
+        self.assertEqual(setup().status_code, 409)

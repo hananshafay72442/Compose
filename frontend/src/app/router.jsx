@@ -27,6 +27,7 @@ const routes = [
     { path: routePaths.login, Component: LoginPage, loader: redirectSignedIn },
     { path: routePaths.register, Component: RegisterPage, loader: redirectSignedIn },
     { path: routePaths.verifyEmail, Component: RegisterPage },
+    { path: '/complete-account', Component: RegisterPage },
     { path: routePaths.errorPreview, Component: ErrorPreviewPage },
 
     {

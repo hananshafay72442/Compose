@@ -1,4 +1,5 @@
 import ThemeToggle from '../../components/ThemeToggle';
+import PasswordSetupPrompt from '../../features/auth/PasswordSetupPrompt';
 import { useLoaderData } from 'react-router';
 import Navbar from '../../layouts/public/Navbar';
 import Footer from '../../layouts/public/Footer';
@@ -24,6 +25,7 @@ export default function HomePage() {
             </main>
             <Footer signedIn={Boolean(user)} />
             <ThemeToggle />
+            <PasswordSetupPrompt user={user} />
         </div>
     );
 }

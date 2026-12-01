@@ -6,6 +6,11 @@
 }
 .form { margin-top: 26px; }
 .fields { border: 0; padding: 0; margin: 0; }
+.consents { display: grid; gap: 12px; margin-top: 4px; color: var(--auth-ink); font-size: 13px; line-height: 1.6; }
+.consents label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.consents input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--auth-button); cursor: pointer; }
+.consents a { color: var(--auth-accent); text-decoration: underline; text-underline-offset: 3px; }
+.consents small { color: var(--auth-hint); }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .field label { color: var(--auth-ink); font-size: 13px; font-weight: 700; line-height: 1.5; }
 .hint { color: var(--auth-hint); font-size: 12px; line-height: 1.5; }

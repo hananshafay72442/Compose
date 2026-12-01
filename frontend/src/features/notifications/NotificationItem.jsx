@@ -33,7 +33,7 @@ export default function NotificationItem({ row, timezone, read, dismiss, onOpenL
         <div className={styles.swipeAction} aria-hidden="true"><span>Dismiss</span><span>Dismiss</span></div>
         <div ref={surface} className={styles.notificationSurface} onPointerDown={event => {
             suppressClick.current = false;
-            if (event.pointerType === 'mouse' || removing || event.target.closest('button')) return;
+            if (row.actionRequired || event.pointerType === 'mouse' || removing || event.target.closest('button')) return;
             gesture.current = { x: event.clientX, y: event.clientY, id: event.pointerId, dx: 0, locked: false };
             suppressClick.current = false;
         }} onPointerMove={event => {
@@ -73,12 +73,12 @@ export default function NotificationItem({ row, timezone, read, dismiss, onOpenL
                         {row.previews.map(({ messageId, sender, preview }) =>
                             <p key={messageId}><b>{sender}</b> {preview}</p>)}
                     </div>}
-                    <div className={styles.notificationContext}><span title={`${row.label} · ${row.roomName}`}>{row.roomName || row.label}</span><time dateTime={row.createdAt} title={formatEventTime(row.createdAt, timezone)}>{compactTime(row.createdAt, timezone)}</time></div>
+                    <div className={styles.notificationContext}><span title={`${row.label} · ${row.roomName}`}>{row.roomName || row.label}</span>{row.actionRequired ? <span>Action required</span> : <time dateTime={row.createdAt} title={formatEventTime(row.createdAt, timezone)}>{compactTime(row.createdAt, timezone)}</time>}</div>
                 </div>
             </Link>
-            <button type="button" className={styles.dismissButton} disabled={removing} aria-label={`Dismiss ${row.title}`} title="Dismiss notification" onClick={remove}>
+            {!row.actionRequired && <button type="button" className={styles.dismissButton} disabled={removing} aria-label={`Dismiss ${row.title}`} title="Dismiss notification" onClick={remove}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
-            </button>
+            </button>}
         </div>
     </li>;
 }

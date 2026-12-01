@@ -51,7 +51,8 @@ class EmailAlreadyRegisteredError(Exception):
 class InvalidCredentialsError(Exception):
     pass
 
-def register_user(name, email, password, verification=None):
+def register_user(name, email, password, verification=None, *, google_subject=None,
+                  accepted_policies=False, notifications_enabled=False):
     name = name.strip()
     email = email.strip().lower()
 
@@ -68,11 +69,20 @@ def register_user(name, email, password, verification=None):
         name=name,
         email=email,
         password_hash=hash_password(password),
-        email_verified_at=utc_now() if verification is not None else None,
+        email_verified_at=utc_now() if verification is not None or google_subject is not None else None,
+        google_sub=google_subject,
+        terms_accepted_at=utc_now() if accepted_policies else None,
+        privacy_acknowledged_at=utc_now() if accepted_policies else None,
     )
+    if accepted_policies:
+        from .onboarding import POLICY_VERSION
+        user.policy_version = POLICY_VERSION
 
     try:
         db.session.add(user)
+        db.session.flush()
+        from ..models.notifications import UserSettings
+        db.session.add(UserSettings(user_id=user.id, notifications_enabled=notifications_enabled))
         if verification is not None:
             db.session.delete(verification)
         db.session.commit()

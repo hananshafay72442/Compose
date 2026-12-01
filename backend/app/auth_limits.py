@@ -27,8 +27,11 @@ RULES={
     ('POST','/api/auth/login'):('login',24,24,5,5),
     ('POST','/api/auth/registration'):('registration',12,12,3,3),
     ('POST','/api/auth/registration/verification'):('verification',12,12,3,3),
+    ('POST','/api/auth/registration/context'):('signup-context',30,30,0,0),
+    ('POST','/api/account/setup'):('password-setup',12,12,5,5),
     ('GET','/api/auth/google/start'):('google-start',20,20,0,0),
     ('GET','/api/auth/google/callback'):('google-callback',20,20,0,0),
+    ('GET','/api/auth/google/reauth'):('google-reauth',12,12,0,0),
     ('POST','/api/auth/google/link'):('google-link',12,12,0,0),
     ('PUT','/api/account/password'):('password-change',12,12,5,5),
 }
@@ -57,7 +60,7 @@ def install(app):
             return limited()
         if not individual:
             return
-        if name=='password-change':
+        if name in {'password-change', 'password-setup'}:
             key=session.get('user_id')
             if key is None:return
         else:

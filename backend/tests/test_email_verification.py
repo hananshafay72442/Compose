@@ -69,7 +69,7 @@ class EmailVerificationTest(unittest.TestCase):
     def signup(self, **fields):
         return self.post(SIGNUP, {
             "name": "New member", "email": EMAIL,
-            "password": PASSWORD, "confirm_password": PASSWORD, **fields,
+            "password": PASSWORD, "confirm_password": PASSWORD, "accepted_terms": True, "acknowledged_privacy": True, **fields,
         })
 
     def verification_message(self):
@@ -197,3 +197,40 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
         self.assertEqual(self.signup().status_code, 400)
         self.send.assert_not_called()
+
+    def test_link_context_never_creates_an_account_and_policies_cannot_be_omitted(self):
+        self.post(VERIFY, {'email': EMAIL})
+        token = parse_qs(self.verification_link().fragment)['token'][0]
+        context = self.post(SIGNUP + '/context', {'verification_token': token})
+        self.assertEqual(context.json, {'email': EMAIL, 'name': '', 'source': 'email'})
+        self.assertIsNone(db.session.scalar(select(User)))
+        self.assertIsNotNone(db.session.get(EmailVerification, EMAIL))
+        self.assertEqual(self.signup(verification_token=token, accepted_terms=False).status_code, 400)
+        self.assertEqual(self.signup(verification_token=token, acknowledged_privacy='true').status_code, 400)
+        self.assertIsNone(db.session.scalar(select(User)))
+        # Reset only this test's rate limiter; validation behavior is covered separately.
+        self.app.config['AUTH_RATE_LIMITS_ENABLED'] = False
+        self.assertEqual(self.signup(verification_token=token, notifications_enabled=False).status_code, 201)
+        from app.models import UserSettings
+        user = db.session.scalar(select(User))
+        self.assertFalse(db.session.get(UserSettings, user.id).notifications_enabled)
+        self.assertEqual(user.policy_version, '2026-12-01')
+
+    def test_production_signup_never_skips_verification_when_sender_config_is_absent(self):
+        self.app.config.update(dict.fromkeys(GMAIL_ENV, ''))
+        self.app.config['TESTING'] = False
+        self.assertEqual(self.client.get(VERIFY).json, {'required': True})
+        self.assertEqual(self.signup().status_code, 400)
+        self.assertIsNone(db.session.scalar(select(User)))
+
+    def test_sender_authorization_diagnostics_never_log_provider_secrets(self):
+        response = SimpleNamespace(status_code=400, json=lambda: {
+            'error': 'invalid_grant', 'error_description': 'private-token-and-account-details'})
+        with patch('app.auth.email_verification.requests.post', return_value=response):
+            with self.assertLogs(self.app.logger, level='WARNING') as logs:
+                failure = self.post(VERIFY, {'email': EMAIL})
+        self.assertEqual(failure.status_code, 503)
+        self.assertEqual(failure.json['code'], 'email_delivery_unavailable')
+        self.assertIn('reason: invalid_grant', logs.output[0])
+        self.assertNotIn('private-token', ' '.join(logs.output))
+        self.assertIsNone(db.session.get(EmailVerification, EMAIL))
