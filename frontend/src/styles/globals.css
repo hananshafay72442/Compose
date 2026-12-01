@@ -111,14 +111,8 @@ textarea {
         theme-ripple-opacity var(--ripple-duration) ease-out both;
 }
 
-@property --palette-wave-radius {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-}
-
-/* Keep a luminous edge above the two page snapshots. The destination
-   palette supplies its color, in light and dark mode alike. */
+/* Capture only a transparent marker for the glow. The gradient is a fixed
+   256px layer rather than a viewport-sized gradient repainted every frame. */
 :root.palette-rippling::after {
     content: "";
     position: fixed;
@@ -129,33 +123,40 @@ textarea {
     view-transition-name: palette-wave;
 }
 
-:root.palette-rippling::view-transition-group(palette-wave) {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    transform: none;
-    z-index: 2;
+:root.palette-rippling::view-transition-group(palette-wave),
+:root.theme-wave-fallback::after {
+    --ripple-duration: var(--theme-ripple-duration, 560ms);
+    --ripple-easing: cubic-bezier(0.42, 0, 0.24, 1);
+    inset: 0 auto auto 0;
+    width: 256px;
+    height: 256px;
+    transform-origin: center;
     pointer-events: none;
-    background: radial-gradient(circle at var(--theme-ripple-origin),
-        transparent max(0px, calc(var(--palette-wave-radius) - 54px)),
-        color-mix(in srgb, var(--accent) 9%, transparent) max(0px, calc(var(--palette-wave-radius) - 32px)),
-        color-mix(in srgb, var(--accent) 32%, transparent) max(0px, calc(var(--palette-wave-radius) - 12px)),
-        color-mix(in srgb, var(--accent) 65%, transparent) max(0px, calc(var(--palette-wave-radius) - 2px)),
-        color-mix(in srgb, var(--accent) 44%, transparent) var(--palette-wave-radius),
-        color-mix(in srgb, var(--accent) 16%, transparent) calc(var(--palette-wave-radius) + 12px),
-        transparent calc(var(--palette-wave-radius) + 32px)
+    background: radial-gradient(circle at center,
+        transparent calc(120px - 54 * var(--theme-wave-unit)),
+        color-mix(in srgb, var(--accent) 9%, transparent) calc(120px - 32 * var(--theme-wave-unit)),
+        color-mix(in srgb, var(--accent) 32%, transparent) calc(120px - 12 * var(--theme-wave-unit)),
+        color-mix(in srgb, var(--accent) 65%, transparent) calc(120px - 2 * var(--theme-wave-unit)),
+        color-mix(in srgb, var(--accent) 44%, transparent) 120px,
+        color-mix(in srgb, var(--accent) 16%, transparent) calc(120px + 12 * var(--theme-wave-unit)),
+        transparent calc(120px + 32 * var(--theme-wave-unit))
     );
     animation:
-        palette-wave-travel var(--ripple-duration) var(--ripple-easing) both,
+        palette-wave-scale var(--ripple-duration) var(--ripple-easing) both,
         palette-wave-fade var(--ripple-duration) linear both;
 }
-
-:root.palette-rippling::view-transition-new(palette-wave) {
-    animation: none;
+:root.palette-rippling::view-transition-group(palette-wave) { z-index: 2; }
+:root.theme-wave-fallback::after {
+    content: "";
+    position: fixed;
+    z-index: 9999;
+    will-change: transform, opacity;
 }
+:root.palette-rippling::view-transition-new(palette-wave) { animation: none; }
 
-@keyframes palette-wave-travel {
-    to { --palette-wave-radius: var(--theme-ripple-radius); }
+@keyframes palette-wave-scale {
+    from { transform: translate(var(--theme-wave-x), var(--theme-wave-y)) scale(0); }
+    to { transform: translate(var(--theme-wave-x), var(--theme-wave-y)) scale(var(--theme-wave-scale)); }
 }
 
 @keyframes palette-wave-fade {
@@ -174,9 +175,8 @@ textarea {
     78%, 100% { opacity: 1; }
 }
 
-/* A mobile appearance change paints its final colors once, rather than starting
-   hundreds of background/border/text transitions throughout the document.
-   Keep transform/opacity feedback local to the control (Web Animations). */
+/* Paint destination colors once for the snapshot, without hundreds of CSS
+   transitions or decorative animations competing with the circular reveal. */
 :root.theme-changing *,
 :root.theme-changing *::before,
 :root.theme-changing *::after {

@@ -15,7 +15,6 @@ export default function ThemeToggle() {
   const [open, setOpen] = useState(false);
   const control = useRef(null);
   const toggle = useRef(null);
-  const ripple = useRef(null);
   const closeTimer = useRef(null);
   const optionsId = useId();
   const isDark = theme === 'dark';
@@ -88,9 +87,9 @@ export default function ThemeToggle() {
         data-charging={charging}
         onPointerEnter={startProgress}
         onPointerLeave={() => setCharging(false)}
-        onClick={event => changeAppearance(event.currentTarget, 'theme', isDark ? 'light' : 'dark', setTheme, ripple.current)}
+        onClick={event => changeAppearance(event.currentTarget, 'theme', isDark ? 'light' : 'dark', setTheme)}
       >
-        <span data-appearance-ripple className={styles.ripple} ref={ripple} aria-hidden="true" />
+        <span className={styles.ripple} aria-hidden="true" />
         <svg className={styles.progress} viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeWidth="1.75">
           <circle cx="24" cy="24" r="21.4" className={styles.progressTrack} />
           <circle cx="24" cy="24" r="21.4" pathLength="100" className={styles.progressStroke} onAnimationEnd={finishProgress} />
@@ -136,7 +135,6 @@ export default function ThemeToggle() {
               if (palette !== value) changeAppearance(event.currentTarget, 'palette', value, setPalette);
             }}
           >
-            <span className={styles.ripple} data-appearance-ripple aria-hidden="true" />
             <span className={styles.swatchFace} aria-hidden="true" />
             {palette === value && (
               <span className={styles.swatchCheck} aria-hidden="true">
