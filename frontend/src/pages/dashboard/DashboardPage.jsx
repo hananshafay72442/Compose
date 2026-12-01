@@ -189,6 +189,11 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
             </button>}
             <div ref={viewport} className={styles.previewContent}>
+                {kind === 'deadlines' && <div className={styles.previewSizer} aria-hidden="true" inert>
+                    {items.map(row => <div key={row.id} className={styles.activityLink}>
+                        <ActivitySummary item={row} kind={kind} zone={zone} now={now} decorative />
+                    </div>)}
+                </div>}
                 <div className={styles.slideTrack}
                     data-settling={moving && settleFrom !== null ? '' : undefined}
                     style={{ '--drag-offset': moving ? `${dragOffset}px` : undefined, '--settle-from': settleFrom ?? undefined }}

@@ -39,6 +39,12 @@
 .previewRow { display:flex; flex:1; align-items:center; gap:6px; min-height:88px; min-width:0; }
 .previewContent { flex:1; min-width:0; }
 .swipeable .previewContent { overflow:hidden; }
+/* Reserve the tallest deadline at this width so browsing never moves the page. */
+.activitySection[data-kind='deadlines'] .previewContent { display:grid; }
+.activitySection[data-kind='deadlines'] .previewContent > * { grid-area:1 / 1; min-width:0; }
+.activitySection[data-kind='deadlines'] .slideTrack { align-self:center; }
+.previewSizer { display:grid; visibility:hidden; pointer-events:none; }
+.previewSizer > * { grid-area:1 / 1; min-width:0; }
 .swipeable .activityLink:focus-visible { outline-offset:-2px; }
 .slideTrack { position:relative; transform:translateX(var(--drag-offset,0px)); }
 .slideTrack[data-settling] { animation:settleSlide 200ms cubic-bezier(.2,.75,.3,1) both; }
