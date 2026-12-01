@@ -106,6 +106,7 @@ textarea {
 }
 
 :root.theme-rippling::view-transition-new(root) {
+    will-change: clip-path, opacity;
     animation:
         theme-ripple var(--ripple-duration) var(--ripple-easing) both,
         theme-ripple-opacity var(--ripple-duration) ease-out both;
@@ -131,6 +132,7 @@ textarea {
     width: 256px;
     height: 256px;
     transform-origin: center;
+    will-change: transform, opacity;
     pointer-events: none;
     background: radial-gradient(circle at center,
         transparent calc(120px - 54 * var(--theme-wave-unit)),
@@ -175,8 +177,8 @@ textarea {
     78%, 100% { opacity: 1; }
 }
 
-/* Paint destination colors once for the snapshot, without hundreds of CSS
-   transitions or decorative animations competing with the circular reveal. */
+/* Reduced-motion changes suppress transitions through the first painted frame.
+   Animated reveals pause only active animations in appearance.js. */
 :root.theme-changing *,
 :root.theme-changing *::before,
 :root.theme-changing *::after {

@@ -27,6 +27,10 @@ export function changeAppearance(control, key, value, onChange) {
     root.dataset[key] = value;
     onChange(value);
   }
+  if (root.dataset[key] === value) {
+    onChange(value);
+    return;
+  }
   if (prefersReducedMotion()) {
     applyWithoutTransitions(apply);
     return;
@@ -48,21 +52,40 @@ export function changeAppearance(control, key, value, onChange) {
     '--theme-wave-scale': String(radius / 120),
     '--theme-wave-unit': `${120 / radius}px`,
   };
-  for (const [name, setting] of Object.entries(properties)) root.style.setProperty(name, setting);
+  // Keep effect geometry on the transition tree. Inherited variables on <html>
+  // would invalidate every page element when added and removed.
+  const effectStyles = document.createElement('style');
+  effectStyles.textContent = `:root::view-transition, :root.theme-wave-fallback::after {
+    ${Object.entries(properties).map(([name, setting]) => `${name}: ${setting};`).join('\n')}
+  }`;
+  document.head.append(effectStyles);
   cancelAnimationFrame(cleanupFrame);
-  root.classList.add('theme-rippling', 'theme-changing');
+  root.classList.add('theme-rippling');
+  const paused = new Set();
+  // Pause actual animations rather than changing animation styles on every
+  // element (including thousands of SVG descendants on the landing page).
+  function pauseAnimations() {
+    for (const animation of document.getAnimations?.() || []) {
+      if (typeof CSSTransition !== 'undefined' && animation instanceof CSSTransition) animation.finish();
+      else if (animation.playState === 'running') {
+        animation.pause();
+        paused.add(animation);
+      }
+    }
+  }
+  pauseAnimations();
 
   function clearRipple() {
+    for (const animation of paused) if (animation.playState === 'paused') animation.play();
     root.classList.remove('theme-rippling', 'palette-rippling', 'theme-changing', 'theme-wave-fallback');
-    for (const name of Object.keys(properties)) root.style.removeProperty(name);
-    const next = pendingChanges.entries().next().value;
-    if (next) {
-      pendingChanges.delete(next[0]);
-      changeAppearance(...next[1]);
-    }
+    effectStyles.remove();
+    const queued = [...pendingChanges.values()];
+    pendingChanges.clear();
+    for (const selection of queued) changeAppearance(...selection);
   }
   function fallback() {
     apply();
+    pauseAnimations();
     // Older browsers still get a full-screen expanding wave, without page capture.
     root.classList.add('theme-wave-fallback');
     setTimeout(clearRipple, duration + 32);
@@ -75,6 +98,7 @@ export function changeAppearance(control, key, value, onChange) {
   try {
     transition = document.startViewTransition(() => {
       apply();
+      pauseAnimations();
       root.classList.add('palette-rippling');
     });
   } catch {
