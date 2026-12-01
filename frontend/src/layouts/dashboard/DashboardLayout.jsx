@@ -9,7 +9,6 @@ import { mobileTabs } from './mobileTabs';
 import { AccountProvider, useAccount } from '../../features/account/AccountContext';
 import { NotificationProvider } from '../../features/notifications/NotificationProvider';
 import NotificationBell from '../../features/notifications/NotificationBell';
-import PasswordSetupPrompt from '../../features/auth/PasswordSetupPrompt';
 
 import ComposeIcon from '../../components/icons/Compose';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
@@ -68,7 +67,6 @@ function DashboardShell() {
                 {tabPager ? <MobileTabPager /> : <Outlet />}
             </main>
             {!focused && mobile && <MobileBottomNav />}
-            <PasswordSetupPrompt user={user} />
         </div>
     );
 }

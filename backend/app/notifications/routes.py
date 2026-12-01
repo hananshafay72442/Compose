@@ -72,13 +72,6 @@ def inbox():
         query = query.where(EventNotification.id < cursor)
     rows = db.session.scalars(query.options(joinedload(EventNotification.event).joinedload(RoomEvent.room)).order_by(EventNotification.id.desc()).limit(31)).all()
     notices = [notification_data(row) for row in rows[:30]]
-    if user.google_sub is not None and user.password_hash is None:
-        unread += 1
-        if not before:
-            notices.insert(0, {'id': 'account-password', 'kind': 'account', 'actionRequired': True,
-                'title': 'Add a password to your Compose account', 'roomName': 'Account security',
-                'url': '/complete-account', 'read': False,
-                'createdAt': utc_now().isoformat() + 'Z'})
     return {'notifications': notices, 'unread': unread,
             'nextCursor': rows[29].id if len(rows) > 30 else None}
 
@@ -86,8 +79,6 @@ def inbox():
 @notifications_bp.post('/read')
 def mark_read():
     user, data = current_user(), payload()
-    if data.get('id') == 'account-password':
-        return {'ok': True}  # The action remains until a password is actually saved.
     read = data.get('read', True)
     if type(read) is not bool or (not read and 'id' not in data):
         raise RoomAccessError('Choose a valid notification status.')
@@ -250,8 +241,6 @@ def dismiss_notification():
 
     user, data = current_user(), payload()
     item = data.get('id')
-    if item == 'account-password':
-        raise RoomAccessError('Add a password to clear this account reminder.', 409)
     if isinstance(item, str) and item.startswith('moodle-'):
         raw = item.removeprefix('moodle-')
         if not raw.isascii() or not raw.isdecimal() or len(raw) > 10 or not 0 < int(raw) <= 2147483647:

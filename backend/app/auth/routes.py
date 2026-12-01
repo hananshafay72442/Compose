@@ -2,7 +2,7 @@ from flask import jsonify, request, session, current_app
 from .load_test_mode import enabled as load_test_auth_enabled, is_test_email
 from flask_wtf.csrf import generate_csrf
 from .email_verification import pending_verification, verification_enabled
-from .forms import RegistrationForm, LoginForm
+from .forms import AccountDetailsForm, RegistrationForm, LoginForm
 from .services import register_user, authenticate_user, start_user_session, EmailAlreadyRegisteredError, InvalidCredentialsError
 
 from ..extensions import db
@@ -27,7 +27,8 @@ def register():
     if not isinstance(payload, dict):
         return {"error": "Send a JSON Object."}, 400
 
-    fields = ("name", "email", "password", "confirm_password")
+    google_signup = payload.get('google_signup') is True
+    fields = ('name', 'email') if google_signup else ('name', 'email', 'password', 'confirm_password')
 
     for field in fields:
         if not isinstance(payload.get(field, ""), str):
@@ -39,15 +40,19 @@ def register():
     invalid_consent = consent_error(payload)
     if invalid_consent:
         return invalid_consent
-    google_proof = pending_google_signup() if 'verification_token' not in payload else None
+    google_proof = None
     verification = None
     if load_test_auth_enabled():
-        google_proof = None
+        if google_signup:
+            return {'error': 'Google signup is disabled in test mode.'}, 400
         if not is_test_email(payload["email"]):
             return {"error": "Test registration requires loadtest-<name>@example.com."}, 400
         if "verification_token" in payload:
             return {"error": "Email verification is disabled in test mode."}, 400
-    elif google_proof:
+    elif google_signup:
+        google_proof = pending_google_signup()
+        if google_proof is None or 'verification_token' in payload:
+            return {'error': 'Continue with Google again before finishing signup.'}, 400
         payload['email'] = google_proof['email']
     elif verification_enabled() or "verification_token" in payload:
         verification = pending_verification(payload.get("verification_token"))
@@ -55,7 +60,7 @@ def register():
             return {"error": "This verification link has expired or already been used. Request a new one."}, 400
         payload["email"] = verification.email
 
-    form = RegistrationForm(data=payload)
+    form = AccountDetailsForm(data=payload) if google_proof else RegistrationForm(data=payload)
 
     if not form.validate():
         return {"errors": form.errors}, 400
@@ -64,7 +69,7 @@ def register():
         user = register_user(
             name=form.name.data,
             email=form.email.data,
-            password=form.password.data,
+            password=None if google_proof else form.password.data,
             verification=verification,
             google_subject=google_proof['subject'] if google_proof else None,
             accepted_policies=True,

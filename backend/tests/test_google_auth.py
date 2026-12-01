@@ -122,8 +122,7 @@ class GoogleAuthTest(unittest.TestCase):
         g.pop('csrf_token', None)
         csrf = self.client.get('/api/auth/csrf').json['csrf_token']
         return self.client.post('/api/auth/registration', headers={'X-CSRFToken': csrf}, json={
-            'email': 'ignored@example.net', 'name': 'Chosen Compose name',
-            'password': 'a-new-password-for-compose', 'confirm_password': 'a-new-password-for-compose',
+            'google_signup': True, 'email': 'ignored@example.net', 'name': 'Chosen Compose name',
             'accepted_terms': True, 'acknowledged_privacy': True, **overrides})
 
     def test_uses_normal_compose_session_and_reuses_google_identity(self):
@@ -134,16 +133,21 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertEqual(response.location, '/complete-account')
         self.assertIsNone(db.session.scalar(select(User)))
         self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        csrf = self.client.get('/api/auth/csrf').json['csrf_token']
+        context = self.client.post('/api/auth/registration/context', headers={'X-CSRFToken': csrf}, json={})
+        self.assertEqual(context.json, {'source': 'google', 'email': 'member@gmail.com',
+                                        'name': 'New Member', 'next': destination})
         self.assertEqual(self.complete().status_code, 201)
         self.assertIsNotNone(self.client.get_cookie(self.app.config["SESSION_COOKIE_NAME"]).expires)
         user = db.session.scalar(select(User))
         self.assertEqual(user.email, "member@gmail.com")
         self.assertIsNotNone(user.email_verified_at)
-        self.assertIsNotNone(user.password_hash)
+        self.assertIsNone(user.password_hash)
         self.assertEqual(user.name, 'Chosen Compose name')
         self.assertIsNotNone(user.terms_accepted_at)
         self.assertIsNotNone(user.privacy_acknowledged_at)
         self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user.id)
+        self.assertFalse(self.client.get('/api/auth/me').json['user']['hasPassword'])
         self.assertTrue(self.client.get("/api/account").json["user"]["recentlyAuthenticated"])
         self.assertEqual(self.exchanges[0]["redirect_uri"], CALLBACK)
         self.assertTrue(self.exchanges[0]["code_verifier"])
@@ -217,10 +221,11 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{GOOGLE_PATH}/status").json, {"enabled": False})
         self.assertEqual(self.client.get(f"{GOOGLE_PATH}/start").location, "/login?google=unavailable")
 
-    def test_google_signup_cannot_complete_without_password_confirmation_and_explicit_consents(self):
+    def test_google_signup_requires_a_name_and_explicit_consents(self):
+        self.assertEqual(self.complete().status_code, 400)
         self.callback(self.start())
         for invalid in ({'accepted_terms': False}, {'acknowledged_privacy': 'true'},
-                        {'password': 'short'}, {'confirm_password': 'different'}):
+                        {'name': ' '}, {'name': 'a' * 101}):
             self.assertEqual(self.complete(**invalid).status_code, 400)
             self.assertIsNone(db.session.scalar(select(User)))
         self.assertEqual(self.complete().status_code, 201)
@@ -234,30 +239,40 @@ class GoogleAuthTest(unittest.TestCase):
         self.assertEqual(self.complete().status_code, 400)
         self.assertIsNone(db.session.scalar(select(User)))
 
-    def test_legacy_password_setup_requires_recent_sign_in_with_the_same_google_identity(self):
+    def test_optional_password_requires_recent_sign_in_with_the_same_google_identity(self):
         user = User(name='Legacy member', email='member@gmail.com', google_sub='google-123')
         db.session.add(user); db.session.commit()
         self.signed_in(user.id)
-        def setup():
+        def setup(**overrides):
             g.pop('csrf_token', None)
             csrf = self.client.get('/api/auth/csrf').json['csrf_token']
             return self.client.post('/api/account/setup', headers={'X-CSRFToken': csrf}, json={
-                'name': 'Chosen name', 'password': 'a-new-password-for-compose',
-                'confirm_password': 'a-new-password-for-compose',
-                'accepted_terms': True, 'acknowledged_privacy': True})
+                'password': 'a-new-password-for-compose', 'confirm_password': 'a-new-password-for-compose',
+                **overrides})
         self.assertEqual(setup().status_code, 403)
         auth = self.read_authorization(self.client.get('/api/auth/google/reauth').location)
-        self.assertEqual(self.callback(auth, sub='someone-else').location, '/complete-account?google=different')
+        self.assertEqual(self.callback(auth, sub='someone-else').location, '/dashboard/settings?google=different')
         self.assertEqual(setup().status_code, 403)
         auth = self.read_authorization(self.client.get('/api/auth/google/reauth').location)
-        self.assertEqual(self.callback(auth).location, '/complete-account')
+        self.assertEqual(self.callback(auth).location, '/dashboard/settings')
         old_version = user.session_version
-        reminder = self.client.get('/api/notifications').json
-        self.assertEqual(reminder['notifications'][0]['id'], 'account-password')
-        self.assertEqual(reminder['unread'], 1)
+        self.assertEqual(self.client.get('/api/notifications').json['notifications'], [])
+        self.assertEqual(setup(confirm_password='different').status_code, 400)
+        previous_settings = self.client.get('/api/account').json['settings']
         self.assertEqual(setup().status_code, 200)
         db.session.refresh(user)
         self.assertIsNotNone(user.password_hash)
         self.assertEqual(user.session_version, old_version + 1)
-        self.assertEqual(self.client.get('/api/notifications').json['notifications'], [])
+        self.assertEqual(user.name, 'Legacy member')
+        self.assertIsNone(user.terms_accepted_at)
+        self.assertIsNone(user.privacy_acknowledged_at)
+        self.assertEqual(self.client.get('/api/account').json['settings'], previous_settings)
         self.assertEqual(setup().status_code, 409)
+        self.signed_in(None)
+        g.pop('csrf_token', None)
+        csrf = self.client.get('/api/auth/csrf').json['csrf_token']
+        logged_in = self.client.post('/api/auth/login', headers={'X-CSRFToken': csrf},
+                                     json={'email': 'member@gmail.com', 'password': 'a-new-password-for-compose'})
+        self.assertEqual(logged_in.status_code, 200)
+        self.signed_in(None)
+        self.assertEqual(self.callback(self.start()).location, '/dashboard')

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import styles from './AuthForm.module.css';
 
 export default function RegisterForm({ showPassword, onShowPasswordChange, onRegister, isSubmitting, error,
-    verifiedEmail = false, initialName = '', initialNotifications = false, completingAccount = false }) {
+    verifiedEmail = false, initialName = '', googleSignup = false }) {
     const [passwordsDiffer, setPasswordsDiffer] = useState(false);
     const [confirmTouched, setConfirmTouched] = useState(false);
     const errorRef = useRef(null);
@@ -23,14 +23,17 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
         event.preventDefault();
         if (isSubmitting) return;
         const fields = new FormData(event.currentTarget);
-        onRegister?.({
+        const profile = {
             name: fields.get('name').trim(),
-            email: fields.get('email')?.trim() || '',
-            password: fields.get('password'),
-            confirm_password: fields.get('confirm_password'),
             accepted_terms: fields.get('accepted_terms') === 'on',
             acknowledged_privacy: fields.get('acknowledged_privacy') === 'on',
             notifications_enabled: fields.get('notifications_enabled') === 'on',
+        };
+        onRegister(googleSignup ? { ...profile, google_signup: true } : {
+            ...profile,
+            email: fields.get('email')?.trim() || '',
+            password: fields.get('password'),
+            confirm_password: fields.get('confirm_password'),
         });
     }
 
@@ -49,7 +52,7 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
                         autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email"
                         maxLength={254} required />
                 </div>}
-                <div className={styles.field}>
+                {!googleSignup && <><div className={styles.field}>
                     <label htmlFor="register-password">Create a password</label>
                     <div className={styles.passwordField}>
                         <input id="register-password" name="password" type={showPassword ? 'text' : 'password'}
@@ -74,19 +77,19 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
                         aria-invalid={showMismatch || undefined}
                         aria-describedby={showMismatch ? 'confirm-password-error' : undefined} />
                     {showMismatch && <p id="confirm-password-error" className={styles.fieldError} aria-live="polite">Passwords must match.</p>}
-                </div>
+                </div></>}
                 <div className={styles.consents}>
                     <label><input type="checkbox" name="accepted_terms" required />
                         <span>I agree to the <Link to="/terms" target="_blank" rel="noopener noreferrer">Terms of Use</Link>.</span></label>
                     <label><input type="checkbox" name="acknowledged_privacy" required />
                         <span>I have read the <Link to="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link>.</span></label>
-                    <label><input type="checkbox" name="notifications_enabled" defaultChecked={initialNotifications} />
+                    <label><input type="checkbox" name="notifications_enabled" />
                         <span>Enable room and deadline notifications <small>(optional)</small>.</span></label>
                     <p className={styles.hint}>You can change notifications in Settings. Device notifications need separate browser permission.</p>
                 </div>
             </fieldset>
             <button className={styles.submitButton} type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (completingAccount ? 'Saving…' : 'Creating account…') : completingAccount ? 'Save password and finish setup' : 'Create account'}
+                {isSubmitting ? 'Creating account…' : 'Create account'}
                 <span className={styles.buttonIcon} data-loading={isSubmitting} aria-hidden="true">→</span>
             </button>
         </form>

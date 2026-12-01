@@ -44,10 +44,7 @@ def registration_context():
         return {'email': proof.email, 'name': '', 'source': 'email'}, 200, {'Cache-Control': 'no-store'}
     user = session_user()
     if user is not None:
-        from ..account import settings_data
-        return {'email': user.email, 'name': user.name, 'source': 'account',
-                'hasPassword': user.password_hash is not None,
-                'notificationsEnabled': settings_data(user.id)['notificationsEnabled']}, 200, {'Cache-Control': 'no-store'}
+        return {'source': 'account'}, 200, {'Cache-Control': 'no-store'}
     proof = pending_google_signup()
     if proof:
         return {'email': proof['email'], 'name': proof.get('name', ''), 'source': 'google',
