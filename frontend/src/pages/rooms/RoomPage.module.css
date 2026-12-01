@@ -32,13 +32,17 @@
     grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));
     gap:16px;
     margin-top:20px;
-    padding:clamp(12px,1.7vw,22px);
-    border:1px solid var(--border);
-    border-radius:16px;
-    background:color-mix(in srgb,var(--surface) 95%,#4c4c52);
 }
-:global(:root[data-theme='dark']) .grid {
-    background:color-mix(in srgb,var(--surface) 32%,var(--page-background));
+@media (width > 760px) {
+    .grid {
+        padding:clamp(12px,1.7vw,22px);
+        border:1px solid var(--border);
+        border-radius:16px;
+        background:color-mix(in srgb,var(--surface) 95%,#4c4c52);
+    }
+    :global(:root[data-theme='dark']) .grid {
+        background:color-mix(in srgb,var(--surface) 32%,var(--page-background));
+    }
 }
 .card {
     display:flex;

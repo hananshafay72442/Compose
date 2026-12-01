@@ -7,7 +7,9 @@ function environment({ reduced = false, unsupported = false, broken = false } = 
     const transitions = [], timers = [], sheets = new Set(), animations = [];
     let frame = 0;
     const root = { dataset: {}, classList: { add: (...names) => names.forEach(n => classes.add(n)), remove: (...names) => names.forEach(n => classes.delete(n)), contains: n => classes.has(n) }, style: { setProperty: (k, v) => properties.set(k, v), removeProperty: k => properties.delete(k) } };
+    const mobileThemeColor = { content: '#ffffff' };
     globalThis.document = { documentElement: root,
+        querySelector: selector => selector === '[data-mobile-theme-color]' ? mobileThemeColor : null,
         createElement: () => ({ textContent: '', remove() { sheets.delete(this); } }),
         head: { append: sheet => sheets.add(sheet) },
         getAnimations: () => animations,
@@ -21,6 +23,10 @@ function environment({ reduced = false, unsupported = false, broken = false } = 
     } };
     // Model a touch phone with limited hardware: it must keep the full ripple.
     globalThis.window = { matchMedia: query => ({ matches: query.includes('reduced-motion') ? reduced : true }) };
+    globalThis.getComputedStyle = () => ({
+        getPropertyValue: property => property === '--surface'
+            ? (root.dataset.theme === 'dark' ? '#23262d' : '#ffffff') : '',
+    });
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { deviceMemory: 4, hardwareConcurrency: 4 } });
     globalThis.localStorage = { setItem: (key, value) => storage.set(key, value) };
     globalThis.requestAnimationFrame = cb => { frames.set(++frame, cb); return frame; };
@@ -28,7 +34,7 @@ function environment({ reduced = false, unsupported = false, broken = false } = 
     globalThis.setTimeout = cb => timers.push(cb);
     globalThis.innerWidth = 390; globalThis.innerHeight = 844;
     const control = { getBoundingClientRect: () => ({ left: 320, top: 740, width: 44, height: 44 }) };
-    return { root, control, storage, classes, properties, transitions, sheets, animations,
+    return { root, control, storage, classes, properties, transitions, sheets, animations, mobileThemeColor,
         paint() { const batch = [...frames.values()]; frames.clear(); batch.forEach(cb => cb()); },
         expire() { timers.splice(0).forEach(cb => cb()); } };
 }
@@ -38,6 +44,7 @@ test('touch phones keep the full-screen circular transition and clean up after c
     changeAppearance(env.control, 'theme', 'dark', () => {});
     assert.equal(env.transitions.length, 1);
     assert.equal(env.root.dataset.theme, 'dark');
+    assert.equal(env.mobileThemeColor.content, '#23262d');
     assert.ok(env.classes.has('theme-rippling')); assert.ok(env.classes.has('palette-rippling'));
     assert.ok(!env.classes.has('theme-changing'));
     const [sheet] = env.sheets;
@@ -60,6 +67,7 @@ test('rapid choices coalesce per setting and preserve the final theme and palett
     assert.equal(env.root.dataset.palette, 'cobalt');
     env.transitions[1].finish(); await Promise.resolve();
     assert.equal(env.root.dataset.theme, 'light');
+    assert.equal(env.mobileThemeColor.content, '#ffffff');
     env.transitions[2].finish(); await Promise.resolve();
     assert.equal(env.classes.size, 0);
     assert.equal(env.storage.get('compose-palette'), 'cobalt');

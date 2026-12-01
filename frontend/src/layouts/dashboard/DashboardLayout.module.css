@@ -146,9 +146,14 @@
 /* Mobile shell: main navigation is always available below content. */
 @media (max-width: 760px) {
     .layout { grid-template-columns: 0 minmax(0, 1fr); transition: none; }
+    .layout:not(.focused) {
+        --mobile-top-inset: env(safe-area-inset-top, 0px);
+        background: var(--surface);
+    }
     .layout:not(.focused) .main,
     .layout:not(.focused) .main.dashboardHome {
-        padding: 76px 16px calc(var(--mobile-nav-height, 68px) + 16px);
+        padding: calc(76px + var(--mobile-top-inset)) 16px
+            calc(var(--mobile-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 16px);
     }
     .layout.dashboardViewport {
         height: 100dvh;
@@ -163,7 +168,8 @@
     }
     .mobileHeader {
         position: absolute;
-        inset: 12px 12px auto 16px;
+        inset: calc(12px + var(--mobile-top-inset)) max(12px, env(safe-area-inset-right, 0px))
+            auto max(16px, env(safe-area-inset-left, 0px));
         display: flex;
         justify-content: space-between;
         align-items: center;

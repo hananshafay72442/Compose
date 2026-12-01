@@ -1,6 +1,13 @@
 const pendingChanges = new Map();
 let cleanupFrame;
 
+export function syncMobileThemeColor() {
+  const meta = document.querySelector('[data-mobile-theme-color]');
+  if (!meta) return;
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  if (color) meta.content = color;
+}
+
 export function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -25,6 +32,7 @@ export function changeAppearance(control, key, value, onChange) {
   try { localStorage.setItem('compose-' + key, value); } catch { /* Appearance still works without storage. */ }
   function apply() {
     root.dataset[key] = value;
+    syncMobileThemeColor();
     onChange(value);
   }
   if (root.dataset[key] === value) {
