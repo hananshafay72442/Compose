@@ -221,11 +221,12 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 const roomCalendar = global && data?.rooms?.find(r => r.id === row.roomId)?.token;
                 const canEdit = !readOnly && row.canEdit;
                 const expandable = Boolean(row.description || universityUrl || roomCalendar || canEdit);
-                const Card = expandable ? 'details' : 'article';
+                const Card = expandable ? 'details' : 'div';
                 const Summary = expandable ? 'summary' : 'div';
                 return <Fragment key={row.id}>
                     {showGroup && <h2 className={`${styles.groupHeading} ${countdownStyles.tone}`} data-state={state}>{deadlineLabels[state]}</h2>}
-                    <Card className={`${styles.card} ${countdownStyles.tone}`} data-state={state} open={expandable && String(row.id) === focusedId || undefined}>
+                    <article className={`${styles.card} ${countdownStyles.tone}`} data-state={state}>
+                    <Card className={styles.cardDisclosure} open={expandable && String(row.id) === focusedId || undefined}>
                         <Summary className={styles.cardSummary}>
                             <span className={styles.itemContent}>
                                 <strong>{row.title}</strong>
@@ -241,11 +242,6 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                                     <time className={styles.when} dateTime={row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
                                 </span>
                             </span>
-                            {!readOnly && row.canComplete && <button type="button" className={styles.doneButton} disabled={busy}
-                                aria-label={`${row.completed ? 'Reopen' : 'Mark done'}: ${row.title}`}
-                                onClick={event => { event.preventDefault(); event.stopPropagation(); mutate(
-                                    row.source === 'moellim' ? `/moellim/activities/${String(row.id).replace('moodle-', '')}/completion` : `/rooms/${row.roomId || roomId}/deadlines/${row.id}/completion`,
-                                    'PUT', {completed: !row.completed}); }}>{row.completed ? 'Undo' : 'Done'}</button>}
                             {expandable && <svg className={styles.chevron} viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>}
                         </Summary>
                         {expandable && <div className={styles.details}>
@@ -261,6 +257,14 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                             </div>}
                         </div>}
                     </Card>
+                    {!readOnly && row.canComplete && <footer className={styles.cardFooter}>
+                            <button type="button" className={styles.doneButton} disabled={busy}
+                                aria-label={`${row.completed ? 'Reopen' : 'Mark done'}: ${row.title}`}
+                                onClick={event => { event.preventDefault(); event.stopPropagation(); mutate(
+                                    row.source === 'moellim' ? `/moellim/activities/${String(row.id).replace('moodle-', '')}/completion` : `/rooms/${row.roomId || roomId}/deadlines/${row.id}/completion`,
+                                    'PUT', {completed: !row.completed}); }}><svg viewBox="0 0 20 20" aria-hidden="true"><path d={row.completed ? 'M7 5 3 9l4 4M3 9h8a5 5 0 0 1 5 5' : 'm4 10 4 4 8-8'} /></svg><span>{row.completed ? 'Undo' : 'Mark done'}</span></button>
+                    </footer>}
+                    </article>
                 </Fragment>;
             })}
         </div>
