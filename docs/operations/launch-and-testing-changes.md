@@ -50,3 +50,9 @@ Real-device push/email delivery, complete mobile acceptance, scored Lighthouse/P
 See [capacity methods](../testing/capacity.md), [historical capacity results](../testing/capacity-results.md) and [security/recovery](security-and-recovery.md).
 
 Password recovery is now implemented with queued Gmail delivery, hashed single-use tokens, 30-minute expiry, session revocation, cooldowns and matching frontend pages. See [security and recovery](security-and-recovery.md#forgotten-passwords) for operational limits. Live mailbox delivery remains unverified.
+
+## Mobile appearance performance
+
+Touch devices, devices reporting four or fewer logical CPUs or 4 GiB or less device memory, and data-saving connections use a lightweight theme/palette switch. This path avoids document view-transition captures, the full-screen clipping animation and animated radial-gradient wave. It applies destination colors immediately, suppresses page-wide CSS transitions for the first painted destination frame, and retains a 200 ms transform/opacity ripple inside the control. Reduced-motion users receive no ripple. Rapid selections cancel prior cleanup callbacks and retain the final choice; blocked local storage does not prevent switching. Desktop devices outside those capability hints retain the existing full-screen reveal. No device-model detection or permanent layer promotion is used.
+
+Frontend tests cover capability selection, no document capture on touch, rapid choices, reduced motion, blocked storage and failed desktop capture. A production build and the full frontend suite pass. Actual Galaxy A14 frame timing has not been measured: verify on that phone on both the landing page and dashboard, while scrolling and after opening the palette. Check rapid selections, final palette persistence after reload and system reduced-motion settings. Device hints are conservative routing choices, not performance measurements or a guarantee of 60 fps.

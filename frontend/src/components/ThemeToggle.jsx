@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { changeAppearance, prefersReducedMotion } from './appearance';
 import styles from './ThemeToggle.module.css';
 
 const palettes = [
@@ -6,66 +7,6 @@ const palettes = [
   { value: 'cobalt', label: 'Cobalt' },
   { value: 'green', label: 'Green', caption: 'Pine Green' },
 ];
-
-function prefersReducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function changeAppearance(control, key, value, onChange, fallbackRipple) {
-  const root = document.documentElement;
-  if (root.classList.contains('theme-rippling')) return;
-
-  try {
-    localStorage.setItem('compose-' + key, value);
-  } catch {
-    // This tab can still use the chosen appearance.
-  }
-
-  function apply() {
-    root.dataset[key] = value;
-    onChange(value);
-  }
-
-  if (prefersReducedMotion()) {
-    apply();
-    return;
-  }
-
-  if (!document.startViewTransition) {
-    apply();
-    fallbackRipple?.animate?.(
-      [{ transform: 'scale(0)', opacity: 0.24 }, { transform: 'scale(1)', opacity: 0 }],
-      { duration: 360, easing: 'ease-out' },
-    );
-    return;
-  }
-
-  const bounds = control.getBoundingClientRect();
-  const x = bounds.left + bounds.width / 2;
-  const y = bounds.top + bounds.height / 2;
-  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  root.style.setProperty('--theme-ripple-origin', `${x}px ${y}px`);
-  root.style.setProperty('--theme-ripple-radius', `${Math.ceil(radius)}px`);
-  root.style.setProperty('--theme-ripple-duration', key === 'palette' ? '680ms' : '560ms');
-  root.style.setProperty('--palette-wave-opacity', key === 'palette' ? '0.18' : '1');
-  root.classList.add('theme-rippling');
-
-  const transition = document.startViewTransition(() => {
-    apply();
-    // Capture a separate wave layer for both appearance controls, using the
-    // destination palette's accent, regardless of the current light/dark mode.
-    root.classList.add('palette-rippling');
-  });
-  function clearRipple() {
-    root.classList.remove('theme-rippling', 'palette-rippling');
-    root.style.removeProperty('--theme-ripple-origin');
-    root.style.removeProperty('--theme-ripple-radius');
-    root.style.removeProperty('--theme-ripple-duration');
-    root.style.removeProperty('--palette-wave-opacity');
-  }
-  transition.ready.catch(() => {});
-  transition.finished.then(clearRipple, clearRipple);
-}
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
@@ -149,7 +90,7 @@ export default function ThemeToggle() {
         onPointerLeave={() => setCharging(false)}
         onClick={event => changeAppearance(event.currentTarget, 'theme', isDark ? 'light' : 'dark', setTheme, ripple.current)}
       >
-        <span className={styles.ripple} ref={ripple} aria-hidden="true" />
+        <span data-appearance-ripple className={styles.ripple} ref={ripple} aria-hidden="true" />
         <svg className={styles.progress} viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeWidth="1.75">
           <circle cx="24" cy="24" r="21.4" className={styles.progressTrack} />
           <circle cx="24" cy="24" r="21.4" pathLength="100" className={styles.progressStroke} onAnimationEnd={finishProgress} />
@@ -195,6 +136,7 @@ export default function ThemeToggle() {
               if (palette !== value) changeAppearance(event.currentTarget, 'palette', value, setPalette);
             }}
           >
+            <span className={styles.ripple} data-appearance-ripple aria-hidden="true" />
             <span className={styles.swatchFace} aria-hidden="true" />
             {palette === value && (
               <span className={styles.swatchCheck} aria-hidden="true">

@@ -173,3 +173,13 @@ textarea {
     42% { opacity: 0.8; }
     78%, 100% { opacity: 1; }
 }
+
+/* A mobile appearance change paints its final colors once, rather than starting
+   hundreds of background/border/text transitions throughout the document.
+   Keep transform/opacity feedback local to the control (Web Animations). */
+:root.theme-changing *,
+:root.theme-changing *::before,
+:root.theme-changing *::after {
+    transition: none !important;
+    animation-play-state: paused !important;
+}
