@@ -27,3 +27,17 @@ class SupportTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/support').json['tickets'][0]['status'], 'resolved')
         self.sign_in(None)
         self.assertEqual(self.client.get('/api/support').status_code, 401)
+
+    def test_feedback_categories_limits_and_account_isolation(self):
+        for i, kind in enumerate(('privacy', 'security', 'access', 'suggestion', 'problem', 'suggestion')):
+            result = self.write('/api/support', {'kind': kind, 'title': kind + str(i), 'details': 'Useful description'})
+            self.assertEqual(result.status_code, 201, result.json)
+        body = {'kind': 'suggestion', 'title': 'One more', 'details': 'Another distinct report'}
+        result = self.write('/api/support', body)
+        self.assertEqual(result.status_code, 429)
+        self.assertEqual(result.headers['Retry-After'], '60')
+        self.sign_in(2)
+        self.assertEqual(self.client.get('/api/support').json['tickets'], [])
+        self.assertEqual(self.write('/api/support', body).status_code, 201)
+        self.sign_in(None)
+        self.assertEqual(self.write('/api/support', body).status_code, 401)

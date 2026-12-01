@@ -1,5 +1,5 @@
 import click
-from flask import Blueprint
+from flask import Blueprint, current_app
 from sqlalchemy import select
 from ..extensions import db
 from ..models.messaging import utc_now
@@ -51,7 +51,7 @@ def tickets():
 @support_bp.post('')
 def submit():
     user, data = current_user(), payload()
-    if data.get('kind') not in ('problem', 'suggestion'):
+    if data.get('kind') not in ('problem', 'suggestion', 'privacy', 'security', 'access'):
         raise RoomAccessError('Choose a report type.')
     title, details = data.get('title'), data.get('details')
     if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
@@ -64,6 +64,10 @@ def submit():
         SupportTicket.kind == data['kind']).order_by(SupportTicket.id.desc()).limit(1))
     if recent and (utc_now() - recent.created_at).total_seconds() < 300:
         return ticket_data(recent)
+    from ..performance_limits import TokenBudget
+    budget = current_app.extensions.setdefault('support_budget', TokenBudget(capacity=4096))
+    if not budget.take(user.id, 6, 1):
+        return {'error': 'Please wait a minute before sending more feedback.'}, 429, {'Retry-After': '60'}
     row = SupportTicket(user_id=user.id, kind=data['kind'], title=title.strip(), details=details.strip())
     db.session.add(row)
     db.session.commit()

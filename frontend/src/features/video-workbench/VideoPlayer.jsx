@@ -32,6 +32,7 @@ export default function VideoPlayer({
   const boxRef = useRef(null);
   const videoId = recording.external_id;
   const sourceUrl = recording.source_url;
+  const [allowedVideo, setAllowedVideo] = useState(null);
   const [error, setError] = useState("");
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -111,7 +112,12 @@ export default function VideoPlayer({
         </p>
       )}
 
-      {videoId ? (
+      {videoId && allowedVideo !== videoId ? <div className="wb-video-placeholder">
+        <h3>Load the YouTube player?</h3><p>YouTube receives your IP address and browser information when the player loads and may use its own storage. Your notes remain available without loading it.</p>
+        <button type="button" onClick={() => setAllowedVideo(videoId)}>Load this video</button>
+        <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+        <a href="/cookies">Privacy choices</a>
+      </div> : videoId ? (
         <div ref={boxRef} className={`wb-video-shell${isFull ? " is-fullscreen" : ""}`}>
           <div className="wb-video-frame">
             <Youtube

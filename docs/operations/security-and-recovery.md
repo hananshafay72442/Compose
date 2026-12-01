@@ -22,3 +22,9 @@ Preserve encryption/session secrets separately in approved secret storage. Resto
 - Restore only from a verified backup or roll back compatible code.
 - Recheck login, private-room isolation, file downloads and notification preferences.
 - Verify backup restoration, real push/email delivery and mobile/browser behavior separately; passing mocked tests is not sufficient.
+
+## Public information and feedback
+
+Privacy, terms, cookie choices, accessibility and feedback pages are available without sign-in. Feedback submission requires an account and uses private support tickets; operators review them with `flask support-tickets`. New categories include privacy, security and accessibility. Do not promise automatic email replies. Submission budgets are per process, not distributed.
+
+Optional Google Tag Manager loading is gated by a versioned browser preference. Audit the actual container before changing tags; the analytics choice does not authorize advertising. Videos require a click before the YouTube player loads. See [video review backlog](video-review-backlog.md) for remaining checks and policy-owner details still needed.

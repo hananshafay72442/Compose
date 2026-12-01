@@ -6,5 +6,7 @@ export default function AccountNavigation() {
         <NavLink to="/dashboard/profile">Profile</NavLink>
         <NavLink to="/dashboard/settings">Settings</NavLink>
         <NavLink to="/dashboard/support">Support</NavLink>
+        <NavLink to="/feedback">Feedback</NavLink>
+        <NavLink to="/privacy">Privacy</NavLink>
     </nav>;
 }

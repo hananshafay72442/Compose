@@ -35,6 +35,11 @@ export default function Footer({ signedIn }) {
                         <FooterLink to="/register">Create an account</FooterLink>
                     </>}
                     <FooterLink to="/dashboard">Dashboard</FooterLink>
+                    <FooterLink to="/feedback">Give feedback</FooterLink>
+                    <FooterLink to="/privacy">Privacy</FooterLink>
+                    <FooterLink to="/terms">Terms</FooterLink>
+                    <FooterLink to="/cookies">Cookies & choices</FooterLink>
+                    <FooterLink to="/accessibility">Accessibility</FooterLink>
                 </nav>
             </div>
             <div className={styles.colophon}>

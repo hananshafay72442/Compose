@@ -14,12 +14,12 @@ class PublicSiteTest(unittest.TestCase):
         self.app.add_url_rule('/api/example', 'example', view_func=lambda: {'ok': True})
         self.client = self.app.test_client()
 
-    def test_only_public_homepage_is_in_sitemap(self):
+    def test_only_public_pages_are_in_sitemap(self):
         response = self.client.get('/sitemap.xml')
         self.assertEqual(response.mimetype, 'application/xml')
         root = ElementTree.fromstring(response.data)
         self.assertEqual([node.text for node in root.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')],
-                         ['https://createcompose.com/'])
+                         ['https://createcompose.com' + path for path in ('/', '/privacy', '/terms', '/cookies', '/accessibility', '/feedback')])
 
     def test_robots_advertises_sitemap_and_excludes_private_routes(self):
         response = self.client.get('/robots.txt')
@@ -50,6 +50,8 @@ class PublicSiteTest(unittest.TestCase):
         self.assertEqual(response.headers['X-Robots-Tag'], 'noindex')
         self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
         self.assertIn('max-age=', response.headers['Strict-Transport-Security'])
+        self.assertEqual(response.headers['Permissions-Policy'], 'camera=(), microphone=(), geolocation=(), payment=()')
+        self.assertEqual(response.headers['X-XSS-Protection'], '0')
         self.assertIsNone(response.headers.get('Access-Control-Allow-Origin'))
         self.assertIsNone(self.client.get('/').headers.get('X-Robots-Tag'))
 

@@ -93,7 +93,7 @@ function ReportForm() {
             {copied && <p role="status" className={styles.copyStatus}>{copied}</p>}
         </form>
         {tickets.length > 0 && <section className={styles.ticketList} aria-label="Your reports"><h3>Your reports</h3>
-            {tickets.map(ticket => <div key={ticket.id}><span><small>#{ticket.id} · {ticket.kind === 'problem' ? 'Problem' : 'Suggestion'}</small><strong>{ticket.title}</strong></span><span className={styles.ticketStatus}>{ticket.status === 'resolved' ? 'Resolved' : 'Open'}</span></div>)}
+            {tickets.map(ticket => <div key={ticket.id}><span><small>#{ticket.id} · {({ problem: 'Problem', suggestion: 'Suggestion', access: 'Accessibility', privacy: 'Privacy', security: 'Security' }[ticket.kind] || 'Report')}</small><strong>{ticket.title}</strong></span><span className={styles.ticketStatus}>{ticket.status === 'resolved' ? 'Resolved' : 'Open'}</span></div>)}
         </section>}
     </aside>;
 }

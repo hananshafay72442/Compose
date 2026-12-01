@@ -4,6 +4,20 @@ Reviewed 1 December 2026. This is the persistent task list for the two uploaded 
 
 Sources: `VID_20261130_130728_457.mp4` (security checklist) and `VID_20261130_130516_072.mp4` (legal/accessibility checklist). Recommendations below were extracted from the visible on-screen lists throughout both videos and compared with the available Compose source. Spoken-only qualifications were not transcribed. This was a targeted source review, not a complete live audit.
 
+## Implementation update — 1 December 2026
+
+Shipped in the follow-up implementation:
+
+- Public `/privacy`, `/terms`, `/cookies`, `/accessibility` and `/feedback` routes, original animated owl/otter SVGs, mobile layouts and section navigation.
+- Footer, account navigation and registration links. Public sitemap includes the new pages.
+- Feedback uses the existing private support ticket store and management command, with privacy, security and accessibility categories. No new database migration is needed. Per-account submission throttling and request-body limits are added; existing CSRF, account isolation and retry deduplication remain.
+- Google Tag Manager is removed from static HTML and loads only after explicit optional-analytics permission. Essential-only, preference withdrawal/reload, invalid-storage defaults and cross-tab withdrawal handling are implemented. This does not audit or certify the remote container: confirm it contains analytics only before enabling non-analytics tags.
+- YouTube player click-to-load for each recording, with privacy explanation and an external-link alternative.
+- Restrictive camera/microphone/geolocation/payment permissions and disabled legacy browser XSS filtering; existing CSP is retained rather than guessing a script allowlist.
+- Dependabot configuration for npm, pip and Actions, plus a weekly/on-push dependency audit workflow with frontend build/tests. Remote checks must complete before dependency status is called clean.
+
+Still unresolved: publish an operator identity and public contact address (especially for users unable to sign in); inspect GTM events/vendors; confirm actual provider retention/backup schedules and jurisdiction-specific obligations. Feedback presently requires sign-in. No legal certification, complete accessibility conformance, distributed limiter, malware scanner, or complete penetration test is claimed. The priority checklist below remains open where broader verification is needed.
+
 ## Priority work
 
 - [ ] **Public privacy and terms pages:** publish accurate, accessible pages linked from registration and the footer. Describe account data, room content/files, university credentials/session storage, Google authentication, push notifications, providers, retention, deletion and a real operator contact. Establish the actual facts before drafting policy promises.

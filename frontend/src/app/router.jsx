@@ -21,6 +21,8 @@ async function redirectSignedIn(args) {
 
 const routes = [
     { path: routePaths.home, Component: HomePage, loader: loadPublicUser },
+    ...['privacy', 'terms', 'cookies', 'accessibility'].map(path => ({ path: '/' + path, lazy: async () => ({ Component: (await import('../pages/trust/PolicyPage')).default }) })),
+    { path: '/feedback', loader: loadPublicUser, lazy: async () => ({ Component: (await import('../pages/trust/FeedbackPage')).default }) },
     { path: routePaths.login, Component: LoginPage, loader: redirectSignedIn },
     { path: routePaths.register, Component: RegisterPage, loader: redirectSignedIn },
     { path: routePaths.verifyEmail, Component: RegisterPage },

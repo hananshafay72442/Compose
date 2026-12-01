@@ -23,6 +23,8 @@ def install_public_site(app):
     @app.after_request
     def response_headers(response):
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()')
+        response.headers.setdefault('X-XSS-Protection', '0')
         response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
         response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
         response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'")
@@ -43,5 +45,5 @@ def install_public_site(app):
         # Private workspaces and account/preview routes are deliberately excluded.
         return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
                         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-                        f'<url><loc>{escape(origin + "/")}</loc></url></urlset>\n',
+                        + ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in ('/', '/privacy', '/terms', '/cookies', '/accessibility', '/feedback')) + '</urlset>\n',
                         mimetype='application/xml')
