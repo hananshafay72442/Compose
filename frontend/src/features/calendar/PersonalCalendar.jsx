@@ -84,21 +84,47 @@ export default function PersonalCalendar() {
         <Link to={item.url}><time dateTime={item.dueDate || item.at}>{item.dueDate ? 'All day' : clock.format(new Date(item.at))}</time><span><strong>{item.title}</strong>{item.kind === 'event' && item.description && <small>{item.description}</small>}<small>{item.sourceName || item.category}{item.completed ? ' · Completed' : ''}</small></span></Link>
     </li>)}</ul>;
     return <section className={styles.page} aria-label="Personal calendar">
-        <header className={styles.header}><div><h2>Calendar</h2><p>Your rooms and university · {zone.replaceAll('_', ' ')}</p></div>
-            <div className={styles.headerActions}><Link to="/dashboard/deadlines">View all deadlines</Link><button type="button" onClick={() => setSyncOpen(true)}>Google Calendar ↗</button></div></header>
-        <div className={styles.toolbar}>
-            <div className={styles.navigation}><button type="button" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
-                <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelection(today); }}>Today</button>
-                <button type="button" aria-label="Next month" onClick={() => move(1)}>›</button></div>
-            <label className={styles.month}><span>{first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span><input type="month" aria-label="Choose month" value={month} min="2000-01" max="2200-12" onChange={e => { if (/^(20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])$/.test(e.target.value)) setMonth(e.target.value); }} /></label>
+        <header className={styles.header}>
+            <h2>Calendar</h2>
+            <details className={styles.options} onKeyDown={event => {
+                if (event.key === 'Escape') {
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary').focus();
+                }
+            }}>
+                <summary>Options{(hidden.length > 0 || roomFilter !== 'all' || !completed) && <span className={styles.filterDot} aria-label="Filters active" />}</summary>
+                <div className={styles.optionsBody}>
+                    <p className={styles.zone}>Times in {zone.replaceAll('_', ' ')}. Date-only reminders at 9 AM in the item’s time zone.</p>
             <div className={styles.views} aria-label="Calendar view">{['month', 'agenda'].map(mode => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}>{mode === 'month' ? 'Month' : 'Agenda'}</button>)}</div>
-        </div>
         <fieldset className={styles.filters}><legend>Show in calendar</legend>
             {kinds.map(([kind, label]) => <label key={kind}><input type="checkbox" checked={!hidden.includes(kind)} onChange={() => toggleKind(kind)} />{label}</label>)}
             <label><input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} /> Completed</label>
             <label>Room<select aria-label="Calendar room" value={roomFilter} onChange={e => setRoomFilter(e.target.value)}><option value="all">All rooms</option>{[...new Map((loaded?.items || []).filter(item => item.roomId).map(item => [item.roomId, item.sourceName])).entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
             <span>{items.length} items</span>
         </fieldset>
+                    <div className={styles.headerActions}>
+                        <Link to="/dashboard/deadlines">View all deadlines</Link>
+                        <button type="button" onClick={event => {
+                            const details = event.currentTarget.closest('details');
+                            details.open = false;
+                            details.querySelector('summary').focus();
+                            setSyncOpen(true);
+                        }}>Google Calendar ↗</button>
+                    </div>
+                    <button className={styles.closeOptions} type="button" onClick={event => {
+                        const details = event.currentTarget.closest('details');
+                        details.open = false;
+                        details.querySelector('summary').focus();
+                    }}>Done</button>
+                </div>
+            </details>
+        </header>
+        <div className={styles.toolbar}>
+            <label className={styles.month}><span>{first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span><input type="month" aria-label="Choose month" value={month} min="2000-01" max="2200-12" onChange={e => { if (/^(20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])$/.test(e.target.value)) setMonth(e.target.value); }} /></label>
+            <div className={styles.navigation}><button type="button" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
+                <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelection(today); }}>Today</button>
+                <button type="button" aria-label="Next month" onClick={() => move(1)}>›</button></div>
+        </div>
         {!loaded && <p role="status">Loading calendar…</p>}
         {loaded?.error && <p role="alert">{loaded.error} <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
         {view === 'month' ? <div className={styles.grid} role="group" aria-label={first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
@@ -126,7 +152,8 @@ export default function PersonalCalendar() {
             {!loaded ? <p role="status">Loading items…</p> : loaded.error ? <p>Items could not be loaded. Use Retry above.</p>
                 : byDay.get(selectedDate)?.length ? renderItems(byDay.get(selectedDate)) : <p>No matching items on this date.</p>}
         </section>}
-        <p className={styles.hint}>Select a date to see every item below. Timed items use your chosen time zone. Date-only reminders arrive at 9 AM in the item’s time zone.</p>
+        <p className={styles.hint}>Select a date to see its items below.</p>
         {syncOpen && <CalendarSubscription onClose={() => setSyncOpen(false)} />}
     </section>;
 }
+
