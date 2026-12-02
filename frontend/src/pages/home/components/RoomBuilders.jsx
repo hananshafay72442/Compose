@@ -4,9 +4,6 @@ export default function RoomBuilders() {
     return (
         <svg className={styles.scene} viewBox="0 0 640 510" width="640" height="510" aria-hidden="true" focusable="false">
             <g strokeLinecap="round" strokeLinejoin="round">
-            {/* A two-color editorial field with an open edge. */}
-                <path fill="var(--art-wash)" d="M80 158C126 85 232 61 338 67c120 7 208 58 229 137 20 74-12 155-82 199-77 49-229 61-335 14C67 380 27 286 48 209c6-21 17-37 32-51Z"/>
-                <path fill="var(--art-lilac)" d="M371 75c103 14 176 61 196 129 20 74-12 155-82 199-39 25-94 39-152 43L464 287Z"/>
                 <path fill="none" stroke="var(--art-violet)" strokeWidth="2" d="M102 124c17-15 36-27 57-34m360 287c29-24 47-52 54-84" opacity=".7"/>
                 <path fill="var(--art-violet)" d="M75 184l6-15 6 15 15 6-15 6-6 15-6-15-15-6Zm454-59 4-11 4 11 11 4-11 4-4 11-4-11-11-4Z"/>
                 <circle cx="563" cy="154" r="4" fill="var(--art-violet)"/>
@@ -106,3 +103,4 @@ export default function RoomBuilders() {
         </svg>
     );
 }
+
