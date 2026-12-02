@@ -1,21 +1,4 @@
 .hero {
-    --hero-line: color-mix(in srgb, var(--accent) 28%, var(--border));
-    --hero-paper-shadow: color-mix(in srgb, var(--surface) 77%, var(--brand-base));
-    --hero-device: color-mix(in srgb, var(--surface) 87%, var(--brand-base));
-    --hero-device-shade: color-mix(in srgb, var(--surface) 64%, var(--brand-base));
-    --hero-device-edge: color-mix(in srgb, var(--surface) 49%, var(--brand-base));
-    --hero-device-outline: color-mix(in srgb, var(--accent-strong) 55%, var(--hero-device));
-    --hero-device-highlight: color-mix(in srgb, var(--text-on-accent) 36%, var(--hero-device));
-    --hero-device-mark: color-mix(in srgb, var(--accent-strong) 74%, var(--brand-spine));
-    --hero-shirt: color-mix(in srgb, #83b1a9 76%, var(--surface));
-    --hero-shirt-detail: #3e706b;
-    --hero-memo: color-mix(in srgb, #9acca5 34%, var(--surface));
-    --hero-memo-ink: color-mix(in srgb, #36816f 66%, var(--text));
-    --hero-memo-warm: color-mix(in srgb, #e6b483 32%, var(--surface));
-    --hero-warm-ink: color-mix(in srgb, #b56f41 62%, var(--text));
-    --hero-sleeve-line: color-mix(in srgb, var(--brand-spine) 84%, #242238);
-    --hero-pencil: color-mix(in srgb, var(--accent-strong) 65%, var(--surface));
-
     --field-tint: var(--brand-base);
     --underline-tint: var(--accent);
 
@@ -123,136 +106,122 @@
 .secondary:is(:active,:focus-visible)::before { opacity: 1; }
 @media (hover: hover) { .secondary:hover::before { opacity: 1; } }
 
+/* Keep paper and clothing warm; reserve palette colors for the workspace. */
 .visual {
+    --art-ink: #211a3b;
+    --art-milk: #fffcf7;
+    --art-violet: #6544e4;
+    --art-indigo: #392785;
+    --art-wash: #e8dfff;
+    --art-lilac: #bca8ff;
+    --art-line: #9f8cbb;
+    --art-lime: #d9f974;
     position: relative;
-    isolation: isolate;
     width: 114%;
     margin-left: -5%;
     aspect-ratio: 640 / 510;
-    touch-action: pan-y pinch-zoom;
-    transform: perspective(1000px) rotateX(var(--hero-tilt-x, 0deg)) rotateY(var(--hero-tilt-y, 0deg)) rotateZ(var(--hero-tilt-z, 0deg));
 }
-.blob {
+:root[data-palette="cobalt"] .visual {
+    --art-violet: #3264ce; --art-indigo: #214491; --art-wash: #dce9ff;
+    --art-lilac: #a1bcf8; --art-line: #869aba;
+}
+:root[data-palette="green"] .visual {
+    --art-violet: #297854; --art-indigo: #244d42; --art-wash: #d6f0e3;
+    --art-lilac: #92c9ae; --art-line: #799e8d;
+}
+:root[data-theme="dark"] .visual {
+    --art-violet: #7355cf; --art-indigo: #382851; --art-wash: #827399;
+    --art-lilac: #a390c8; --art-line: #514563;
+}
+:root[data-theme="dark"][data-palette="cobalt"] .visual {
+    --art-violet: #486bc0; --art-indigo: #263658; --art-wash: #7c93b6;
+    --art-lilac: #a1b9dc; --art-line: #4c5e7e;
+}
+:root[data-theme="dark"][data-palette="green"] .visual {
+    --art-violet: #38795d; --art-indigo: #23483b; --art-wash: #729984;
+    --art-lilac: #95bea5; --art-line: #405f51;
+}
+
+.scene { display: block; width: 100%; height: auto; }
+.spot {
     position: absolute;
-    z-index: -1;
-    inset: 10% 9% 13%;
-    pointer-events: none;
-}
-.blob::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 46% 54% 58% 42% / 52% 39% 61% 48%;
-    background:
-        radial-gradient(ellipse at 34% 26%, color-mix(in srgb, var(--surface) 83%, var(--brand-base)), transparent 65%),
-        linear-gradient(146deg, var(--accent-soft), color-mix(in srgb, var(--surface) 66%, var(--brand-base)));
-    box-shadow: inset 0 0 0 1px var(--hero-line);
-    /* The silhouette breathes on its own; pointer movement stays on its parent. */
-    animation: blobMorph 12s cubic-bezier(.45, 0, .55, 1) infinite;
-}
-.scene {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-.hotspot {
-    position: absolute;
-    left: var(--spot-x);
-    top: var(--spot-y);
+    left: var(--x);
+    top: var(--y);
+    width: max(44px, var(--w));
+    height: max(44px, var(--h));
     transform: translate(-50%, -50%);
-}
-.hotspot[data-tool='board'] { --spot-x: 64%; --spot-y: 28%; }
-.hotspot[data-tool='video'] { --spot-x: 70%; --spot-y: 67%; }
-.hotspot[data-tool='discussion'] { --spot-x: 31%; --spot-y: 79%; }
-.hotspot button {
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
     border: 0;
-    border-radius: 50%;
+    border-radius: 10px;
+    padding: 0;
     background: transparent;
-    color: var(--accent-strong);
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
-.hotspot button span {
+.spot[data-tool="video"] { --x: 23.75%; --y: 64.5%; --w: 10%; --h: 8%; }
+.spot[data-tool="board"] { --x: 41.25%; --y: 52%; --w: 11%; --h: 14%; }
+.spot[data-tool="discussion"] { --x: 70.2%; --y: 52.55%; --w: 22%; --h: 16%; }
+.spot::before {
+    content: '+';
+    position: absolute;
+    right: -3px;
+    top: -3px;
     display: grid;
-    width: 26px;
-    height: 26px;
     place-items: center;
-    border: 1px solid var(--accent-border);
+    width: 15px;
+    height: 15px;
     border-radius: 50%;
     background: var(--surface);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-    font: 600 19px/1 var(--font-display);
-    transition: transform .28s var(--landing-motion), background-color .2s ease;
+    color: var(--text);
+    border: 1px solid var(--accent-border);
+    font: 700 12px/1 var(--font-body);
 }
-@media (hover: hover) {
-    .hotspot button:hover span { transform: scale(1.17); }
+.spot[aria-pressed="true"]::before { content: '−'; }
+.spot span {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: calc(100% + 4px);
+    transform: translateX(-50%);
+    border-radius: 999px;
+    padding: 5px 9px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--accent-border);
+    font: 650 .75rem/1.3 var(--font-body);
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
 }
-.hotspot button[aria-pressed="true"] span { background: var(--action); color: var(--text-on-accent); }
-.hotspot button:focus-visible { outline-offset: -3px; }
-.laptopMark { transform-box: fill-box; transform-origin: center; }
-.visual[data-active-tool='video'] .laptopMark { animation: laptopNudge .6s var(--landing-motion); }
-.visual[data-active-tool='board'] .boardPath { animation: tracePins .65s ease-out; }
-.visual[data-active-tool='discussion'] .notebookLines { animation: notebookMark .64s ease-out; }
+.spot[aria-pressed="true"], .spot:focus-visible { z-index: 2; }
+.spot[aria-pressed="true"] span, .spot:focus-visible span { visibility: visible; }
+@media (hover: hover) and (pointer: fine) {
+    .spot:hover { box-shadow: 0 0 0 2px var(--art-indigo); }
+}
 
-.board { animation: boardFloat 6s ease-in-out infinite; }
-.writingHand { transform-origin: 219px 386px; animation: jot 7s ease-in-out infinite; }
-.steam { animation: steam 4s ease-in-out infinite; }
-.leftEye, .rightEye { transform-box: fill-box; transform-origin: center; animation: blink 6s linear infinite; }
-.rightEye { animation-delay: -2.4s; }
-
-.visual[data-offscreen='true'] .blob::before,
-.visual[data-offscreen='true'] :is(.board, .writingHand, .steam, .leftEye, .rightEye, .boardPath, .laptopMark, .notebookLines) {
-    animation-play-state: paused;
+/* Each response runs once. No idle animation, pointer tracking or frame loop. */
+@media (prefers-reduced-motion: no-preference) {
+    .visual[data-active-tool="board"] .check { animation: drawCheck .46s ease-out; }
+    .visual[data-active-tool="video"] .playhead { animation: scrub .85s ease-in-out both; }
+    .visual[data-active-tool="discussion"] .dots circle { animation: reply .48s ease-in-out; }
+    .visual[data-active-tool="discussion"] .dots circle:nth-child(2) { animation-delay: .09s; }
+    .visual[data-active-tool="discussion"] .dots circle:nth-child(3) { animation-delay: .18s; }
 }
-
-@keyframes blobMorph {
-    0%, 100% {
-        border-radius: 46% 54% 58% 42% / 52% 39% 61% 48%;
-        transform: translate(-4px, 3px) rotate(-5deg) scale(1, 1);
-    }
-    25% {
-        border-radius: 58% 42% 43% 57% / 41% 56% 44% 59%;
-        transform: translate(5px, -5px) rotate(1deg) scale(1.025, .97);
-    }
-    50% {
-        border-radius: 39% 61% 52% 48% / 58% 43% 57% 42%;
-        transform: translate(3px, 4px) rotate(5deg) scale(.98, 1.035);
-    }
-    75% {
-        border-radius: 53% 47% 39% 61% / 45% 59% 41% 55%;
-        transform: translate(-5px, -3px) rotate(-2deg) scale(1.035, .985);
-    }
+@keyframes drawCheck {
+    from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+    to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
-@keyframes boardFloat { 50% { transform: translateY(-8px); } }
-@keyframes laptopNudge { 40% { transform: rotate(-9deg) scale(1.4); } }
-@keyframes tracePins { from { stroke-dashoffset: 26; opacity: 1; } }
-@keyframes notebookMark { 42% { stroke: var(--accent-strong); stroke-width: 2.1px; } }
-@keyframes jot {
-    24%, 42%, 65% { transform: rotate(0); }
-    31%, 49% { transform: rotate(-2deg); }
-    37%, 56% { transform: rotate(1.5deg); }
-}
-@keyframes steam {
-    0% { transform: translateY(3px); opacity: 0; }
-    42% { opacity: .72; }
-    100% { transform: translateY(-8px); opacity: 0; }
-}
-@keyframes blink { 0%, 45%, 51%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.14); } }
+@keyframes scrub { from { transform: translateX(0); } to { transform: translateX(33px); } }
+@keyframes reply { 45% { transform: translateY(-6px); } }
 
 @keyframes heroIn { from { opacity: 0; transform: translateY(14px); } }
 @keyframes underlineIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 @media (prefers-reduced-motion: no-preference) {
-    .hero::before, .hero::after {
+    .hero::after {
         transition: transform 520ms var(--landing-motion), opacity 450ms ease;
     }
-    .hero::before { transform: translate(var(--field-x, 0px), var(--field-y, 0px)); }
     .hero::after {
-        transform: translate(var(--field-x, var(--field-rest-x, 0px)), var(--field-y, var(--field-rest-y, 0px)));
+        transform: translate(var(--field-rest-x, 0px), var(--field-rest-y, 0px));
     }
     .hero:has(.visual[data-active-tool])::after { opacity: 1; }
     .openingLine, .closingLine { animation: heroIn 590ms var(--landing-motion) both; }
@@ -307,13 +276,4 @@
 @media (prefers-reduced-motion: reduce) {
     .copy, .accentWord::after { animation: none; }
     .secondary svg { transition: none; transform: none !important; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .visual { transform: none; }
-    .blob::before, .board, .writingHand, .steam, .leftEye, .rightEye { animation: none; }
-    .visual[data-active-tool] :is(.boardPath, .laptopMark, .notebookLines) { animation: none; }
-    .steam { opacity: .45; }
-    .hotspot button span { transition: none; }
-    .hotspot button:hover span { transform: none; }
 }
