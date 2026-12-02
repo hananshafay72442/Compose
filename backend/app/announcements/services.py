@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
 from ..models.announcements import Announcements
+from ..notifications.room_alerts import invalidate, publication_alerts
 from ..rooms.moderation_services import record_action
 
 
@@ -43,10 +44,12 @@ def create_announcement(title, announcement, room_id, creator_id):
     try:
         db.session.flush()
         record_action(room_id, creator_id, 'announcement.create', 'announcement', record.id, 'Announcement published.')
+        recipients = publication_alerts(room_id, creator_id, 'announcement', record.id, record.title)
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
         raise
+    invalidate(recipients)
     return announcement_data(record, creator_id, "member"), 201
 
 

@@ -13,6 +13,7 @@ const emptyInbox = endpoints.map(() => emptyPage);
 const numericId = id => Number(String(id).replace('moodle-', '')) || 0;
 const order = (a, b) => Number(Boolean(b.actionRequired)) - Number(Boolean(a.actionRequired)) || b.createdAt.localeCompare(a.createdAt) || Math.abs(numericId(b.id)) - Math.abs(numericId(a.id));
 const labels = {hour: 'Room reminder', personal: 'Your reminder', message: 'New message', mention: 'Mention', reply: 'Reply',
+    announcement: 'New announcement', deadline_created: 'New deadline',
     moodle: 'University activity', approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon', due15: 'Due in 15 minutes', due_now: 'Deadline reached', account: 'Account security'};
 
 function isOpenConversation(url, location) {
@@ -47,17 +48,22 @@ export function NotificationProvider({ children }) {
             busy = true;
             const version = revision.current;
             try {
-                const data = await Promise.all(endpoints.map(path => api(path, { signal: controller.signal })));
+                const results = await Promise.allSettled(endpoints.map(path => api(path, { signal: controller.signal })));
                 if (controller.signal.aborted || revision.current !== version) return;
                 const recent = [];
-                data.forEach((page, index) => {
+                results.forEach((result, index) => {
+                    if (result.status !== 'fulfilled') return;
+                    const page = result.value;
                     const newest = page.notifications.find(row => !row.actionRequired);
                     if (newest && !newest.read && Math.abs(numericId(newest.id)) > latest.current[index]
                         && Date.parse(newest.createdAt) >= started.current - 1000) recent.push(newest);
                     latest.current[index] = Math.max(latest.current[index], Math.abs(numericId(newest?.id || 0)));
                 });
                 if (recent.length && notify.current) setToast(recent.sort(order)[0]);
-                setInbox(data); setError('');
+                setInbox(current => current.map((page, index) =>
+                    results[index].status === 'fulfilled' ? results[index].value : page));
+                setError(results.some(result => result.status === 'rejected')
+                    ? 'Some notifications couldn’t load.' : '');
             } catch (err) { if (!controller.signal.aborted) setError(err.message); }
             finally {
                 busy = false;

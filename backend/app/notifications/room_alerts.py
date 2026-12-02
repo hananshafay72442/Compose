@@ -138,34 +138,22 @@ def alert_data(row, room):
             "read": row.read_at is not None, "createdAt": row.created_at.isoformat() + "Z"}
 
 
-def message_alerts(message):
-    """Queue one alert per eligible recipient, without calling the push provider."""
-    if message.review_status != 'published' or message.deleted_at is not None:
-        return set()
-    # A write holds the room row lock (require_room). Batch the fan-out instead
-    # of running membership/settings/subscription queries for each recipient.
-    key = f"message:{message.id}"
+def _eligible_recipients(room_id, actor_id, event_key):
+    # The caller holds the room row lock, so duplicate queue entries are
+    # prevented even if multiple requests try to notify for the same item.
     recipients = db.session.scalars(select(RoomMember.user_id)
         .outerjoin(RoomAlertSetting, (RoomAlertSetting.room_id == RoomMember.room_id)
                    & (RoomAlertSetting.user_id == RoomMember.user_id))
-        .where(RoomMember.room_id == message.room_id, RoomMember.user_id != message.sender_id,
+        .where(RoomMember.room_id == room_id, RoomMember.user_id != actor_id,
                RoomAlertSetting.user_id.is_(None))).all()
     if not recipients:
         return set()
     existing = set(db.session.scalars(select(RoomAlert.user_id).where(
-        RoomAlert.room_id == message.room_id, RoomAlert.event_key == key)).all())
-    mentions = {entry["userId"] for entry in message.mentions or []}
-    reply_to = message.reply_to.sender_id if message.reply_to else None
-    sender = message.sender.name
-    alerts = {}
-    for user in recipients:
-        if user in existing:
-            continue
-        kind = 'mention' if user in mentions else 'reply' if user == reply_to else 'message'
-        text = {'mention':'mentioned you','reply':'replied to you','message':'sent a message'}[kind]
-        alerts[user] = RoomAlert(room_id=message.room_id, user_id=user, kind=kind, event_key=key,
-            group_key=f'chat:{message.group_id}', title=f'{sender} {text}'[:150],
-            source={'kind':'message','id':message.id})
+        RoomAlert.room_id == room_id, RoomAlert.event_key == event_key)))
+    return set(recipients) - existing
+
+
+def _save_room_alerts(alerts):
     if not alerts:
         return set()
     db.session.add_all(alerts.values())
@@ -177,3 +165,35 @@ def message_alerts(message):
     db.session.add_all(RoomPushDelivery(alert_id=alerts[uid].id,subscription_id=sid)
                        for sid, uid in subscriptions)
     return set(alerts)
+
+
+def publication_alerts(room_id, actor_id, source_kind, item_id, title):
+    kind = {'announcement': 'announcement', 'deadline': 'deadline_created'}[source_kind]
+    key = f'published:{source_kind}:{item_id}'
+    alerts = {
+        user: RoomAlert(room_id=room_id, user_id=user, kind=kind, event_key=key,
+            group_key=key, title=title[:150], source={'kind': source_kind, 'id': item_id})
+        for user in _eligible_recipients(room_id, actor_id, key)
+    }
+    return _save_room_alerts(alerts)
+
+
+def message_alerts(message):
+    """Queue one alert per eligible recipient, without calling the push provider."""
+    if message.review_status != 'published' or message.deleted_at is not None:
+        return set()
+    key = f'message:{message.id}'
+    recipients = _eligible_recipients(message.room_id, message.sender_id, key)
+    if not recipients:
+        return set()
+    mentions = {entry["userId"] for entry in message.mentions or []}
+    reply_to = message.reply_to.sender_id if message.reply_to else None
+    sender = message.sender.name
+    alerts = {}
+    for user in recipients:
+        kind = 'mention' if user in mentions else 'reply' if user == reply_to else 'message'
+        text = {'mention':'mentioned you','reply':'replied to you','message':'sent a message'}[kind]
+        alerts[user] = RoomAlert(room_id=message.room_id, user_id=user, kind=kind, event_key=key,
+            group_key=f'chat:{message.group_id}', title=f'{sender} {text}'[:150],
+            source={'kind':'message','id':message.id})
+    return _save_room_alerts(alerts)

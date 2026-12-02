@@ -8,6 +8,7 @@ from . import deadlines_bp
 from ..extensions import db
 from ..models.deadlines import RoomDeadline, DeadlineCompletion, completed_for
 from ..models.messaging import utc_now
+from ..notifications.room_alerts import invalidate, publication_alerts
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
 from ..rooms.moderation_services import record_action
 
@@ -152,7 +153,9 @@ def create_deadline(room_id):
     db.session.add(row)
     db.session.flush()
     record_action(room.id, member.user_id, 'deadline.create', 'deadline', row.id, 'Deadline created.')
+    recipients = publication_alerts(room.id, member.user_id, 'deadline', row.id, row.title)
     db.session.commit()
+    invalidate(recipients)
     return deadline_data(row, member.user_id, role), 201
 
 

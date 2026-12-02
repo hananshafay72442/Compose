@@ -3,7 +3,7 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 from app.extensions import db
-from app.models import RoomAlert, RoomDeadline, UserSettings, PushSubscription, RoomPushDelivery
+from app.models import RoomAlert, RoomAlertSetting, RoomDeadline, UserSettings, PushSubscription, RoomPushDelivery
 from app.models.messaging import utc_now
 from app.notifications.room_alerts import enqueue
 from app.notifications.room_push import deliver_room_push, generate_offline_deadlines
@@ -75,6 +75,56 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(deliver_room_push(sender=lambda **kw:delivered.append(kw)),1)
         self.assertEqual(deliver_room_push(sender=lambda **kw:delivered.append(kw)),0)
         self.assertEqual(len(delivered),1)
+
+    def test_room_publications_notify_members_and_queue_only_opted_in_devices(self):
+        self.app.config.update(VAPID_PRIVATE_KEY='test', VAPID_PUBLIC_KEY='test', VAPID_SUBJECT='mailto:test@example.com')
+        for uid in (1, 2, 3, 4):
+            self.sign_in(uid)
+            response = self.write('/api/account/settings', {'notificationsEnabled': uid != 4, 'pushEnabled': True}, 'PATCH')
+            self.assertEqual(response.status_code, 200)
+            db.session.add(PushSubscription(user_id=uid, endpoint_hash=str(uid) * 64,
+                endpoint=f'https://fcm.googleapis.com/fcm/send/test-{uid}', p256dh='test', auth='test'))
+            db.session.commit()
+        self.sign_in(1)
+        root = f'/api/rooms/{self.room_id}'
+        with patch('app.notifications.room_alerts.socketio.emit') as emit:
+            announcement = self.write(root + '/announcements', {'title': 'Lab update', 'announcement': 'See the new schedule.'})
+            deadline = self.write(root + '/deadlines', {'title': 'Final report',
+                'dueAt': (utc_now() + timedelta(days=10)).isoformat() + 'Z'})
+        self.assertEqual(announcement.status_code, 201)
+        self.assertEqual(deadline.status_code, 201)
+        self.assertEqual([call.kwargs['to'] for call in emit.call_args_list].count('user:2'), 2)
+        self.assertEqual([call.kwargs['to'] for call in emit.call_args_list].count('user:4'), 2)
+
+        room_url = f'/dashboard/rooms/{self.token}'
+        expected = {
+            'announcement': ('Lab update', f"{room_url}?view=announcements&announcement={announcement.json['id']}"),
+            'deadline_created': ('Final report', f"{room_url}?view=deadlines&deadline={deadline.json['id']}"),
+        }
+        for uid in (1, 2, 3, 4):
+            self.sign_in(uid)
+            response = self.client.get('/api/notifications/room-activity')
+            self.assertEqual(response.status_code, 200)
+            actual = {row['kind']: (row['title'], row['url']) for row in response.json['notifications']}
+            self.assertEqual(actual, expected if uid in (2, 4) else {})
+
+        self.sign_in(1)
+        db.session.add(RoomAlertSetting(room_id=self.room_id, user_id=4))
+        db.session.commit()
+        removed = self.write(root + '/announcements', {'title': 'Withdrawn', 'announcement': 'Draft'})
+        self.assertEqual(removed.status_code, 201)
+        self.assertEqual(db.session.scalars(select(RoomAlert.user_id).where(RoomAlert.title == 'Withdrawn')).all(), [2])
+        self.assertEqual(self.write(f"{root}/announcements/{removed.json['id']}", method='DELETE').status_code, 200)
+
+        sent = []
+        self.assertEqual(deliver_room_push(sender=lambda **request: sent.append(request)), 2)
+        self.assertEqual(deliver_room_push(sender=lambda **request: sent.append(request)), 0)
+        self.assertEqual({request['subscription_info']['endpoint'].rsplit('/', 1)[1] for request in sent}, {'test-2'})
+        content = {data['title']: data for data in (json.loads(request['data']) for request in sent)}
+        self.assertEqual(content['New announcement']['url'], expected['announcement'][1])
+        self.assertEqual(content['New announcement']['body'], 'Lab update\nTeam')
+        self.assertEqual(content['New deadline']['url'], expected['deadline_created'][1])
+        self.assertTrue(content['New deadline']['body'].startswith('Final report\nDue:'))
 
     def test_offline_deadlines_use_each_members_saved_preference(self):
         self.app.config.update(VAPID_PRIVATE_KEY='test', VAPID_PUBLIC_KEY='test', VAPID_SUBJECT='mailto:test@example.com')
