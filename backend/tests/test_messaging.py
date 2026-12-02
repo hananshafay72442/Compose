@@ -71,8 +71,8 @@ class MessagingTest(unittest.TestCase):
     def settings(self, **data):
         return self.write(self.base + '/settings', data, 'PATCH')
 
-    def upload(self, name='notes.txt', content=b'Hello'):
-        return self.client.post(self.root + '/upload', data={'file': (io.BytesIO(content), name)},
+    def upload(self, name='notes.txt', content=b'Hello', root=None):
+        return self.client.post((root or self.root) + '/upload', data={'file': (io.BytesIO(content), name)},
                                 headers=self.headers(), content_type='multipart/form-data')
 
     def test_profile_avatar_persists_and_is_shared_with_members_and_messages(self):
@@ -131,8 +131,10 @@ class MessagingTest(unittest.TestCase):
 
     def test_scheduled_send_is_private_cancellable_and_rechecks_permissions(self):
         from app.messaging.scheduled import dispatch_scheduled
-        original = self.send('Meeting notes').json
-        queue = self.root.rsplit('/', 1)[0] + '/scheduled-messages'
+        group = self.write(self.base + '/groups', {'name': 'Meeting'}).json
+        group_path = f"/api/rooms/{self.room_id}/groups/{group['id']}"
+        original = self.send('Meeting notes', root=group_path + '/messages').json
+        queue = group_path + '/scheduled-messages'
         send_at = utc_now() + timedelta(hours=2)
         data = {'body': 'Check the notes', 'sendAt': send_at.isoformat() + 'Z',
                 'clientId': str(uuid4()), 'replyToId': original['id']}
@@ -148,7 +150,7 @@ class MessagingTest(unittest.TestCase):
         self.assertEqual(dispatch_scheduled(send_at), 1)
         self.assertEqual(dispatch_scheduled(send_at), 0)
         self.sign_in(2)
-        messages = self.client.get(self.root).json['messages']
+        messages = self.client.get(group_path + '/messages').json['messages']
         self.assertEqual((messages[-1]['senderId'], messages[-1]['replyTo']['id']), (2, original['id']))
         data['clientId'] = str(uuid4())
         cancel = self.write(queue, data).json['id']
@@ -224,34 +226,77 @@ class MessagingTest(unittest.TestCase):
             self.assertEqual(self.client.get(self.root).status_code, 401)
 
     def test_room_and_group_permissions(self):
+        group = self.write(self.base + '/groups', {'name': 'Planning'}).json
+        group_url = f"{self.base}/groups/{group['id']}"
+        root = f"/api/rooms/{self.room_id}/groups/{group['id']}/messages"
         self.assertEqual(self.settings(messagingMode='admins').status_code, 200)
         self.sign_in(2)
-        self.assertEqual(self.send().status_code, 403)
-        self.assertEqual(self.upload().status_code, 403)
+        self.assertEqual(self.send(root=root).status_code, 403)
+        self.assertEqual(self.upload(root=root).status_code, 403)
         self.assertEqual(self.settings(messagingMode='all').status_code, 403)
         self.sign_in(4)
-        self.assertEqual(self.send().status_code, 201)
+        self.assertEqual(self.send(root=root).status_code, 201)
         self.sign_in(1)
-        group_url = self.base + f'/groups/{self.group_id}'
         self.write(group_url, {'messagingMode': 'all'}, 'PATCH')
         self.sign_in(2)
-        self.assertEqual(self.send().status_code, 403)
+        self.assertEqual(self.send(root=root).status_code, 403)
         self.sign_in(1)
         self.settings(messagingMode='all')
         self.write(group_url, {'messagingMode': 'admins'}, 'PATCH')
         self.sign_in(2)
-        self.assertEqual(self.send().status_code, 403)
+        self.assertEqual(self.send(root=root).status_code, 403)
         self.sign_in(1)
         self.settings(messagingMode='disabled')
-        self.assertEqual(self.send().status_code, 403)
-        self.assertEqual(self.client.get(self.root).status_code, 200)
+        self.assertEqual(self.send(root=root).status_code, 403)
+        self.assertEqual(self.client.get(root).status_code, 200)
 
-    def test_member_restriction_and_owner_controls(self):
+    def test_general_allows_room_members_to_message_even_when_other_groups_are_paused(self):
+        from app.messaging.scheduled import dispatch_scheduled
+
+        default = db.session.get(RoomGroup, self.group_id)
+        default.name = 'Main chat'
+        default.messaging_mode = 'disabled'
+        db.session.commit()
+        custom = self.write(self.base + '/groups', {'name': 'General'}).json
+        custom_root = f"/api/rooms/{self.room_id}/groups/{custom['id']}/messages"
+        self.assertFalse(custom['isGeneral'])
+        self.settings(messagingMode='disabled', allowUploads=False)
         self.write(self.base + '/members/2', {'canMessage': False}, 'PATCH')
         self.sign_in(2)
+        groups = self.client.get(self.base + '/workspace').json['groups']
+        general = next(group for group in groups if group['id'] == self.group_id)
+        self.assertEqual((general['name'], general['isGeneral'], general['messagingMode']),
+                         ('Main chat', True, 'all'))
+        posted = self.send()
+        self.assertEqual(posted.status_code, 201, posted.json)
+        self.assertEqual(self.send(root=custom_root).status_code, 403)
+        forwarded = self.write(f"{self.root}/{posted.json['id']}/forward",
+                               {'groupId': custom['id'], 'clientId': str(uuid4())})
+        self.assertEqual(forwarded.status_code, 403)
+        self.assertEqual(self.upload().json['error'], 'File sharing is disabled in this room.')
+
+        send_at = utc_now() + timedelta(hours=1)
+        scheduled = self.write(self.root.rsplit('/', 1)[0] + '/scheduled-messages',
+                               {'body': 'Later', 'sendAt': send_at.isoformat() + 'Z', 'clientId': str(uuid4())})
+        self.assertEqual(scheduled.status_code, 201, scheduled.json)
+        self.assertEqual(dispatch_scheduled(send_at), 1)
+        self.sign_in(1)
+        changed = self.write(self.base + f'/groups/{self.group_id}', {'messagingMode': 'admins'}, 'PATCH')
+        self.assertEqual(changed.json['messagingMode'], 'all')
+        room = db.session.get(Room, self.room_id)
+        room.archived_at = utc_now()
+        db.session.commit()
+        self.sign_in(2)
         self.assertEqual(self.send().status_code, 403)
-        self.assertEqual(self.upload().status_code, 403)
-        self.assertEqual(self.client.get(self.root).status_code, 200)
+
+    def test_member_restriction_and_owner_controls(self):
+        group = self.write(self.base + '/groups', {'name': 'Planning'}).json
+        root = f"/api/rooms/{self.room_id}/groups/{group['id']}/messages"
+        self.write(self.base + '/members/2', {'canMessage': False}, 'PATCH')
+        self.sign_in(2)
+        self.assertEqual(self.send(root=root).status_code, 403)
+        self.assertEqual(self.upload(root=root).status_code, 403)
+        self.assertEqual(self.client.get(root).status_code, 200)
         self.sign_in(4)
         self.assertEqual(self.write(self.base + '/members/2', {'role': 'admin'}, 'PATCH').status_code, 403)
         self.sign_in(1)
@@ -259,7 +304,7 @@ class MessagingTest(unittest.TestCase):
         self.write(self.base + '/members/2', {'canMessage': True, 'role': 'admin'}, 'PATCH')
         self.settings(messagingMode='admins')
         self.sign_in(2)
-        self.assertEqual(self.send().status_code, 201)
+        self.assertEqual(self.send(root=root).status_code, 201)
 
     def test_groups_permissions_and_cross_room_isolation(self):
         self.sign_in(2)

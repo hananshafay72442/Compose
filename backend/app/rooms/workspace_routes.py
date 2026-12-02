@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import rooms_bp
-from .permissions import (MODERATORS, RoomAccessError as MessagingError,
+from .permissions import (MODERATORS, RoomAccessError as MessagingError, general_group_id,
                           require_admin, require_room)
 from .services import room_data
 from .settings import mode, permission_updates
@@ -21,8 +21,9 @@ def workspace_error(error):
     return {"error": str(error)}, error.status
 
 
-def group_data(group):
-    return {"id": group.id, "name": group.name, "messagingMode": group.messaging_mode}
+def group_data(group, *, is_general=False):
+    return {"id": group.id, "name": group.name, "isGeneral": is_general,
+            "messagingMode": "all" if is_general else group.messaging_mode}
 
 
 def conversation_previews(room_id):
@@ -74,7 +75,8 @@ def workspace(token):
         RoomMember, RoomMember.user_id == User.id).where(
         RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
     return {"room": room_data(room, member.user_id, workspace=True),
-            "groups": [{**group_data(group), "lastMessage": previews.get(group.id)} for group in groups],
+            "groups": [{**group_data(group, is_general=index == 0), "lastMessage": previews.get(group.id)}
+                       for index, group in enumerate(groups)],
             "members": [{"id": row.id, "name": row.name, "avatar": row.avatar,
                          "role": "owner" if room.owner_id == row.id else row.role,
                          "canMessage": row.can_message,
@@ -166,12 +168,13 @@ def update_group(token, group_id):
     data = payload()
     new_name = name(data["name"]) if "name" in data else group.name
     new_mode = mode(data["messagingMode"], inherit=True) if "messagingMode" in data else group.messaging_mode
-    group.name, group.messaging_mode = new_name, new_mode
+    is_general = group.id == general_group_id(room.id)
+    group.name, group.messaging_mode = new_name, "all" if is_general else new_mode
     try:
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         raise MessagingError("A group with that name already exists.", 409) from None
     changed(room.id, group.id)
-    return group_data(group)
+    return group_data(group, is_general=is_general)
 

@@ -12,9 +12,11 @@ export function MessagingOptions({ inherit = false }) {
 
 export default function RoomPermissionFields({ settings, disabled, onChange }) {
     return <>
-        <label className={styles.field}>Who can send messages?
+        <label className={styles.field}>Who can send messages in other groups?
             <select value={settings.messagingMode} disabled={disabled} onChange={event => onChange('messagingMode', event.target.value)}>
-                <MessagingOptions /></select></label>
+                <MessagingOptions /></select>
+            <small>All room members can message in General.</small>
+        </label>
         <label className={styles.field}>Who can create deadlines?
             <select value={settings.eventCreationMode || 'all'} disabled={disabled} onChange={event => onChange('eventCreationMode', event.target.value)}>
                 <option value="all">All members</option><option value="admins">Admins only</option>
