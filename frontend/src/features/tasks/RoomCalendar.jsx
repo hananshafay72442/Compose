@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
-import Modal from '../../components/Modal';
 import CalendarSubscription from './CalendarSubscription';
 import styles from './RoomCalendar.module.css';
 
@@ -11,7 +10,8 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 export default function RoomCalendar({ room }) {
     const [month, setMonth] = useState(() => key(new Date()).slice(0, 7));
     const [state, setState] = useState(null);
-    const [selection, setSelection] = useState(null);
+    const [selection, setSelection] = useState(() => key(new Date()));
+    const detailsId = useId();
     const [syncOpen, setSyncOpen] = useState(false);
     const [view, setView] = useState('month');
     const [filter, setFilter] = useState('all');
@@ -55,8 +55,10 @@ export default function RoomCalendar({ room }) {
         if (!byDay.has(date)) byDay.set(date, []);
         byDay.get(date).push(item);
     }
+    const selectedDate = selection?.startsWith(month + '-') ? selection : month === today.slice(0, 7) ? today : month + '-01';
+    const selectedTitle = new Date(selectedDate + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'full' });
     function move(by) { setMonth(key(new Date(year, number - 1 + by, 1)).slice(0, 7)); }
-    const renderItems = rows => <ul className={styles.entries}>{rows.map(item => <li key={item.kind + item.id} data-completed={item.completed}>
+    const renderItems = rows => <ul className={styles.entries}>{rows.map(item => <li key={item.kind + item.id} data-completed={item.completed} data-kind={item.kind}>
         <Link to={item.url}><time dateTime={item.at}>{clock.format(new Date(item.at))}</time><span><strong>{item.title}</strong><small>{item.category === 'deadline' ? 'Deadline' : item.category}{item.completed ? ' · Completed' : ''}</small></span></Link>
     </li>)}</ul>;
     return <section className={styles.page} aria-label="Shared calendar">
@@ -80,16 +82,26 @@ export default function RoomCalendar({ room }) {
                 if (day < 1 || day > days) return <div className={styles.blank} key={index} />;
                 const date = key(new Date(year, number - 1, day));
                 const rows = byDay.get(date) || [];
-                return <div className={styles.day} key={date} data-today={date === today}>
-                    <button className={styles.date} type="button" aria-label={`${new Date(year, number - 1, day).toLocaleDateString(undefined, { dateStyle: 'full' })}, ${rows.length} items`} aria-haspopup="dialog" onClick={() => setSelection(date)}><span>{day}</span>{rows.length > 0 && <small>{rows.length}</small>}</button>
-                    <div className={styles.chips}>{rows.slice(0, 3).map(item => <Link key={item.kind + item.id} to={item.url} data-kind={item.kind} data-completed={item.completed} title={item.title}><time>{clock.format(new Date(item.at))}</time> {item.title}</Link>)}
-                        {rows.length > 3 && <button type="button" onClick={() => setSelection(date)}>+{rows.length - 3} more</button>}</div>
-                </div>;
+                return <button className={styles.day} type="button" key={date} data-today={date === today}
+                    aria-pressed={selectedDate === date} aria-controls={detailsId}
+                    aria-label={`${new Date(year, number - 1, day).toLocaleDateString(undefined, { dateStyle: 'full' })}, ${rows.length} items`}
+                    onClick={() => setSelection(date)}>
+                    <span className={styles.date}>{day}</span>
+                    <span className={styles.lines} aria-hidden="true">
+                        {rows.slice(0, 4).map(item => <span key={item.kind + item.id} data-kind={item.kind} data-completed={item.completed} />)}
+                        {rows.length > 4 && <span className={styles.overflow} />}
+                    </span>
+                </button>;
             })}
         </div> : <div className={styles.agenda}>{[...byDay.entries()].map(([date, rows]) => <section key={date}><h3>{new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3>{renderItems(rows)}</section>)}</div>}
         {loaded && !loaded.error && !items.length && <p className={styles.empty}>No matching deadlines or tasks this month.</p>}
-        <p className={styles.hint}>Select a date to see every item. Times use your device’s time zone.</p>
-        {selection && <Modal title={new Date(selection + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'full' })} onClose={() => setSelection(null)} focusField={false}>{byDay.get(selection)?.length ? renderItems(byDay.get(selection)) : <p>No matching items on this date.</p>}</Modal>}
+        {view === 'month' && <section id={detailsId} className={styles.selectedDay} aria-label="Selected date events">
+            <header><h3 aria-live="polite">{selectedTitle}</h3><span>{(byDay.get(selectedDate) || []).length} items</span></header>
+            {!loaded ? <p role="status">Loading items…</p> : loaded.error ? <p>Items could not be loaded. Use Retry above.</p>
+                : byDay.get(selectedDate)?.length ? renderItems(byDay.get(selectedDate)) : <p>No matching items on this date.</p>}
+        </section>}
+        <p className={styles.hint}>Select a date to see every item below. Times use your device’s time zone.</p>
         {syncOpen && <CalendarSubscription room={room} onClose={() => setSyncOpen(false)} />}
     </section>;
 }
+
