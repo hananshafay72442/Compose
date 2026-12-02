@@ -14,6 +14,7 @@ if [[ "${RUN_BACKGROUND_WORKERS:-true}" != "false" ]]; then
     else
         flask --app wsgi reminders-worker & pids+=($!)
         flask --app wsgi moellim-worker & pids+=($!)
+        flask --app wsgi email-worker & pids+=($!)
     fi
 fi
 node /app/collaboration/gateway.mjs & pids+=($!)

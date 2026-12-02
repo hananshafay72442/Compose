@@ -85,7 +85,7 @@ function ReportForm() {
             <label>Report type<select value={kind} onChange={event => setKind(event.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggest a feature</option></select></label>
             <label>Subject<input required maxLength={120} value={subject} placeholder="A short description" onChange={event => { setSubject(event.target.value); setCopied(''); }} /></label>
             <label>{kind === 'problem' ? 'What happened?' : 'What would you like to improve?'}<textarea required rows={6} maxLength={2000} value={details} placeholder={kind === 'problem' ? 'Which feature were you using? What did you expect, and what happened instead? Include steps to reproduce the issue.' : 'Explain what you need and how it would help.'} onChange={event => { setDetails(event.target.value); setCopied(''); }} /></label>
-            <p className={styles.privacy}>Reports are saved privately with your account. Keep passwords, API tokens and private conversations out of your report.</p>
+            <p className={styles.privacy}>Compose emails your report to the support team with your account email so they can reply. Keep passwords, API tokens and private conversations out of your report.</p>
             <button className={styles.primary} type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send report'} <span aria-hidden="true">→</span></button>
             {error && <p role="alert" className={styles.formError}>{error}</p>}
             {sent && <p role="status" className={styles.copyStatus}>Report #{sent} saved. You can check its status below.</p>}

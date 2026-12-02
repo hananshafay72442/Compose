@@ -51,7 +51,7 @@ class EmailVerificationTest(unittest.TestCase):
         self.token_status = 200
         self.send_status = 200
         self.send_body = {}
-        send = patch("app.auth.email_verification.requests.post", side_effect=self.google_response)
+        send = patch("app.gmail.requests.post", side_effect=self.google_response)
         self.send = send.start()
         self.addCleanup(send.stop)
 
@@ -226,7 +226,7 @@ class EmailVerificationTest(unittest.TestCase):
     def test_sender_authorization_diagnostics_never_log_provider_secrets(self):
         response = SimpleNamespace(status_code=400, json=lambda: {
             'error': 'invalid_grant', 'error_description': 'private-token-and-account-details'})
-        with patch('app.auth.email_verification.requests.post', return_value=response):
+        with patch('app.gmail.requests.post', return_value=response):
             with self.assertLogs(self.app.logger, level='WARNING') as logs:
                 failure = self.post(VERIFY, {'email': EMAIL})
         self.assertEqual(failure.status_code, 503)

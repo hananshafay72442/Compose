@@ -6,10 +6,11 @@ from flask import current_app, request, session
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from . import auth_bp
-from .email_verification import GMAIL_CONFIG, send_link, token_hash
+from .email_verification import send_link, token_hash
 from .forms import VerificationEmailForm, ResetPasswordForm
 from .services import hash_password
 from ..extensions import db
+from ..gmail import GMAIL_CONFIG
 from ..models import User
 from ..models.password_reset import PasswordReset
 from ..models.messaging import utc_now

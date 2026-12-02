@@ -5,7 +5,7 @@ from ..extensions import db
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError
 from ..account import current_user, payload
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 
@@ -19,6 +19,9 @@ class SupportTicket(db.Model):
     details: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(12), default='open')
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    email_available_at: Mapped[datetime | None] = mapped_column(index=True)
+    email_attempts: Mapped[int] = mapped_column(server_default=text('0'))
+    email_sent_at: Mapped[datetime | None] = mapped_column()
 
 support_bp = Blueprint('support', __name__, url_prefix='/api/support')
 
@@ -50,7 +53,7 @@ def tickets():
 
 @support_bp.post('')
 def submit():
-    user, data = current_user(), payload()
+    user, data = current_user(lock=True), payload()
     if data.get('kind') not in ('problem', 'suggestion', 'privacy', 'security', 'access'):
         raise RoomAccessError('Choose a report type.')
     title, details = data.get('title'), data.get('details')
@@ -61,14 +64,15 @@ def submit():
     # Return the previous ticket if a submission is retried after a lost response.
     recent = db.session.scalar(select(SupportTicket).where(SupportTicket.user_id == user.id,
         SupportTicket.title == title.strip(), SupportTicket.details == details.strip(),
-        SupportTicket.kind == data['kind']).order_by(SupportTicket.id.desc()).limit(1))
+        SupportTicket.kind == data['kind']).order_by(SupportTicket.id.desc()).limit(1).with_for_update())
     if recent and (utc_now() - recent.created_at).total_seconds() < 300:
         return ticket_data(recent)
     from ..performance_limits import TokenBudget
     budget = current_app.extensions.setdefault('support_budget', TokenBudget(capacity=4096))
     if not budget.take(user.id, 6, 1):
         return {'error': 'Please wait a minute before sending more feedback.'}, 429, {'Retry-After': '60'}
-    row = SupportTicket(user_id=user.id, kind=data['kind'], title=title.strip(), details=details.strip())
+    row = SupportTicket(user_id=user.id, kind=data['kind'], title=title.strip(),
+                        details=details.strip(), email_available_at=utc_now())
     db.session.add(row)
     db.session.commit()
     return ticket_data(row), 201

@@ -47,24 +47,35 @@ def university_loop(app):
                 db.session.remove()
         time.sleep(10)
 
-def recovery_loop(app):
+def email_loop(app):
     from .auth.password_reset import dispatch_password_resets
+    from .gmail import GMAIL_CONFIG
+    from .support.mail import dispatch_support_email
+
+    configured = all(app.config.get(key) for key in GMAIL_CONFIG)
+    click.echo('Email worker started. Gmail sender ' + ('configured.' if configured else 'unavailable.'))
     while True:
-        with app.app_context():
-            try:
-                dispatch_password_resets()
-            except Exception:
-                db.session.rollback()
-                app.logger.error('Password recovery worker failed. Check email and database configuration.')
-            finally:
-                db.session.remove()
+        for dispatch, name in ((dispatch_password_resets, 'Password recovery'), (dispatch_support_email, 'Support email')):
+            with app.app_context():
+                try:
+                    dispatch()
+                except Exception:
+                    db.session.rollback()
+                    app.logger.error('%s worker failed. Check email and database configuration.', name)
+                finally:
+                    db.session.remove()
         time.sleep(10)
 
 def register_commands(app):
+    @app.cli.command('email-worker')
+    def mail_worker():
+        """Send queued recovery and support email in a dedicated process."""
+        email_loop(app)
+
     @app.cli.command('background-workers')
     def combined():
         """Run independent reminder and university loops in a single process."""
-        threads=[Thread(target=fn,args=(app,),daemon=True,name=fn.__name__) for fn in (reminder_loop,university_loop,recovery_loop)]
+        threads=[Thread(target=fn,args=(app,),daemon=True,name=fn.__name__) for fn in (reminder_loop,university_loop,email_loop)]
         for thread in threads:thread.start()
         # Exit if a worker dies unexpectedly, allowing the process supervisor to recover.
         while all(thread.is_alive() for thread in threads):
