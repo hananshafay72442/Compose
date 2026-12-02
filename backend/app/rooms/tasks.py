@@ -178,7 +178,7 @@ def delete_task(token, task_id):
 
 @rooms_bp.get("/<token>/calendar")
 def calendar(token):
-    room, _, _ = require_room(token=token)
+    room, member, _ = require_room(token=token)
     try:
         start = datetime.strptime(request.args.get("month", ""), "%Y-%m")
         if not 2000 <= start.year <= 2200:
@@ -192,6 +192,8 @@ def calendar(token):
     end = (start + timedelta(days=32)).replace(day=1)
     start, end = [boundary.replace(tzinfo=zone).astimezone(timezone.utc).replace(tzinfo=None)
                   for boundary in (start, end)]
+    from ..models import DeadlineCompletion
+    personal_done = set(db.session.scalars(select(DeadlineCompletion.deadline_id).where(DeadlineCompletion.user_id == member.user_id)))
     entries = []
     for model, time, kind in ((RoomTask, RoomTask.due_at, "task"),
                               (RoomDeadline, RoomDeadline.due_at, "deadline")):
@@ -200,7 +202,7 @@ def calendar(token):
             suffix = f"view={kind}s&{kind}={row.id}"
             entries.append({"id": row.id, "kind": kind, "title": row.title, "category": getattr(row, "category", kind),
                             "at": getattr(row, time.key).isoformat() + "Z",
-                            "completed": row.completed_at is not None if kind == "deadline" else row.status == "completed",
+                            "completed": (row.completed_at is not None or row.id in personal_done) if kind == "deadline" else row.status == "completed",
                             "url": f"/dashboard/rooms/{token}?{suffix}"})
     return {"items": sorted(entries, key=lambda row: row["at"])}
 
@@ -229,3 +231,4 @@ def set_room_notifications(token):
     db.session.commit()
     invalidate({member.user_id})
     return {"muted": muted}
+

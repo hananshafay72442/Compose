@@ -8,7 +8,7 @@ from flask import Blueprint, Response, current_app, jsonify
 from sqlalchemy import select
 
 from .extensions import db
-from .models import CalendarSubscription, Room, RoomDeadline, RoomMember
+from .models import CalendarSubscription, Room, RoomDeadline, RoomMember, RoomTask, DeadlineCompletion
 from .models.messaging import utc_now
 from .rooms.permissions import RoomAccessError, require_room
 
@@ -102,24 +102,28 @@ def feed(key):
     ).first()
     if result is None:
         return {'error': 'Calendar not found.'}, 404
-    _, room = result
+    subscription, room = result
     lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Compose//Room deadlines//EN',
              'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
              'X-WR-CALNAME:' + escape('Compose · ' + room.room_name)]
     host = urlsplit(origin()).hostname or 'compose.local'
-    rows = db.session.scalars(select(RoomDeadline).where(RoomDeadline.room_id == room.id)
-                              .order_by(RoomDeadline.due_at, RoomDeadline.id))
+    personal_done = set(db.session.scalars(select(DeadlineCompletion.deadline_id).where(
+        DeadlineCompletion.user_id == subscription.user_id)))
     now = stamp(utc_now())
-    for row in rows:
-        # Only minimal deadline metadata; descriptions, attachments and member data stay in Compose.
-        title = ('[Completed] ' if row.completed_at else '') + row.title
-        lines.extend(['BEGIN:VEVENT', f'UID:deadline-{row.id}@{host}', 'DTSTAMP:' + now,
-                      'DTSTART:' + stamp(row.due_at),
-                      'DTEND:' + stamp(row.due_at + timedelta(minutes=5)),
-                      'SUMMARY:' + escape(title),
-                      'DESCRIPTION:' + escape('Deadline in ' + room.room_name + '. Open Compose for details.'),
-                      f'URL:{origin()}/dashboard/rooms/{room.token}?view=deadlines&deadline={row.id}',
-                      'TRANSP:TRANSPARENT', 'END:VEVENT'])
+    for model, kind in ((RoomDeadline, 'deadline'), (RoomTask, 'task')):
+        rows = db.session.scalars(select(model).where(model.room_id == room.id, model.due_at.is_not(None))
+                                  .order_by(model.due_at, model.id))
+        for row in rows:
+            completed = (row.completed_at is not None or row.id in personal_done) if kind == 'deadline' else row.status == 'completed'
+            title = ('[Completed] ' if completed else '') + row.title
+            lines.extend(['BEGIN:VEVENT', f'UID:{kind}-{row.id}@{host}', 'DTSTAMP:' + now,
+                          'DTSTART:' + stamp(row.due_at),
+                          'DTEND:' + stamp(row.due_at + timedelta(minutes=5)),
+                          'SUMMARY:' + escape(title),
+                          'DESCRIPTION:' + escape(('Deadline' if kind == 'deadline' else 'Task') + ' in ' + room.room_name + '. Open Compose for details.'),
+                          f'URL:{origin()}/dashboard/rooms/{room.token}?view={kind}s&{kind}={row.id}',
+                          'TRANSP:TRANSPARENT', 'END:VEVENT'])
     lines.append('END:VCALENDAR')
     return Response('\r\n'.join(fold(line) for line in lines) + '\r\n',
                     content_type='text/calendar; charset=utf-8')
+

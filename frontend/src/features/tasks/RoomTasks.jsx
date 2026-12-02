@@ -5,7 +5,7 @@ import Modal from '../../components/Modal';
 import WorkSourcePicker from '../rooms/WorkSourcePicker';
 import { localDateTime } from '../events/eventTime';
 import styles from './RoomTasks.module.css';
-import CalendarSubscription from './CalendarSubscription';
+import RoomCalendar from './RoomCalendar';
 
 const statuses = [['todo', 'To do'], ['in_progress', 'In progress'], ['completed', 'Completed']];
 const categories = [['task', 'Task'], ['milestone', 'Milestone'], ['assignment', 'Assignment'], ['quiz', 'Quiz']];
@@ -180,91 +180,4 @@ function TaskEditor({ task, room, members, onSave, onDelete, onClose }) {
             </div>
         </form>
     </Modal>;
-}
-
-function RoomCalendar({ room }) {
-    const [month, setMonth] = useState(() => localDateTime(new Date()).slice(0, 7));
-    const [state, setState] = useState(null);
-    const [selection, setSelection] = useState(null);
-    const [syncOpen, setSyncOpen] = useState(false);
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    useEffect(() => {
-        const controller = new AbortController();
-        const query = new URLSearchParams({month, zone});
-        let running = false;
-        async function refresh() {
-            if (running || controller.signal.aborted) return;
-            running = true;
-            try {
-                const data = await api(`/room/${room.token}/calendar?${query}`, { signal: controller.signal });
-                if (!controller.signal.aborted) setState({ month, items: data.items });
-            } catch (error) { if (!controller.signal.aborted) setState({ month, error: error.message, items: [] }); }
-            finally { running = false; }
-        }
-        refresh();
-        const timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
-        window.addEventListener('compose:deadlines-changed', refresh);
-        return () => { controller.abort(); clearInterval(timer); window.removeEventListener('compose:deadlines-changed', refresh); };
-    }, [room.token, month, zone]);
-
-    function move(by) {
-        const [year, value] = month.split('-').map(Number);
-        setMonth(localDateTime(new Date(year, value - 1 + by, 1)).slice(0, 7));
-    }
-
-    const loaded = state?.month === month ? state : null;
-    const items = loaded?.items ?? [];
-    const byDay = new Map();
-    for (const item of items) {
-        const day = new Date(item.at).getDate();
-        byDay.set(day, [...(byDay.get(day) || []), item]);
-    }
-    const [year, currentMonth] = month.split('-').map(Number);
-    const first = new Date(year, currentMonth - 1, 1);
-    const days = new Date(year, currentMonth, 0).getDate();
-    const selectedDay = selection?.month === month ? selection.day : null;
-    const grouped = new Map();
-    for (const item of items) {
-        const label = new Date(item.at).toLocaleDateString(undefined, { dateStyle: 'full' });
-        grouped.set(label, [...(grouped.get(label) || []), item]);
-    }
-    const dayItems = byDay.get(selectedDay) || [];
-    const dayTitle = selectedDay ? new Date(year, currentMonth - 1, selectedDay).toLocaleDateString(undefined, {dateStyle:'full'}) : '';
-    const renderItems = rows => <ul>{rows.map(item => <li key={item.kind + item.id}>
-        <Link to={item.url} onClick={() => setSelection(null)}>{item.title}</Link>
-        <span>{labels[item.category] || 'Deadline'}{item.completed ? ' · Completed' : ''}</span>
-        <time dateTime={item.at}>{new Date(item.at).toLocaleTimeString(undefined, {timeStyle:'short'})}</time>
-    </li>)}</ul>;
-    return <section className={styles.page} aria-label="Shared calendar">
-        <header className={styles.header}><h2>Calendar</h2><div className={styles.actions}>
-            <button type="button" onClick={() => setSyncOpen(true)}>Sync with Google Calendar</button>
-            <button type="button" aria-label="Previous month" onClick={() => move(-1)}>←</button>
-            <label>Month <input type="month" value={month} aria-label="Month" onChange={event => { if (event.target.value) setMonth(event.target.value); }} /></label>
-            <button type="button" aria-label="Next month" onClick={() => move(1)}>→</button>
-        </div></header>
-        <div className={styles.monthGrid} role="group" aria-label="Days of the month">
-            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span key={day}>{day}</span>)}
-            {Array.from({ length: (first.getDay() + 6) % 7 }, (_, index) => <span key={`empty-${index}`} />)}
-            {Array.from({ length: days }, (_, index) => {
-                const day = index + 1;
-                const count = byDay.get(day)?.length ?? 0;
-                return <button type="button" key={day} aria-pressed={selectedDay === day}
-                    aria-label={`${day} ${first.toLocaleDateString(undefined, { month: 'long' })}, ${count} items`}
-                    aria-haspopup="dialog" onClick={() => setSelection({ month, day })}>
-                    {day}{count > 0 && <small>{count}</small>}
-                </button>;
-            })}
-        </div>
-        {!loaded ? <p role="status">Loading calendar…</p> : loaded.error ? <p role="alert">{loaded.error}</p>
-            : !grouped.size ? <p>No deadlines or task due dates this month.</p> : [...grouped.entries()].map(([day, items]) => <section key={day} className={styles.calendarDay}>
-                <h3>{day}</h3>{renderItems(items)}
-            </section>)}
-        {selectedDay && <Modal title={dayTitle} onClose={() => setSelection(null)} focusField={false}>
-            <section className={styles.calendarDay}>
-                {!loaded ? <p role="status">Loading deadlines…</p> : loaded.error ? <p role="alert">{loaded.error}</p>
-                    : !dayItems.length ? <p>No deadlines or task due dates on this day.</p> : renderItems(dayItems)}
-            </section>
-        </Modal>}
-        {syncOpen && <CalendarSubscription room={room} onClose={() => setSyncOpen(false)} />}
-    </section>;
 }
