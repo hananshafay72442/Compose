@@ -3,7 +3,22 @@ import { roomTypes, roomType } from './avatars/roomPictures';
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { createRoom } from './roomApi'
+import RoomPermissionFields from './RoomPermissionFields'
 import styles from './Room.module.css'
+
+// Match the server's defaults. Only explicit choices are sent on creation.
+const defaultPermissions = {
+    messagingMode: 'all',
+    eventCreationMode: 'all',
+    videoSharingMode: 'admins',
+    whiteboardMode: 'all',
+    allowUploads: true,
+    requireUploadApproval: false,
+    membersCanCreateGroups: false,
+    allowJoining: true,
+    requireJoinApproval: false,
+    uploadLimitMb: null,
+}
 
 /**
  * Create-room page.
@@ -28,6 +43,8 @@ export default function RoomCreate({
 	})
 	const [status, setStatus] = useState('idle') // idle | submitting
 	const [error, setError] = useState('')
+    const [permissionDraft, setPermissionDraft] = useState({})
+    const permissions = { ...defaultPermissions, whiteboardEnabled: values.preset === 'project', ...permissionDraft }
 
 	function handleChange(event) {
 		setValues((previous) => ({
@@ -43,7 +60,7 @@ export default function RoomCreate({
 		setError('')
 
 		try {
-			const room = await createRoom(values, { baseUrl: apiBase })
+			const room = await createRoom({ ...values, settings: permissionDraft }, { baseUrl: apiBase })
 			onCreated?.(room)
 			navigate(redirectTo(room), { state: { room } })
 		} catch (err) {
@@ -112,6 +129,14 @@ export default function RoomCreate({
                     <p className={styles.roomMuted}>{roomType(values.preset).description}</p>
                     <RoomPicturePicker value={values.avatar} preset={values.preset} disabled={status === 'submitting'}
                         onChange={avatar => setValues(current => ({ ...current, avatar }))} />
+
+                    <details className={styles.roomAdvancedOptions} onInvalid={event => { event.currentTarget.open = true }}>
+                        <summary>Advanced options</summary>
+                        <div className={styles.roomAdvancedFields}>
+                            <RoomPermissionFields settings={permissions} disabled={status === 'submitting'}
+                                onChange={(key, value) => setPermissionDraft(current => ({ ...current, [key]: value }))} />
+                        </div>
+                    </details>
 
 					{error && (
 						<p className={styles.roomAlert} role="alert">

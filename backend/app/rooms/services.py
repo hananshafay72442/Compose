@@ -74,13 +74,14 @@ def list_rooms(user_id):
     } for room, count in rows]
 
 
-def create_room(user_id, room_name, description, preset, avatar=None):
+def create_room(user_id, room_name, description, preset, avatar=None, *, settings=None):
+    initial_settings = {"whiteboard_enabled": preset == "project", **(settings or {})}
     # A unique constraint handles simultaneous requests generating the same token.
     for _ in range(10):
         room = Room(
             token=str(secrets.randbelow(900000) + 100000),
             room_name=room_name, description=description, preset=preset, avatar=avatar, owner_id=user_id,
-            whiteboard_enabled=preset == "project",
+            **initial_settings,
         )
         db.session.add(room)
         try:

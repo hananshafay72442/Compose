@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { roomRequest } from './workspaceApi';
+import RoomPermissionFields, { MessagingOptions } from './RoomPermissionFields';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
 import ReasonDialog from './ReasonDialog';
 import DeleteRoomDialog from './DeleteRoomDialog';
@@ -12,15 +13,6 @@ import LeaveRoomDialog from './LeaveRoomDialog';
 import Switch from '../../components/Switch';
 import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
-
-function MessagingOptions({ inherit = false }) {
-    return <>
-        {inherit && <option value="inherit">Use room permissions</option>}
-        <option value="all">All members</option>
-        <option value="admins">Admins only</option>
-        <option value="disabled">Messaging paused</option>
-    </>;
-}
 
 export default function RoomSettings({ room, group, members, onRefresh }) {
     const admin = room.role === 'owner' || room.role === 'admin';
@@ -151,36 +143,7 @@ function RoomPermissions({ room, onRefresh }) {
     }
     return <form className={styles.settingBlock} onSubmit={save}>
         <h3>Room permissions</h3>
-        <label className={styles.field}>Who can send messages?
-            <select value={settings.messagingMode} disabled={busy} onChange={event => update('messagingMode', event.target.value)}>
-                <MessagingOptions /></select></label>
-        <label className={styles.field}>Who can create deadlines?
-            <select value={settings.eventCreationMode || 'all'} disabled={busy} onChange={event => update('eventCreationMode', event.target.value)}>
-                <option value="all">All members</option><option value="admins">Admins only</option>
-            </select></label>
-        <label className={styles.field}>Who can share videos?
-            <select value={settings.videoSharingMode} disabled={busy} onChange={event => update('videoSharingMode', event.target.value)}>
-                <option value="all">All members</option><option value="admins">Admins only</option><option value="disabled">Sharing paused</option>
-            </select></label>
-        <label className={styles.field}>Who can annotate the whiteboard?
-            <select value={settings.whiteboardMode} disabled={busy} onChange={event => update('whiteboardMode', event.target.value)}>
-                <option value="all">All members</option><option value="admins">Admins only</option><option value="disabled">View only</option>
-            </select></label>
-        {[
-            ['whiteboardEnabled', 'Enable Whiteboard', 'Enabled by default for project rooms.'],
-            ['allowUploads', 'Allow file sharing', 'Members who can message may attach documents and images.'],
-            ['requireUploadApproval', 'Review file uploads', 'Files appear in the conversation after a room admin approves them.'],
-            ['membersCanCreateGroups', 'Allow members to create groups', 'Admins can always create groups.'],
-            ['allowJoining', 'Allow new members to join', 'People with your room token or invite link can join.'],
-            ['requireJoinApproval', 'Approve new members', 'Invite links and room codes create a join request for an admin to review.'],
-        ].map(([key, title, hint]) => <label className={styles.toggle} key={key}>
-            <span><strong>{title}</strong><small>{hint}</small></span><Switch aria-label={title} checked={Boolean(settings[key])}
-                disabled={busy} onChange={event => update(key, event.target.checked)} /></label>)}
-        <label className={styles.field}>Room file storage limit (MB)
-            <input type="number" min={1} max={10240} step={1} placeholder="No room limit"
-                value={settings.uploadLimitMb ?? ''} disabled={busy}
-                onChange={event => update('uploadLimitMb', event.target.value === '' ? null : event.target.valueAsNumber)} />
-        </label>
+        <RoomPermissionFields settings={settings} onChange={update} disabled={busy} />
         <button className={styles.primary} type="submit" disabled={busy || !Object.keys(draft).length}>{busy ? 'Saving…' : 'Save room settings'}</button>
         {status && <p role="status">{status}</p>}
     </form>;

@@ -394,6 +394,8 @@ class MessagingTest(unittest.TestCase):
             self.assertIsNone(result.json['avatar'])
             details = self.client.get('/api/room/' + result.json['token'] + '/workspace').json['room']
             self.assertEqual(details['settings']['whiteboardEnabled'], preset == 'project')
+            self.assertTrue(details['settings']['allowUploads'])
+            self.assertEqual(details['settings']['videoSharingMode'], 'admins')
         result = self.write('/api/room', {'roomName': 'Picture room', 'preset': 'general', 'avatar': 'room-8'})
         self.assertEqual(result.status_code, 201, result.json)
         token = result.json['token']
@@ -419,6 +421,36 @@ class MessagingTest(unittest.TestCase):
         legacy = self.write('/api/room', {'roomName': 'Legacy request'})
         self.assertEqual(legacy.json['preset'], 'university')
         self.assertIsNone(legacy.json['avatar'])
+
+    def test_initial_room_permissions_are_saved_and_validated(self):
+        settings = {
+            'messagingMode': 'admins', 'eventCreationMode': 'admins', 'videoSharingMode': 'disabled',
+            'whiteboardEnabled': False, 'whiteboardMode': 'disabled', 'allowUploads': False,
+            'membersCanCreateGroups': True, 'allowJoining': False, 'requireJoinApproval': True,
+            'requireUploadApproval': True, 'uploadLimitMb': 64,
+        }
+        created = self.write('/api/room', {'roomName': 'Custom project', 'preset': 'project', 'settings': settings})
+        self.assertEqual(created.status_code, 201, created.json)
+        self.assertTrue(created.json['isOwner'])
+        token = created.json['token']
+        workspace = self.client.get(f'/api/room/{token}/workspace').json
+        self.assertEqual(workspace['room']['settings'], settings)
+        self.assertEqual([group['name'] for group in workspace['groups']], ['General'])
+
+        self.sign_in(2)
+        self.assertEqual(self.write('/api/room/join', {'token': token}).status_code, 403)
+        self.sign_in(1)
+        enabled = self.write('/api/room', {'roomName': 'Custom general', 'preset': 'general',
+                                           'settings': {'whiteboardEnabled': True}})
+        self.assertEqual(enabled.status_code, 201, enabled.json)
+        room = self.client.get(f"/api/room/{enabled.json['token']}/workspace").json['room']
+        self.assertTrue(room['settings']['whiteboardEnabled'])
+
+        for invalid in (None, [], {'whiteboardEnabled': 'false'}, {'videoSharingMode': 'inherit'},
+                        {'eventCreationMode': 'disabled'}, {'uploadLimitMb': True}):
+            result = self.write('/api/room', {'roomName': 'Invalid settings', 'settings': invalid})
+            self.assertEqual(result.status_code, 400, result.json)
+        self.assertFalse(any(room['roomName'] == 'Invalid settings' for room in self.client.get('/api/room').json['rooms']))
 
     def test_durable_upload_survives_missing_local_directory(self):
         import shutil
