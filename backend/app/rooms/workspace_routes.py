@@ -4,10 +4,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import rooms_bp
-from .permissions import (MODES, MODERATORS, RoomAccessError as MessagingError,
+from .permissions import (MODERATORS, RoomAccessError as MessagingError,
                           require_admin, require_room)
 from .services import room_data
-from .moderation_services import MEBIBYTE, reason_text, record_action
+from .settings import mode, permission_updates
+from .moderation_services import reason_text, record_action
 from ..extensions import db, socketio
 from ..messaging.events import changed, room_changed
 from ..models import Room, RoomGroup, RoomMember, User
@@ -56,12 +57,6 @@ def payload():
     return data
 
 
-def mode(value, *, inherit=False):
-    if not isinstance(value, str) or value not in MODES | ({"inherit"} if inherit else set()):
-        raise MessagingError("Choose a valid messaging permission.")
-    return value
-
-
 def name(value):
     if not isinstance(value, str) or not 1 <= len(value.strip()) <= 60:
         raise MessagingError("Group names must be between 1 and 60 characters.")
@@ -99,29 +94,7 @@ def settings(token):
         if not isinstance(data['preset'], str) or data['preset'] not in dict(ROOM_PRESETS):
             raise MessagingError('Choose a valid room type.')
         updates['preset'] = data['preset']
-    if "messagingMode" in data:
-        updates["messaging_mode"] = mode(data["messagingMode"])
-    for key, column in (("whiteboardMode", "whiteboard_mode"), ("videoSharingMode", "video_sharing_mode")):
-        if key in data:
-            updates[column] = mode(data[key])
-    for key, column in (("whiteboardEnabled", "whiteboard_enabled"),
-                        ("allowUploads", "allow_uploads"),
-                        ("membersCanCreateGroups", "members_can_create_groups"),
-                        ("allowJoining", "allow_joining"), ("requireJoinApproval", "require_join_approval"),
-                        ("requireUploadApproval", "require_upload_approval")):
-        if key in data:
-            if type(data[key]) is not bool:
-                raise MessagingError(f"{key} must be true or false.")
-            updates[column] = data[key]
-    if "eventCreationMode" in data:
-        if data["eventCreationMode"] not in ("all", "admins"):
-            raise MessagingError("Choose who can create events.")
-        updates["event_creation_mode"] = data["eventCreationMode"]
-    if "uploadLimitMb" in data:
-        limit = data["uploadLimitMb"]
-        if limit is not None and (type(limit) is not int or not 1 <= limit <= 10240):
-            raise MessagingError("Enter a room storage limit between 1 and 10240 MB.")
-        updates["upload_limit_bytes"] = limit * MEBIBYTE if limit is not None else None
+    updates.update(permission_updates(data))
     changed_fields = [column for column, value in updates.items() if getattr(room, column) != value]
     if changed_fields:
         reason = reason_text(data, "Updated: " + ", ".join(column.replace("_", " ") for column in changed_fields) + ".")

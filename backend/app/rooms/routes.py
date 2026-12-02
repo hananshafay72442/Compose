@@ -8,6 +8,7 @@ from .types import validate_avatar
 from .moderation_services import access_request
 from .permissions import RoomAccessError
 from .services import create_room, join_room, list_rooms, room_data
+from .settings import permission_updates
 from ..extensions import db
 from ..models import Room, RoomAccessRequest, RoomMember, User
 
@@ -57,8 +58,11 @@ def post_room():
     form = CreateRoomForm(data=payload)
     if not form.validate():
         return form_error(form)
+    settings = permission_updates(payload.get("settings", {}))
+    avatar = validate_avatar(payload.get("avatar"))
     try:
-        room = create_room(g.user.id, form.roomName.data, form.description.data, form.preset.data, validate_avatar(request.get_json().get('avatar')))
+        room = create_room(g.user.id, form.roomName.data, form.description.data, form.preset.data,
+                           avatar, settings=settings)
     except RuntimeError as error:
         return {"error": str(error)}, 503
     return room_data(room, g.user.id), 201
