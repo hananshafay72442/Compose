@@ -77,12 +77,12 @@ class UniversityTest(MoellimTest):
         self.sync([self.item,other,future])
         self.assertEqual(db.session.scalar(select(func.count()).select_from(RoomDeadline)),3)
         self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),3)
-        # Personalized or edited dates must not be silently collapsed.
+        # The student’s own due date is canonical, including a room copy with an edited date.
         from datetime import timedelta
         room_deadline=db.session.scalar(select(RoomDeadline))
         room_deadline.due_at+=timedelta(hours=1)
         db.session.commit()
-        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),4)
+        self.assertEqual(len(self.client.get('/api/dashboard/deadlines').json['deadlines']),3)
 
     def test_existing_activity_identity_is_backfilled_by_migration(self):
         from flask_migrate import upgrade,downgrade

@@ -62,9 +62,11 @@ def delivery_window(alert, sub, now):
         if model is RoomDeadline:
             from ..models.deadlines import DeadlineCompletion
             from .deadline_schedule import window
-            if db.session.get(DeadlineCompletion, (row.id, alert.user_id)):
+            from ..moellim.sharing import matching_activity
+            remote = matching_activity(row.id, alert.user_id)
+            if (remote and remote.completed_at) or db.session.get(DeadlineCompletion, (row.id, alert.user_id)):
                 return None
-            timing = window(alert.kind, row.due_at, settings)
+            timing = window(alert.kind, row.due_at, settings, due_date=row.due_date, due_timezone=row.due_timezone)
             if timing is None or now >= timing[1]:
                 return None
             return timing
@@ -120,7 +122,9 @@ def push_content(alert, room):
         if kind == 'task' and alert.kind == 'due':
             label = 'Task reminder'
         settings = db.session.get(UserSettings, alert.user_id)
-        due = due_label(item.due_at, settings)
+        if kind == 'deadline' and item.due_date and alert.kind == 'due_now':
+            label = 'Today’s deadline'
+        due = item.due_date.strftime('%d %b %Y') + ' · All day' if kind == 'deadline' and item.due_date else due_label(item.due_at, settings)
         body = preview(item.title, 150)
         if due:
             body += '\nDue: ' + due

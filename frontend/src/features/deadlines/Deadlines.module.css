@@ -125,3 +125,7 @@
 .doneButton:hover:not(:disabled) { background:color-mix(in srgb,var(--deadline-ink) 18%,var(--surface)); border-color:var(--deadline-ink); }
 .doneButton:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
 @media(prefers-reduced-motion:reduce) { .doneButton { transition:none; } }
+
+
+.editor .dateOnlyToggle { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; }
+.editor .dateOnlyToggle input { width:18px; height:18px; padding:0; accent-color:var(--accent); }

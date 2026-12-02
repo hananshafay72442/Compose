@@ -70,7 +70,8 @@ def delete_account(user):
         PushDelivery.subscription_id.in_(subscriptions),
         PushDelivery.notification_id.in_(notifications),
     )))
-    for model in (EventReminderPreference, EventNotification, PushSubscription, DeadlineCompletion, RoomMember, UserSettings):
+    from ..models import PersonalCalendarSubscription
+    for model in (PersonalCalendarSubscription, EventReminderPreference, EventNotification, PushSubscription, DeadlineCompletion, RoomMember, UserSettings):
         db.session.execute(delete(model).where(model.user_id == user_id))
     db.session.execute(delete(EmailVerification).where(EmailVerification.email == user.email))
     db.session.delete(user)

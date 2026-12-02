@@ -3,12 +3,13 @@ import { Route, Routes, useLocation } from 'react-router';
 import DashboardPage from '../../pages/dashboard/DashboardPage';
 import RoomPage from '../../pages/rooms/RoomPage';
 import MoellimPage from '../../pages/moellim/MoellimPage';
-import { DeadlinesPage, ProfilePage } from '../../pages/accountRoutes';
+import PersonalCalendar from '../../features/calendar/PersonalCalendar';
+import { ProfilePage } from '../../pages/accountRoutes';
 import useMobileTabSwipe from './useMobileTabSwipe';
 import { mobileTabs } from './mobileTabs';
 import styles from './MobileTabPager.module.css';
 
-const pages = [DashboardPage, RoomPage, DeadlinesPage, MoellimPage, ProfilePage];
+const pages = [DashboardPage, RoomPage, PersonalCalendar, MoellimPage, ProfilePage];
 
 export default function MobileTabPager() {
     const viewport = useRef(null);

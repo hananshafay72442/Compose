@@ -68,3 +68,14 @@
  .agenda section { grid-template-columns:1fr; gap:5px; }
  .agenda h3 { margin-bottom:3px; }
 }
+
+
+.page { width:min(100%,1120px); margin-inline:auto; }
+.headerActions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.headerActions a { color:var(--accent-strong); font-weight:650; font-size:.85rem; padding:10px; border-radius:8px; }
+.filters { border:0; padding:0; }
+.filters legend { color:var(--text-secondary); margin-bottom:10px; font-size:.8rem; }
+.lines>span[data-kind=university] { background:var(--brand-base); }
+.lines>span[data-kind=event] { background:var(--text); opacity:.65; }
+.entries [data-kind=event] a>span { border-color:var(--text); }
+.entries [data-kind=university] a>span { border-color:var(--brand-base); }

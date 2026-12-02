@@ -91,7 +91,9 @@ class PendingWorkTest(unittest.TestCase):
         sync(error=MoodleError('Timeline unavailable'))
         self.assertEqual(db.session.scalar(select(func.count()).select_from(MoodleActivity)), 1)
         sync([])
-        self.assertEqual(db.session.scalar(select(func.count()).select_from(MoodleActivity)), 0)
+        # Absence from the pending timeline alone is not submission evidence.
+        self.assertEqual(db.session.scalar(select(func.count()).select_from(MoodleActivity)), 1)
+        self.assertIsNone(db.session.scalar(select(MoodleActivity)).completed_at)
 
     def test_open_sync_is_private_due_only_and_respects_pause_and_lease(self):
         self.app.config['MOODLE_TOKEN_KEY'] = Fernet.generate_key().decode()

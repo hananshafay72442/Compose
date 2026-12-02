@@ -14,3 +14,10 @@ class CalendarSubscription(db.Model):
     room_id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(primary_key=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+
+class PersonalCalendarSubscription(db.Model):
+    __tablename__ = 'personal_calendar_subscriptions'
+    user_id: Mapped[int] = mapped_column(db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)

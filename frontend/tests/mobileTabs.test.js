@@ -34,3 +34,9 @@ test('room workspaces, forms, notification pages and settings are outside the ta
         assert.equal(mobileSwipeTarget(path, swipe(-140)), null);
     }
 });
+
+
+test('calendar replaces deadlines in mobile tabs while the deadline list remains a separate destination', () => {
+    assert.deepEqual(mobileTabs[2], { to: '/dashboard/calendar', label: 'Calendar' });
+    assert.equal(mobileSwipeTarget('/dashboard/deadlines', swipe(-140)), null);
+});

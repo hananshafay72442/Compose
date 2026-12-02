@@ -40,6 +40,7 @@ class MoodleActivity(db.Model):
     read_at: Mapped[datetime | None] = mapped_column()
     dismissed_at: Mapped[datetime | None] = mapped_column()
     completed_at: Mapped[datetime | None] = mapped_column()
+    submitted_at: Mapped[datetime | None] = mapped_column()
 
 
 class MoodlePush(db.Model):

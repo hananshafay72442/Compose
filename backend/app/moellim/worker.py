@@ -31,6 +31,8 @@ def synchronize_due(now=None, user_id=None):
             continue
         encrypted, remote_id = row.token_ciphertext, row.remote_user_id
         provider,site_url,display_name=row.provider,row.site_url,row.display_name
+        from .submissions import candidates
+        previous = candidates(uid)
         db.session.rollback()  # Do not hold a connection while waiting for the university server.
         try:
             token = cipher().decrypt(encrypted.encode()).decode()
@@ -39,6 +41,9 @@ def synchronize_due(now=None, user_id=None):
             client = CanvasClient(token, site) if provider == 'canvas' else WebClient(token) if token.startswith(PREFIX) else Client(token, site)
             try:
                 rows = client.activities(remote_id)
+                if isinstance(client, WebClient):
+                    from .submissions import reconcile_web
+                    rows = reconcile_web(client, rows, previous, site, now)
                 identity = {}
                 if isinstance(client, WebClient):
                     identity['username'] = client.username
@@ -74,13 +79,29 @@ def synchronize_due(now=None, user_id=None):
             subs=list(db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id==uid))) if preferences and preferences.push_enabled else []
             added=[]
             for item in rows:
-                item = {**item, 'origin_key': origin_key(row, item['source_key'])}
+                item = dict(item)
+                submitted = item.pop('submission_state', None)
+                identity = item.pop('_origin_key', None)
+                item['origin_key'] = identity or origin_key(row, item['source_key'])
                 activity = existing.get(item['source_key'])
                 if activity:
                     for key, value in item.items():
                         setattr(activity, key, value)
+                    if submitted is not None:
+                        if submitted:
+                            activity.submitted_at = activity.submitted_at or now
+                            activity.completed_at = activity.completed_at or now
+                        else:
+                            if activity.submitted_at:
+                                from .sharing import clear_linked_completions
+                                clear_linked_completions(activity, uid)
+                                activity.completed_at = None
+                            activity.submitted_at = None
                     continue
                 activity = MoodleActivity(user_id=uid, **item, notified=not first and row.notify)
+                if submitted:
+                    activity.submitted_at = activity.completed_at = now
+                    activity.notified = False
                 db.session.add(activity)
                 existing[activity.source_key]=activity
                 added.append(activity)
@@ -98,7 +119,7 @@ def synchronize_due(now=None, user_id=None):
                 # it is no longer pending, rather than assumed completed.
                 pending_keys = [item['source_key'] for item in rows if item['source_key'].startswith('web-event:')]
                 absent_filter = (MoodleActivity.user_id == uid,
-                    MoodleActivity.source_key.startswith('web-event:'), MoodleActivity.source_key.not_in(pending_keys))
+                    MoodleActivity.source_key.startswith('web-event:'), MoodleActivity.kind != 'assignment', MoodleActivity.completed_at.is_(None), MoodleActivity.source_key.not_in(pending_keys))
                 absent = select(MoodleActivity.id).where(*absent_filter)
                 db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(absent)))
                 db.session.execute(db.delete(MoodleActivity).where(*absent_filter))

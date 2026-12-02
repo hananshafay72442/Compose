@@ -26,7 +26,7 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
     const Title = decorative ? 'span' : 'h3';
     const isDeadline = kind === 'deadlines';
     const when = isDeadline ? item.dueAt : item.createdAt;
-    const timing = useMemo(() => isDeadline ? deadlineDate(when, zone) : null, [isDeadline, when, zone]);
+    const timing = useMemo(() => isDeadline ? deadlineDate(when, zone, item.dueDate) : null, [isDeadline, when, zone, item.dueDate]);
     const state = timing ? deadlineState(timing, deadlineDay(now, zone), now, item.completed) : null;
     const { provider, name } = isDeadline ? deadlineSource(item) : { provider: 'Room update', name: item.roomName };
     const source = [provider || 'Room deadline', name].filter(Boolean).join(' · ');
@@ -38,7 +38,7 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
         </div>
 
         {timing ? <div className={`${styles.deadlineSchedule} ${countdownStyles.tone}`} data-state={state}>
-            <DeadlineCountdown remaining={timing.timestamp - now} state={state} />
+            {!item.dueDate && <DeadlineCountdown remaining={timing.timestamp - now} state={state} />}
             <div className={styles.deadlineDate}>
                 {(state === 'today' || state === 'tomorrow') && <span>{deadlineLabels[state]}</span>}
                 <time className={styles.when} dateTime={when}>{timing.date} · {timing.time}</time>
@@ -283,4 +283,3 @@ export default function DashboardPage() {
         <ThemeToggle />
     </section>;
 }
-

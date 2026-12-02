@@ -5,15 +5,14 @@ import Modal from '../../components/Modal';
 import WorkSourcePicker from '../rooms/WorkSourcePicker';
 import { localDateTime } from '../events/eventTime';
 import styles from './RoomTasks.module.css';
-import RoomCalendar from './RoomCalendar';
 
 const statuses = [['todo', 'To do'], ['in_progress', 'In progress'], ['completed', 'Completed']];
 const categories = [['task', 'Task'], ['milestone', 'Milestone'], ['assignment', 'Assignment'], ['quiz', 'Quiz']];
 const labels = Object.fromEntries(categories);
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export default function RoomTasks({ room, members, calendar = false }) {
-    return calendar ? <RoomCalendar room={room} /> : <TaskBoard room={room} members={members} />;
+export default function RoomTasks({ room, members }) {
+    return <TaskBoard room={room} members={members} />;
 }
 
 function TaskBoard({ room, members }) {

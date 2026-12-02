@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
@@ -17,6 +17,8 @@ class RoomDeadline(db.Model):
     title: Mapped[str] = mapped_column(String(150))
     description: Mapped[str] = mapped_column(Text, default='')
     due_at: Mapped[datetime] = mapped_column(DateTime)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    due_timezone: Mapped[str | None] = mapped_column(String(64))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
@@ -29,7 +31,13 @@ class DeadlineCompletion(db.Model):
 
 
 def completed_for(user_id):
-    from sqlalchemy import select, exists
-    return exists(select(DeadlineCompletion.deadline_id).where(
+    from sqlalchemy import select, exists, or_
+    from ..moellim.models import MoodleActivity, UniversityRoomDeadline
+    local = exists(select(DeadlineCompletion.deadline_id).where(
         DeadlineCompletion.deadline_id == RoomDeadline.id,
         DeadlineCompletion.user_id == user_id)).correlate(RoomDeadline)
+    university = exists(select(UniversityRoomDeadline.id).join(MoodleActivity,
+        MoodleActivity.origin_key == UniversityRoomDeadline.source_key).where(
+        UniversityRoomDeadline.deadline_id == RoomDeadline.id,
+        MoodleActivity.user_id == user_id, MoodleActivity.completed_at.is_not(None))).correlate(RoomDeadline)
+    return or_(local, university)

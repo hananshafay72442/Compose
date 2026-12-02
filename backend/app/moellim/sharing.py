@@ -16,11 +16,11 @@ def origin_key(connection, source_key):
 
 
 def without_personal_copies(query, user_id):
-    # Compare identity and time, not titles: personalized dates remain distinct.
+    # Prefer the student’s own university copy, including personalized due dates.
     duplicate = select(UniversityRoomDeadline.id).join(MoodleActivity,
         MoodleActivity.origin_key == UniversityRoomDeadline.source_key).where(
         UniversityRoomDeadline.deadline_id == RoomDeadline.id,
-        MoodleActivity.user_id == user_id, MoodleActivity.due_at == RoomDeadline.due_at).correlate(RoomDeadline)
+        MoodleActivity.user_id == user_id).correlate(RoomDeadline)
     return query.where(~exists(duplicate))
 
 
@@ -32,6 +32,8 @@ def share_deadlines(user_id, activities, connection):
         if not room or room.archived_at or not member or (room.owner_id != user_id and member.role not in MODERATORS):
             continue
         for item in activities:
+            if item['source_key'].startswith('shared:'):
+                continue  # Never re-publish a copy imported from another room.
             if (link.course != '*' and item['course'] != link.course) or not item.get('due_at') or item['kind'] == 'course':
                 continue
             key = origin_key(connection, item['source_key'])
@@ -112,3 +114,26 @@ def disconnect_room(link_id):
     db.session.delete(link)
     db.session.commit()
     return {'ok': True}
+
+
+
+def matching_activity(deadline_id, user_id):
+    return db.session.scalar(select(MoodleActivity).join(UniversityRoomDeadline,
+        UniversityRoomDeadline.source_key == MoodleActivity.origin_key).where(
+        UniversityRoomDeadline.deadline_id == deadline_id, MoodleActivity.user_id == user_id))
+
+
+def university_completions(deadline_ids, user_id):
+    rows = db.session.execute(select(UniversityRoomDeadline.deadline_id, MoodleActivity.completed_at)
+        .join(MoodleActivity, MoodleActivity.origin_key == UniversityRoomDeadline.source_key)
+        .where(UniversityRoomDeadline.deadline_id.in_(deadline_ids), MoodleActivity.user_id == user_id,
+               MoodleActivity.completed_at.is_not(None))).all() if deadline_ids else []
+    return dict(rows)
+
+
+def clear_linked_completions(activity, user_id):
+    from ..models import DeadlineCompletion
+    db.session.execute(db.delete(DeadlineCompletion).where(
+        DeadlineCompletion.user_id == user_id,
+        DeadlineCompletion.deadline_id.in_(select(UniversityRoomDeadline.deadline_id).where(
+            UniversityRoomDeadline.source_key == activity.origin_key))))

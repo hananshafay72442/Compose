@@ -4,7 +4,7 @@ from hashlib import sha256
 from secrets import token_urlsafe
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, current_app, jsonify
+from flask import Blueprint, Response, current_app, jsonify, request
 from sqlalchemy import select
 
 from .extensions import db
@@ -94,6 +94,10 @@ def feed(key):
     if len(key) != 43 or not key.isascii() or not all(c.isalnum() or c in '-_' for c in key):
         return {'error': 'Calendar not found.'}, 404
     digest = sha256(key.encode('ascii')).hexdigest()
+    from .models import PersonalCalendarSubscription
+    personal = db.session.scalar(select(PersonalCalendarSubscription).where(PersonalCalendarSubscription.token_hash == digest))
+    if personal:
+        return personal_feed(personal.user_id)
     result = db.session.execute(
         select(CalendarSubscription, Room).join(Room, Room.id == CalendarSubscription.room_id)
         .join(RoomMember, (RoomMember.room_id == CalendarSubscription.room_id) &
@@ -127,3 +131,66 @@ def feed(key):
     return Response('\r\n'.join(fold(line) for line in lines) + '\r\n',
                     content_type='text/calendar; charset=utf-8')
 
+
+
+
+@calendar_bp.get('/personal')
+def personal_calendar():
+    from .account import current_user
+    from .personal_calendar import calendar_items, month_range
+    user = current_user()
+    start, end = month_range()
+    month = request.args['month']
+    items = calendar_items(user.id, start, end)
+    return {'items': [item for item in items if not item['dueDate'] or item['dueDate'].startswith(month)]}
+
+
+@calendar_bp.route('/personal/subscription', methods=['GET', 'POST', 'DELETE'])
+def personal_subscription():
+    from flask import request
+    from .account import current_user
+    from .models import PersonalCalendarSubscription
+    user = current_user()
+    row = db.session.get(PersonalCalendarSubscription, user.id)
+    if request.method == 'GET':
+        return {'enabled': row is not None}
+    if request.method == 'DELETE':
+        if row:
+            db.session.delete(row)
+            db.session.commit()
+        return {'enabled': False}
+    key = token_urlsafe(32)
+    digest = sha256(key.encode('ascii')).hexdigest()
+    if row is None:
+        row = PersonalCalendarSubscription(user_id=user.id, token_hash=digest)
+        db.session.add(row)
+    else:
+        row.token_hash = digest
+    db.session.commit()
+    return {'enabled': True, 'url': f'{origin()}/api/calendar/feed/{key}.ics'}
+
+
+def personal_feed(user_id):
+    from datetime import date
+    from .personal_calendar import calendar_items
+    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Compose//Personal calendar//EN',
+             'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Compose']
+    host = urlsplit(origin()).hostname or 'compose.local'
+    now = stamp(utc_now())
+    for item in calendar_items(user_id):
+        # Never include submission evidence, descriptions or other member details.
+        lines.extend(['BEGIN:VEVENT', f"UID:personal-{item['kind']}-{item['id']}@{host}", 'DTSTAMP:' + now])
+        if item['dueDate']:
+            day = date.fromisoformat(item['dueDate'])
+            lines.extend(['DTSTART;VALUE=DATE:' + day.strftime('%Y%m%d'),
+                          'DTEND;VALUE=DATE:' + (day + timedelta(days=1)).strftime('%Y%m%d')])
+        else:
+            from datetime import datetime
+            at = datetime.fromisoformat(item['at'].replace('Z', '+00:00'))
+            lines.extend(['DTSTART:' + stamp(at), 'DTEND:' + stamp(datetime.fromisoformat(item['endAt'].replace('Z', '+00:00')) if item.get('endAt') else at + timedelta(minutes=5))])
+        title = ('[Completed] ' if item['completed'] else '') + item['title']
+        lines.extend(['SUMMARY:' + escape(title), 'DESCRIPTION:' + escape(item['sourceName']),
+                      'URL:' + origin() + item['url'], 'TRANSP:TRANSPARENT', 'END:VEVENT'])
+    lines.append('END:VCALENDAR')
+    return Response('\r\n'.join(fold(line) for line in lines) + '\r\n',
+                    content_type='text/calendar; charset=utf-8')

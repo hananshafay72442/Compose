@@ -134,6 +134,15 @@ class Client:
                 for item in course.get('assignments', []):
                     add(f"assign:{item['id']}", 'assignment', item['name'], course['id'], item.get('intro'),
                         f"/mod/assign/view.php?id={int(item['cmid'])}", item.get('duedate'))
+                    if 'mod_assign_get_submission_status' in functions:
+                        try:
+                            status = self.call('mod_assign_get_submission_status', assignid=int(item['id']), userid=user_id).get('lastattempt', {})
+                            submission = status.get('teamsubmission') or status.get('submission') or {}
+                            if submission.get('status') in ('submitted', 'draft', 'new', 'reopened'):
+                                rows[-1]['submission_state'] = submission['status'] == 'submitted'
+                        except MoodleError:
+                            pass  # A limited API token must not turn an unknown status into done.
+
             for item in self.call('mod_quiz_get_quizzes_by_courses', **params).get('quizzes', []):
                 add(f"quiz:{item['id']}", 'quiz', item['name'], item['course'], item.get('intro'),
                     f"/mod/quiz/view.php?id={int(item['coursemodule'])}", item.get('timeclose'))

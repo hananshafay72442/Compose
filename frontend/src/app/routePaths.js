@@ -17,5 +17,6 @@ export const routePaths = {
     settings: '/dashboard/settings',
     profile: '/dashboard/profile',
     deadlines: '/dashboard/deadlines',
+    calendar: '/dashboard/calendar',
     events: '/dashboard/events',
 };

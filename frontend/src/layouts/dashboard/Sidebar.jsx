@@ -46,6 +46,9 @@ export default function Sidebar({ user, className = '', children }) {
                     <CalendarIcon />
                     <span>Deadlines</span>
                 </NavLink>
+                <NavLink to="/dashboard/calendar" className={styles.link}>
+                    <CalendarIcon /><span>Calendar</span>
+                </NavLink>
                 <NavLink to="/dashboard/university" className={styles.link}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /></svg>
                     <span>University</span>

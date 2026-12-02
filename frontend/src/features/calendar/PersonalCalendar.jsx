@@ -2,27 +2,48 @@ import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import CalendarSubscription from './CalendarSubscription';
-import styles from './RoomCalendar.module.css';
+import styles from './PersonalCalendar.module.css';
+import { useAccount } from '../account/AccountContext';
 
 const key = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export default function RoomCalendar({ room }) {
+
+const kinds = [['deadline', 'Room deadlines'], ['university', 'University'], ['task', 'Tasks'], ['event', 'Events']];
+
+export default function PersonalCalendar() {
+    const account = useAccount();
+    const zone = account?.settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const storageKey = 'compose-calendar-filters:' + account?.user?.id;
+    const [hidden, setHidden] = useState(() => {
+        try {
+            const stored = JSON.parse(localStorage.getItem(storageKey));
+            return Array.isArray(stored) ? stored.filter(value => kinds.some(([kind]) => value === kind)) : [];
+        } catch { return []; }
+    });
+    function toggleKind(kind) {
+        const next = hidden.includes(kind) ? hidden.filter(value => value !== kind) : [...hidden, kind];
+        setHidden(next);
+        try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Storage is optional. */ }
+    }
+    const dayKey = value => {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
+        return parts.year + '-' + parts.month + '-' + parts.day;
+    };
     const [month, setMonth] = useState(() => key(new Date()).slice(0, 7));
     const [state, setState] = useState(null);
     const [selection, setSelection] = useState(() => key(new Date()));
     const detailsId = useId();
     const [syncOpen, setSyncOpen] = useState(false);
     const [view, setView] = useState('month');
-    const [filter, setFilter] = useState('all');
+    const [roomFilter, setRoomFilter] = useState('all');
     const [completed, setCompleted] = useState(true);
     const [retry, setRetry] = useState(0);
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const [year, number] = month.split('-').map(Number);
     const first = new Date(year, number - 1, 1);
     const days = new Date(year, number, 0).getDate();
     const offset = (first.getDay() + 6) % 7;
-    const today = key(new Date());
+    const today = dayKey(new Date());
+    const clock = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: 'numeric', minute: '2-digit' });
     useEffect(() => {
         const controller = new AbortController();
         let running = false;
@@ -30,10 +51,10 @@ export default function RoomCalendar({ room }) {
             if (running || controller.signal.aborted) return;
             running = true;
             try {
-                const data = await api(`/room/${room.token}/calendar?${new URLSearchParams({ month, zone })}`, { signal: controller.signal });
-                if (!controller.signal.aborted) setState({ month, token: room.token, items: data.items });
+                const data = await api(`/calendar/personal?${new URLSearchParams({ month, zone })}`, { signal: controller.signal });
+                if (!controller.signal.aborted) setState({ month, zone, items: data.items });
             } catch (error) {
-                if (!controller.signal.aborted) setState(current => ({ month, token: room.token, items: current?.month === month && current?.token === room.token ? current.items : [], error: error.message }));
+                if (!controller.signal.aborted) setState(current => ({ month, zone, items: current?.month === month && current?.zone === zone ? current.items : [], error: error.message }));
             } finally { running = false; }
         }
         refresh();
@@ -46,12 +67,13 @@ export default function RoomCalendar({ room }) {
             window.removeEventListener('compose:deadlines-changed', refresh);
             document.removeEventListener('visibilitychange', visible);
         };
-    }, [month, room.token, zone, retry]);
-    const loaded = state?.month === month && state?.token === room.token ? state : null;
-    const items = (loaded?.items || []).filter(item => (filter === 'all' || item.kind === filter) && (completed || !item.completed));
+    }, [month, zone, retry]);
+    const loaded = state?.month === month && state?.zone === zone ? state : null;
+    const items = (loaded?.items || []).filter(item => !hidden.includes(item.kind) && (roomFilter === 'all' || String(item.roomId) === roomFilter) && (completed || !item.completed));
     const byDay = new Map();
     for (const item of items) {
-        const date = key(new Date(item.at));
+        const date = item.dueDate || dayKey(item.at);
+        if (!date.startsWith(month)) continue;
         if (!byDay.has(date)) byDay.set(date, []);
         byDay.get(date).push(item);
     }
@@ -59,11 +81,11 @@ export default function RoomCalendar({ room }) {
     const selectedTitle = new Date(selectedDate + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'full' });
     function move(by) { setMonth(key(new Date(year, number - 1 + by, 1)).slice(0, 7)); }
     const renderItems = rows => <ul className={styles.entries}>{rows.map(item => <li key={item.kind + item.id} data-completed={item.completed} data-kind={item.kind}>
-        <Link to={item.url}><time dateTime={item.at}>{clock.format(new Date(item.at))}</time><span><strong>{item.title}</strong><small>{item.category === 'deadline' ? 'Deadline' : item.category}{item.completed ? ' · Completed' : ''}</small></span></Link>
+        <Link to={item.url}><time dateTime={item.dueDate || item.at}>{item.dueDate ? 'All day' : clock.format(new Date(item.at))}</time><span><strong>{item.title}</strong>{item.kind === 'event' && item.description && <small>{item.description}</small>}<small>{item.sourceName || item.category}{item.completed ? ' · Completed' : ''}</small></span></Link>
     </li>)}</ul>;
-    return <section className={styles.page} aria-label="Shared calendar">
-        <header className={styles.header}><div><h2>Calendar</h2><p>{room.roomName} · {zone.replaceAll('_', ' ')}</p></div>
-            <button type="button" onClick={() => setSyncOpen(true)}>Google Calendar ↗</button></header>
+    return <section className={styles.page} aria-label="Personal calendar">
+        <header className={styles.header}><div><h2>Calendar</h2><p>Your rooms and university · {zone.replaceAll('_', ' ')}</p></div>
+            <div className={styles.headerActions}><Link to="/dashboard/deadlines">View all deadlines</Link><button type="button" onClick={() => setSyncOpen(true)}>Google Calendar ↗</button></div></header>
         <div className={styles.toolbar}>
             <div className={styles.navigation}><button type="button" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
                 <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelection(today); }}>Today</button>
@@ -71,8 +93,12 @@ export default function RoomCalendar({ room }) {
             <label className={styles.month}><span>{first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span><input type="month" aria-label="Choose month" value={month} min="2000-01" max="2200-12" onChange={e => { if (/^(20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])$/.test(e.target.value)) setMonth(e.target.value); }} /></label>
             <div className={styles.views} aria-label="Calendar view">{['month', 'agenda'].map(mode => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}>{mode === 'month' ? 'Month' : 'Agenda'}</button>)}</div>
         </div>
-        <div className={styles.filters}><label>Show <select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All items</option><option value="deadline">Deadlines</option><option value="task">Tasks</option></select></label>
-            <label><input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} /> Completed</label><span>{items.length} items</span></div>
+        <fieldset className={styles.filters}><legend>Show in calendar</legend>
+            {kinds.map(([kind, label]) => <label key={kind}><input type="checkbox" checked={!hidden.includes(kind)} onChange={() => toggleKind(kind)} />{label}</label>)}
+            <label><input type="checkbox" checked={completed} onChange={e => setCompleted(e.target.checked)} /> Completed</label>
+            <label>Room<select aria-label="Calendar room" value={roomFilter} onChange={e => setRoomFilter(e.target.value)}><option value="all">All rooms</option>{[...new Map((loaded?.items || []).filter(item => item.roomId).map(item => [item.roomId, item.sourceName])).entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+            <span>{items.length} items</span>
+        </fieldset>
         {!loaded && <p role="status">Loading calendar…</p>}
         {loaded?.error && <p role="alert">{loaded.error} <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
         {view === 'month' ? <div className={styles.grid} role="group" aria-label={first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
@@ -94,14 +120,13 @@ export default function RoomCalendar({ room }) {
                 </button>;
             })}
         </div> : <div className={styles.agenda}>{[...byDay.entries()].map(([date, rows]) => <section key={date}><h3>{new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3>{renderItems(rows)}</section>)}</div>}
-        {loaded && !loaded.error && !items.length && <p className={styles.empty}>No matching deadlines or tasks this month.</p>}
+        {loaded && !loaded.error && !items.length && <p className={styles.empty}>No matching items this month.</p>}
         {view === 'month' && <section id={detailsId} className={styles.selectedDay} aria-label="Selected date events">
             <header><h3 aria-live="polite">{selectedTitle}</h3><span>{(byDay.get(selectedDate) || []).length} items</span></header>
             {!loaded ? <p role="status">Loading items…</p> : loaded.error ? <p>Items could not be loaded. Use Retry above.</p>
                 : byDay.get(selectedDate)?.length ? renderItems(byDay.get(selectedDate)) : <p>No matching items on this date.</p>}
         </section>}
-        <p className={styles.hint}>Select a date to see every item below. Times use your device’s time zone.</p>
-        {syncOpen && <CalendarSubscription room={room} onClose={() => setSyncOpen(false)} />}
+        <p className={styles.hint}>Select a date to see every item below. Timed items use your chosen time zone. Date-only reminders arrive at 9 AM in the item’s time zone.</p>
+        {syncOpen && <CalendarSubscription onClose={() => setSyncOpen(false)} />}
     </section>;
 }
-

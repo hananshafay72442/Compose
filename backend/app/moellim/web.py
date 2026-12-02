@@ -8,7 +8,7 @@ import re
 from datetime import datetime, timezone
 from html import unescape
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, parse_qs
 import requests
 from .client import MoodleError, base_url, plain, timestamp
 
@@ -198,6 +198,14 @@ class WebClient:
                     cmid = int(event.get('instance') or 0)
                     path = (f'/mod/{module}/view.php?id={cmid}' if module in ('assign', 'quiz') and cmid
                             else f'/calendar/view.php?view=day&time={int(event["timestart"])}')
+                    # Prefer Moodle's actual module URL; retain only the numeric id.
+                    for candidate in (event.get('url'), (event.get('action') or {}).get('url')):
+                        if isinstance(candidate, str):
+                            parsed = urlsplit(urljoin(base_url(), candidate))
+                            ids = parse_qs(parsed.query).get('id', [])
+                            if parsed.netloc == urlsplit(base_url()).netloc and parsed.scheme == 'https' and parsed.path == f'/mod/{module}/view.php' and len(ids) == 1 and ids[0].isdigit():
+                                path = parsed.path + '?id=' + str(int(ids[0]))
+                                break
                     result.append({'source_key': f'web-event:{event_id}', 'kind': kind,
                         'title': plain(event.get('activityname') or event['name'])[:250],
                         'course': plain(course.get('fullname') or course.get('shortname') or 'Moellim')[:250],

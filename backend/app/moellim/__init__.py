@@ -68,7 +68,7 @@ def deadline_data(row):
     brand = {'moellim': 'Moellim', 'moodle': 'Moodle', 'canvas': 'Canvas'}.get(connection.provider if connection else 'moellim', 'University')
     return {'id': f'moodle-{row.id}', 'source': 'moellim', 'title': row.title,
             'roomName': brand + ' · ' + row.course, 'description': row.description,
-            'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None, 'canEdit': False, 'canComplete': True,
+            'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None, 'canEdit': False, 'canComplete': row.submitted_at is None, 'submitted': row.submitted_at is not None,
             'url': row.url, 'composeUrl': f'/dashboard/moellim?activity={row.id}',
             'overdue': row.due_at < utc_now()}
 
@@ -228,6 +228,11 @@ def complete_activity(activity_id):
         raise RoomAccessError('Deadline not found.', 404)
     if type(data.get('completed')) is not bool:
         raise RoomAccessError('Completed must be true or false.')
+    if not data['completed'] and row.submitted_at:
+        raise RoomAccessError('This assignment is submitted on your university platform.', 409)
     row.completed_at = (row.completed_at or utc_now()) if data['completed'] else None
+    if not data['completed']:
+        from .sharing import clear_linked_completions
+        clear_linked_completions(row, user.id)
     db.session.commit()
     return deadline_data(row)

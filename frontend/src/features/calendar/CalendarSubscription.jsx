@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../components/Modal';
 import { api } from '../../api';
-import styles from './RoomTasks.module.css';
+import styles from '../tasks/RoomTasks.module.css';
 
-export default function CalendarSubscription({ room, onClose }) {
+export default function CalendarSubscription({ onClose }) {
     const [enabled, setEnabled] = useState(null);
     const [url, setUrl] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
-    const path = '/calendar/rooms/' + encodeURIComponent(room.token) + '/subscription';
+    const path = '/calendar/personal/subscription';
 
     useEffect(() => {
         const controller = new AbortController();
@@ -35,8 +35,10 @@ export default function CalendarSubscription({ room, onClose }) {
 
     return <Modal title="Sync with Google Calendar" onClose={onClose} busy={busy} focusField={false}>
         <div className={styles.syncPanel}>
-            <p>Subscribe to {room.roomName} deadlines and task due dates in your personal Google Calendar. Changes in Compose are picked up when Google refreshes the calendar. This is a read-only, one-way subscription, not an instant sync.</p>
-            <p>Only deadline and task titles, due times, completion status and room links are shared. Anyone with your private subscription link can read these details. Keep it secret.</p>
+            <p>Subscribe to your room deadlines, university work, task due dates, and events in your personal Google Calendar. Changes in Compose are picked up when Google refreshes the calendar. This is a read-only, one-way subscription, not an instant sync.</p>
+            <p>If you previously subscribed to individual room calendars, remove those in Google Calendar and add this personal calendar to avoid duplicate entries.</p>
+            <p>These calendar display filters do not change the Google subscription; it contains all your calendar items.</p>
+            <p>Only titles, dates, due times, completion status and source links are shared. Anyone with your private subscription link can read these details. Keep it secret.</p>
             {error && <p role="alert">{error}</p>}
             {enabled === null && !error && <p role="status">Checking subscription…</p>}
             {!enabled && enabled !== null && <button type="button" className={styles.syncPrimary} disabled={busy} onClick={() => change()}>Create calendar subscription</button>}
@@ -56,4 +58,3 @@ export default function CalendarSubscription({ room, onClose }) {
         </div>
     </Modal>;
 }
-

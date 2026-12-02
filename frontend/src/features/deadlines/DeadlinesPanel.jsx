@@ -24,7 +24,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const [completed, setCompleted] = useState(false);
     const [error, setError] = useState('');
     const [editor, setEditor] = useState(() => startCreating && !readOnly ? {} : null);
-    const [values, setValues] = useState({ title: '', description: '', dueAt: '', roomId: '' });
+    const [values, setValues] = useState({ title: '', description: '', dueAt: '', dueDate: '', dateOnly: false, roomId: '' });
     const [busy, setBusy] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const revision = useRef(0);
@@ -74,7 +74,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
 
     function openEditor(row = {}) {
         setValues({ title: row.title || '', description: row.description || '',
-            dueAt: row.dueAt ? localDateTime(row.dueAt) : '', roomId: String(row.roomId || selectedRoom || data?.rooms?.find(r => r.canCreate)?.id || roomId || '') });
+            dueDate: row.dueDate || '', dateOnly: Boolean(row.dueDate), dueAt: row.dueAt ? localDateTime(row.dueAt) : '', roomId: String(row.roomId || selectedRoom || data?.rooms?.find(r => r.canCreate)?.id || roomId || '') });
         setEditor(row);
         setError('');
     }
@@ -111,7 +111,13 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         const title = values.title.trim();
         if (!title) { setError('A deadline title is required.'); return; }
         const body = { title, description: values.description.trim() };
-        if (!editor.id || values.dueAt !== localDateTime(editor.dueAt)) {
+        if (values.dateOnly) {
+            if (!values.dueDate) { setError('Choose a date.'); return; }
+            if (!editor.id || values.dueDate !== editor.dueDate) {
+                body.dueDate = values.dueDate;
+                body.dueTimezone = timeZone();
+            }
+        } else if (!editor.id || editor.dueDate || values.dueAt !== localDateTime(editor.dueAt)) {
             const due = new Date(values.dueAt);
             if (!Number.isFinite(due.getTime()) || due <= new Date()) {
                 setError('Choose a due date and time in the future.'); return;
@@ -142,7 +148,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const entries = useMemo(() => {
         const list = rows || [];
         const displayed = linked ? [list.find(row => row.id === linked.id) || linked, ...list.filter(row => row.id !== linked.id)] : list;
-        return displayed.map(row => ({ row, timing: deadlineDate(row.dueAt, zone) }));
+        return displayed.map(row => ({ row, timing: deadlineDate(row.dueAt, zone, row.dueDate) }));
     }, [rows, linked, zone]);
     const now = useDeadlineClock(entries.some(({ row }) => !row.completed));
     const today = deadlineDay(now, zone);
@@ -153,7 +159,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         <div className={`${styles.heading} ${global && !compact ? styles.pageHeading : ''}`}>
             <div>
                 {compact || embedded ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
-                {!compact && <p>{global ? 'Due dates from your rooms and university.' : 'All deadlines automatically appear in their room calendar.'}</p>}
+                {!compact && <p>{global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
             </div>
             {global && !compact && <DeadlineIllustration />}
             <div className={styles.headingActions}>
@@ -176,7 +182,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 <option value="all">All sources</option><option value="moellim">University</option><option value="room">Rooms</option>
             </select></label>}
             {global && source !== 'moellim' && <label className={styles.roomFilter}>Room<select value={selectedRoom} disabled={busy || loadingMore} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-            {!global && <Link className={styles.calendarLink} to="?view=calendar">Calendar</Link>}
+            <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>
             <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
         </div>}
         {global && completed && <p className={styles.statusNote}>Your completed deadlines appear here. Marking university work done in Compose does not submit it to your university.</p>}
@@ -191,10 +197,12 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                         maxLength={150} required disabled={busy} placeholder="e.g. Submit project report" /></label>
                     <label>Details<textarea name="description" rows={3} value={values.description}
                         onChange={change} maxLength={3000} disabled={busy} placeholder="Optional instructions" /></label>
-                    <label>Due date and time<input name="dueAt" type="datetime-local" value={values.dueAt}
-                        onChange={change} required disabled={busy} />
-                        <small>Entered in {timeZone()}. Automatically added to the room calendar.</small>
-                    </label>
+                    <label className={styles.dateOnlyToggle}><input type="checkbox" checked={values.dateOnly} disabled={busy}
+                        onChange={event => setValues(current => ({ ...current, dateOnly: event.target.checked }))} /> Date only (all day)</label>
+                    {values.dateOnly ? <label>Date<input name="dueDate" type="date" value={values.dueDate}
+                        onChange={change} required disabled={busy} /><small>Reminder at 9 AM in {timeZone()}. No specific due time.</small></label>
+                        : <label>Due date and time<input name="dueAt" type="datetime-local" value={values.dueAt}
+                        onChange={change} required disabled={busy} /><small>Entered in {timeZone()}. Added to your personal calendar.</small></label>}
                     {error && <p role="alert" className={styles.error}>{error}</p>}
                     <div className={styles.formActions}>
                         <button type="button" className={styles.cancelButton} disabled={busy}
@@ -236,10 +244,10 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                                 </span>}
                             </span>
                             <span className={styles.schedule}>
-                                <DeadlineCountdown remaining={timing.timestamp - now} state={state} />
+                                {!row.dueDate && <DeadlineCountdown remaining={timing.timestamp - now} state={state} />}
                                 <span className={styles.dueDate}>
                                     {!grouped && (state === 'today' || state === 'tomorrow') && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
-                                    <time className={styles.when} dateTime={row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
+                                    <time className={styles.when} dateTime={row.dueDate || row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
                                 </span>
                             </span>
                             {expandable && <svg className={styles.chevron} viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>}
@@ -247,7 +255,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                         {expandable && <div className={styles.details}>
                             {row.description && <p>{row.description}</p>}
                             {universityUrl && <a className={styles.calendarLink} href={universityUrl} target="_blank" rel="noreferrer">Open on university platform</a>}
-                            {roomCalendar && <Link className={styles.calendarLink} to={`/dashboard/rooms/${roomCalendar}?view=calendar`}>Open room calendar</Link>}
+                            {roomCalendar && <Link className={styles.calendarLink} to="/dashboard/calendar">Open calendar</Link>}
                             {canEdit && <div className={styles.cardActions}>
                                 <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
                                 <button type="button" disabled={busy} onClick={() => mutate(`/rooms/${row.roomId || roomId}/deadlines/${row.id}`, 'PATCH', { completed: !row.completed })}>

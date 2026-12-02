@@ -1,7 +1,7 @@
 export const mobileTabs = [
     { to: '/dashboard', label: 'Dashboard' },
     { to: '/dashboard/rooms', label: 'Rooms' },
-    { to: '/dashboard/deadlines', label: 'Deadlines' },
+    { to: '/dashboard/calendar', label: 'Calendar' },
     { to: '/dashboard/university', label: 'University' },
     { to: '/dashboard/profile', label: 'Profile' },
 ];

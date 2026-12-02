@@ -50,9 +50,17 @@ export function deadlineDay(value, zone) {
 }
 
 // Calendar groups follow the selected time zone. Time remaining uses elapsed time.
-export function deadlineDate(value, zone) {
+export function deadlineDate(value, zone, dateOnly) {
     const due = new Date(value);
     const formats = formatsFor(zone);
+    if (dateOnly) {
+        const day = new Date(dateOnly + 'T12:00:00Z');
+        return {
+            date: new Intl.DateTimeFormat('en', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(day),
+            time: 'All day',
+            day: Date.parse(dateOnly + 'T00:00:00Z'), timestamp: due.getTime(),
+        };
+    }
     return {
         date: formats.date.format(due),
         time: formats.time.format(due),

@@ -19,3 +19,5 @@ from .calendar import CalendarSubscription
 from .library import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, LibraryOperation
 
 from .collaboration import RoomDocument, DocumentCheckpoint, DocumentComment, DocumentPresence, Contribution, PulseSettings
+
+from .calendar import PersonalCalendarSubscription

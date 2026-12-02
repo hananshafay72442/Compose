@@ -1,5 +1,6 @@
 """Independent deadline stages; matching custom/15-minute reminders collapse."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from ..models.notifications import DEFAULT_DEADLINE_REMINDER_MINUTES
 
 
@@ -13,7 +14,15 @@ def stages(settings):
     return result
 
 
-def window(kind, due_at, settings):
+def window(kind, due_at, settings, *, due_date=None, due_timezone=None):
+    if due_date:
+        if kind != 'due_now' or (settings and not settings.deadline_due_enabled):
+            return None
+        zone = ZoneInfo(due_timezone or 'UTC')
+        start = datetime.combine(due_date, datetime.min.time(), zone) + timedelta(hours=9)
+        end = datetime.combine(due_date + timedelta(days=1), datetime.min.time(), zone)
+        return tuple(value.astimezone(timezone.utc).replace(tzinfo=None) for value in (start, end))
+
     stage = dict(stages(settings))
     if kind not in stage:
         return None

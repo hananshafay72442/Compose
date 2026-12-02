@@ -33,7 +33,6 @@ const tools = [
     ['board', 'Whiteboard', 'board', 'Sketch and work through ideas together.'],
     ['videos', 'Video Workbench', 'video', 'Review videos and leave timestamped notes.'],
     ['tasks', 'Tasks', 'tasks', 'Assign work and track what’s done.'],
-    ['calendar', 'Calendar', 'calendar', 'See scheduled work by date.'],
 ];
 
 const navigation = [
@@ -160,6 +159,10 @@ function RoomWorkspace({ token }) {
     }, [roomId, token, refresh]);
 
     const requested = params.get('view');
+    useEffect(() => {
+        if (params.get('view') === 'calendar') navigate('/dashboard/calendar', { replace: true });
+    }, [params, navigate]);
+
     const legacyEntry = !requested || requested === 'overview';
     const legacyAnnouncement = legacyEntry && params.has('announcement');
     const defaultConversation = legacyEntry && !legacyAnnouncement && room?.preset === 'general';
@@ -285,7 +288,7 @@ function RoomWorkspace({ token }) {
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} />
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>
-                            : view === 'tasks' || view === 'calendar' ? <RoomTasks key={view} room={room} members={workspace.members} calendar={view === 'calendar'} />
+                            : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}
                                 backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} onWorkspaceChange={refreshActivity} />

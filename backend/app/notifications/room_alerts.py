@@ -49,7 +49,13 @@ def generate_deadline_alerts(user, now=None):
                 (RoomMember.room_id == Room.id) & (RoomMember.user_id == user))
             query = query.where(Room.archived_at.is_(None))
             if notice == 'due_now':
-                query = query.where(model.due_at <= now, model.due_at > now - timedelta(hours=24))
+                if kind == 'deadline':
+                    from sqlalchemy import or_, and_
+                    query = query.where(or_(
+                        and_(RoomDeadline.due_date.is_(None), model.due_at <= now, model.due_at > now - timedelta(hours=24)),
+                        and_(RoomDeadline.due_date.is_not(None), model.due_at > now, model.due_at < now + timedelta(days=2))))
+                else:
+                    query = query.where(model.due_at <= now, model.due_at > now - timedelta(hours=24))
             else:
                 query = query.where(model.due_at > now, model.due_at <= now + timedelta(minutes=lead))
             query = query.where(RoomDeadline.completed_at.is_(None), ~completed_for(user)) if kind == 'deadline' else query.where(
@@ -58,6 +64,11 @@ def generate_deadline_alerts(user, now=None):
                 from ..moellim.sharing import without_personal_copies
                 query = without_personal_copies(query, user)
             rows = list(db.session.scalars(query))
+            if kind == 'deadline':
+                from .deadline_schedule import window
+                rows = [row for row in rows if not row.due_date or (
+                    (timing := window(notice, row.due_at, settings, due_date=row.due_date, due_timezone=row.due_timezone))
+                    and timing[0] <= now < timing[1])]
             keyed = [(row, f"{notice}:{kind}:{row.id}:{row.due_at.isoformat()}") for row in rows]
             keys = [key for _, key in keyed]
             existing = set()

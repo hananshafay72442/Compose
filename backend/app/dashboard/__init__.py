@@ -80,7 +80,7 @@ def overview():
                            'createdAt': timestamp(row.created_at)} for row, room in announcements],
         'events': [{**room_item(row, room), 'startsAt': timestamp(row.starts_at),
                     'durationMinutes': row.duration_minutes} for row, room in events],
-        'deadlines': sorted([{**room_item(row, room), 'dueAt': timestamp(row.due_at),
+        'deadlines': sorted([{**room_item(row, room), 'dueAt': timestamp(row.due_at), 'dueDate': row.due_date.isoformat() if row.due_date else None,
                        'overdue': row.due_at < now} for row, room in deadlines] +
                        [moodle_deadline_data(row) for row in db.session.scalars(select(MoodleActivity).where(
                            MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None), MoodleActivity.completed_at.is_(None))
@@ -115,7 +115,7 @@ def deadlines():
     query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
     done = or_(RoomDeadline.completed_at.is_not(None), completed_for(user.id))
     query = query.where(done if completed == 'true' else ~done)
-    if source == 'all' and room_id is None and completed == 'false':
+    if source == 'all' and room_id is None:
         query = without_personal_copies(query, user.id)
     if source == 'moellim':
         query = query.where(literal(False))
