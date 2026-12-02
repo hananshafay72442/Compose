@@ -109,7 +109,7 @@ class PasswordResetTest(unittest.TestCase):
         from types import SimpleNamespace
         from app.auth.email_verification import send_link
         responses = [SimpleNamespace(status_code=200, json=lambda: {'access_token': 'test-access'}), SimpleNamespace(status_code=200)]
-        with patch('app.auth.email_verification.requests.post', side_effect=responses) as send:
+        with patch('app.gmail.requests.post', side_effect=responses) as send:
             self.assertTrue(send_link(EMAIL, 'https://compose.example.com/reset-password#token=example', purpose='reset'))
             message = BytesParser(policy=policy.default).parsebytes(urlsafe_b64decode(send.call_args.kwargs['json']['raw']))
             self.assertEqual(message['Subject'], 'Reset your Compose password')
