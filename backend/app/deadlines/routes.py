@@ -59,7 +59,7 @@ def deadline_data(row, user_id, role):
         'id': row.id, 'roomId': row.room_id, 'title': row.title,
         'description': row.description, 'dueDate': row.due_date.isoformat() if row.due_date else None,
         'dueTimezone': row.due_timezone, 'dueAt': row.due_at.isoformat() + 'Z',
-        'completed': completed_at is not None,
+        'completed': completed_at is not None, 'roomCompleted': row.completed_at is not None,
         'completedAt': completed_at.isoformat() + 'Z' if completed_at else None,
         'canEdit': row.creator_id == user_id or role in MODERATORS,
     }
@@ -247,3 +247,4 @@ def complete_personal(room_id, deadline_id):
     db.session.commit()
     load_completions([deadline], member.user_id)
     return deadline_data(deadline, member.user_id, role)
+

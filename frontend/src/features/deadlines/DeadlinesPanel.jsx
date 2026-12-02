@@ -7,8 +7,8 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 import DeadlineIllustration from './DeadlineIllustration';
-import { deadlineDate, deadlineDay, deadlineLabels, deadlineSource, deadlineState, useDeadlineClock } from './deadlinePresentation';
-import DeadlineCountdown from './DeadlineCountdown';
+import { deadlineDate, deadlineDay, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
+import DeadlineCard from './DeadlineCard';
 import countdownStyles from './DeadlineCountdown.module.css';
 
 export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false }) {
@@ -224,55 +224,16 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
             {visibleEntries.map(({ row, timing, state }, index) => {
                 const grouped = global && !compact;
                 const showGroup = grouped && visibleEntries[index - 1]?.state !== state;
-                const { provider, name } = deadlineSource(row);
-                const universityUrl = row.url;
-                const roomCalendar = global && data?.rooms?.find(r => r.id === row.roomId)?.token;
-                const canEdit = !readOnly && row.canEdit;
-                const expandable = Boolean(row.description || universityUrl || roomCalendar || canEdit);
-                const Card = expandable ? 'details' : 'div';
-                const Summary = expandable ? 'summary' : 'div';
                 return <Fragment key={row.id}>
                     {showGroup && <h2 className={`${styles.groupHeading} ${countdownStyles.tone}`} data-state={state}>{deadlineLabels[state]}</h2>}
-                    <article className={`${styles.card} ${countdownStyles.tone}`} data-state={state}>
-                    <Card className={styles.cardDisclosure} open={expandable && String(row.id) === focusedId || undefined}>
-                        <Summary className={styles.cardSummary}>
-                            <span className={styles.itemContent}>
-                                <strong>{row.title}</strong>
-                                {global && (provider || name) && <span className={styles.origin}>
-                                    <svg viewBox="0 0 24 24" aria-hidden="true">{provider ? <path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /> : <path d="M3 7h7l2 2h9v11H3Zm0 0V4h7l2 3" />}</svg>
-                                    <span>{provider && <><b>{provider}</b>{name && ' · '}</>}{name}</span>
-                                </span>}
-                            </span>
-                            <span className={styles.schedule}>
-                                {!row.dueDate && <DeadlineCountdown remaining={timing.timestamp - now} state={state} />}
-                                <span className={styles.dueDate}>
-                                    {!grouped && (state === 'today' || state === 'tomorrow') && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
-                                    <time className={styles.when} dateTime={row.dueDate || row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
-                                </span>
-                            </span>
-                            {expandable && <svg className={styles.chevron} viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>}
-                        </Summary>
-                        {expandable && <div className={styles.details}>
-                            {row.description && <p>{row.description}</p>}
-                            {universityUrl && <a className={styles.calendarLink} href={universityUrl} target="_blank" rel="noreferrer">Open on university platform</a>}
-                            {roomCalendar && <Link className={styles.calendarLink} to="/dashboard/calendar">Open calendar</Link>}
-                            {canEdit && <div className={styles.cardActions}>
-                                <button type="button" disabled={busy} onClick={() => openEditor(row)}>Edit deadline</button>
-                                <button type="button" disabled={busy} onClick={() => mutate(`/rooms/${row.roomId || roomId}/deadlines/${row.id}`, 'PATCH', { completed: !row.completed })}>
-                                    {row.completed ? 'Reopen for room' : 'Complete for room'}
-                                </button>
-                                <button type="button" className={styles.deleteButton} disabled={busy} onClick={() => remove(row)}>Delete deadline</button>
-                            </div>}
-                        </div>}
-                    </Card>
-                    {!readOnly && row.canComplete && <footer className={styles.cardFooter}>
-                            <button type="button" className={styles.doneButton} disabled={busy}
-                                aria-label={`${row.completed ? 'Reopen' : 'Mark done'}: ${row.title}`}
-                                onClick={event => { event.preventDefault(); event.stopPropagation(); mutate(
-                                    row.source === 'moellim' ? `/moellim/activities/${String(row.id).replace('moodle-', '')}/completion` : `/rooms/${row.roomId || roomId}/deadlines/${row.id}/completion`,
-                                    'PUT', {completed: !row.completed}); }}><svg viewBox="0 0 20 20" aria-hidden="true"><path d={row.completed ? 'M7 5 3 9l4 4M3 9h8a5 5 0 0 1 5 5' : 'm4 10 4 4 8-8'} /></svg><span>{row.completed ? 'Undo' : 'Mark done'}</span></button>
-                    </footer>}
-                    </article>
+                    <DeadlineCard row={row} timing={timing} state={state} grouped={grouped} global={global}
+                        readOnly={readOnly} busy={busy} now={now} focused={String(row.id) === focusedId}
+                        onEdit={openEditor} onRemove={remove}
+                        onComplete={item => mutate(
+                            item.source === 'moellim' ? `/moellim/activities/${String(item.id).replace('moodle-', '')}/completion` : `/rooms/${item.roomId || roomId}/deadlines/${item.id}/completion`,
+                            'PUT', { completed: !item.completed })}
+                        onCompleteRoom={item => mutate(`/rooms/${item.roomId || roomId}/deadlines/${item.id}`,
+                            'PATCH', { completed: !item.roomCompleted })} />
                 </Fragment>;
             })}
         </div>
@@ -280,3 +241,4 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
             disabled={loadingMore || busy} onClick={more}>{loadingMore ? 'Loading…' : 'Load more deadlines'}</button>}
     </section>;
 }
+
