@@ -144,9 +144,13 @@ class LibrarySharingTest(unittest.TestCase):
         self.assertIn('dueAt', deadline.json['source'])
         self.assertEqual(self.share(create={'kind': 'deadline', 'title': 'Invalid', 'dueAt': 'yesterday'}).status_code, 400)
         self.assertEqual(db.session.scalar(select(func.count()).select_from(RoomDeadline)), 1)
+        group = self.write(self.base + '/groups', {'name': 'Planning'}).json
+        path = f"/api/rooms/{self.room_id}/groups/{group['id']}/messages/share"
         self.settings(messagingMode='admins')
         self.sign_in(2)
-        self.assertEqual(self.share(create={'kind': 'announcement', 'title': 'Not allowed', 'announcement': 'No'}).status_code, 403)
+        rejected = self.write(path, {'clientId': str(uuid4()),
+                                     'create': {'kind': 'announcement', 'title': 'Not allowed', 'announcement': 'No'}})
+        self.assertEqual(rejected.status_code, 403)
         self.assertEqual(db.session.scalar(select(func.count()).select_from(Announcements)), 1)
 
     def test_bulk_actions_are_atomic_and_request_ids_cannot_be_reused_for_other_actions(self):
