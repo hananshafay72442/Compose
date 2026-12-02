@@ -5,12 +5,13 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import current_app
 from sqlalchemy import select,update
 from ..extensions import db
-from ..models import (Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,RoomTask,
+from ..models import (Announcements,Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,RoomTask,
                       RoomPushDelivery,PushDelivery,PushSubscription,UserSettings,Resource,Note)
 from ..models.messaging import RoomMessage, utc_now
 from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts, preview
 
 LABELS={'due15':'Due in 15 minutes', 'due_now':'Deadline reached', 'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
+        'announcement':'New announcement','deadline_created':'New deadline',
         'assignment':'Task assignment','approval':'Review decision'}
 
 def push_configured():
@@ -123,6 +124,11 @@ def push_content(alert, room):
         body = preview(item.title, 150)
         if due:
             body += '\nDue: ' + due
+    elif kind == 'announcement':
+        item = db.session.get(Announcements, item_id)
+        if not item or item.room_id != room.id:
+            return None
+        body = preview(item.title, 150)
     elif kind == 'submissions':
         message = db.session.get(RoomMessage, item_id)
         if not message or message.room_id != room.id or message.sender_id != alert.user_id or message.deleted_at:
