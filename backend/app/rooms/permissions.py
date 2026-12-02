@@ -53,13 +53,20 @@ def require_group(room_id, group_id, *, writing=False, uploading=False, allow_ar
     return room, member, role, group
 
 
+def general_group_id(room_id):
+    # Room creation and the legacy backfill both insert General before any other group.
+    return db.session.scalar(select(RoomGroup.id).where(
+        RoomGroup.room_id == room_id).order_by(RoomGroup.id).limit(1))
+
+
 def check_group_write(room, group, member, role, *, uploading=False):
     if room.archived_at is not None:
         raise RoomAccessError("This room is archived and read-only.", 403)
-    for mode in (room.messaging_mode, group.messaging_mode):
-        if mode == "disabled" or (mode == "admins" and role not in MODERATORS):
+    restricted_by_mode = any(mode == "disabled" or (mode == "admins" and role not in MODERATORS)
+                             for mode in (room.messaging_mode, group.messaging_mode))
+    if (restricted_by_mode or not member.can_message) and group.id != general_group_id(room.id):
+        if restricted_by_mode:
             raise RoomAccessError("Messaging is restricted in this group.", 403)
-    if not member.can_message:
         raise RoomAccessError("Your messaging access has been restricted.", 403)
     if uploading and not room.allow_uploads:
         raise RoomAccessError("File sharing is disabled in this room.", 403)

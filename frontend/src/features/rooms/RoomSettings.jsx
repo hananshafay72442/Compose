@@ -53,7 +53,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
             {admin && !room.archived && <div className={styles.settingBlock}><h3>University deadlines</h3><p>Connect a university course to share its deadlines with everyone in this room.</p><Link to="/dashboard/university">Manage university connection →</Link></div>}
             {admin && !room.archived ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
                 <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
-                <p>Messaging: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
+                <p>Messaging in other groups: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
                 <p>File sharing: {room.settings.allowUploads ? 'Allowed' : 'Disabled'}</p>
             </div>}
             {admin && !room.archived && group && <GroupPermissions key={group.id} room={room} group={group} onRefresh={onRefresh} />}
@@ -158,7 +158,7 @@ export function GroupPermissions({ room, group, onRefresh }) {
         event.preventDefault(); setBusy(true); setStatus('');
         try {
             await roomRequest(`/room/${room.token}/groups/${group.id}`, {
-                method: 'PATCH', body: { name, messagingMode: mode },
+                method: 'PATCH', body: group.isGeneral ? { name } : { name, messagingMode: mode },
             });
             await onRefresh(); setStatus('Group settings saved.');
         } catch (err) { setStatus(err.message); }
@@ -168,9 +168,11 @@ export function GroupPermissions({ room, group, onRefresh }) {
         <h3>Group settings · {group.name}</h3>
         <label className={styles.field}>Group name<input required maxLength={60} value={name}
             disabled={busy} onChange={event => setName(event.target.value)} /></label>
-        <label className={styles.field}>Who can message in this group?
-            <select value={mode} disabled={busy} onChange={event => setMode(event.target.value)}><MessagingOptions inherit /></select></label>
-        <p>Group permissions can restrict messaging further. Room permissions always apply.</p>
+        {!group.isGeneral && <>
+            <label className={styles.field}>Who can message in this group?
+                <select value={mode} disabled={busy} onChange={event => setMode(event.target.value)}><MessagingOptions inherit /></select></label>
+            <p>Room messaging permissions also apply.</p>
+        </>}
         <button className={styles.primary} type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save group settings'}</button>
         {status && <p role="status">{status}</p>}
     </form>;
@@ -203,12 +205,12 @@ function MemberRow({ room, member, onRefresh }) {
     const label = decision === 'transfer' ? 'Transfer ownership' : 'Remove member';
     return <li><ProfileAvatar avatar={member.avatar} name={member.name} className={styles.avatar} />
         <div className={styles.memberName}><strong>{member.name}{member.id === room.userId ? ' (you)' : ''}</strong>
-            <small>{member.role}{!member.canMessage ? ' · Messaging restricted' : ''}</small></div>
+            <small>{member.role}{!member.canMessage ? ' · Messaging restricted in other groups' : ''}</small></div>
         {editable && <div className={styles.memberControls}>
             <select aria-label={`Role for ${member.name}`} value={member.role} disabled={busy}
                 onChange={event => update({ role: event.target.value })}>
                 <option value="member">Member</option><option value="admin">Admin</option></select>
-            <label>Can message <Switch aria-label={`Allow ${member.name} to message`} checked={member.canMessage} disabled={busy}
+            <label>Can message in other groups <Switch aria-label={`Allow ${member.name} to message in other groups`} checked={member.canMessage} disabled={busy}
                 onChange={event => update({ canMessage: event.target.checked })} /></label>
         </div>}
         {(editable || canRemove) && <div className={adminStyles.actions}>

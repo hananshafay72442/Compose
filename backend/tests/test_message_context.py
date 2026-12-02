@@ -92,9 +92,13 @@ class MessageContextTest(unittest.TestCase):
             self.assertEqual(self.message(replyToId=value).status_code, 400, value)
         for value in ('2', {}, [True], [0], [2, 2], list(range(1, 22))):
             self.assertEqual(self.message('@Hanan Shafay', mentionIds=value).status_code, 400, value)
+        group = self.write(self.base + '/groups', {'name': 'Planning'}).json
+        other_root = f"/api/rooms/{self.room_id}/groups/{group['id']}/messages"
+        original = self.message('Planning message', root=other_root).json
         self.settings(messagingMode='admins')
         self.sign_in(2)
-        self.assertEqual(self.message(replyToId=self.original['id']).status_code, 403)
+        self.assertEqual(self.message(root=other_root, replyToId=original['id']).status_code, 403)
+        self.assertEqual(self.message(replyToId=self.original['id']).status_code, 201)
         self.sign_in(3)
         self.assertEqual(self.message(replyToId=self.original['id']).status_code, 404)
         self.sign_in(None)

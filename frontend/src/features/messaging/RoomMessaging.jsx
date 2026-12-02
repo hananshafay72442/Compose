@@ -57,10 +57,11 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   const openMenu = useCallback((message, anchor, x, y) => setMenu({ message, anchor, x, y, openedAt: Date.now() }), []);
   const showMenu = menu && !selection && chat.messages.some(message => message.id === menu.message.id);
   const admin = room.role === 'owner' || room.role === 'admin';
-  const modes = [room.settings.messagingMode, group.messagingMode];
-  const canSend = !room.archived && room.canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins'));
+  const modes = group.isGeneral ? [] : [room.settings.messagingMode, group.messagingMode];
+  const canMessage = group.isGeneral || room.canMessage;
+  const canSend = !room.archived && canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins'));
   const restriction = room.archived ? 'This conversation is read-only.'
-    : !room.canMessage ? 'Your messaging access has been restricted.'
+    : !canMessage ? 'Your messaging access has been restricted.'
     : modes.includes('disabled') ? 'Messaging is paused. You can still read earlier messages.'
     : 'Only room admins can send messages here.';
 
