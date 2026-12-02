@@ -168,7 +168,7 @@ export function GroupPermissions({ room, group, onRefresh }) {
         <h3>Group settings · {group.name}</h3>
         <label className={styles.field}>Group name<input required maxLength={60} value={name}
             disabled={busy} onChange={event => setName(event.target.value)} /></label>
-        {group.isGeneral ? <p>All room members can send messages here.</p> : <>
+        {!group.isGeneral && <>
             <label className={styles.field}>Who can message in this group?
                 <select value={mode} disabled={busy} onChange={event => setMode(event.target.value)}><MessagingOptions inherit /></select></label>
             <p>Room messaging permissions also apply.</p>
