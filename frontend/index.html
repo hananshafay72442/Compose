@@ -16,6 +16,13 @@
         // Compose still works when storage is unavailable.
       }
     </script>
+    <script>
+      // Only initial workspace/auth entry or an installed-app launch uses the splash.
+      if (/^\/(dashboard|admin|login)(\/|$)/.test(location.pathname)
+          || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+        document.documentElement.setAttribute('data-compose-starting', '');
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/compose-fold.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/compose-fold-touch-180.png" />
     <title>Compose</title>
@@ -43,6 +50,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
 </head>
   <body>
+    <!-- compose-startup-markup -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
