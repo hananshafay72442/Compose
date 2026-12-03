@@ -6,6 +6,7 @@ from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError
 from ..account import current_user, payload
 from ..models import User
+from ..auth.services import is_support_admin
 from sqlalchemy import ForeignKey, String, Text, text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
@@ -52,8 +53,7 @@ STATUSES = ('open', 'pending', 'resolved', 'closed')
 
 def support_admin():
     user = current_user()
-    allowed = {value.strip().lower() for value in current_app.config.get('SUPPORT_ADMIN_EMAILS', '').split(',') if value.strip()}
-    if not user.email_verified_at or user.email.lower() not in allowed:
+    if not is_support_admin(user):
         raise RoomAccessError('Support administrator access required.', 403)
     return user
 
