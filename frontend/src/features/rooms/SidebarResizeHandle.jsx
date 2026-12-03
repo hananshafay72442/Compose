@@ -1,54 +1,86 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './RoomWorkspace.module.css';
 
-const storageKey = 'compose.groups-sidebar-width';
-export default function SidebarResizeHandle() {
+export default function SidebarResizeHandle({ side = 'groups' }) {
+    const info = side === 'info';
+    const storageKey = `compose.${info ? 'room-info' : 'groups-sidebar'}-width`;
+    const minimum = info ? 300 : 240;
     const handle = useRef(null);
     const drag = useRef(null);
-    const [width, setWidth] = useState(() => {
-        let saved; try { saved = Number(localStorage.getItem(storageKey)); } catch { /* Optional preference. */ }
-        return Math.round(Math.max(240, Math.min(520, innerWidth * .45, Number.isFinite(saved) && saved >= 240 ? saved : Math.max(248, Math.min(320, innerWidth * .24)))));
-    });
-    const [limit, setLimit] = useState(Math.max(240, Math.min(520, innerWidth * .45)));
-    function shell() { return handle.current?.closest('aside')?.parentElement; }
-    function maximum() { return Math.max(240, Math.min(520, (shell()?.clientWidth || innerWidth) - 360, innerWidth * .45)); }
-    function apply(value, save = false) {
-        const next = Math.round(Math.max(240, Math.min(maximum(), value)));
-        shell()?.style.setProperty('--groups-width', `${next}px`); setWidth(next);
-        if (save) { try { localStorage.setItem(storageKey, String(next)); } catch { /* Storage can be unavailable. */ } }
-    }
+    const controls = useRef(null);
+    const [width, setWidth] = useState(minimum);
+    const [limit, setLimit] = useState(minimum);
+
     useEffect(() => {
-        shell()?.style.setProperty('--groups-width', `${width}px`);
-        const resize = () => {
+        const element = handle.current;
+        const panel = element.closest(info ? 'dialog' : 'aside');
+        const shell = panel.parentElement;
+        const property = info ? '--room-info-width' : '--groups-width';
+        function maximum() {
+            const other = shell.querySelector(info ? ':scope > aside' : '#room-info-panel[open]');
+            const otherWidth = other && getComputedStyle(other).visibility !== 'hidden' ? other.getBoundingClientRect().width : 0;
+            const fraction = !info && shell.dataset.infoOpen === 'true' ? .35 : .45;
+            return Math.max(minimum, Math.floor(Math.min(info ? 560 : 520, shell.clientWidth * fraction, shell.clientWidth - otherWidth - 360)));
+        }
+        function defaultWidth() { return info ? Math.max(320, Math.min(400, shell.clientWidth * .28)) : Math.max(248, Math.min(320, innerWidth * .24)); }
+        function measure() {
+            if (innerWidth <= 800 || !panel.getClientRects().length) return;
+            setWidth(Math.round(panel.getBoundingClientRect().width));
+            setLimit(maximum());
+        }
+        function apply(value, save = false) {
+            const next = Math.round(Math.max(minimum, Math.min(maximum(), value)));
+            shell.style.setProperty(property, `${next}px`);
+            setWidth(next); setLimit(maximum());
+            if (save) { try { localStorage.setItem(storageKey, String(next)); } catch { /* Optional preference. */ } }
+        }
+        function resize() {
             if (innerWidth <= 800) return;
             let preferred; try { preferred = Number(localStorage.getItem(storageKey)); } catch { /* Optional preference. */ }
-            setLimit(maximum());
-            apply(preferred >= 240 ? preferred : Number.parseFloat(shell()?.style.getPropertyValue('--groups-width')) || width);
-        };
+            apply(Number.isFinite(preferred) && preferred >= minimum ? preferred : defaultWidth());
+        }
+        const controller = { apply, maximum, defaultWidth, shell, readWidth: () => Number.parseFloat(shell.style.getPropertyValue(property)) || panel.getBoundingClientRect().width };
+        controls.current = controller;
+        resize();
+        const observer = new ResizeObserver(measure);
+        observer.observe(panel); observer.observe(shell);
         window.addEventListener('resize', resize);
-        return () => window.removeEventListener('resize', resize);
-        // This handle owns the width of its surrounding room shell.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        return () => {
+            observer.disconnect(); window.removeEventListener('resize', resize);
+            if (drag.current) shell.removeAttribute('data-sidebar-resizing');
+            drag.current = null; controls.current = null;
+        };
+    }, [info, minimum, storageKey]);
+
     function finish(event) {
         if (!drag.current) return;
-        drag.current = null; shell()?.removeAttribute('data-sidebar-resizing');
+        drag.current = null;
+        const controller = controls.current;
+        controller?.shell.removeAttribute('data-sidebar-resizing');
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-        apply(Number.parseFloat(shell()?.style.getPropertyValue('--groups-width')) || width, true);
+        controller?.apply(controller.readWidth(), true);
     }
-    return <div ref={handle} className={styles.sidebarResize} role="separator" tabIndex={0}
-        aria-label="Resize conversations sidebar" aria-orientation="vertical" aria-controls="room-sidebar"
-        aria-valuemin={240} aria-valuemax={Math.round(limit)} aria-valuenow={width}
+    return <div ref={handle} className={styles.sidebarResize} data-side={side} role="separator" tabIndex={0}
+        aria-label={info ? 'Resize room info panel' : 'Resize conversations sidebar'} aria-orientation="vertical"
+        aria-controls={info ? 'room-info-panel' : 'room-sidebar'} aria-valuemin={minimum} aria-valuemax={limit} aria-valuenow={width}
         title="Drag to resize · Arrow keys to adjust · Double-click to reset"
         onPointerDown={event => {
             if (event.button !== 0) return;
             event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId);
-            drag.current = { x: event.clientX, width }; shell()?.setAttribute('data-sidebar-resizing', 'true');
-        }} onPointerMove={event => { if (drag.current) apply(drag.current.width + event.clientX - drag.current.x); }}
-        onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
-        onDoubleClick={() => { try { localStorage.removeItem(storageKey); } catch { /* Optional preference. */ } apply(Math.max(248, Math.min(320, innerWidth * .24))); }}
-        onKeyDown={event => {
-            const next = event.key === 'ArrowLeft' ? width - 10 : event.key === 'ArrowRight' ? width + 10 : event.key === 'Home' ? 240 : event.key === 'End' ? maximum() : null;
-            if (next !== null) { event.preventDefault(); apply(next, true); }
+            drag.current = { x: event.clientX, width };
+            controls.current?.shell.setAttribute('data-sidebar-resizing', 'true');
+        }} onPointerMove={event => {
+            if (drag.current) controls.current?.apply(drag.current.width + (event.clientX - drag.current.x) * (info ? -1 : 1));
+        }} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
+        onDoubleClick={() => {
+            const controller = controls.current;
+            try { localStorage.removeItem(storageKey); } catch { /* Optional preference. */ }
+            controller?.apply(controller.defaultWidth());
+        }} onKeyDown={event => {
+            const controller = controls.current;
+            const next = event.key === 'ArrowLeft' ? width + (info ? 10 : -10)
+                : event.key === 'ArrowRight' ? width + (info ? -10 : 10)
+                : event.key === 'Home' ? minimum : event.key === 'End' ? controller?.maximum() : null;
+            if (next != null) { event.preventDefault(); controller?.apply(next, true); }
         }} />;
 }

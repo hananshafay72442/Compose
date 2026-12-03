@@ -3,6 +3,7 @@ import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import RoomPicture from './avatars/RoomPicture';
 import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
 import RoomSettings, { GroupPermissions, RoomNotificationPreference } from './RoomSettings';
+import SidebarResizeHandle from './SidebarResizeHandle';
 import styles from './RoomInfoPanel.module.css';
 import workspaceStyles from './RoomWorkspace.module.css';
 
@@ -84,6 +85,7 @@ export default function RoomInfoPanel({ room, group, members, initialTab = 'info
             if (event.target !== event.currentTarget) return;
             event.preventDefault(); onClose();
         }}>
+        <SidebarResizeHandle side="info" />
         <header className={styles.header}>
             <button ref={closeButton} type="button" className={styles.close} aria-label="Close room details" onClick={onClose}>
                 <RoomIcon name="add" />

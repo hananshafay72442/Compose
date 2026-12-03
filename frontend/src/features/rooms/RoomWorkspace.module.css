@@ -247,12 +247,17 @@
     }
     .workspace[data-sidebar-open='false'] .groups { visibility: hidden; overflow: hidden; }
     .shell[data-info-open='true'] {
-        grid-template-columns: clamp(240px, var(--groups-width, clamp(248px, 24vw, 320px)), min(520px, 35vw)) minmax(0, 1fr) clamp(320px, 28vw, 400px);
+        --room-groups-column: clamp(240px, var(--groups-width, clamp(248px, 24vw, 320px)), min(520px, 35vw));
+        --room-info-column: clamp(300px, var(--room-info-width, clamp(320px, 28vw, 400px)), min(560px, 45vw, calc(100% - var(--room-groups-column) - 360px)));
+        grid-template-columns: var(--room-groups-column) minmax(0, 1fr) var(--room-info-column);
     }
-    .workspace[data-sidebar-open='false'] .shell[data-info-open='true'] { grid-template-columns: 0 minmax(0, 1fr) clamp(320px, 28vw, 400px); }
+    .workspace[data-sidebar-open='false'] .shell[data-info-open='true'] {
+        --room-groups-column: 0px;
+        grid-template-columns: var(--room-groups-column) minmax(0, 1fr) var(--room-info-column);
+    }
 }
 @media (min-width: 801px) and (max-width: 1100px) {
-    .shell[data-info-open='true'], .workspace[data-sidebar-open='false'] .shell[data-info-open='true'] { grid-template-columns: 0 minmax(0, 1fr) 320px; }
+    .shell[data-info-open='true'], .workspace[data-sidebar-open='false'] .shell[data-info-open='true'] { --room-groups-column: 0px; }
     .shell[data-info-open='true'] .groups { visibility: hidden; overflow: hidden; }
 }
 @media (max-width: 800px) {
@@ -273,9 +278,10 @@
 .sidebarResize { display:none; }
 @media(min-width:801px) {
     .sidebarResize { display:block; position:absolute; top:0; right:-4px; bottom:0; width:9px; z-index:4; cursor:col-resize; touch-action:none; user-select:none; }
+    .sidebarResize[data-side='info'] { left:0; right:auto; }
     .sidebarResize::after { content:''; position:absolute; inset:0 3px; background:transparent; transition:background 120ms; }
     .sidebarResize:hover::after,.sidebarResize:focus-visible::after { background:var(--accent); }
     .shell[data-sidebar-resizing] { transition:none; cursor:col-resize; user-select:none; }
     .shell[data-sidebar-resizing] .sidebarResize::after { background:var(--accent); }
-    .workspace[data-sidebar-open='false'] .sidebarResize { display:none; }
+    .workspace[data-sidebar-open='false'] .sidebarResize[data-side='groups'] { display:none; }
 }
