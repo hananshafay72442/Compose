@@ -5,6 +5,7 @@ import { SkeletonBar } from '../../components/Skeleton';
 import Switch from '../../components/Switch';
 import UniversityIdentity, { PlatformLogo, UniversitySharing } from './UniversityIdentity';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
+import DeadlinesPanel from '../../features/deadlines/DeadlinesPanel';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime } from '../../features/events/eventTime';
 import styles from '../../features/account/Account.module.css';
@@ -19,55 +20,22 @@ function courseIdentity(course) {
     return { code: code || 'Course', department: code?.match(/^[A-Z]+/)?.[0] || 'UNI' };
 }
 
-function CourseMark({ department }) {
-    return <span className={local.courseMark} aria-hidden="true"><span className={local.markBack} /><span className={local.markFront}>{department}</span></span>;
-}
-
-function ActivityDate({ item, timezone }) {
-    const value = item.dueAt || item.createdAt;
-    if (!value) return <span className={local.activityDate}><RoomGlyph type="study" /></span>;
-    const date = new Date(value);
-    const options = timezone ? { timeZone: timezone } : {};
-    return <span className={local.activityDate} aria-hidden="true"><small>{new Intl.DateTimeFormat('en', { month: 'short', ...options }).format(date)}</small><strong>{new Intl.DateTimeFormat('en', { day: '2-digit', ...options }).format(date)}</strong></span>;
-}
-
 function UniversityLoading() {
     return <div className={local.loading} role="status" aria-label="Loading university">
         <div aria-hidden="true">
             <div className={local.identity}>
-                <SkeletonBar className={local.loadingMark} width={58} height={58} />
+                <SkeletonBar className={local.loadingMark} width={56} height={70} />
                 <div className={`${local.identityText} ${local.loadingLines}`}>
-                    <SkeletonBar width={88} height={9} />
-                    <SkeletonBar width="min(270px, 90%)" height={22} />
+                    <SkeletonBar width={110} height={9} />
+                    <SkeletonBar width={160} height={26} />
                     <SkeletonBar width={125} height={9} />
                 </div>
-                <SkeletonBar className={local.loadingSync} width={88} height={36} />
             </div>
-            <div className={local.learningGrid}>
-                <div className={local.courseSection}>
-                    <div className={local.sectionHeading}><h2>Your courses</h2></div>
-                    <SkeletonBar className={local.loadingSearch} width="100%" height={44} />
-                    <div className={local.courseGrid}>{[88, 72, 80].map(width => <div key={width} className={local.courseCard}>
-                        <SkeletonBar width="100%" height={39} />
-                        <div className={local.loadingLines}>
-                            <SkeletonBar width={46} height={8} />
-                            <SkeletonBar width={`${width}%`} height={13} />
-                            <SkeletonBar width="60%" height={9} />
-                        </div>
-                    </div>)}</div>
-                </div>
-                <div className={local.activitySection}>
-                    <div className={local.sectionHeading}><h2>Course activity</h2></div>
-                    <div className={local.activityList}>{[75, 92].map(width => <div key={width} className={local.activityCard}>
-                        <div className={local.loadingLines}>
-                            <SkeletonBar width={54} height={8} />
-                            <SkeletonBar width={`${width}%`} height={13} />
-                            <SkeletonBar width={95} height={9} />
-                        </div>
-                        <div className={local.activityDate}><SkeletonBar width="75%" height={8} /><SkeletonBar width="90%" height={21} /></div>
-                    </div>)}</div>
-                </div>
-            </div>
+            <div className={local.sectionHeading}><h2>Course activity</h2></div>
+            <div className={local.activityList}>{[85, 70, 92].map(width => <div key={width} className={local.loadingDeadline}>
+                <SkeletonBar width={18} height={18} />
+                <div className={local.loadingLines}><SkeletonBar width={`${width}%`} height={14} /><SkeletonBar width="55%" height={10} /></div>
+            </div>)}</div>
         </div>
     </div>;
 }
@@ -93,6 +61,7 @@ export default function MoellimPage() {
     const refresh = useCallback(async (reportError = true) => {
         try {
             setData(await api('/moellim'));
+            window.dispatchEvent(new Event('compose:deadlines-changed'));
             setLoadError('');
             if (reportError) setError('');
         } catch (err) {
@@ -159,7 +128,7 @@ export default function MoellimPage() {
         button.style.setProperty('--button-ripple-size', `${2 * Math.hypot(Math.max(x, rect.width - x), Math.max(y, rect.height - y))}px`);
     }
     return <section className={local.page} onPointerDown={ripple} onPointerOver={ripple}>
-        <UniversityIdentity connected={data?.connected} />
+        {data && !data.connected && <UniversityIdentity />}
         {(loadError || error) && <div className={local.errorNotice} role="alert"><p>{loadError || error}</p>
             <button className={local.retryButton} type="button" disabled={busy} onClick={() => {
                 if (retryConnection) connectionForm.current?.requestSubmit();
@@ -191,39 +160,45 @@ export default function MoellimPage() {
             <details className={local.syncSettings}><summary>Connection details</summary><p>{provider === 'moellim' ? 'University Credentials tries API authentication first, then a Moellim web session if token issuance is disabled. CAPTCHA or additional sign-in steps may require signing in on Moellim directly.' : provider === 'canvas' ? 'Canvas imports courses, published assignments and quiz due dates through an authorized personal access token. Your institution must permit token access.' : 'Moodle requires an authorized REST token with permission to read your courses, activities, announcements and calendar. Your institution must enable these services.'}</p><a href={siteUrl || data.platforms?.find(site => site.provider === provider)?.url || data.siteUrl} target="_blank" rel="noreferrer">Visit {brand}</a></details>
         </> : <>
             <header className={local.identity}>
-                <span className={local.identityMark}><PlatformLogo platform={data.provider || 'moellim'} /></span><div className={local.identityText}><span className={local.connectedLabel}>{brand} · Connected</span><h1>{accountName}</h1><p>{data.username ? `SAP ID / username · ${data.username}` : 'University account · Username not available yet'}</p></div>
-                <div className={local.syncAction}><button className={styles.primary} disabled={busy || checking || !data.enabled} onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>{checking ? 'Checking…' : busy ? 'Please wait…' : 'Sync now'}</button><small>{data.lastSyncAt ? `Updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</small></div>
+                <span className={local.identityMark}><PlatformLogo platform={data.provider || 'moellim'} /></span><div className={local.identityText}><span className={local.connectedLabel}>{brand} · Connected</span><h1>University</h1><p>{accountName}</p></div>
+                <div className={local.syncAction}><button className={styles.primary} disabled={busy || checking || !data.enabled} onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>{checking ? 'Checking…' : busy ? 'Syncing…' : 'Sync'}</button><small>{data.lastSyncAt ? `Updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</small></div>
             </header>
             {data.error && <p role="alert" className={local.errorNotice}>{data.error}</p>}
             <div className={local.learningGrid}>
-                <section className={local.courseSection} aria-label="Your university courses"><header className={local.sectionHeading}><div><h2>Your courses <span>{data.courses?.length || 0}</span></h2></div></header>
+                <DeadlinesPanel university embedded />
+                <details className={local.updatesSection} open={Boolean(selected && data.activities.some(item => !item.dueAt && String(item.id) === selected)) || undefined}>
+                    <summary>Course updates <span>{data.activities.filter(item => !item.dueAt).length}</span></summary>
+                    <p className={local.updatesNote}>Announcements and activities without a due date.</p>
+                    {!data.activities.some(item => !item.dueAt) && <p className={local.empty}>No other course updates in this page of activity.</p>}
+                    <div className={local.activityList}>{data.activities.filter(item => !item.dueAt).map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={local.updateCard} data-selected={String(item.id) === selected}>
+                        <div className={local.activityMeta}><span>{item.kind}</span><small>{item.course}</small></div>
+                        <h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3>
+                        {item.createdAt && <time dateTime={item.createdAt}>{formatEventTime(item.createdAt, settings?.timezone)}</time>}
+                        {item.description && <details><summary>View details</summary><p>{item.description}</p></details>}
+                        <a className={local.activityLink} href={item.url} target="_blank" rel="noreferrer">Open in {brand} <ExternalArrow /></a>
+                    </article>)}</div>
+                    {data.nextCursor && <button className={local.moreButton} disabled={busy} onClick={more}>Earlier updates</button>}
+                </details>
+                <section className={local.courseSection} aria-label="Your university courses">
+                    <header className={local.sectionHeading}><h2>Your courses <span>{data.courses?.length || 0}</span></h2></header>
                     <label data-search-field className={local.courseSearch}><RoomGlyph type="study" /><input type="search" aria-label="Find a course" placeholder="Find a course…" value={courseQuery} onChange={event => setCourseQuery(event.target.value)} /></label>
                     {!courses.length && <p className={local.empty}>{courseQuery ? 'No matching courses. Try a different name or code.' : 'Courses will appear after your first synchronization.'}</p>}
                     <div className={local.courseGrid}>{courseRows.map(course => {
                         const identity = courseIdentity(course);
+                        const reference = course.course?.replace(new RegExp(identity.code, 'i'), '').replace(/^\s*[-–·]\s*/, '').trim();
                         return <a className={local.courseCard} key={course.id} href={course.url} target="_blank" rel="noreferrer">
-                            <CourseMark department={identity.department} />
-                            <div className={local.courseBody}><small className={local.courseCode}>{identity.code}</small><h3>{course.title}</h3><span className={local.courseReference}>{course.course || 'University course'}</span></div>
-                            <span className={local.courseLaunch} aria-hidden="true"><ExternalArrow /></span>
+                            <div className={local.courseTop}><small className={local.courseCode}>{identity.code}</small><span className={local.courseLaunch} aria-hidden="true"><ExternalArrow /></span></div>
+                            <h3>{course.title}</h3>
+                            {reference && <span className={local.courseReference}>{reference}</span>}
                         </a>;
                     })}</div>
                     {!courseQuery && courses.length > 6 && <button className={local.moreButton} onClick={() => setAllCourses(value => !value)}>{allCourses ? 'Show fewer courses' : `Show all ${courses.length} courses`}</button>}
-                </section>
-                <section aria-label="University activities" className={local.activitySection}><header className={local.sectionHeading}><div><h2>Course activity <span>{data.activities.length}</span></h2></div><Link to="/dashboard/deadlines">Deadlines <ExternalArrow /></Link></header>
-                    {!data.activities.length && <div className={local.empty}><RoomGlyph type="project" /><strong>No activity to show yet</strong><p>Your synchronized course work will appear here.</p></div>}
-                    <div className={local.activityList}>{data.activities.map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={local.activityCard} data-selected={String(item.id) === selected}>
-                        <div className={local.activityContent}>
-                        <div className={local.activityMeta}><span>{item.kind}</span><small>{item.course}</small></div><h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3>
-                        <time dateTime={item.dueAt || item.createdAt}>{item.dueAt ? 'Due ' : 'Added '}{formatEventTime(item.dueAt || item.createdAt, settings?.timezone)}</time>
-                        {item.description && <details><summary>View details</summary><p>{item.description}</p></details>}
-                        <a className={local.activityLink} href={item.url} target="_blank" rel="noreferrer">Open in {brand} <ExternalArrow /></a></div><ActivityDate item={item} timezone={settings?.timezone} />
-                    </article>)}</div>
-                    {data.nextCursor && <button className={local.moreButton} disabled={busy} onClick={more}>Earlier activities</button>}
                 </section>
             </div>
             <UniversitySharing />
             <details className={local.syncSettings}><summary>Sync settings & connection details</summary>
                 <div className={local.settingsBody}>
+                    <p>{data.username && <>SAP ID / username: {data.username}<br /></>}{data.lastSyncAt ? `Last updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</p>
                     <label className={styles.toggle}><span>Automatic synchronization</span><Switch checked={data.enabled} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
                     <label className={styles.toggle}><span>Notify me about new activities</span><Switch checked={data.notify} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
                     <p>Compose checks for due updates on page open and every five minutes while the server and synchronization are running. Existing work is imported silently on the first sync.</p>

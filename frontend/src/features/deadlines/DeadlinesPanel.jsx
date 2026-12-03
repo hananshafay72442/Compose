@@ -11,9 +11,9 @@ import { deadlineDate, deadlineDay, deadlineLabels, deadlineState, useDeadlineCl
 import DeadlineCard from './DeadlineCard';
 import countdownStyles from './DeadlineCountdown.module.css';
 
-export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false }) {
+export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false, university = false }) {
     const [params] = useSearchParams();
-    const focusedId = params.get('deadline');
+    const focusedId = university && params.get('activity') ? `moodle-${params.get('activity')}` : params.get('deadline');
     const [focused, setFocused] = useState(null);
     const [selectedRoom, setSelectedRoom] = useState('');
     const [source, setSource] = useState('all');
@@ -31,7 +31,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const pending = useRef(false);
     const limit = compact ? 3 : 50;
     const root = global ? '/dashboard/deadlines' : `/rooms/${roomId}/deadlines`;
-    const filter = global ? `&source=${source}${selectedRoom ? `&roomId=${encodeURIComponent(selectedRoom)}` : ''}` : '';
+    const filter = global ? `&source=${university ? 'moellim' : source}${!university && selectedRoom ? `&roomId=${encodeURIComponent(selectedRoom)}` : ''}` : '';
     const key = `${root}:${completed}:${limit}:${filter}`;
     const data = state.key === key ? state.data : null;
 
@@ -55,11 +55,13 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         const refresh = () => { if (!document.hidden && !pending.current) load(); };
         const timer = setInterval(refresh, 30000);
         document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('compose:deadlines-changed', refresh);
         return () => {
             cancelAnimationFrame(frame);
             revision.current += 1;
             clearInterval(timer);
             document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('compose:deadlines-changed', refresh);
         };
     }, [load]);
 
@@ -155,20 +157,20 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const visibleEntries = entries.map(({ row, timing }) => {
         return { row, timing, state: deadlineState(timing, today, now, row.completed) };
     });
-    return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''}`} aria-label="Deadlines">
-        <div className={`${styles.heading} ${global && !compact ? styles.pageHeading : ''}`}>
+    return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''} ${university ? styles.universityPanel : ''}`} aria-label={university ? 'Course activity deadlines' : 'Deadlines'}>
+        <div className={`${styles.heading} ${global && !compact && !university ? styles.pageHeading : ''}`}>
             <div>
-                {compact || embedded ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
-                {!compact && <p>{global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
+                {university ? <h2>Course activity</h2> : compact || embedded ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
+                {!compact && <p>{university ? 'Assignments, quizzes and what’s due next.' : global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
             </div>
-            {global && !compact && <DeadlineIllustration />}
-            <div className={styles.headingActions}>
+            {global && !compact && !university && <DeadlineIllustration />}
+            {!university && <div className={styles.headingActions}>
                 <button type="button" className={styles.addButton} disabled={readOnly || !data?.canCreate || busy}
                     aria-haspopup="dialog" aria-expanded={Boolean(editor)} aria-controls={`deadline-dialog-${roomId}`}
                     onClick={() => openEditor()}>{compact ? '+ Deadline' : '+ New deadline'}</button>
                 {compact && onViewAll && <button type="button" className={styles.textButton}
                     onClick={onViewAll}>View all <span aria-hidden="true">→</span></button>}
-            </div>
+            </div>}
         </div>
 
         {!compact && <div className={styles.toolbar}>
@@ -178,10 +180,10 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 <button type="button" aria-pressed={completed} disabled={busy || loadingMore}
                     onClick={() => { setEditor(null); setError(''); setCompleted(true); }}>Completed</button>
             </div>
-            {global && <label className={styles.roomFilter}>Source<select aria-label="Deadline source" value={source} disabled={busy || loadingMore} onChange={event => { setSource(event.target.value); setSelectedRoom(''); }}>
+            {global && !university && <label className={styles.roomFilter}>Source<select aria-label="Deadline source" value={source} disabled={busy || loadingMore} onChange={event => { setSource(event.target.value); setSelectedRoom(''); }}>
                 <option value="all">All sources</option><option value="moellim">University</option><option value="room">Rooms</option>
             </select></label>}
-            {global && source !== 'moellim' && <label className={styles.roomFilter}>Room<select value={selectedRoom} disabled={busy || loadingMore} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
+            {global && !university && source !== 'moellim' && <label className={styles.roomFilter}>Room<select value={selectedRoom} disabled={busy || loadingMore} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
             <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>
             <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
         </div>}
@@ -218,7 +220,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         {error && !editor && <p role="alert" className={styles.error}>{error} <button
             type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
         {!data && !error && <Skeleton kind="deadline-rows" count={compact ? 2 : 3} />}
-        {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && <Link to="/dashboard/university">Open University</Link>}</div>}
+        {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : university ? 'You’re all caught up' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{university ? completed ? 'Finished course work will appear here.' : 'New course deadlines will appear after your next sync.' : completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && !university && <Link to="/dashboard/university">Open University</Link>}</div>}
 
         <div className={styles.list}>
             {visibleEntries.map(({ row, timing, state }, index) => {

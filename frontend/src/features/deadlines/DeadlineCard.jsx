@@ -48,7 +48,11 @@ export default function DeadlineCard({ row, timing, state, grouped, global, read
     const [menu, setMenu] = useState(null);
     const [pendingCompletion, setPendingCompletion] = useState(null);
     const trigger = useRef(null);
+    const card = useRef(null);
     const id = useId();
+    useEffect(() => {
+        if (focused) card.current?.scrollIntoView({ block: 'center' });
+    }, [focused]);
     const { provider, name } = deadlineSource(row);
     const canEdit = !readOnly && row.canEdit;
     const canComplete = !readOnly && row.canComplete;
@@ -66,7 +70,7 @@ export default function DeadlineCard({ row, timing, state, grouped, global, read
         event.preventDefault();
         open(event.clientX, event.clientY);
     }
-    return <article className={`${styles.card} ${countdownStyles.tone}`} data-state={state}
+    return <article ref={card} className={`${styles.card} ${countdownStyles.tone}`} data-state={state}
         data-all-day={Boolean(row.dueDate)} data-deadline-id={row.id} onContextMenu={context}
         onKeyDown={event => {
             if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {
@@ -78,6 +82,7 @@ export default function DeadlineCard({ row, timing, state, grouped, global, read
         <div className={styles.cardRow}>
             <label className={styles.completionControl}>
                 <input type="checkbox" checked={pendingCompletion ?? Boolean(row.completed)} disabled={busy || pendingCompletion !== null || !canComplete}
+                    title={row.submitted ? 'Submitted on your university platform' : undefined}
                     aria-label={`${row.completed ? 'Reopen' : 'Mark done'}: ${row.title}`}
                     onChange={async event => {
                         setPendingCompletion(event.target.checked);
@@ -89,6 +94,7 @@ export default function DeadlineCard({ row, timing, state, grouped, global, read
                 <Summary className={styles.cardSummary}>
                     <span className={styles.itemContent}>
                         <strong>{row.title}</strong>
+                        {row.submitted && <span className={styles.submitted}>Submitted on university platform</span>}
                         {global && (provider || name) && <span className={styles.origin}>
                             <span>{provider && <><b>{provider}</b>{name && ' · '}</>}{name}</span>
                         </span>}

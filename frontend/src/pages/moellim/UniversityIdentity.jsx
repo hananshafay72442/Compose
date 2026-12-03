@@ -4,7 +4,7 @@ import styles from './MoellimPage.module.css';
 import account from '../../features/account/Account.module.css';
 
 export function PlatformLogo({ platform }) {
-    return <img className={styles.platformLogo} src={`/university/${['canvas','moellim'].includes(platform) ? platform : 'moodle'}.svg`} alt="" />;
+    return <img className={styles.platformLogo} data-platform={platform} src={`/university/${platform === 'moellim' ? 'riphah' : platform === 'canvas' ? 'canvas' : 'moodle'}.svg`} alt={platform === 'moellim' ? 'Riphah International University' : ''} width={platform === 'moellim' ? 985 : 30} height={platform === 'moellim' ? 1280 : 30} />;
 }
 export default function UniversityIdentity({ connected }) {
     const Heading = connected ? 'h2' : 'h1';
