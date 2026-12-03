@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from . import auth_bp
-from .services import start_user_session
+from .services import start_user_session, is_support_admin
 from ..extensions import db
 from ..models import User
 
@@ -94,8 +94,9 @@ def google_status():
 def google_start():
     destination = safe_destination(request.args.get("next"))
     if session.get("user_id") is not None:
-        if db.session.get(User, session["user_id"]):
-            return private(redirect(destination))
+        user = db.session.get(User, session["user_id"])
+        if user:
+            return private(redirect("/admin" if is_support_admin(user) else destination))
         session.clear()
     if not google_enabled():
         return finish("unavailable", destination)
@@ -116,7 +117,7 @@ def google_link():
     if not google_enabled():
         return {"error": "Google sign-in is unavailable."}, 503
     try:
-        return private(jsonify(url=begin("/dashboard/profile", user.id)))
+        return private(jsonify(url=begin("/admin/profile" if is_support_admin(user) else "/dashboard/profile", user.id)))
     except (OAuthError, RequestException, ValueError, RuntimeError):
         return {"error": "Google sign-in is unavailable. Try again later."}, 503
 
@@ -227,4 +228,4 @@ def google_callback():
     if linking:
         return finish("linked", destination, linking)
     start_user_session(user)
-    return private(redirect(destination))
+    return private(redirect('/admin' if is_support_admin(user) else destination))
