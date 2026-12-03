@@ -39,23 +39,16 @@ export default function SupportPage() {
                     <summary>{answer.title}<span aria-hidden="true">+</span></summary>
                     <div><p>{answer.text}</p>{answer.link && <Link to={answer.link}>{answer.label} <span aria-hidden="true">→</span></Link>}</div>
                 </details>)}</div>
-                {!filtered.length && <div className={styles.noResults}><h2>No matching answers</h2><p>Try a different search or describe the problem in a report.</p><button type="button" onClick={() => { setQuery(''); setTopic('All'); }}>Show all help</button></div>}
+                {!filtered.length && <div className={styles.noResults}><h2>No matching answers</h2><p>Try a different search or share feedback with us.</p><button type="button" onClick={() => { setQuery(''); setTopic('All'); }}>Show all help</button></div>}
             </section>
-            <ReportForm />
+            <FeedbackPanel />
         </div>
     </section>;
 }
 
-function ReportForm() {
-    const [kind, setKind] = useState('problem');
-    const [subject, setSubject] = useState('');
-    const [details, setDetails] = useState('');
-    const [copied, setCopied] = useState('');
-    const body = `## ${kind === 'problem' ? 'Problem' : 'Suggestion'}\n${details.trim()}\n\n## Compose appearance\n${document.documentElement.dataset.theme || 'light'} / ${document.documentElement.dataset.palette || 'violet'}`;
+function FeedbackPanel() {
     const [tickets, setTickets] = useState([]);
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const [sent, setSent] = useState(null);
     useEffect(() => {
         const controller = new AbortController();
         api('/support', { signal: controller.signal }).then(data => setTickets(data.tickets)).catch(err => {
@@ -63,36 +56,12 @@ function ReportForm() {
         });
         return () => controller.abort();
     }, []);
-    async function submit(event) {
-        event.preventDefault();
-        if (busy) return;
-        setBusy(true); setError(''); setSent(null);
-        try {
-            const ticket = await api('/support', { method: 'POST', body: { kind, title: subject.trim(), details: details.trim() } });
-            setTickets(current => [ticket, ...current.filter(row => row.id !== ticket.id)].slice(0, 20));
-            setSent(ticket.id); setSubject(''); setDetails(''); setCopied('');
-        } catch (err) { setError(err.message); }
-        finally { setBusy(false); }
-    }
-    async function copy() {
-        try { await navigator.clipboard.writeText(`${subject.trim()}\n\n${body}`); setCopied('Report copied.'); }
-        catch { setCopied('Copy is unavailable in this browser. You can select and copy your text manually.'); }
-    }
-    return <aside className={styles.report} aria-labelledby="report-title">
-        <p className={styles.eyebrow}>Need more help?</p><h2 id="report-title">Tell us about it.</h2>
-        <p>Describe an issue or suggest an improvement for Compose.</p>
-        <form onSubmit={submit}>
-            <label>Report type<select value={kind} onChange={event => setKind(event.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggest a feature</option></select></label>
-            <label>Subject<input required maxLength={120} value={subject} placeholder="A short description" onChange={event => { setSubject(event.target.value); setCopied(''); }} /></label>
-            <label>{kind === 'problem' ? 'What happened?' : 'What would you like to improve?'}<textarea required rows={6} maxLength={2000} value={details} placeholder={kind === 'problem' ? 'Which feature were you using? What did you expect, and what happened instead? Include steps to reproduce the issue.' : 'Explain what you need and how it would help.'} onChange={event => { setDetails(event.target.value); setCopied(''); }} /></label>
-            <p className={styles.privacy}>Compose emails your report to the support team with your account email so they can reply. Keep passwords, API tokens and private conversations out of your report.</p>
-            <button className={styles.primary} type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send report'} <span aria-hidden="true">→</span></button>
-            {error && <p role="alert" className={styles.formError}>{error}</p>}
-            {sent && <p role="status" className={styles.copyStatus}>Report #{sent} saved. You can check its status below.</p>}
-            <button className={styles.copy} type="button" disabled={!subject.trim() || !details.trim()} onClick={copy}>Copy report</button>
-            {copied && <p role="status" className={styles.copyStatus}>{copied}</p>}
-        </form>
-        {tickets.length > 0 && <section className={styles.ticketList} aria-label="Your reports"><h3>Your reports</h3>
+    return <aside className={styles.report} aria-labelledby="feedback-title">
+        <h2 id="feedback-title">Feedback</h2>
+        <p>Share your experience with Compose or suggest an improvement.</p>
+        <Link className={styles.primary} to="/feedback">Leave feedback <span aria-hidden="true">→</span></Link>
+        {error && <p role="alert" className={styles.formError}>{error}</p>}
+        {tickets.length > 0 && <section className={styles.ticketList} aria-label="Your submissions"><h3>Your submissions</h3>
             {tickets.map(ticket => <div key={ticket.id}><span><small>#{ticket.id} · {({ feedback: 'Feedback', problem: 'Problem', suggestion: 'Suggestion', access: 'Accessibility', privacy: 'Privacy', security: 'Security' }[ticket.kind] || 'Report')}</small><strong>{ticket.title}</strong></span><span className={styles.ticketStatus}>{ticket.status === 'resolved' ? 'Resolved' : 'Open'}</span></div>)}
         </section>}
     </aside>;
