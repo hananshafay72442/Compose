@@ -1,0 +1,97 @@
+"""Export a saved shared document without exposing its collaboration state."""
+from io import BytesIO
+from urllib.parse import urlsplit
+
+from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.shared import Cm, Pt, RGBColor
+
+
+def xml_text(value):
+    return ''.join(c for c in str(value or '') if c in '\t\n\r' or
+                   0x20 <= ord(c) <= 0xD7FF or 0xE000 <= ord(c) <= 0xFFFD or 0x10000 <= ord(c) <= 0x10FFFF)
+
+
+def hyperlink(paragraph, value):
+    try:
+        url = urlsplit(value)
+        valid = url.scheme in ('https', 'http') and bool(url.hostname) and not any(ord(c) < 32 for c in value)
+    except ValueError:
+        valid = False
+    if not valid:
+        paragraph.add_run(xml_text(value))
+        return
+    link = OxmlElement('w:hyperlink')
+    link.set(qn('r:id'), paragraph.part.relate_to(value, RT.HYPERLINK, is_external=True))
+    run, properties, text = OxmlElement('w:r'), OxmlElement('w:rPr'), OxmlElement('w:t')
+    color, underline = OxmlElement('w:color'), OxmlElement('w:u')
+    color.set(qn('w:val'), '4059A8')
+    underline.set(qn('w:val'), 'single')
+    properties.extend([color, underline])
+    text.text = xml_text(value)
+    run.extend([properties, text])
+    link.append(run)
+    paragraph._p.append(link)
+
+
+def word_document(saved, author='Compose'):
+    document = Document()
+    section = document.sections[0]
+    section.page_width, section.page_height = Cm(21), Cm(29.7)
+    section.top_margin = section.bottom_margin = Cm(2.2)
+    section.left_margin = section.right_margin = Cm(2.3)
+    normal = document.styles['Normal']
+    normal.font.name, normal.font.size = 'Arial', Pt(11)
+    normal.paragraph_format.space_after = Pt(8)
+    normal.paragraph_format.line_spacing = 1.2
+    for name, size in [('Title', 24), ('Heading 1', 17), ('Heading 2', 14)]:
+        style = document.styles[name]
+        style.font.name, style.font.size = 'Arial', Pt(size)
+        style.font.color.rgb = RGBColor.from_string('20242E')
+    document.core_properties.title = xml_text(saved.title)
+    document.core_properties.subject = xml_text(saved.topic)
+    document.core_properties.author = xml_text(author)
+    document.core_properties.modified = saved.updated_at
+    document.add_heading(xml_text(saved.title), 0)
+    if saved.topic:
+        document.add_paragraph(xml_text(saved.topic), 'Subtitle')
+    for block in saved.blocks:
+        kind, value = block.get('kind'), xml_text(block.get('text'))
+        if kind == 'heading':
+            document.add_heading(value, 1)
+        elif kind == 'list':
+            for line in value.splitlines():
+                if line.strip():
+                    document.add_paragraph(line, 'List Bullet')
+        elif kind == 'table':
+            rows = [line.split('|') for line in value.split('\n')]
+            columns = max(map(len, rows), default=1)
+            # Keep unusually large pasted tables readable without expanding thousands of cells.
+            if columns > 20 or len(rows) > 300:
+                document.add_paragraph(value)
+                continue
+            table = document.add_table(rows=0, cols=columns)
+            table.style = 'Table Grid'
+            for index, row in enumerate(rows):
+                cells = table.add_row().cells
+                for column, cell in enumerate(cells):
+                    cell.text = row[column].strip() if column < len(row) else ''
+                    if index == 0:
+                        for run in cell.paragraphs[0].runs:
+                            run.bold = True
+            document.add_paragraph()
+        elif kind == 'link':
+            hyperlink(document.add_paragraph(), value.strip())
+        else:
+            document.add_paragraph(value)
+    page = section.footer.paragraphs[0]
+    page.alignment = 2
+    field = OxmlElement('w:fldSimple')
+    field.set(qn('w:instr'), 'PAGE')
+    page._p.append(field)
+    output = BytesIO()
+    document.save(output)
+    output.seek(0)
+    return output

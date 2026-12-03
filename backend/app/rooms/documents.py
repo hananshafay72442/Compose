@@ -1,7 +1,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from uuid import uuid4
-from flask import request,current_app
+from flask import request,current_app,send_file
 from sqlalchemy import select, func
 from sqlalchemy.orm import load_only
 from . import rooms_bp
@@ -52,7 +52,7 @@ def details(doc,room):
         .where(DocumentComment.document_id==doc.id).order_by(DocumentComment.id).limit(1000)).all()
     checkpoints=db.session.scalars(select(DocumentCheckpoint).where(DocumentCheckpoint.document_id==doc.id).order_by(DocumentCheckpoint.id.desc()).limit(100)).all()
     return {**info(doc),'blocks':doc.blocks,'people':[{'id':u.id,'name':u.name} for _,u in active],
-            'comments':[{'id':c.id,'authorId':c.author_id,'author':name or 'Deleted account','parentId':c.parent_id,'blockId':c.block_id,'quote':c.quote,'body':c.body,'resolved':c.resolved} for c,name in comments],
+            'comments':[{'id':c.id,'authorId':c.author_id,'author':name or 'Deleted account','parentId':c.parent_id,'blockId':c.block_id,'quote':c.quote,'body':c.body,'resolved':c.resolved,'createdAt':c.created_at.isoformat()+'Z'} for c,name in comments],
             'checkpoints':[{'id':c.id,'name':c.name,'createdAt':c.created_at.isoformat()+'Z'} for c in checkpoints]}
 
 def notify(room):
@@ -229,3 +229,68 @@ def resolve_comment(token,did,cid):
     db.session.commit()
     notify(room)
     return details(doc,room)
+
+
+@rooms_bp.get('/<token>/documents/<int:did>/export.docx')
+def export_document(token, did):
+    room, _, _ = require_room(token=token, allow_archived=True)
+    doc = find(room, did)
+    from .document_export import word_document, xml_text
+    author = db.session.get(User, doc.author_id) if doc.author_id else None
+    filename = ''.join(c for c in xml_text(doc.title) if ord(c) >= 32 and ord(c) != 127 and c not in '/\\:*?"<>|').strip('. ')[:140] or 'Document'
+    response = send_file(word_document(doc, author.name if author else 'Compose'),
+                         mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                         as_attachment=True, download_name=filename + '.docx', max_age=0)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@rooms_bp.get('/<token>/documents/<int:did>/checkpoints/<int:cid>')
+def preview_checkpoint(token, did, cid):
+    room, _, _ = require_room(token=token, allow_archived=True)
+    find(room, did)
+    row = db.session.get(DocumentCheckpoint, cid)
+    if not row or row.document_id != did:
+        raise RoomAccessError('Checkpoint not found.', 404)
+    return {'id': row.id, 'name': row.name, 'title': row.title, 'topic': row.topic,
+            'blocks': row.blocks, 'createdAt': row.created_at.isoformat() + 'Z'}
+
+
+@rooms_bp.post('/<token>/documents/<int:did>/library')
+def share_document(token, did):
+    from sqlalchemy import or_
+    from ..models import Resource, ResourceFolder
+    from .library import serialize
+    from .work_sources import source_data
+    from urllib.parse import urljoin
+    room, member, role = require_room(token=token)
+    doc = find(room, did)
+    data = body()
+    folder_id = data.get('folderId')
+    if folder_id is not None:
+        folder = db.session.get(ResourceFolder, folder_id) if type(folder_id) is int else None
+        if not folder or folder.room_id != room.id:
+            raise RoomAccessError('Choose a folder in this room.')
+    query = select(Resource).where(Resource.room_id == room.id, Resource.folder_id == folder_id,
+        Resource.kind == 'link', Resource.status.in_(('published', 'pending')), Resource.source['kind'].as_string() == 'document',
+        Resource.source['id'].as_integer() == did)
+    if role not in MODERATORS:
+        query = query.where(or_(Resource.status == 'published', Resource.author_id == member.user_id))
+    existing = db.session.scalar(query.order_by(Resource.id).limit(1))
+    if existing:
+        return serialize(existing, room, member, role)
+    source = source_data(room.token, 'document', doc)
+    origin = current_app.config.get('PUBLIC_APP_URL') or request.url_root
+    row = Resource(room_id=room.id, author_id=member.user_id, folder_id=folder_id,
+        title=doc.title, description='Live document. Open it to edit and review the latest version.',
+        kind='link', content=urljoin(origin.rstrip('/') + '/', source['url']), tags=['Live document'],
+        source={'kind': 'document', 'id': doc.id}, version='Live',
+        status='pending' if room.require_upload_approval and role not in MODERATORS else 'published')
+    db.session.add(row)
+    db.session.flush()
+    record_action(room.id, member.user_id, 'resource.create', 'resource', row.id, 'Live document shared to the resource library.')
+    if row.status == 'published':
+        credit(room.id, member.user_id, 'resource', row.id, row.title)
+    db.session.commit()
+    socketio.emit('room:changed', {'area': 'library'}, to=f'workspace:{room.id}')
+    return serialize(row, room, member, role), 201

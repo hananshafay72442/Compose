@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../../api';
+import { bindDocumentText } from './documentText';
+
+const empty = { ready:false, initialized:false, blocks:[], people:[], status:'Connecting', pending:false, canUndo:false, canRedo:false };
+export default function useDocumentCollaboration(endpoint, id) {
+  const live = useRef(null);
+  const [state, setState] = useState(empty);
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false, provider, doc, undo;
+    const controller = new AbortController();
+    const initial = setTimeout(() => setState(empty), 0);
+    async function connect() {
+      try {
+        const lib = await import(/* @vite-ignore */ `${location.origin}/compose-collaboration.js`);
+        const ticket = await api(endpoint+'/collaboration-ticket', { method:'POST', body:{}, signal:controller.signal });
+        if (cancelled) return;
+        doc = new lib.Y.Doc();
+        const array = doc.getArray('blocks'), origin = Symbol('document-local-edit');
+        undo = new lib.Y.UndoManager(array, { trackedOrigins:new Set([origin]), captureTimeout:450 });
+        const stacks = () => { if (!cancelled) setState(old => ({ ...old, canUndo:undo.undoStack.length>0, canRedo:undo.redoStack.length>0 })); };
+        const refresh = () => {
+          if (cancelled) return;
+          const blocks = array.toArray().map(map => ({ id:map.get('id'), kind:map.get('kind'), text:map.get('text').toString(),binding:map.get('text') }));
+          setState(old => ({ ...old, blocks, pending:Boolean(provider?.hasUnsyncedChanges) }));
+        };
+        const people = () => {
+          if (cancelled) return;
+          const users = [...new Map([...(provider?.awareness?.getStates().values() || [])].filter(s => s.user).map(s => [s.user.id, {...s.user,blockId:s.section || null}])).values()];
+          setState(old => ({ ...old, people:users }));
+        };
+        array.observeDeep(refresh);
+        for (const event of ['stack-item-added','stack-item-popped','stack-cleared','stack-item-updated']) undo.on(event, stacks);
+        provider = new lib.HocuspocusProvider({ url:`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/collab`, name:ticket.name, document:doc,
+          token:async () => (await api(endpoint+'/collaboration-ticket', {method:'POST',body:{}})).token,
+          onSynced:({state:synced}) => { if (!cancelled) { setState(old => ({ ...old,ready:synced!==false,initialized:synced!==false||old.initialized,status:'Connected' })); refresh(); people(); } },
+          onStatus:({status}) => { if (!cancelled) setState(old => ({ ...old,status,ready:status==='connected'?old.ready:false })); },
+          onAuthenticationFailed:() => { if (!cancelled) setState(old => ({ ...old,ready:false,status:'Access denied' })); },
+          onAwarenessUpdate:people, onUnsyncedChanges:refresh });
+        provider.setAwarenessField('user', ticket.user);
+        live.current = {doc,array,Y:lib.Y,provider,origin,undo,readOnly:ticket.readOnly};
+      } catch (error) { if (!cancelled) setState(old => ({ ...old,ready:false,status:error.message })); }
+    }
+    connect();
+    return () => { cancelled=true; clearTimeout(initial); controller.abort(); live.current=null; provider?.destroy(); undo?.destroy(); doc?.destroy(); };
+  }, [endpoint,id]);
+  const bind = useCallback((id, field) => {
+    const l=live.current, block=l?.array.toArray().find(map=>map.get('id')===id);
+    return block ? bindDocumentText(field,block.get('text'),l.doc,l.origin,l.undo) : undefined;
+  }, []);
+  const focus = useCallback(id => live.current?.provider.setAwarenessField('section',id || null), []);
+  const add = useCallback((kind, after, source) => {
+    const l=live.current;if (!l || l.readOnly) return null;
+    const id=crypto.randomUUID(), map=new l.Y.Map(), text=new l.Y.Text();
+    map.set('id',id);map.set('kind',kind);map.set('text',text);if(source) text.insert(0,source);
+    const index=l.array.toArray().findIndex(row=>row.get('id')===after);
+    l.undo.stopCapturing();l.doc.transact(()=>l.array.insert(index<0?l.array.length:index+1,[map]),l.origin);l.undo.stopCapturing();
+    return id;
+  }, []);
+  const remove = useCallback(id => {
+    const l=live.current;if(!l||l.readOnly)return;
+    const index=l.array.toArray().findIndex(map=>map.get('id')===id);
+    if(index>=0){l.undo.stopCapturing();l.doc.transact(()=>l.array.delete(index,1),l.origin);l.undo.stopCapturing();}
+  }, []);
+  const kind = useCallback((id, kind) => {
+    const l=live.current, block=l?.array.toArray().find(map=>map.get('id')===id);
+    if(block&&!l.readOnly) l.doc.transact(()=>block.set('kind',kind),l.origin);
+  }, []);
+  const replace = useCallback(blocks => {
+    const l=live.current;if(!l||l.readOnly)return;
+    l.undo.stopCapturing();l.doc.transact(()=>{l.array.delete(0,l.array.length);l.array.push(blocks.map(b=>{
+      const map=new l.Y.Map(), text=new l.Y.Text();map.set('id',b.id);map.set('kind',b.kind);map.set('text',text);if(b.text)text.insert(0,b.text);return map;
+    }));},l.origin);l.undo.stopCapturing();
+  }, []);
+  const undo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.undo();},[]);
+  const redo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.redo();},[]);
+  return {...state,bind,focus,add,remove,kind,replace,undo,redo};
+}

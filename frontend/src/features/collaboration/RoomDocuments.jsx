@@ -1,149 +1,123 @@
-import {useEffect,useState,useRef,useCallback} from 'react';
+import {useEffect,useLayoutEffect,useState,useRef,useCallback,useMemo,useId} from 'react';
 import {useSearchParams} from 'react-router';
-import {api} from '../../api';
+import {api,apiRequest} from '../../api';
 import Modal from '../../components/Modal';
-import styles from './Collaboration.module.css';
+import Icon from './DocumentIcon';
+import DocumentBlock,{RenderBlock} from './DocumentBlock';
+import {blockTypes} from './documentTypes';
+import DocumentReview from './DocumentReview';
+import useDocumentCollaboration from './useDocumentCollaboration';
+import styles from './Documents.module.css';
 
-const types=[['paragraph','Paragraph'],['heading','Heading'],['list','List'],['table','Table'],['link','Link']];
-const templates=[['blank','Blank'],['proposal','Project proposal'],['minutes','Meeting minutes'],['study','Study notes'],['report','Report']];
-const safeLink=text=>{try{const u=new URL(text.trim());return ['http:','https:'].includes(u.protocol)?u.href:null;}catch{return null;}};
-function RenderBlock({block}){
-    if(block.kind==='heading')return <h2>{block.text}</h2>;
-    if(block.kind==='list')return <ul>{block.text.split('\n').filter(Boolean).map((t,i)=><li key={i}>{t}</li>)}</ul>;
-    if(block.kind==='table')return <div className={styles.tableWrap}><table><tbody>{block.text.split('\n').map((row,i)=><tr key={i}>{row.split('|').map((cell,j)=>i===0?<th key={j}>{cell.trim()}</th>:<td key={j}>{cell.trim()}</td>)}</tr>)}</tbody></table></div>;
-    if(block.kind==='link'){const url=safeLink(block.text);return url?<a href={url} target="_blank" rel="noreferrer">{block.text}</a>:<p>{block.text}</p>;}
-    return <p>{block.text}</p>;
-}
-function EditableBlock({block,readOnly,change,remove,comment}){
-    const ref=useRef(null),[editing,setEditing]=useState(false);
-    return <article className={styles.block}>
-        {!readOnly&&<div className={styles.blockTools}><select aria-label="Block type" value={block.kind} onChange={e=>change(block.id,{kind:e.target.value})}>{types.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><button onClick={()=>setEditing(v=>!v)}>{editing?'Preview':'Edit'}</button><button onClick={()=>{const el=ref.current;comment(block.id,el?el.value.slice(el.selectionStart,el.selectionEnd).slice(0,500):'');}}>Comment</button><button onClick={()=>remove(block)}>Remove</button></div>}
-        {editing&&!readOnly?<textarea ref={ref} aria-label="Block content" value={block.text} maxLength={12000} rows={block.kind==='heading'?2:5} onChange={e=>change(block.id,{text:e.target.value,previous:block.text})}/>:<div className={styles.preview} onDoubleClick={()=>!readOnly&&setEditing(true)}>{block.text?<RenderBlock block={block}/>:<p className={styles.muted}>Empty block</p>}</div>}
-    </article>;
-}
-function useCollaboration(endpoint,id){
-    const live=useRef(null);
-    const [state,setState]=useState({ready:false,initialized:false,blocks:[],people:[],status:'Connecting',pending:false});
-    useEffect(()=>{
-        if(!id)return;
-        let cancelled=false,provider,doc;
-        setState({ready:false,initialized:false,blocks:[],people:[],status:'Connecting',pending:false});
-        async function connect(){
-            try{
-                const lib=await import(/* @vite-ignore */ '/compose-collaboration.js');
-                if(cancelled)return;
-                const ticket=await api(endpoint+'/collaboration-ticket',{method:'POST',body:{}});
-                if(cancelled)return;
-                doc=new lib.Y.Doc();
-                const array=doc.getArray('blocks');
-                const refresh=()=>{
-                    if(cancelled)return;
-                    const blocks=array.toArray().map(m=>({id:m.get('id'),kind:m.get('kind'),text:m.get('text').toString()}));
-                    const people=[...new Map([...(provider?.awareness?.getStates().values()||[])].filter(s=>s.user).map(s=>[s.user.id,s.user])).values()];
-                    setState(old=>({...old,blocks,people,pending:Boolean(provider?.hasUnsyncedChanges)}));
-                };
-                array.observeDeep(refresh);
-                const url=(location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/collab';
-                provider=new lib.HocuspocusProvider({url,name:ticket.name,document:doc,
-                    token:async()=>(await api(endpoint+'/collaboration-ticket',{method:'POST',body:{}})).token,
-                    onSynced:({state:synced})=>{if(!cancelled){setState(old=>({...old,ready:synced!==false,initialized:synced!==false||old.initialized,status:'Connected'}));refresh();}},
-                    onStatus:({status})=>{if(!cancelled)setState(old=>({...old,status,ready:status==='connected'?old.ready:false}));},
-                    onAuthenticationFailed:()=>{if(!cancelled)setState(old=>({...old,ready:false,status:'Access denied'}));},
-                    onAwarenessUpdate:refresh,onUnsyncedChanges:refresh});
-                provider.setAwarenessField('user',ticket.user);
-                live.current={doc,array,Y:lib.Y,provider};
-            }catch(e){if(!cancelled)setState(old=>({...old,status:e.message,ready:false}));}
-        }
-        connect();
-        return()=>{cancelled=true;live.current=null;provider?.destroy();doc?.destroy();};
-    },[endpoint,id]);
-    function make(item){const {Y}=live.current;const m=new Y.Map(),text=new Y.Text();m.set('id',item.id);m.set('kind',item.kind);m.set('text',text);if(item.text)text.insert(0,item.text);return m;}
-    function add(kind){const l=live.current;if(!l)return;l.array.push([make({id:crypto.randomUUID(),kind,text:''})]);}
-    function remove(id){const l=live.current;if(!l)return;const index=l.array.toArray().findIndex(m=>m.get('id')===id);if(index>=0)l.array.delete(index,1);}
-    function replace(blocks){const l=live.current;if(!l)return;l.doc.transact(()=>{l.array.delete(0,l.array.length);l.array.push(blocks.map(make));});}
-    function change(id,patch){
-        const l=live.current;if(!l)return;const m=l.array.toArray().find(b=>b.get('id')===id);if(!m)return;
-        l.doc.transact(()=>{if(patch.kind)m.set('kind',patch.kind);if(patch.text!==undefined){
-            const t=m.get('text'),old=t.toString(),next=patch.text;
-            // Never replace an entire shared block for one keystroke.
-            if(patch.previous!==old)return;
-            let a=0,b=0;while(a<old.length&&a<next.length&&old[a]===next[a])a++;
-            while(b<old.length-a&&b<next.length-a&&old[old.length-1-b]===next[next.length-1-b])b++;
-            if(old.length-a-b)t.delete(a,old.length-a-b);
-            if(next.length-a-b)t.insert(a,next.slice(a,next.length-b));
-        }});
-    }
-    return {...state,add,remove,replace,change};
-}
+const templates=[['blank','Blank document','Start with a clean page.'],['proposal','Project proposal','Problem, objectives and scope.'],['minutes','Meeting minutes','Agenda, decisions and actions.'],['study','Study notes','Concepts, questions and notes.'],['report','Report','Introduction, findings and conclusion.']];
+const canonical=blocks=>JSON.stringify(blocks.map(({id,kind,text})=>({id,kind,text})));
+const initials=name=>name.split(' ').map(word=>word[0]).join('').slice(0,2);
+function updated(value){return new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});}
 
-export default function RoomDocuments({room,revision}){
-    const [params,setParams]=useSearchParams();
-    const id=Number(params.get('document'));
-    const root='/room/'+encodeURIComponent(room.token)+'/documents';
-    const [list,setList]=useState([]),[data,setData]=useState(null),[error,setError]=useState(''),[dialog,setDialog]=useState(null),[busy,setBusy]=useState(false),[dirty,setDirty]=useState({});
-    const [online,setOnline]=useState(navigator.onLine);
-    const dirtyRef=useRef({});
-    const route=useRef(id);route.current=id;
-    const readOnly=Boolean(room.archived);
-    const endpoint=root+'/'+id;
-    const collab=useCollaboration(endpoint,id);
-    const persisted=Boolean(data&&data.id===id&&JSON.stringify(data.blocks.map(({id,kind,text})=>({id,kind,text})))===JSON.stringify(collab.blocks));
-    const update=useCallback(result=>{if(route.current===result.id)setData(old=>!old||old.id!==result.id||old.revision<=result.revision?result:old);},[]);
-    const mark=useCallback((key,value)=>setDirty(old=>{if(Boolean(old[key])===value)return old;const next={...old};if(value)next[key]=true;else delete next[key];return next;}),[]);
-    const unsaved=Boolean(id&&(collab.pending||collab.initialized&&!persisted));
-    dirtyRef.current=unsaved?{pending:true}:{};
-    useEffect(()=>{const before=e=>{if(Object.keys(dirtyRef.current).length){e.preventDefault();e.returnValue='';}};const change=()=>setOnline(navigator.onLine);window.addEventListener('beforeunload',before);window.addEventListener('online',change);window.addEventListener('offline',change);return()=>{window.removeEventListener('beforeunload',before);window.removeEventListener('online',change);window.removeEventListener('offline',change);};},[]);
-    const loadList=useCallback(async()=>{try{const r=await api(root);setList(r.documents);}catch(e){setError(e.message);}},[root]);
-    useEffect(()=>{loadList();},[loadList,revision]);
-    useEffect(()=>{
-        if(!id)return;
-        const c=new AbortController();
-        let inFlight=false,last=0;
-        async function poll(force=false){
-            if(inFlight||c.signal.aborted||document.hidden)return;
-            const interval=Object.keys(dirtyRef.current).length?2500:15000;
-            if(!force&&Date.now()-last<interval)return;
-            inFlight=true;last=Date.now();
-            try{const result=await api(endpoint,{signal:c.signal});if(!c.signal.aborted){update(result);setOnline(true);setError('');}}
-            catch(e){if(!c.signal.aborted){setOnline(false);setError(e.message);if(e.status===404||e.status===401)setData(null);}}
-            finally{inFlight=false;}
-        }
-        poll(true);const timer=setInterval(poll,2500);
-        const visible=()=>{if(!document.hidden)poll(true);};
-        document.addEventListener('visibilitychange',visible);
-        return()=>{c.abort();clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
-    },[id,endpoint,revision,update]);
-    const save=useCallback(async body=>{const r=await api(endpoint,{method:'PATCH',body});update(r);return r;},[endpoint,update]);
-    function open(next){if(unsaved&&!window.confirm('Leave unsaved changes?'))return;setData(null);setDirty({});setDialog(null);setError('');const p=new URLSearchParams(params);if(next)p.set('document',next);else p.delete('document');setParams(p);}
-    async function action(fn){setBusy(true);setError('');try{const r=await fn();if(r?.blocks)update(r);setDialog(null);return r;}catch(e){setError(e.message);return null;}finally{setBusy(false);}}
-    async function add(kind){if(collab.ready&&!readOnly)collab.add(kind);}
-    const current=data?.id===id?data:null;
-    const canRestore=current&&(room.role==='owner'||room.role==='admin'||current.authorId===room.userId);
-    async function submit(e){e.preventDefault();const d=dialog;
-        if(d.type==='create'){const r=await action(()=>api(root,{method:'POST',body:{title:d.title,topic:d.topic,template:d.template}}));if(r){open(r.id);update(r);loadList();}}
-        if(d.type==='checkpoint')await action(()=>api(endpoint+'/checkpoints',{method:'POST',body:{name:d.name,revision:current.revision}}));
-        if(d.type==='comment')await action(()=>api(endpoint+'/comments',{method:'POST',body:{blockId:d.blockId,quote:d.quote,parentId:d.parentId,body:d.body}}));
-        if(d.type==='metadata')await action(()=>save({action:'metadata',title:d.title,topic:d.topic,revision:d.revision}));
+export default function RoomDocuments({room,revision}) {
+  const [params,setParams]=useSearchParams();
+  const requested=params.get('document')||'', id=/^[1-9]\d{0,9}$/.test(requested)&&Number(requested)<=2147483647?Number(requested):0;
+  const root=`/room/${encodeURIComponent(room.token)}/documents`, endpoint=`${root}/${id}`;
+  const [list,setList]=useState(null),[data,setData]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [dialog,setDialog]=useState(null),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[sort,setSort]=useState('updated');
+  const [commentFilter,setCommentFilter]=useState('open');
+  const [active,setActive]=useState(null),[tab,setTab]=useState('review'),[sidebar,setSidebar]=useState(()=>matchMedia('(min-width:1100px)').matches);
+  const [online,setOnline]=useState(navigator.onLine),[folders,setFolders]=useState(null),[restoring,setRestoring]=useState(false);
+  const route=useRef(id),dirty=useRef(false),review=useRef(null),insert=useRef(null),exportMenu=useRef(null),pollNow=useRef(null);
+  const insertId=useId(),exportId=useId();
+  const readOnly=Boolean(room.archived), current=data?.id===id?data:null;
+  const collab=useDocumentCollaboration(endpoint,id);
+  const blocks=useMemo(()=>current?(collab.initialized?collab.blocks:current.blocks):[],[current,collab.initialized,collab.blocks]);
+  const activeBlock=blocks.some(block=>block.id===active)?active:null;
+  const focusSection=collab.focus;
+  useEffect(()=>{focusSection(activeBlock);},[activeBlock,focusSection]);
+  const persisted=Boolean(current&&canonical(current.blocks)===canonical(collab.blocks));
+  const unsaved=Boolean(id&&(collab.pending||collab.initialized&&!persisted));
+  useLayoutEffect(()=>{route.current=id;dirty.current=unsaved;},[id,unsaved]);
+  const editable=Boolean(current&&collab.ready&&!readOnly&&!restoring);
+  const canRestore=Boolean(current&&(room.role==='owner'||room.role==='admin'||current.authorId===room.userId));
+  const words=useMemo(()=>blocks.reduce((n,b)=>n+(b.text.trim()?b.text.trim().split(/\s+/u).length:0),0),[blocks]);
+  const comments=current?.comments.filter(c=>!c.parentId&&!c.resolved)||[];
+  const update=useCallback(result=>{if(route.current===result.id)setData(old=>!old||old.id!==result.id||old.revision<=result.revision?result:old);},[]);
+  const loadList=useCallback(async()=>{try{const result=await api(root);setList(result.documents);}catch(error){setError(error.message);}},[root]);
+  useEffect(()=>{const timer=setTimeout(loadList,0);return()=>clearTimeout(timer);},[loadList,revision]);
+  useEffect(()=>{
+    const before=event=>{if(dirty.current){event.preventDefault();event.returnValue='';}};
+    const change=()=>setOnline(navigator.onLine),media=matchMedia('(min-width:1100px)'),resize=event=>setSidebar(event.matches);
+    window.addEventListener('beforeunload',before);window.addEventListener('online',change);window.addEventListener('offline',change);media.addEventListener('change',resize);
+    return()=>{window.removeEventListener('beforeunload',before);window.removeEventListener('online',change);window.removeEventListener('offline',change);media.removeEventListener('change',resize);};
+  },[]);
+  useEffect(()=>{
+    if(!id)return;
+    const controller=new AbortController();let inFlight=false,last=0;
+    async function poll(force=false){
+      if(inFlight||controller.signal.aborted||document.hidden)return;
+      const interval=dirty.current?2000:12000;if(!force&&Date.now()-last<interval)return;
+      inFlight=true;last=Date.now();
+      try{const result=await api(endpoint,{signal:controller.signal});if(!controller.signal.aborted){update(result);setOnline(true);}}
+      catch(error){if(!controller.signal.aborted){setOnline(false);setError(error.message);if([401,404].includes(error.status))setData(null);}}
+      finally{inFlight=false;}
     }
-    function print(){const w=window.open('','_blank');if(!w){setError('Allow popups to print this document.');return;}w.opener=null;const d=w.document;d.title=current.title;const style=d.createElement('style');style.textContent='body{font:12pt system-ui,sans-serif;max-width:760px;margin:40px auto;padding:20px;color:#111}h1{font-size:24pt}p,li{white-space:pre-wrap}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px}@media print{body{margin:0;padding:0}}';d.head.append(style);
-        const h=d.createElement('h1');h.textContent=current.title;d.body.append(h);
-        for(const b of (collab.initialized?collab.blocks:current.blocks)){if(b.kind==='table'){const t=d.createElement('table');b.text.split('\n').forEach((line,i)=>{const row=t.insertRow();line.split('|').forEach(c=>{const cell=d.createElement(i?'td':'th');cell.textContent=c.trim();row.append(cell);});});d.body.append(t);}else if(b.kind==='list'){const ul=d.createElement('ul');for(const line of b.text.split('\n').filter(Boolean)){const li=d.createElement('li');li.textContent=line;ul.append(li);}d.body.append(ul);}else{const el=d.createElement(b.kind==='heading'?'h2':'p');el.textContent=b.text;d.body.append(el);}}w.focus();w.print();}
-    return <section className={styles.page}><header className={styles.header}><div><h1>{current?current.title:'Documents'}</h1><p>{current?current.topic||'Shared room document':'Write and review together.'}</p></div><div className={styles.actions}>{id?<button onClick={()=>open(0)}>All documents</button>:!readOnly&&<button className={styles.primary} onClick={()=>setDialog({type:'create',title:'',topic:'',template:'blank'})}>+ Document</button>}</div></header>
-        {error&&!dialog&&<p className={styles.error} role="alert">{error}</p>}
-        {!id&&<div className={styles.cards}>{list.map(d=><button className={styles.card} key={d.id} onClick={()=>open(d.id)}><strong>{d.title}</strong><small>{d.topic||'No topic'} · Revision {d.revision}</small></button>)}{!list.length&&<p>No shared documents yet.</p>}</div>}
-        {id&&!current&&!error&&<p role="status">Loading document…</p>}
-        {current&&<><div className={styles.actions}><span role="status">{!collab.ready?'Collaboration: '+collab.status:unsaved?'Syncing / saving…':'Synced and saved'} · Rev {current.revision}</span><span className={styles.muted}>Active: {collab.people.map(p=>p.name).join(', ')||'No active participants'}</span></div>
-            <div className={styles.actions}>{!readOnly&&<><button onClick={()=>setDialog({type:'metadata',title:current.title,topic:current.topic,revision:current.revision})}>Rename / topic</button><button disabled={!collab.ready||unsaved||busy} onClick={()=>setDialog({type:'checkpoint',name:''})}>Save checkpoint</button></>}<button disabled={unsaved} onClick={print}>Print / Save PDF</button></div>
-            <div className={styles.editor}>{(collab.initialized?collab.blocks:current.blocks).map(b=><EditableBlock key={b.id} block={b} readOnly={readOnly||!collab.ready} change={collab.change} remove={row=>{if(window.confirm('Remove this block?'))collab.remove(row.id);}} comment={(blockId,quote)=>setDialog({type:'comment',blockId,quote,body:''})}/>)}</div>
-            {!readOnly&&<div className={styles.actions}>{types.map(([kind,label])=><button disabled={busy||!collab.ready} key={kind} onClick={()=>add(kind)}>+ {label}</button>)}</div>}
-            <h2>Review comments</h2>{current.comments.filter(c=>!c.parentId).map(c=><article className={styles.card} key={c.id}><strong>{c.author} · {c.resolved?'Resolved':'Open'}</strong>{c.quote&&<blockquote>{c.quote}</blockquote>}<p>{c.body}</p>{!current.blocks.some(b=>b.id===c.blockId)&&<small>Original block removed</small>}{current.comments.filter(r=>r.parentId===c.id).map(r=><p key={r.id}><strong>{r.author}:</strong> {r.body}</p>)}
-                {!readOnly&&<div className={styles.actions}>{!c.resolved&&<button onClick={()=>setDialog({type:'comment',parentId:c.id,body:''})}>Reply</button>}{(canRestore||c.authorId===room.userId)&&<button onClick={()=>action(()=>api(endpoint+'/comments/'+c.id,{method:'PATCH',body:{resolved:!c.resolved}}))}>{c.resolved?'Reopen':'Resolve'}</button>}</div>}</article>)}
-            <h2>Named checkpoints</h2>{current.checkpoints.map(c=><article className={styles.card} key={c.id}><strong>{c.name}</strong><small>{new Date(c.createdAt).toLocaleString()}</small>{canRestore&&!readOnly&&<button disabled={!collab.ready||unsaved||busy} onClick={()=>{if(window.confirm('Restore this checkpoint? The current state will be saved as a recovery checkpoint.'))action(async()=>{const result=await api(endpoint+'/checkpoints/'+c.id+'/restore',{method:'POST',body:{revision:current.revision}});if(result.restoreBlocks)collab.replace(result.restoreBlocks);return result;});}}>Restore</button>}</article>)}</>}
-        {dialog&&<Modal title={{create:'Create document',metadata:'Document details',checkpoint:'Named checkpoint',comment:'Review comment'}[dialog.type]} busy={busy} onClose={()=>{setDialog(null);setError('');}}><form className={styles.form} onSubmit={submit}>
-            {['create','metadata'].includes(dialog.type)&&<><label>Title<input required maxLength={150} value={dialog.title} onChange={e=>setDialog({...dialog,title:e.target.value})}/></label><label>Topic<input maxLength={100} value={dialog.topic} onChange={e=>setDialog({...dialog,topic:e.target.value})}/></label></>}
-            {dialog.type==='create'&&<label>Template<select value={dialog.template} onChange={e=>setDialog({...dialog,template:e.target.value})}>{templates.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>}
-            {dialog.type==='checkpoint'&&<label>Checkpoint name<input required maxLength={100} value={dialog.name} onChange={e=>setDialog({...dialog,name:e.target.value})}/></label>}
-            {dialog.type==='comment'&&<>{dialog.quote&&<blockquote>{dialog.quote}</blockquote>}<label>Comment<textarea required maxLength={3000} value={dialog.body} onChange={e=>setDialog({...dialog,body:e.target.value})}/></label></>}
-            {error&&<p role="alert" className={styles.error}>{error}</p>}<button className={styles.primary} disabled={busy}>{busy?'Saving…':'Save'}</button></form></Modal>}
-    </section>;
+    pollNow.current=()=>poll(true);poll(true);const timer=setInterval(()=>poll(),2000);
+    const visible=()=>{if(!document.hidden)poll(true);};document.addEventListener('visibilitychange',visible);
+    return()=>{controller.abort();clearInterval(timer);pollNow.current=null;document.removeEventListener('visibilitychange',visible);};
+  },[endpoint,id,revision,update]);
+  async function action(fn){if(busy)return null;setBusy(true);setError('');try{const result=await fn();if(result?.blocks&&typeof result.revision==='number'&&result.id===id)update(result);return result;}catch(error){setError(error.message);return null;}finally{setBusy(false);}}
+  function open(next){if(unsaved&&!window.confirm('Changes are still saving. Leave this document?'))return;setData(null);setActive(null);setDialog(null);setError('');setNotice('');const nextParams=new URLSearchParams(params);if(next)nextParams.set('document',next);else nextParams.delete('document');setParams(nextParams);}
+  function activate(blockId){setActive(blockId);collab.focus(blockId);}
+  function jump(blockId){document.getElementById(`document-block-${blockId}`)?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});activate(blockId);}
+  function showTools(next='review'){setTab(next);setSidebar(true);if(matchMedia('(max-width:1099px)').matches)requestAnimationFrame(()=>review.current?.scrollIntoView({block:'start',behavior:'smooth'}));}
+  function comment(blockId,quote='',parentId){
+    if(quote===null){setCommentFilter('open');showTools('review');jump(blockId);return;}
+    const target=blockId||activeBlock||blocks[0]?.id;if(!target)return;
+    if(unsaved){setNotice('Wait for “Saved” before posting a comment on the latest text.');return;}
+    if(!blockId&&activeBlock){const field=document.querySelector(`[data-document-input="${activeBlock}"]`);if(field)quote=field.value.slice(field.selectionStart,field.selectionEnd).slice(0,500);}
+    setError('');setDialog({type:'comment',blockId:target,quote,parentId,body:''});
+  }
+  function add(kind){if(!editable)return;if(blocks.length>=200){setError('This document has reached 200 sections. Create another document to continue.');return;}const next=collab.add(kind,activeBlock);if(next)activate(next);insert.current?.hidePopover();}
+  function duplicate(block){if(blocks.length>=200){setError('This document has reached 200 sections. Create another document to continue.');return;}const next=collab.add(block.kind,block.id,block.text);if(next)activate(next);}
+  async function sharing(){setError('');setFolders(null);setDialog({type:'share',folderId:''});try{const result=await api(`/room/${encodeURIComponent(room.token)}/resources?folder=root`);setFolders(result.folders);}catch(error){setError(error.message);}}
+  async function download(){exportMenu.current?.hidePopover();const result=await action(async()=>{const response=await apiRequest(`${endpoint}/export.docx`);const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`${current.title.replace(/[\\/:*?"<>|]/g,'').slice(0,140)||'Document'}.docx`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return true;});if(result)setNotice('Word document downloaded. The live version stays in Compose.');}
+  function print(){exportMenu.current?.hidePopover();const popup=window.open('','_blank');if(!popup){setError('Allow popups to print this document.');return;}popup.opener=null;const doc=popup.document;doc.title=current.title;const style=doc.createElement('style');style.textContent='body{font:11pt Arial,sans-serif;max-width:760px;margin:30px auto;padding:20px;color:#111}h1{font-size:24pt}h2{font-size:17pt}p,li{white-space:pre-wrap;line-height:1.5}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px}@media print{body{margin:0;padding:0}}';doc.head.append(style);const title=doc.createElement('h1');title.textContent=current.title;doc.body.append(title);if(current.topic){const topic=doc.createElement('p');topic.textContent=current.topic;doc.body.append(topic);}for(const block of blocks){if(block.kind==='table'){const table=doc.createElement('table');for(const [i,line]of block.text.split('\n').entries()){const row=table.insertRow();for(const value of line.split('|')){const cell=doc.createElement(i?'td':'th');cell.textContent=value.trim();row.append(cell);}}doc.body.append(table);}else if(block.kind==='list'){const list=doc.createElement('ul');for(const line of block.text.split('\n').filter(Boolean)){const item=doc.createElement('li');item.textContent=line;list.append(item);}doc.body.append(list);}else{const p=doc.createElement(block.kind==='heading'?'h2':'p');p.textContent=block.text;doc.body.append(p);}}popup.focus();popup.print();}
+  async function previewCheckpoint(row){const result=await action(()=>api(`${endpoint}/checkpoints/${row.id}`));if(result)setDialog({type:'version',snapshot:result});}
+  async function restore(snapshot){if(!window.confirm('Restore this checkpoint for everyone? A recovery checkpoint of the current saved document is created first.'))return;setRestoring(true);const result=await action(()=>api(`${endpoint}/checkpoints/${snapshot.id}/restore`,{method:'POST',body:{revision:current.revision}}));if(result){if(result.restoreBlocks)collab.replace(result.restoreBlocks);setDialog(null);setNotice('Checkpoint restored. A recovery copy is in History.');}setRestoring(false);}
+  async function submit(event){event.preventDefault();const values=dialog;let result;
+    if(values.type==='create'){result=await action(()=>api(root,{method:'POST',body:{title:values.title,topic:values.topic,template:values.template}}));if(result){open(result.id);update(result);loadList();}}
+    if(values.type==='metadata'){result=await action(()=>api(endpoint,{method:'PATCH',body:{action:'metadata',title:values.title,topic:values.topic,revision:values.revision}}));if(result){setDialog(null);loadList();}}
+    if(values.type==='comment'){result=await action(()=>api(`${endpoint}/comments`,{method:'POST',body:{blockId:values.blockId,quote:values.quote,parentId:values.parentId,body:values.body}}));if(result){setDialog(null);if(!values.parentId)setCommentFilter('open');showTools('review');}}
+    if(values.type==='checkpoint'){result=await action(()=>api(`${endpoint}/checkpoints`,{method:'POST',body:{name:values.name,revision:current.revision}}));if(result){setDialog(null);setNotice('Checkpoint saved. You can preview it in History.');showTools('history');}}
+    if(values.type==='share'){result=await action(()=>api(`${endpoint}/library`,{method:'POST',body:{folderId:values.folderId?Number(values.folderId):null}}));if(result){setDialog(null);setNotice(result.status==='pending'?'Shared to the library. A room admin must approve it before everyone can see it.':'Live document added to the resource library. Opening it always shows the latest version.');}}
+  }
+  const documents=(list||[]).filter(row=>`${row.title} ${row.topic}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title):Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
+  const status=!online?'Offline · reconnecting':!collab.ready?(collab.status==='Connecting'||collab.status==='connecting'?'Connecting…':`Connection: ${collab.status}`):unsaved?'Saving changes…':'Saved';
+  return <section className={styles.page}>
+    {!id?<><header className={styles.listHeader}><div className={styles.listIntro}><span className={styles.documentBadge}><Icon/></span><div><span className={styles.eyebrow}>ROOM WORKSPACE</span><h1>Documents</h1><p>One place to write, review and build on your team’s ideas.</p></div></div>{!readOnly&&<button type="button" className={styles.primary} onClick={()=>{setError('');setDialog({type:'create',title:'',topic:'',template:'blank'});}}><Icon name="plus"/>New document</button>}</header>
+      <div className={styles.listToolbar}><label className={styles.search}><Icon name="search"/><input type="search" aria-label="Find a document" placeholder="Find a document…" value={query} onChange={event=>setQuery(event.target.value)}/></label><span className={styles.resultCount}>{list?`${documents.length} document${documents.length===1?'':'s'}`:'Loading…'}</span><label className={styles.sort}>Sort<select aria-label="Sort documents" value={sort} onChange={event=>setSort(event.target.value)}><option value="updated">Last edited</option><option value="name">Name</option></select></label></div>
+      {list===null&&!error&&<div className={styles.loading} role="status">Loading your documents…</div>}
+      {list&&documents.length===0&&<div className={styles.empty}><span className={styles.emptyIcon}><Icon/></span><h2>{query?'No matching documents':'A shared page for your next idea'}</h2><p>{query?'Try a different title or topic.':'Start from a blank page, a report or meeting notes. Everyone in the room can contribute.'}</p>{query?<button className={styles.secondary} onClick={()=>setQuery('')}>Clear search</button>:!readOnly&&<button className={styles.primary} onClick={()=>setDialog({type:'create',title:'',topic:'',template:'blank'})}><Icon name="plus"/>Create a document</button>}</div>}
+      <div className={styles.documentList}>{documents.map(row=><button type="button" className={styles.documentCard} key={row.id} onClick={()=>open(row.id)}><span className={styles.fileIcon}><Icon/></span><span className={styles.documentInfo}><strong>{row.title}</strong><span>{row.topic||'Shared room document'}</span></span><span className={styles.cardMeta}><span className={styles.liveLabel}><i/>Live document</span><time dateTime={row.updatedAt}>Edited {updated(row.updatedAt)}</time></span><span className={styles.openArrow}><Icon name="back"/></span></button>)}</div>
+    </>:null}
+    {Boolean(id)&&!current&&!error&&<div className={styles.loading} role="status">Opening document…</div>}
+    {current&&<><header className={styles.documentHeader}><div className={styles.breadcrumb}><button type="button" className={styles.textButton} onClick={()=>open(0)}><Icon name="back"/>Documents</button><span>/</span><span>Live document</span></div><div className={styles.documentHeading}><div><h1>{current.title}</h1>{current.topic&&<p>{current.topic}</p>}</div><div className={styles.headerActions}>{!readOnly&&<button type="button" className={styles.primary} aria-label="Share live document to library" disabled={busy} onClick={sharing}><Icon name="share"/><span className={styles.desktopLabel}>Share to library</span><span className={styles.mobileLabel}>Share</span></button>}<button type="button" className={styles.secondary} disabled={busy||unsaved} title={unsaved?'Wait until changes are saved':'Download or print a copy'} popoverTarget={exportId}><Icon name="download"/>Export<Icon name="down"/></button><div id={exportId} ref={exportMenu} popover="auto" className={styles.exportMenu} onToggle={event=>{if((event.newState||event.nativeEvent?.newState)==='open'){const r=event.target.previousElementSibling.getBoundingClientRect();exportMenu.current.style.left=Math.max(8,Math.min(r.right-225,innerWidth-233))+'px';exportMenu.current.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-130))+'px';}}}><button type="button" onClick={download}><Icon name="document"/><span>Word document<small>Download .docx</small></span></button><button type="button" onClick={print}><Icon name="print"/><span>Print / Save PDF</span></button></div>{!readOnly&&<button type="button" className={styles.iconButton} aria-label="Rename document or change topic" title="Document details" onClick={()=>{setError('');setDialog({type:'metadata',title:current.title,topic:current.topic,revision:current.revision});}}><Icon name="edit"/></button>}</div></div>
+      <div className={styles.documentMeta}><span className={styles.syncStatus} data-state={!online||!collab.ready?'offline':unsaved?'saving':'saved'} role="status"><i/>{status}</span><span>Revision {current.revision}</span><div className={styles.people} aria-label="People in this document">{collab.people.slice(0,5).map(person=><button type="button" key={person.id} className={styles.avatar} title={`${person.name}${person.blockId?' · Go to their section':''}`} aria-label={`${person.name}${person.blockId?' · Go to their section':''}`} onClick={()=>person.blockId&&jump(person.blockId)}>{initials(person.name)}</button>)}{collab.people.length>5&&<span className={styles.avatar}>+{collab.people.length-5}</span>}<small>{collab.people.length?`${collab.people.length} here`:'Waiting for live connection'}</small></div></div></header>
+      {readOnly&&<p className={styles.notice}>This room is archived. You can read, review history and export the saved document.</p>}
+      <div className={styles.editorLayout} data-sidebar={sidebar}><div className={styles.editorColumn}><div className={styles.toolbar} role="toolbar" aria-label="Document editing tools"><div className={styles.toolGroup}><button type="button" className={styles.iconButton} aria-label="Undo my last change" title="Undo my last change (Ctrl / ⌘ Z)" disabled={!editable||!collab.canUndo} onClick={collab.undo}><Icon name="undo"/></button><button type="button" className={styles.iconButton} aria-label="Redo my change" title="Redo (Ctrl / ⌘ Shift Z)" disabled={!editable||!collab.canRedo} onClick={collab.redo}><Icon name="redo"/></button></div><div className={styles.toolGroup}><button type="button" className={styles.insertButton} popoverTarget={insertId} disabled={!editable}><Icon name="plus"/>Insert<Icon name="down"/></button><div id={insertId} ref={insert} popover="auto" className={styles.insertMenu} onToggle={event=>{if((event.newState||event.nativeEvent?.newState)==='open'){const r=event.target.previousElementSibling.getBoundingClientRect();insert.current.style.left=Math.max(8,Math.min(r.left,innerWidth-208))+'px';insert.current.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-300))+'px';}}}>{blockTypes.map(([kind,label])=><button type="button" key={kind} onClick={()=>add(kind)}><Icon name={kind}/>{label}</button>)}</div>{activeBlock&&<select aria-label="Active section type" disabled={!editable} value={blocks.find(b=>b.id===activeBlock)?.kind||'paragraph'} onChange={event=>collab.kind(activeBlock,event.target.value)}>{blockTypes.map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select>}</div><div className={`${styles.toolGroup} ${styles.reviewTools}`}><button type="button" className={styles.iconButton} title={unsaved?'Wait for changes to save before commenting':'Comment on selected text or active section'} aria-label="Add a review comment" disabled={readOnly||busy||unsaved||!blocks.length} onClick={()=>comment()}><Icon name="comment"/></button><button type="button" className={styles.reviewToggle} aria-pressed={sidebar} onClick={()=>{if(sidebar)setSidebar(false);else showTools(tab);}}><Icon name="outline"/>Review{comments.length>0&&<small>{comments.length}</small>}</button></div></div>
+      <div className={styles.paper}><div className={styles.paperTitle}><span>SHARED DOCUMENT</span><h2>{current.title}</h2>{current.topic&&<p>{current.topic}</p>}</div>{blocks.map((block,index)=><DocumentBlock key={block.id} block={block} index={index} active={active===block.id} editable={editable} bind={collab.bind} onActivate={activate} onKind={collab.kind} onDuplicate={duplicate} onRemove={row=>{if(!row.text||window.confirm('Remove this section for everyone? You can undo your change.'))collab.remove(row.id);}} onComment={comment} people={collab.people.filter(p=>p.id!==room.userId&&p.blockId===block.id)} comments={comments.filter(c=>c.blockId===block.id).length}/>)}{!blocks.length&&<p className={styles.blankPage}>Insert a section to start writing.</p>}{!readOnly&&<button type="button" className={styles.addSection} disabled={!editable} onClick={()=>add('paragraph')}><Icon name="plus"/>Add a section</button>}</div><footer className={styles.editorFooter}><span>{words.toLocaleString()} word{words===1?'':'s'} · {blocks.length} section{blocks.length===1?'':'s'}</span><span>{readOnly?'Read only':'Edits save automatically'}</span></footer></div>
+      {sidebar&&<div className={styles.reviewSlot} ref={review}><DocumentReview tab={tab} onTab={setTab} filter={commentFilter} onFilter={setCommentFilter} document={current} blocks={blocks} room={room} busy={busy||unsaved} readOnly={readOnly} canRestore={canRestore} onComment={comment} onResolve={thread=>action(()=>api(`${endpoint}/comments/${thread.id}`,{method:'PATCH',body:{resolved:!thread.resolved}}))} onCheckpoint={()=>setDialog({type:'checkpoint',name:''})} onPreview={previewCheckpoint} onJump={jump} onClose={()=>setSidebar(false)}/></div>}</div>
+    </>}
+    {error&&!dialog&&<div className={styles.error} role="alert">{error}<button type="button" className={styles.textButton} disabled={busy} onClick={()=>{setError('');if(id)pollNow.current?.();else loadList();}}>Retry</button></div>}
+    {notice&&<div className={styles.notice} role="status"><span>{notice}</span><button type="button" className={styles.iconButton} aria-label="Dismiss document notice" onClick={()=>setNotice('')}><Icon name="close"/></button></div>}
+    {dialog&&<Modal title={{create:'Create a document',metadata:'Document details',checkpoint:'Save a checkpoint',comment:dialog.parentId?'Reply to comment':'Review comment',share:'Share live document to library',version:'Checkpoint preview'}[dialog.type]} busy={busy} focusField={dialog.type!=='version'} onClose={()=>{setDialog(null);setError('');}}>
+      {dialog.type==='version'?<div className={styles.versionPreview}><p className={styles.sideNote}>{dialog.snapshot.name} · {new Date(dialog.snapshot.createdAt).toLocaleString()}</p><h3>{dialog.snapshot.title}</h3>{dialog.snapshot.topic&&<p>{dialog.snapshot.topic}</p>}<div className={styles.versionContent}>{dialog.snapshot.blocks.map(b=><RenderBlock block={b} key={b.id}/>)}</div>{error&&<p className={styles.error} role="alert">{error}</p>}<div className={styles.formActions}><button type="button" className={styles.secondary} onClick={()=>setDialog(null)}>Close preview</button>{canRestore&&!readOnly&&<button type="button" className={styles.primary} disabled={busy||unsaved||!collab.ready} onClick={()=>restore(dialog.snapshot)}><Icon name="history"/>Restore checkpoint</button>}</div></div>
+      :<form className={styles.form} onSubmit={submit}>
+        {['create','metadata'].includes(dialog.type)&&<><label>Document title<input autoComplete="off" required maxLength={150} value={dialog.title} onChange={event=>setDialog({...dialog,title:event.target.value})} placeholder="e.g. Semester project proposal"/></label><label>Topic <small>Optional</small><input maxLength={100} value={dialog.topic} onChange={event=>setDialog({...dialog,topic:event.target.value})} placeholder="A short description for your team"/></label></>}
+        {dialog.type==='create'&&<fieldset className={styles.templates}><legend>Start with</legend>{templates.map(([value,label,description])=><label key={value} data-selected={dialog.template===value}><input type="radio" name="template" value={value} checked={dialog.template===value} onChange={()=>setDialog({...dialog,template:value})}/><Icon/><span><strong>{label}</strong><small>{description}</small></span>{dialog.template===value&&<Icon name="check"/>}</label>)}</fieldset>}
+        {dialog.type==='checkpoint'&&<><p className={styles.sideNote}>Save a named copy of the current document. Your team can preview or restore it from History.</p><label>Checkpoint name<input required maxLength={100} value={dialog.name} onChange={event=>setDialog({...dialog,name:event.target.value})} placeholder="e.g. Ready for supervisor review"/></label></>}
+        {dialog.type==='comment'&&<>{dialog.quote&&<blockquote className={styles.quote}>{dialog.quote}</blockquote>}<label>{dialog.parentId?'Reply':'Comment'}<textarea rows={4} required maxLength={3000} value={dialog.body} onChange={event=>setDialog({...dialog,body:event.target.value})} placeholder="Share feedback or ask a question…"/></label><p className={styles.sideNote}>Visible to members of this room.</p></>}
+        {dialog.type==='share'&&<><div className={styles.sharePreview}><span className={styles.fileIcon}><Icon/></span><div><strong>{current.title}</strong><small>Live document · opens the latest version</small></div></div><p className={styles.sideNote}>Members open the same shared document from the library. Access stays limited to this room, and the room’s approval settings still apply.</p><label>Library folder<select value={dialog.folderId} disabled={!folders} onChange={event=>setDialog({...dialog,folderId:event.target.value})}><option value="">Library root</option>{folders?.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>{folders===null&&!error&&<p role="status">Loading folders…</p>}</>}
+        {error&&<p className={styles.error} role="alert">{error}</p>}
+        <div className={styles.formActions}><button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setDialog(null);setError('');}}>Cancel</button><button type="submit" className={styles.primary} disabled={busy||dialog.type==='share'&&!folders}>{busy?'Saving…':({create:'Create document',metadata:'Save details',checkpoint:'Save checkpoint',comment:dialog.parentId?'Send reply':'Post comment',share:'Add to library'})[dialog.type]}</button></div>
+      </form>}
+    </Modal>}
+  </section>;
 }
