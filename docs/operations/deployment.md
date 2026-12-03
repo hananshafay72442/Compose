@@ -12,6 +12,10 @@ New chat attachments and Resource Library file contents are stored in database c
 
 Background reminder and university jobs start with the combined service by default. Set `RUN_BACKGROUND_WORKERS=false` only when replacement workers are actually deployed. Keep stable encryption, session, VAPID and collaboration secrets.
 
+### Support email
+
+After verifying the sending domain in Resend, set `RESEND_API_KEY` (a sending-only secret) and `RESEND_FROM_EMAIL=support@createcompose.com` on the Railway application service. Feedback notifications use Resend when the key is configured, retaining the existing support recipient and the signed-in account as Reply-To. Failed sends remain queued for retry; no Gmail fallback is attempted after a Resend failure to avoid duplicate notifications. Removing the Resend key restores the previous Gmail support delivery path. Keep existing Gmail variables for account verification and password reset. No inbound mailbox is created by this configuration.
+
 ## Release and rollback
 
 1. Run the [regression checks](../testing/README.md).
