@@ -60,7 +60,9 @@ def delete_account(user):
     from ..models.password_reset import PasswordReset
     db.session.execute(delete(PasswordReset).where(PasswordReset.email == user.email))
 
-    from ..support import SupportTicket
+    from ..support import SupportActivity, SupportTicket
+    db.session.execute(delete(SupportActivity).where(SupportActivity.ticket_id.in_(select(SupportTicket.id).where(SupportTicket.user_id == user_id))))
+    db.session.execute(update(SupportActivity).where(SupportActivity.actor_id == user_id).values(actor_id=None))
     db.session.execute(delete(SupportTicket).where(SupportTicket.user_id == user_id))
 
     subscriptions = select(PushSubscription.id).where(PushSubscription.user_id == user_id)
