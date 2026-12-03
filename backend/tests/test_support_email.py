@@ -24,6 +24,7 @@ class SupportEmailTest(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = 'sqlite://'
             GMAIL_CLIENT_ID = GMAIL_CLIENT_SECRET = GMAIL_REFRESH_TOKEN = 'test'
             GMAIL_SENDER_EMAIL = 'compose@example.com'
+            RESEND_API_KEY = ''
 
         self.app = create_app(Config)
         context = self.app.app_context()
@@ -72,6 +73,47 @@ class SupportEmailTest(unittest.TestCase):
         self.assertIn('Please add a shorter label.', message.get_content())
         self.assertIsNotNone(ticket.email_sent_at)
         self.assertIsNone(ticket.email_available_at)
+
+    def test_resend_sends_branded_feedback_with_authenticated_reply_address(self):
+        self.app.config.update(RESEND_API_KEY='test-resend',
+                               RESEND_FROM_EMAIL='support@createcompose.com')
+        opened = self.submit(email='other@example.com', to='other@example.com')
+        self.assertEqual(opened.status_code, 201)
+        ticket_id = opened.json['id']
+        with patch('app.support.mail.requests.post', return_value=SimpleNamespace(status_code=200)) as resend, \
+                patch('app.support.mail.send_gmail_message') as gmail:
+            dispatch_support_email()
+            dispatch_support_email()
+            gmail.assert_not_called()
+            resend.assert_called_once()
+            self.assertEqual(resend.call_args.args[0], 'https://api.resend.com/emails')
+            args = resend.call_args.kwargs
+            self.assertEqual(args['headers']['Authorization'], 'Bearer test-resend')
+            self.assertEqual(args['headers']['Idempotency-Key'], f'compose-support/{ticket_id}')
+            self.assertFalse(args['allow_redirects'])
+            message = args['json']
+            self.assertEqual(message['from'], 'Compose Support <support@createcompose.com>')
+            self.assertEqual(message['to'], ['trilogicode@gmail.com'])
+            self.assertEqual(message['reply_to'], 'member@example.com')
+            self.assertIn('Submitted by: Member', message['text'])
+            self.assertIn('Email: member@example.com', message['text'])
+            self.assertIn('Please add a shorter label.', message['text'])
+        self.assertIsNotNone(db.session.get(SupportTicket, ticket_id).email_sent_at)
+
+    def test_resend_failure_keeps_ticket_queued_without_gmail_fallback(self):
+        self.app.config.update(RESEND_API_KEY='test-resend')
+        ticket_id = self.submit().json['id']
+        now = utc_now() + timedelta(seconds=1)
+        with patch('app.support.mail.utc_now', return_value=now), \
+                patch('app.support.mail.requests.post', return_value=SimpleNamespace(status_code=403)) as resend, \
+                patch('app.support.mail.send_gmail_message') as gmail:
+            dispatch_support_email()
+            resend.assert_called_once()
+            gmail.assert_not_called()
+        ticket = db.session.get(SupportTicket, ticket_id)
+        self.assertIsNone(ticket.email_sent_at)
+        self.assertEqual(ticket.email_attempts, 1)
+        self.assertEqual(ticket.email_available_at, now + timedelta(minutes=5))
 
     def test_failed_delivery_retries_without_emailing_preexisting_reports(self):
         old = SupportTicket(user_id=self.user_id, kind='problem', title='Old report', details='Already saved')
