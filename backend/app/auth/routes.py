@@ -3,7 +3,7 @@ from .load_test_mode import enabled as load_test_auth_enabled, is_test_email
 from flask_wtf.csrf import generate_csrf
 from .email_verification import pending_verification, verification_enabled
 from .forms import AccountDetailsForm, RegistrationForm, LoginForm
-from .services import register_user, authenticate_user, start_user_session, EmailAlreadyRegisteredError, InvalidCredentialsError
+from .services import register_user, authenticate_user, start_user_session, is_support_admin, EmailAlreadyRegisteredError, InvalidCredentialsError
 
 from ..extensions import db
 from ..models import User
@@ -89,6 +89,7 @@ def register():
             "name": user.name,
             "avatar": user.avatar,
             "email": user.email,
+            "isSupportAdmin": is_support_admin(user),
         },
     })
 
@@ -131,6 +132,7 @@ def login():
             "name": user.name,
             "avatar": user.avatar,
             "email": user.email,
+            "isSupportAdmin": is_support_admin(user),
         },
     })
 
@@ -166,6 +168,7 @@ def get_current_user():
                 "name": user.name,
                 "avatar": user.avatar,
                 "email": user.email,
+                "isSupportAdmin": is_support_admin(user),
                 "hasPassword": user.password_hash is not None,
             }
         })
