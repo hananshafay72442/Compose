@@ -1,4 +1,6 @@
-import { createBrowserRouter, redirect } from 'react-router';
+import { useLayoutEffect } from 'react';
+import { createBrowserRouter, redirect, Outlet } from 'react-router';
+import { finishStartup } from './finishStartup.js';
 import { routePaths } from './routePaths';
 import { getUser } from '../features/auth/authApi';
 
@@ -89,4 +91,21 @@ const routes = [
     { path: '*', Component: NotFoundPage },
 ];
 
-export const router = createBrowserRouter([{ ErrorBoundary: RouteErrorPage, children: routes }]);
+function StartupRoute() {
+    useLayoutEffect(() => { finishStartup(); }, []);
+    return <Outlet />;
+}
+
+function StartupError() {
+    useLayoutEffect(() => { finishStartup(); }, []);
+    return <RouteErrorPage />;
+}
+
+function InitialFallback() { return null; }
+
+export const router = createBrowserRouter([{
+    Component: StartupRoute,
+    ErrorBoundary: StartupError,
+    HydrateFallback: InitialFallback,
+    children: routes,
+}]);
