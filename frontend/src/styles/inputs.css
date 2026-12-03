@@ -29,15 +29,19 @@ html:root body input[type='search'] {
   line-height: 1.5;
   cursor: text;
   caret-color: var(--accent-strong);
+  /* Reserve the same text inset for the hint, caret and typed text in every state. */
+  text-indent: .4em;
   -webkit-appearance: none;
   appearance: none;
 }
-html:root body input[type='search']::placeholder { color: var(--text-muted); opacity: 1; }
-/* Give the caret its own space while the search hint is still visible. */
-html:root body input[type='search']:focus::placeholder { text-indent: .4em; }
+html:root body input[type='search']::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+  text-indent: inherit;
+}
 html:root body input[type='search']:disabled { cursor: default; }
 html:root body [data-search-field] { padding-inline: 14px; cursor: text; }
-html:root body [data-search-field] svg { pointer-events: none; }
+html:root body [data-search-field] svg { pointer-events: none; flex-shrink: 0; }
 html:root body input[type='search']:focus,
 html:root body [data-search-field]:has(input[type='search']:focus) { background: var(--input-neutral-focus); }
 html:root body [data-search-field] input[type='search'] {
