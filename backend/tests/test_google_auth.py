@@ -13,6 +13,7 @@ from sqlalchemy import select
 from app import create_app
 from app.extensions import db
 from app.models import Room, RoomMember, User
+from app.models.messaging import utc_now
 
 ISSUER = "https://accounts.google.com"
 DISCOVERY = f"{ISSUER}/.well-known/openid-configuration"
@@ -157,6 +158,22 @@ class GoogleAuthTest(unittest.TestCase):
         response = self.callback(self.start("//other.example"), email="updated@gmail.com")
         self.assertEqual(response.location, "/dashboard")
         self.assertEqual(self.client.get("/api/auth/me").json["user"]["id"], user_id)
+
+    def test_verified_admin_google_login_and_link_use_admin_portal(self):
+        self.app.config['SUPPORT_ADMIN_EMAILS'] = 'trilogicode@gmail.com'
+        user = User(name='TriLogi', email='trilogicode@gmail.com',
+                    password_hash='existing-hash', email_verified_at=utc_now())
+        db.session.add(user)
+        db.session.commit()
+        self.signed_in(user.id)
+        authorization = self.link()
+        self.assertEqual(self.callback(authorization, email=user.email).location,
+                         '/admin/profile?google=linked')
+        self.signed_in(None)
+        response = self.callback(self.start('/dashboard/rooms/123456'), email=user.email)
+        self.assertEqual(response.location, '/admin')
+        self.assertTrue(self.client.get('/api/auth/me').json['user']['isSupportAdmin'])
+        self.assertEqual(self.client.get(f'{GOOGLE_PATH}/start').location, '/admin')
 
     def test_google_only_account_rejects_password_login(self):
         db.session.add(User(name='Legacy member', email='member@gmail.com', google_sub='google-123'))
