@@ -9,7 +9,7 @@ from email_validator import EmailNotValidError, validate_email
 from flask import current_app
 from sqlalchemy import select, update
 
-from . import SupportTicket
+from . import SupportActivity, SupportTicket
 from ..extensions import db
 from ..gmail import GMAIL_CONFIG, send_gmail_message
 from ..models import User
@@ -53,7 +53,7 @@ def report_email(ticket, account_email, account_name=None, sender=None):
     return message
 
 
-def send_resend_feedback(message, ticket_id):
+def send_resend_feedback(message, ticket_id, namespace='compose-support'):
     payload = {
         'from': str(message['From']),
         'to': [str(message['To'])],
@@ -67,7 +67,7 @@ def send_resend_feedback(message, ticket_id):
             'https://api.resend.com/emails',
             headers={
                 'Authorization': f'Bearer {current_app.config["RESEND_API_KEY"]}',
-                'Idempotency-Key': f'compose-support/{ticket_id}',
+                'Idempotency-Key': f'{namespace}/{ticket_id}',
             },
             json=payload,
             timeout=(3, 7),
@@ -128,3 +128,48 @@ def dispatch_support_email():
         ))
         db.session.commit()
 
+
+
+def dispatch_support_replies():
+    if not current_app.config.get('RESEND_API_KEY'):
+        return
+    due = SupportActivity.email_available_at <= utc_now()
+    ids = db.session.scalars(select(SupportActivity.id).where(due, SupportActivity.kind == 'admin_reply')
+        .order_by(SupportActivity.email_available_at, SupportActivity.id).limit(5)).all()
+    for activity_id in ids:
+        lease = utc_now().replace(microsecond=0) + timedelta(minutes=5)
+        by_id = update(SupportActivity).where(SupportActivity.id == activity_id)
+        claim = db.session.execute(by_id.where(due).values(email_available_at=lease))
+        db.session.commit()
+        if claim.rowcount != 1:
+            continue
+        row = db.session.execute(select(SupportActivity, SupportTicket, User.email)
+            .join(SupportTicket, SupportTicket.id == SupportActivity.ticket_id)
+            .join(User, User.id == SupportTicket.user_id)
+            .where(SupportActivity.id == activity_id)).one_or_none()
+        if row is None:
+            db.session.rollback()
+            continue
+        reply, ticket, email = row
+        attempts = reply.email_attempts + 1
+        try:
+            address = validate_email(email, check_deliverability=False)
+        except EmailNotValidError:
+            address = None
+        message = EmailMessage(policy=SMTPUTF8 if address and address.smtputf8 else SMTP)
+        sender = current_app.config.get('RESEND_FROM_EMAIL') or 'support@createcompose.com'
+        if address:
+            message['From'] = f'Compose Support <{sender}>'
+            message['To'] = Address(username=address.local_part, domain=address.ascii_domain)
+            message['Reply-To'] = SUPPORT_EMAIL
+            message['Subject'] = f'Compose support #{ticket.id} · ' + ' '.join(ticket.title.split())
+            message.set_content(reply.body + '\n\nView or reply to your report in Compose: https://createcompose.com/dashboard/support\n')
+        db.session.rollback()
+        sent = bool(address) and send_resend_feedback(message, activity_id, namespace='compose-support-reply')
+        retry_at = None
+        if not sent and address and attempts < MAX_ATTEMPTS:
+            retry_at = utc_now() + timedelta(minutes=min(5 * 2 ** (attempts - 1), 240))
+        db.session.execute(by_id.where(SupportActivity.email_available_at == lease).values(
+            email_attempts=attempts, email_sent_at=utc_now() if sent else None,
+            email_available_at=retry_at))
+        db.session.commit()

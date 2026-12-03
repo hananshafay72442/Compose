@@ -29,6 +29,12 @@ const routes = [
     { path: routePaths.verifyEmail, Component: RegisterPage },
     { path: '/complete-account', Component: RegisterPage },
     { path: routePaths.errorPreview, Component: ErrorPreviewPage },
+    { path: routePaths.admin, loader: async ({ request }) => {
+        const user = await getUser(request.signal);
+        if (!user) throw redirect('/login?next=' + encodeURIComponent('/admin'));
+        return user;
+    }, lazy: async () => ({ Component: (await import('../pages/admin/SupportAdminPage.jsx')).default }) },
+    { path: routePaths.adminSupport, loader: () => redirect('/admin') },
 
     {
         path: routePaths.dashboard,
