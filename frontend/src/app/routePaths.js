@@ -8,6 +8,7 @@ export const routePaths = {
     dashboard: '/dashboard',
     admin: '/admin',
     adminSupport: '/admin/support',
+    adminProfile: '/admin/profile',
     rooms: '/dashboard/rooms',
     newRoom: '/dashboard/rooms/new',
     joinRoom: '/dashboard/rooms/join',
