@@ -2,7 +2,7 @@ from time import time
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from flask import session
+from flask import current_app, session
 from ..auth_limits import password_slot
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -12,6 +12,12 @@ from ..models.messaging import utc_now
 
 password_hasher = PasswordHasher()
 RECENT_SIGN_IN_SECONDS = 600
+
+def is_support_admin(user):
+    """One server-side authority for portal routing and privileged endpoints."""
+    allowed = {email.strip().lower() for email in current_app.config.get('SUPPORT_ADMIN_EMAILS', '').split(',') if email.strip()}
+    return bool(user and user.email_verified_at and user.email.lower() in allowed)
+
 
 def start_user_session(user):
     session.clear()
