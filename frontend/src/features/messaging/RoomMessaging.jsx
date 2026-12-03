@@ -14,11 +14,11 @@ import { useAccount } from '../account/AccountContext';
 import ReasonDialog from '../rooms/ReasonDialog';
 import './messaging.css';
 
-export default function RoomMessaging({ room, group, members = [], groups = [], onWorkspaceChange, onGroupInfo, backTo }) {
-  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} groups={groups} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} backTo={backTo} />;
+export default function RoomMessaging({ room, group, members = [], groups = [], onWorkspaceChange, onGroupInfo, groupInfoOpen = false, backTo }) {
+  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} groups={groups} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} groupInfoOpen={groupInfoOpen} backTo={backTo} />;
 }
 
-function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, backTo }) {
+function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, groupInfoOpen, backTo }) {
   const memberCountId = useId();
   const account = useAccount();
   const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange);
@@ -150,7 +150,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
       <header className="rm-header">
         <Link to={backTo} className="rm-back" aria-label="Back to conversations" preventScrollReset><RoomIcon name="back" /></Link>
         <h2 className="rm-chat-heading"><button type="button" className="rm-group-info" onClick={onGroupInfo}
-          aria-haspopup="dialog" aria-label={`Group info for ${group.name}`} aria-describedby={memberCountId}>
+          aria-haspopup="dialog" aria-controls="room-info-panel" aria-expanded={groupInfoOpen} aria-label={`Group info for ${group.name}`} aria-describedby={memberCountId}>
           <RoomMark name={group.name} id={group.id} />
           <span><strong>{group.name}</strong><small id={memberCountId}><MemberCount count={members.length} /></small></span>
         </button></h2>

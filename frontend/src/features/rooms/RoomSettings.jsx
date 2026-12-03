@@ -94,7 +94,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
     </section>;
 }
 
-function RoomNotificationPreference({ token }) {
+export function RoomNotificationPreference({ token }) {
     const [muted, setMuted] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');

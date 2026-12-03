@@ -21,7 +21,8 @@
   padding: 2px 9px 2px 2px; border: 0; border-radius: var(--radius-control);
   background: transparent; color: var(--text); text-align: left;
 }
-.rm-group-info:hover, .rm-back:hover { background: var(--accent-soft); }
+.room-messaging .rm-group-info { display: flex; width: 100%; border-radius: 0; }
+.rm-back:hover { background: var(--accent-soft); }
 .rm-group-info > span:last-child { display: grid; gap: 3px; min-width: 0; }
 .rm-group-info strong { font: 650 1.13rem/1.2 var(--font-display); }
 .rm-group-info small { font-size: .76rem; color: var(--text-muted); }

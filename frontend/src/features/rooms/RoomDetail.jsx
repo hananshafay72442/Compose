@@ -1,12 +1,13 @@
 import RoomPicture from './avatars/RoomPicture';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import RoomConversations, { NewGroup, RoomInvite, RoomPeople } from './RoomConversations';
+import RoomConversations, { NewGroup, RoomInvite } from './RoomConversations';
+import RoomInfoPanel from './RoomInfoPanel';
 import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
 import { RoomMessaging } from '../messaging';
 import { roomRequest } from './workspaceApi';
 import { roomSocket } from './roomSocket';
-import RoomSettings, { GroupPermissions } from './RoomSettings';
+import RoomSettings from './RoomSettings';
 import RoomDataError from './RoomDataError';
 import LazyPanel from '../../components/LazyPanel';
 import NotificationBell from '../notifications/NotificationBell';
@@ -188,6 +189,7 @@ function RoomWorkspace({ token }) {
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
     const createDeadline = params.get('create') === '1';
+    const infoOpen = dialog === 'members' || dialog === 'settings' || (dialog === 'group' && view === 'chat' && Boolean(group));
 
     useEffect(() => {
         const viewport = window.visualViewport;
@@ -244,7 +246,7 @@ function RoomWorkspace({ token }) {
         {error && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
-        {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell}>
+        {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell} data-info-open={infoOpen}>
             <header className={styles.workspaceHeader}>
                 <BackToRooms />
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
@@ -253,7 +255,8 @@ function RoomWorkspace({ token }) {
                     <RoomIcon name="sidebar" size={18} />
                     <span>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</span>
                 </button>
-                <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" title="Room info" onClick={() => setDialog('members')}>
+                <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" aria-controls="room-info-panel"
+                    aria-expanded={infoOpen && dialog !== 'group'} aria-label={`Room info for ${room.roomName}`} onClick={() => setDialog('members')}>
                     <RoomPicture avatar={room.avatar} preset={room.preset} />
                     <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
                 </button>
@@ -262,9 +265,9 @@ function RoomWorkspace({ token }) {
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>
                     </button>
-                    <Link to={view === 'settings' ? roomUrl('tools') : roomUrl('settings', group?.id)}
+                    <button type="button" onClick={() => setDialog('settings')}
                         className={styles.iconButton} aria-label="Room settings" title="Room settings"
-                        aria-current={view === 'settings' ? 'page' : undefined} preventScrollReset><RoomIcon name="settings" /></Link>
+                        aria-haspopup="dialog" aria-controls="room-info-panel" aria-expanded={dialog === 'settings'}><RoomIcon name="settings" /></button>
                     <NotificationBell />
                 </div>
             </header>
@@ -291,7 +294,7 @@ function RoomWorkspace({ token }) {
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}
-                                backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} onWorkspaceChange={refreshActivity} />
+                                backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />
                             : <div className={styles.conversationEmpty}>
                                 <RoomMark name="Conversations" icon="chat" />
                                 <h2>Choose a conversation</h2><p>Open a group to catch up or share an update.</p>
@@ -302,14 +305,11 @@ function RoomWorkspace({ token }) {
             <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} mobile />
             {dialog === 'invite' && <RoomInvite room={room} onClose={() => setDialog(null)} />}
             {dialog === 'new' && <NewGroup onCreate={createGroup} onClose={() => setDialog(null)} />}
-            {(dialog === 'members' || dialog === 'group') && <RoomPeople room={room}
+            {infoOpen && <RoomInfoPanel key={`${dialog}:${dialog === 'group' ? group?.id : room.id}`} room={room}
                 group={dialog === 'group' ? group : undefined} members={workspace.members}
-                groupSettings={dialog === 'group' && group && admin && !room.archived
-                    ? <GroupPermissions key={group.id} room={room} group={group} onRefresh={refresh} /> : null}
-                onClose={() => setDialog(null)} onManage={admin && dialog === 'members' ? () => {
-                    openView('settings');
-                    setDialog(null);
-                } : undefined} />}
+                initialTab={dialog === 'settings' ? 'settings' : 'info'} onRefresh={refresh}
+                onClose={() => setDialog(null)} onRoomSettings={() => setDialog('settings')}
+                onInvite={!room.archived && room.settings.allowJoining !== false ? () => setDialog('invite') : undefined} />}
         </div>}
     </section>;
 }

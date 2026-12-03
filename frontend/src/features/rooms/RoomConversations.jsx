@@ -1,5 +1,3 @@
-import RoomPicture from './avatars/RoomPicture';
-import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import Modal from '../../components/Modal';
@@ -54,49 +52,6 @@ export default function RoomConversations({ groups, selected, count, userId, gro
         </nav>
         {children}
     </aside>;
-}
-
-export function RoomPeople({ room, group, members, onClose, onManage, groupSettings }) {
-    const [query, setQuery] = useState('');
-    const list = members.filter(member => matches(member.name, query));
-    const online = members.filter(member => member.online).length;
-    const modes = [room.settings.messagingMode, group?.messagingMode];
-    const messaging = room.archived ? 'This conversation is read-only.'
-        : group?.isGeneral ? 'All room members can send messages here.'
-        : modes.includes('disabled') ? 'Messaging is paused.'
-        : modes.includes('admins') ? 'Only room admins can post.'
-        : 'Members with messaging access can post.';
-    return <Modal title={group ? 'Group settings' : 'Room info'} onClose={onClose} focusField={false}>
-        <div className={styles.peopleSummary}>
-            {group ? <RoomMark name={group.name} id={group.id} /> : <RoomPicture avatar={room.avatar} preset={room.preset} />}
-            <div><strong>{group?.name ?? room.roomName}</strong><p><MemberCount count={members.length} /></p></div>
-        </div>
-        {group && <div className={styles.groupDetails}>
-            <p>{messaging}</p>
-            <h3>Members <span>{online} online</span></h3>
-        </div>}
-        {!group && <div className={styles.roomInfo}>
-            {room.description?.trim() && room.description.trim().toLowerCase() !== room.roomName.trim().toLowerCase() && <p className={styles.peopleHint}>{room.description}</p>}
-            <h3>Members</h3>
-        </div>}
-        {members.length > 5 && <Search label="Search members" value={query} onChange={setQuery} />}
-        <ul className={styles.peopleList}>
-            {list.map(member => <li key={member.id}>
-                <ProfileAvatar avatar={member.avatar} name={member.name} />
-                <span>{member.name}{member.id === room.userId && <small> (you)</small>}
-                    {group && <small className={styles.presence} data-online={Boolean(member.online)}>
-                        {member.online ? 'Online' : 'Offline'}
-                    </small>}
-                </span>
-                {member.role !== 'member' && <span className={styles.roleBadge}>{member.role}</span>}
-            </li>)}
-        </ul>
-        {list.length === 0 && <p className={styles.peopleHint}>No members match your search.</p>}
-        {groupSettings}
-        {onManage && <button type="button" className={styles.outline} onClick={onManage}>
-            {group ? 'Manage group' : 'Room settings'}
-        </button>}
-    </Modal>;
 }
 
 export function RoomInvite({ room, onClose }) {
