@@ -1,0 +1,2 @@
+.control { position:relative; isolation:isolate; overflow:hidden; -webkit-tap-highlight-color:transparent; }
+.ink { position:absolute; display:block; pointer-events:none; border-radius:50%; background:currentColor; opacity:0; transform:scale(0); }
