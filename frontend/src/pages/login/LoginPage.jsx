@@ -20,9 +20,9 @@ export default function LoginPage() {
         setIsSubmitting(true);
 
         try {
-            await login(fields);
+            const result = await login(fields);
             const next = new URLSearchParams(location.search).get('next');
-            navigate(next?.startsWith('/dashboard/') ? next : '/dashboard', { replace: true });
+            navigate(result.user.isSupportAdmin ? '/admin' : next?.startsWith('/dashboard/') ? next : '/dashboard', { replace: true });
         } catch (error) {
             setError(error.message);
         } finally {
