@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { Link } from 'react-router';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import SupportGuide from './SupportGuide';
+import TicketConversation from './TicketConversation';
 import styles from './SupportPage.module.css';
 
 const answers = [
@@ -48,6 +49,7 @@ export default function SupportPage() {
 
 function FeedbackPanel() {
     const [tickets, setTickets] = useState([]);
+    const [selected, setSelected] = useState(null);
     const [error, setError] = useState('');
     useEffect(() => {
         const controller = new AbortController();
@@ -62,7 +64,8 @@ function FeedbackPanel() {
         <Link className={styles.primary} to="/feedback">Leave feedback <span aria-hidden="true">→</span></Link>
         {error && <p role="alert" className={styles.formError}>{error}</p>}
         {tickets.length > 0 && <section className={styles.ticketList} aria-label="Your submissions"><h3>Your submissions</h3>
-            {tickets.map(ticket => <div key={ticket.id}><span><small>#{ticket.id} · {({ feedback: 'Feedback', problem: 'Problem', suggestion: 'Suggestion', access: 'Accessibility', privacy: 'Privacy', security: 'Security' }[ticket.kind] || 'Report')}</small><strong>{ticket.title}</strong></span><span className={styles.ticketStatus}>{ticket.status === 'resolved' ? 'Resolved' : 'Open'}</span></div>)}
+            {tickets.map(ticket => <div key={ticket.id}><span><small>#{ticket.id} · {({ feedback: 'Feedback', problem: 'Problem', suggestion: 'Suggestion', access: 'Accessibility', privacy: 'Privacy', security: 'Security' }[ticket.kind] || 'Report')}</small><strong><button type="button" className={styles.ticketLink} onClick={() => setSelected(ticket.id)}>{ticket.title}</button></strong></span><span className={styles.ticketStatus}>{({open:'Open',pending:'Pending',resolved:'Resolved',closed:'Closed'})[ticket.status] || ticket.status}</span></div>)}
         </section>}
+        {selected !== null && <TicketConversation key={selected} ticketId={selected} onClose={() => setSelected(null)} onChange={ticket => setTickets(current => current.map(row => row.id === ticket.id ? {...row, status:ticket.status} : row))} />}
     </aside>;
 }
