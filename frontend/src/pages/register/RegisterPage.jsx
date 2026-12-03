@@ -73,7 +73,7 @@ export default function RegisterPage() {
         try {
             const payload = verificationToken ? { ...fields, verification_token: verificationToken } : fields;
             const result = await register(payload);
-            if (result.signedIn) { navigate(next, { replace: true }); return; }
+            if (result.signedIn) { navigate(result.user.isSupportAdmin ? '/admin' : next, { replace: true }); return; }
             navigate('/login' + nextQuery, {
                 replace: true,
                 state: {

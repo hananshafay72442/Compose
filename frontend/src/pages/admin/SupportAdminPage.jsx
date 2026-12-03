@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import AdminSidebar from './AdminSidebar';
 import { api } from '../../api';
 import styles from './SupportAdminPage.module.css';
 
@@ -68,7 +69,7 @@ export default function SupportAdminPage() {
     }
     if (denied) return <main className={styles.denied}><h1>Access restricted</h1><p>Only authorized Compose support administrators can enter this workspace.</p><Link to="/dashboard">Return to Compose</Link></main>;
     return <div className={styles.shell}>
-        <aside className={styles.sidebar}><strong>Compose <span>Admin</span></strong><nav><span aria-current="page">Support inbox</span><Link to="/dashboard">Back to Compose</Link></nav><small>Internal workspace</small></aside>
+        <AdminSidebar />
         <main className={styles.main}>
             <header className={styles.header}><div><p>Administration / Support</p><h1>Support inbox</h1><p>Review reports, reply to members and manage resolutions.</p></div><button onClick={() => setRefresh(value => value + 1)}>Refresh</button></header>
             {error && <p role="alert" className={styles.error}>{error}</p>}

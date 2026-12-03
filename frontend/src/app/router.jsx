@@ -16,24 +16,34 @@ function loadPublicUser({ request }) {
 
 async function redirectSignedIn(args) {
     const user = await loadPublicUser(args);
-    return user ? redirect('/dashboard') : null;
+    return user ? redirect(user.isSupportAdmin ? '/admin' : '/dashboard') : null;
+}
+
+async function publicWorkspace(args) {
+    const user = await loadPublicUser(args);
+    if (user?.isSupportAdmin) throw redirect('/admin');
+    return user;
+}
+
+async function requireAdmin({ request }) {
+    const user = await getUser(request.signal);
+    if (!user) throw redirect('/login?next=' + encodeURIComponent(new URL(request.url).pathname));
+    if (!user.isSupportAdmin) throw redirect('/dashboard');
+    return user;
 }
 
 const routes = [
-    { path: routePaths.home, Component: HomePage, loader: loadPublicUser },
+    { path: routePaths.home, Component: HomePage, loader: publicWorkspace },
     ...['privacy', 'terms', 'cookies', 'accessibility'].map(path => ({ path: '/' + path, lazy: async () => ({ Component: (await import('../pages/trust/PolicyPage')).default }) })),
-    { path: '/feedback', loader: loadPublicUser, lazy: async () => ({ Component: (await import('../pages/trust/FeedbackPage')).default }) },
+    { path: '/feedback', loader: publicWorkspace, lazy: async () => ({ Component: (await import('../pages/trust/FeedbackPage')).default }) },
     ...['/forgot-password', '/reset-password'].map(path => ({ path, lazy: async () => ({ Component: (await import('../pages/login/PasswordRecoveryPage')).default }) })),
     { path: routePaths.login, Component: LoginPage, loader: redirectSignedIn },
     { path: routePaths.register, Component: RegisterPage, loader: redirectSignedIn },
     { path: routePaths.verifyEmail, Component: RegisterPage },
     { path: '/complete-account', Component: RegisterPage },
     { path: routePaths.errorPreview, Component: ErrorPreviewPage },
-    { path: routePaths.admin, loader: async ({ request }) => {
-        const user = await getUser(request.signal);
-        if (!user) throw redirect('/login?next=' + encodeURIComponent('/admin'));
-        return user;
-    }, lazy: async () => ({ Component: (await import('../pages/admin/SupportAdminPage.jsx')).default }) },
+    { path: routePaths.admin, loader: requireAdmin, lazy: async () => ({ Component: (await import('../pages/admin/SupportAdminPage.jsx')).default }) },
+    { path: routePaths.adminProfile, loader: requireAdmin, lazy: async () => ({ Component: (await import('../pages/admin/AdminProfilePage.jsx')).default }) },
     { path: routePaths.adminSupport, loader: () => redirect('/admin') },
 
     {
@@ -50,6 +60,7 @@ const routes = [
                 throw redirect('/login?next=' + encodeURIComponent(url.pathname + url.search));
             }
 
+            if (user.isSupportAdmin) throw redirect('/admin');
             return user;
         },
 
