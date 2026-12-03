@@ -6,6 +6,7 @@ from uuid import uuid4
 from flask import g
 
 from app import create_app
+from app.auth.services import hash_password
 from app.extensions import db
 from app.models import User
 from app.models.messaging import utc_now
@@ -71,6 +72,26 @@ class SupportAdminTest(unittest.TestCase):
         admin.email_verified_at = None
         db.session.commit()
         self.assertEqual(self.client.get('/api/support/admin').status_code, 403)
+
+    def test_auth_response_uses_same_verified_role_as_admin_endpoints(self):
+        self.sign_in(1)
+        self.assertFalse(self.client.get('/api/auth/me').json['user']['isSupportAdmin'])
+        self.sign_in(3)
+        self.assertFalse(self.client.get('/api/auth/me').json['user']['isSupportAdmin'])
+        admin = db.session.get(User, 2)
+        admin.password_hash = hash_password('test-password-long-enough')
+        db.session.commit()
+        self.sign_in(None)
+        response = self.write('/api/auth/login', {'email':admin.email, 'password':'test-password-long-enough'})
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertTrue(response.json['user']['isSupportAdmin'])
+        self.assertTrue(self.client.get('/api/auth/me').json['user']['isSupportAdmin'])
+        self.assertEqual(self.client.get('/api/support/admin').status_code, 200)
+        self.app.config['SUPPORT_ADMIN_EMAILS'] = ''
+        self.assertFalse(self.client.get('/api/auth/me').json['user']['isSupportAdmin'])
+        self.assertEqual(self.client.get('/api/support/admin').status_code, 403)
+        self.assertEqual(self.write('/api/auth/logout', {}).status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
 
     def test_reply_delivery_status_history_and_user_reopen(self):
         self.sign_in(2)
