@@ -46,7 +46,6 @@ function ActionsMenu({ position, label, children, onClose, anchor }) {
 export default function DeadlineCard({ row, timing, state, grouped, global, readOnly, busy, focused,
     onEdit, onRemove, onComplete, onCompleteRoom, now }) {
     const [menu, setMenu] = useState(null);
-    const [pendingCompletion, setPendingCompletion] = useState(null);
     const trigger = useRef(null);
     const card = useRef(null);
     const id = useId();
@@ -80,16 +79,6 @@ export default function DeadlineCard({ row, timing, state, grouped, global, read
             }
         }}>
         <div className={styles.cardRow}>
-            <label className={styles.completionControl}>
-                <input type="checkbox" checked={pendingCompletion ?? Boolean(row.completed)} disabled={busy || pendingCompletion !== null || !canComplete}
-                    title={row.submitted ? 'Submitted on your university platform' : undefined}
-                    aria-label={`${row.completed ? 'Reopen' : 'Mark done'}: ${row.title}`}
-                    onChange={async event => {
-                        setPendingCompletion(event.target.checked);
-                        try { await onComplete(row); }
-                        finally { setPendingCompletion(null); }
-                    }} />
-            </label>
             <Card className={styles.cardDisclosure} open={expandable && focused || undefined}>
                 <Summary className={styles.cardSummary}>
                     <span className={styles.itemContent}>
