@@ -6,6 +6,8 @@ export const routePaths = {
     verifyEmail: '/verify-email',
     errorPreview: '/errors/:code',
     dashboard: '/dashboard',
+    admin: '/admin',
+    adminSupport: '/admin/support',
     rooms: '/dashboard/rooms',
     newRoom: '/dashboard/rooms/new',
     joinRoom: '/dashboard/rooms/join',
