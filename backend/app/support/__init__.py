@@ -54,11 +54,13 @@ def tickets():
 @support_bp.post('')
 def submit():
     user, data = current_user(lock=True), payload()
-    if data.get('kind') not in ('problem', 'suggestion', 'privacy', 'security', 'access'):
+    if data.get('kind') not in ('problem', 'suggestion', 'privacy', 'security', 'access', 'feedback'):
         raise RoomAccessError('Choose a report type.')
-    title, details = data.get('title'), data.get('details')
-    if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
+    feedback = data['kind'] == 'feedback'
+    title, details = data.get('title', '') if feedback else data.get('title'), data.get('details')
+    if not isinstance(title, str) or len(title.strip()) > 120 or (not title.strip() and not feedback):
         raise RoomAccessError('Enter a subject of up to 120 characters.')
+    title = title.strip() or 'Feedback'
     if not isinstance(details, str) or not 1 <= len(details.strip()) <= 2000:
         raise RoomAccessError('Describe your report in up to 2000 characters.')
     # Return the previous ticket if a submission is retried after a lost response.
@@ -96,3 +98,4 @@ def register_commands(app):
         else:
             for row in db.session.scalars(select(SupportTicket).order_by(SupportTicket.id.desc()).limit(50)):
                 click.echo(f'#{row.id} [{row.status}] {row.kind} / {row.title}')
+

@@ -18,6 +18,7 @@ from ..models.messaging import utc_now
 SUPPORT_EMAIL = 'trilogicode@gmail.com'
 MAX_ATTEMPTS = 8
 REPORT_TYPES = {
+    'feedback': 'Feedback',
     'problem': 'Problem',
     'suggestion': 'Suggestion',
     'privacy': 'Privacy request',
@@ -126,3 +127,4 @@ def dispatch_support_email():
             email_attempts=attempts, email_sent_at=sent_at, email_available_at=retry_at,
         ))
         db.session.commit()
+
