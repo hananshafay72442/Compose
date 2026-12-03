@@ -87,6 +87,17 @@ class MessageContextTest(unittest.TestCase):
         saved = next(row for row in self.client.get(self.root).json['messages'] if row['id'] == accepted.json['id'])
         self.assertEqual(saved['mentions'][0]['name'], 'Hanan Shafay')
 
+    def test_formatted_tags_keep_their_metadata_and_reject_partial_names(self):
+        for body in ('**@Hanan Shafay** please review', '__@Hanan Shafay__',
+                     '*@Hanan Shafay*', '_@Hanan Shafay_', '~@Hanan Shafay~',
+                     '> **@Hanan Shafay**'):
+            response = self.message(body, mentionIds=[2])
+            self.assertEqual(response.status_code, 201, response.json)
+            self.assertEqual(response.json['body'], body)
+            self.assertEqual(response.json['mentions'], [{'userId': 2, 'name': 'Hanan Shafay'}])
+        for body in ('prefix@Hanan Shafay', '**@Hanan ShafayExtra**'):
+            self.assertEqual(self.message(body, mentionIds=[2]).status_code, 400)
+
     def test_invalid_metadata_and_existing_permissions(self):
         for value in (True, 0, -1, '1', 2**40):
             self.assertEqual(self.message(replyToId=value).status_code, 400, value)
@@ -145,3 +156,4 @@ class MessageContextTest(unittest.TestCase):
         self.assertEqual([row['body'] for row in rows], bodies)
         self.assertTrue(all(row['replyTo'] is None and row['mentions'] == [] for row in rows))
         self.assertEqual(self.message(replyToId=rows[0]['id']).status_code, 201)
+

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../api';
 import Modal from '../../../components/Modal';
 import { localDateTime } from '../../events/eventTime';
+import MessageText from './MessageText';
 
 export default function ScheduledMessages({ root, draft, context, canSchedule, onScheduled, onClose }) {
     const [text, setText] = useState(draft);
@@ -58,7 +59,7 @@ export default function ScheduledMessages({ root, draft, context, canSchedule, o
             {!messages && !error && <p role="status">Loading scheduled messages…</p>}
             {messages?.length === 0 && <p>No messages queued for this group.</p>}
             {messages?.length > 0 && <ul className="rm-scheduled-list">{messages.map(item => <li key={item.id}>
-                <p>{item.body}</p><time dateTime={item.sendAt}>{new Date(item.sendAt).toLocaleString()}</time>
+                <MessageText body={item.body} /><time dateTime={item.sendAt}>{new Date(item.sendAt).toLocaleString()}</time>
                 {item.failure && <p className="rm-error">Could not send. {item.failure}</p>}
                 <button type="button" disabled={busy} onClick={() => cancel(item.id)}>{item.failure ? 'Remove from queue' : 'Cancel send'}</button>
             </li>)}</ul>}

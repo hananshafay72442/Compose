@@ -49,7 +49,7 @@ def message_context(room_id, group_id, body, reply_to_id=None, mention_ids=None)
         raise MessagingError('You can only tag members of this room.')
     mentions = []
     for user_id in mention_ids:
-        pattern = r'(?<!\S)@' + re.escape(names[user_id]) + r'(?=$|[\s.,!?;:()\[\]{}])'
+        pattern = r'(?:^|[\s*_~])@' + re.escape(names[user_id]) + r'(?=$|[\s.,!?;:()\[\]{}*_~])'
         if not re.search(pattern, body or '', re.IGNORECASE):
             raise MessagingError('A selected tag no longer matches the message. Select that member again.')
         mentions.append({'userId': user_id, 'name': names[user_id]})
@@ -91,4 +91,5 @@ def save_text(room_id, group_id, user_id, body, client_id, reply_to_id=None, men
         recipients = ()
     invalidate(recipients)
     return message.to_dict()
+
 

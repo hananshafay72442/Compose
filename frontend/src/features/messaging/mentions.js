@@ -1,10 +1,13 @@
+import { messageTextSegments } from './messageFormatting.js';
+
 export function mentionPattern(name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|\\s)@${escaped}(?=$|[\\s.,!?;:()\\[\\]{}])`, 'giu');
+  return new RegExp(`(^|[\\s*_~])@${escaped}(?=$|[\\s.,!?;:()\\[\\]{}*_~])`, 'giu');
 }
 
 export function selectedMentions(body, members) {
-  return members.filter(member => mentionPattern(member.name).test(body))
+  const segments = messageTextSegments(body);
+  return members.filter(member => segments.some(text => mentionPattern(member.name).test(text)))
     .map(member => ({ userId: member.id, name: member.name }));
 }
 

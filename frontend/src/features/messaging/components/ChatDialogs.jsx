@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import Modal from '../../../components/Modal';
 import { api } from '../../../api';
+import MessageText from './MessageText';
+import { messagePlainText } from '../messageFormatting';
 
 export function EditMessageDialog({ message, onSave, onClose }) {
     const [body, setBody] = useState(message.body);
@@ -49,7 +51,7 @@ export function SearchMessagesDialog({ root, onSelect, onClose }) {
             {results?.length === 0 && <p>No matching messages.</p>}
             {results?.length > 0 && <ul className="rm-search-list">{results.map(row => <li key={row.id}>
                 <button type="button" onClick={() => onSelect(row.id)}>
-                    <strong>{row.senderName}</strong><span>{row.body}</span>
+                    <strong>{row.senderName}</strong><span>{messagePlainText(row.body)}</span>
                     <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleDateString()}</time>
                 </button>
             </li>)}</ul>}
@@ -71,7 +73,7 @@ export function ForwardMessageDialog({ message, groups, onSend, onClose }) {
     }
     return <Modal title="Forward message" busy={busy} onClose={onClose}>
         <form className="rm-dialog" onSubmit={submit}>
-            <p>{message.body}</p>
+            <MessageText body={message.body} />
             <label>Send to group<select required value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
                 <option value="">Choose a group</option>
                 {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}

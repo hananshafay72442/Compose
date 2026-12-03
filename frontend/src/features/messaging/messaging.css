@@ -248,3 +248,43 @@ html[data-input-mode='keyboard'] .room-messaging .rm-compose-shell:has(textarea:
 .rm-share-unavailable { padding:12px; color:var(--text-muted); font-size:12px; font-style:italic; }
 
 .rm-attach-menu button,.room-messaging .rm-attach-button { -webkit-tap-highlight-color:transparent; }
+
+/* Message formatting is scoped to chat content, including draft previews. */
+.rm-message-text { min-width:0; max-width:100%; overflow-wrap:anywhere; font-size:.92rem; line-height:1.55; color:inherit; }
+.rm-message-text > :first-child { margin-top:0; }
+.rm-message-text > :last-child { margin-bottom:0; }
+.rm-message-text p { margin:0 0 8px; white-space:pre-wrap; font:inherit; }
+.rm-message-text :is(h1,h2,h3,h4,h5,h6) { margin:12px 0 6px; font-family:var(--font-display); font-weight:650; line-height:1.35; letter-spacing:-.02em; color:inherit; }
+.rm-message-text h1 { font-size:1.45em; }.rm-message-text h2 { font-size:1.3em; }.rm-message-text h3 { font-size:1.18em; }
+.rm-message-text :is(h4,h5,h6) { font-size:1.05em; }
+.rm-message-text strong { font-weight:750; }.rm-message-text em { font-style:italic; }.rm-message-text del { text-decoration:line-through; }
+.rm-message-text blockquote { margin:8px 0; padding:3px 0 3px 11px; border-inline-start:3px solid var(--accent); color:var(--text-secondary); }
+.rm-message-text blockquote > :last-child,.rm-message-text li p:last-child { margin-bottom:0; }
+.rm-message-text :is(ul,ol) { margin:8px 0; padding-inline-start:24px; }
+.rm-message-text li { padding-inline-start:2px; margin:3px 0; }
+.rm-message-text li::marker { color:var(--text-secondary); }
+.rm-message-text li > div { min-width:0; }
+.rm-message-text li.rm-task-item { display:flex; align-items:flex-start; gap:8px; margin-inline-start:-21px; list-style:none; }
+.rm-task-item input { width:15px; height:15px; flex:none; margin:4px 0 0; accent-color:var(--action); opacity:1; }
+.rm-message-text code,.rm-format-guide code { padding:1px 4px; border-radius:4px; background:var(--surface-soft); font: .88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; color:inherit; }
+.rm-message-text pre { max-width:100%; margin:8px 0; padding:10px 12px; border:1px solid var(--border); border-radius:7px; background:var(--surface-soft); overflow-x:auto; overscroll-behavior-x:contain; }
+.rm-message-text pre code { display:block; padding:0; border:0; background:none; white-space:pre; overflow-wrap:normal; font-size:.85em; }
+.rm-message-text a { color:var(--accent-strong); text-decoration:underline; text-underline-offset:2px; }
+.rm-message-text hr { border:0; border-top:1px solid var(--border); margin:12px 0; }
+.rm-attachment + .rm-message-text { margin-top:8px; }
+.rm-composer-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:3px 10px; padding-top:3px; }
+.rm-composer-footer .rm-composer-hint { flex:1; margin:0 0 0 12px; }
+.rm-composer-footer > div { display:flex; justify-content:flex-end; gap:2px; margin-inline-start:auto; }
+.room-messaging .rm-format-button { border:0; border-radius:6px; min-height:32px; padding:5px 8px; background:transparent; color:var(--text-muted); font:500 11px/1.4 var(--font-body); cursor:pointer; }
+.room-messaging .rm-format-button:hover,.room-messaging .rm-format-button[aria-pressed=true] { color:var(--accent-strong); background:var(--accent-soft); }
+.room-messaging .rm-format-button:disabled { opacity:.45; cursor:default; }
+.rm-draft-preview { max-height:min(180px,25dvh); overflow:auto; padding:10px 12px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--surface-soft); }
+.rm-draft-preview > small { display:block; margin-bottom:6px; font-size:10px; color:var(--text-muted); }
+.rm-format-guide { color:var(--text); font:400 13px/1.65 var(--font-body); }
+.rm-format-guide > p { color:var(--text-secondary); margin:0 0 14px; }
+.rm-format-guide dl { margin:0 0 16px; }
+.rm-format-guide dl > div { display:grid; grid-template-columns:110px minmax(0,1fr); gap:12px; padding:9px 0; border-bottom:1px solid var(--border); }
+.rm-format-guide dt { font-weight:600; }
+.rm-format-guide dd { margin:0; min-width:0; }
+.rm-format-guide code { display:block; padding:5px 8px; font-size:12px; }
+@media(max-width:420px) { .rm-format-guide dl > div { grid-template-columns:90px minmax(0,1fr); gap:8px; } }

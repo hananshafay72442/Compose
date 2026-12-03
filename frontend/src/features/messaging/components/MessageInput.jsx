@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import FileUploadButton from './FileUploadButton';
 import MessageAvatar from './MessageAvatar';
 import ReplyPreview from './ReplyPreview';
+import MessageText from './MessageText';
+import MessageFormattingGuide from './MessageFormattingGuide';
 import { replyPreview, selectedMentions } from '../mentions';
 
 import ScheduledMessages from './ScheduledMessages';
@@ -12,13 +14,17 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
   const [schedule, setSchedule] = useState(false);
   const [shareKind, setShareKind] = useState(null);
   const [fileError, setFileError] = useState('');
+  const [formatting, setFormatting] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const input = useRef(null);
+  const formattingSelection = useRef(null);
   const listId = useId();
+  const previewId = useId();
   const trimmed = body.trim();
-  const match = body.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
+  const match = body.slice(0, caret).match(/(?:^|[\s*_~])@([^\s@*_~]*)$/);
   const suggestions = match && !dismissed && !disabled
     ? members.filter(member => member.name.toLocaleLowerCase().includes(match[1].toLocaleLowerCase())).slice(0, 6) : [];
   const selected = Math.min(active, suggestions.length - 1);
@@ -28,6 +34,10 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
     const field = input.current;
     field.style.height = 'auto';
     field.style.height = `${field.scrollHeight}px`;
+    if (formattingSelection.current) {
+      field.setSelectionRange(...formattingSelection.current);
+      formattingSelection.current = null;
+    }
   }, [body]);
 
   useEffect(() => {
@@ -78,7 +88,7 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
       setFileError('Tag up to 20 room members per message.'); return;
     }
     const start = caret - match[1].length - 1;
-    const inserted = `@${member.name} `;
+    const inserted = `@${member.name}${/^[*_~]/.test(body.slice(caret)) ? '' : ' '}`;
     const next = body.slice(0, start) + inserted + body.slice(caret);
     if (next.length > 2000) { setFileError('Messages can be at most 2000 characters.'); return; }
     setBody(next); setCaret(start + inserted.length); setDismissed(true); setActive(0);
@@ -88,6 +98,19 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
 
   function keyDown(event) {
     if (event.nativeEvent.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ['b', 'i'].includes(event.key.toLowerCase())) {
+      event.preventDefault();
+      const field = event.currentTarget, marker = event.key.toLowerCase() === 'b' ? '**' : '__';
+      const start = field.selectionStart, end = field.selectionEnd;
+      const unwrap = body.slice(start - 2, start) === marker && body.slice(end, end + 2) === marker;
+      const next = unwrap ? body.slice(0, start - 2) + body.slice(start, end) + body.slice(end + 2)
+        : body.slice(0, start) + marker + body.slice(start, end) + marker + body.slice(end);
+      if (next.length > 2000) { setFileError('Messages can be at most 2000 characters.'); return; }
+      const offset = unwrap ? -2 : 2;
+      formattingSelection.current = [start + offset, end + offset];
+      setBody(next); setCaret(end + offset); setDismissed(true);
+      return;
+    }
     if (suggestions.length) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault(); setActive((selected + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length); return;
@@ -100,6 +123,9 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
 
   return <><form className="rm-composer" onSubmit={submit}>
     {fileError && <p className="rm-composer-error" role="alert">{fileError}</p>}
+    {preview && trimmed && <div className="rm-draft-preview" id={previewId} aria-label="Message preview">
+      <small>Preview</small><MessageText body={body} mentions={selectedMentions(body, taggedMembers)} userId={room.userId} />
+    </div>}
     <div className="rm-compose-shell">
       {replyTo && <div className="rm-reply-composer">
         <ReplyPreview reply={replyTo} />
@@ -132,8 +158,13 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
         </button>
       </div>
     </div>
-    <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · Device uploads are disabled'}</small>
+    <div className="rm-composer-footer">
+      <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · Device uploads are disabled'}</small>
+      <div><button type="button" className="rm-format-button" disabled={!trimmed} aria-pressed={preview} aria-controls={preview && trimmed ? previewId : undefined} onClick={() => setPreview(value => !value)}>Preview</button>
+        <button type="button" className="rm-format-button" aria-haspopup="dialog" onClick={() => setFormatting(true)}>Formatting</button></div>
+    </div>
   </form>
+    {formatting && <MessageFormattingGuide onClose={() => setFormatting(false)} />}
     {shareKind && <ShareDialog room={room} group={group} initialKind={shareKind} draft={trimmed} context={context()} onClose={() => { setShareKind(null); input.current?.focus({ preventScroll: true }); }} onSent={message => { onShared?.(message); onReplyUsed?.(replyTo?.id); setBody(''); setTaggedMembers([]); setCaret(0); setFileError(''); }} />}
     {schedule && <ScheduledMessages root={scheduleRoot} draft={trimmed} context={context()} canSchedule={!disabled}
       onClose={() => setSchedule(false)} onScheduled={() => {
