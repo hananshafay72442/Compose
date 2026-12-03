@@ -16,6 +16,10 @@ Background reminder and university jobs start with the combined service by defau
 
 After verifying the sending domain in Resend, set `RESEND_API_KEY` (a sending-only secret) and `RESEND_FROM_EMAIL=support@createcompose.com` on the Railway application service. Feedback notifications use Resend when the key is configured, retaining the existing support recipient and the signed-in account as Reply-To. Failed sends remain queued for retry; no Gmail fallback is attempted after a Resend failure to avoid duplicate notifications. Removing the Resend key restores the previous Gmail support delivery path. Keep existing Gmail variables for account verification and password reset. No inbound mailbox is created by this configuration.
 
+### Support administration
+
+The `/admin` portal uses a server-side `SUPPORT_ADMIN_EMAILS` comma-separated allowlist (default `trilogicode@gmail.com`); each account must have a verified email address. A room administrator is not a platform administrator. Set an empty value to disable admin access or override the list in Railway to grant/revoke access. Protect the allowlisted account with MFA at its identity provider. The support activity migration stores messages and status changes; back up the database before rollout. Administrator replies are queued for Resend email; members can also reply and reopen in Compose. Gmail replies are not synchronized into Compose. Status changes are explicit, not inferred from email delivery.
+
 ## Release and rollback
 
 1. Run the [regression checks](../testing/README.md).
