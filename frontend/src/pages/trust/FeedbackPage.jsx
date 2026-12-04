@@ -54,7 +54,7 @@ export default function FeedbackPage() {
                         <div className={styles.fieldFooter}><p id={`${id}-hint`}>Leave out passwords and private information.</p><span id={`${id}-count`}>{details.length.toLocaleString()} / 2,000</span></div>
                     </div>
                     {error && <p className={styles.error} role="alert">{error}</p>}
-                    <div className={styles.submitRow}><p>Sent privately to Compose Team.<br/>We use your account email to reply. <Link to="/privacy">Privacy</Link></p>
+                    <div className={styles.submitRow}><p>Sent privately to Compose Team.<br/>We use your account email to reply. <Link to="/privacy-policy">Privacy</Link></p>
                         <button type="submit" className={styles.primary} disabled={busy || !details.trim()}>{busy ? <><span className={styles.spinner} aria-hidden="true"/>Sending…</> : <>Send feedback<Arrow/></>}</button>
                     </div>
                 </form> : <div className={styles.signIn}>
@@ -63,6 +63,6 @@ export default function FeedbackPage() {
                 </div>}
             </section>
         </main>
-        <footer className={styles.footer}><span>Compose Team · <a href="mailto:trilogicode@gmail.com">trilogicode@gmail.com</a></span><nav aria-label="Policies"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/accessibility">Accessibility</Link></nav></footer>
+        <footer className={styles.footer}><span>Compose Team · <a href="mailto:trilogicode@gmail.com">trilogicode@gmail.com</a></span><nav aria-label="Policies"><Link to="/privacy-policy">Privacy</Link><Link to="/terms-of-service">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/accessibility">Accessibility</Link></nav></footer>
     </div>;
 }

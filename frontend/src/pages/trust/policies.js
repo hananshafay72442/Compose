@@ -15,7 +15,7 @@ export const policies = {
         ],
     },
     terms: {
-        title: 'Terms of use', intro: 'Clear expectations for using a shared workspace responsibly.',
+        title: 'Terms of service', intro: 'Clear expectations for using a shared workspace responsibly.',
         sections: [
             ['Using Compose', 'Compose is operated by Compose Team (trilogicode@gmail.com). These terms describe use of createcompose.com and its collaboration tools. By using Compose, you agree to use it responsibly and in accordance with these terms and applicable requirements. If you cannot agree, stop using the service. Compose is a project service; it is not a university’s official submission system or an emergency service.'],
             ['Your account', 'Provide accurate account information and keep your credentials and invitation codes secure. Do not use someone else’s account without permission. You are responsible for activity you authorize. Report suspected account misuse through Feedback or Support. If you cannot sign in, do not create access to someone else’s information as a workaround.'],

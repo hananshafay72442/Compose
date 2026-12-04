@@ -7,7 +7,8 @@ import styles from './Trust.module.css';
 
 export default function PolicyPage() {
     const { pathname } = useLocation();
-    const key = pathname.slice(1);
+    const slug = pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    const key = ({'privacy-policy': 'privacy', 'terms-of-service': 'terms'})[slug] || slug;
     const policy = policies[key];
     useEffect(() => {
         const previous = document.title;

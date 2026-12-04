@@ -62,7 +62,7 @@ export default function LoginPage() {
                     />
 
                     <GoogleSignIn />
-                    <p className={styles.description}>New accounts created through Google are subject to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy policy</Link>.</p>
+                    <p className={styles.description}>New accounts created through Google are subject to our <Link to="/terms-of-service">Terms</Link> and <Link to="/privacy-policy">Privacy policy</Link>.</p>
 
                     <p className={styles.switchPage}>
                         New to Compose? <Link to={"/register" + location.search}>Create an account</Link>

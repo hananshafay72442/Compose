@@ -36,7 +36,9 @@ async function requireAdmin({ request }) {
 
 const routes = [
     { path: routePaths.home, Component: HomePage, loader: publicWorkspace },
-    ...['privacy', 'terms', 'cookies', 'accessibility'].map(path => ({ path: '/' + path, lazy: async () => ({ Component: (await import('../pages/trust/PolicyPage')).default }) })),
+    ...[routePaths.privacyPolicy, routePaths.termsOfService, routePaths.cookies, routePaths.accessibility].map(path => ({ path, lazy: async () => ({ Component: (await import('../pages/trust/PolicyPage')).default }) })),
+    { path: '/privacy', loader: ({ request }) => redirect(routePaths.privacyPolicy + new URL(request.url).search) },
+    { path: '/terms', loader: ({ request }) => redirect(routePaths.termsOfService + new URL(request.url).search) },
     { path: '/feedback', loader: publicWorkspace, lazy: async () => ({ Component: (await import('../pages/trust/FeedbackPage')).default }) },
     ...['/forgot-password', '/reset-password'].map(path => ({ path, lazy: async () => ({ Component: (await import('../pages/login/PasswordRecoveryPage')).default }) })),
     { path: routePaths.login, Component: LoginPage, loader: redirectSignedIn },

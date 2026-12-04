@@ -16,6 +16,10 @@ def install_public_site(app):
         if request.path == '/api/health' or request.method not in {'GET', 'HEAD'}:
             return
         host = request.host.partition(':')[0].lower()
+        legacy_path = {'/privacy': '/privacy-policy', '/terms': '/terms-of-service'}.get(request.path.rstrip('/').lower())
+        if legacy_path:
+            query = ('?' + request.query_string.decode('latin-1')) if request.query_string else ''
+            return redirect((origin if host in aliases else '') + legacy_path + query, code=301)
         if host in aliases and (host != urlsplit(origin).hostname or not request.is_secure):
             suffix = request.full_path.rstrip('?')
             return redirect(origin + suffix, code=301)
@@ -48,5 +52,5 @@ def install_public_site(app):
         # Private workspaces and account/preview routes are deliberately excluded.
         return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
                         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-                        + ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in ('/', '/privacy', '/terms', '/cookies', '/accessibility', '/feedback')) + '</urlset>\n',
+                        + ''.join(f'<url><loc>{escape(origin + path)}</loc></url>' for path in ('/', '/privacy-policy', '/terms-of-service', '/cookies', '/accessibility', '/feedback')) + '</urlset>\n',
                         mimetype='application/xml')

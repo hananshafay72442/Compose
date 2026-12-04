@@ -19,7 +19,14 @@ class PublicSiteTest(unittest.TestCase):
         self.assertEqual(response.mimetype, 'application/xml')
         root = ElementTree.fromstring(response.data)
         self.assertEqual([node.text for node in root.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')],
-                         ['https://createcompose.com' + path for path in ('/', '/privacy', '/terms', '/cookies', '/accessibility', '/feedback')])
+                         ['https://createcompose.com' + path for path in ('/', '/privacy-policy', '/terms-of-service', '/cookies', '/accessibility', '/feedback')])
+
+    def test_legacy_legal_urls_redirect_to_new_public_paths(self):
+        for old, new in (('/privacy', '/privacy-policy'), ('/terms', '/terms-of-service')):
+            for host in ('createcompose.com', 'www.createcompose.com'):
+                response = self.client.get(old + '?source=footer', base_url='https://' + host)
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(response.location, 'https://createcompose.com' + new + '?source=footer')
 
     def test_robots_advertises_sitemap_and_excludes_private_routes(self):
         response = self.client.get('/robots.txt')
