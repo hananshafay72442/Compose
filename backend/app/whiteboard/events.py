@@ -21,14 +21,27 @@ _joined = {}
 _preview_times = {}
 
 
-def channel(room_id):
-    return f"whiteboard:{room_id}"
+def channel(room_id, board_id=None):
+    return f"whiteboard:{room_id}" + (f":{board_id}" if board_id is not None else "")
 
 
-def presence(room_id):
-    participants = socketio.server.manager.get_participants("/", channel(room_id))
-    people = {info[2]: info[3] for sid, _ in participants if (info := _joined.get(sid))}
-    socketio.emit("board:presence", {"people": list(people.values())}, to=channel(room_id))
+def presence(room_id, board_id=None):
+    ids = {info[4] for info in _joined.values() if info[1] == room_id} if board_id is None else {board_id}
+    for current in ids:
+        participants = socketio.server.manager.get_participants("/", channel(room_id, current))
+        people = {info[2]: info[3] for sid, _ in participants if (info := _joined.get(sid))}
+        socketio.emit("board:presence", {"people": list(people.values())}, to=channel(room_id, current))
+
+
+def revoke_access(room_id, user_id):
+    with _order:
+        for sid, info in list(_joined.items()):
+            if info[1] == room_id and info[2] == user_id:
+                socketio.server.leave_room(sid, channel(room_id, info[4]), namespace="/")
+                _joined.pop(sid, None)
+                _preview_times.pop(sid, None)
+                socketio.emit("board:peer-left", {"peer": sid}, to=channel(room_id, info[4]))
+                presence(room_id, info[4])
 
 
 def action_key(value):
@@ -42,11 +55,18 @@ def normalize(element):
     if not isinstance(element, dict):
         raise RoomAccessError("Invalid drawing.")
     tool = element.get("tool", "pen")
-    if tool == "stroke-erase":
+    if tool in {"stroke-erase", "move"}:
         targets = element.get("targets")
         if not isinstance(targets, list) or not 1 <= len(targets) <= 5000 or any(type(x) is not int or not 0 < x <= 2147483647 for x in targets):
-            raise RoomAccessError("Choose valid strokes to erase.")
-        return {"tool": tool, "color": "transparent", "strokeWidth": 1, "points": [], "targets": list(dict.fromkeys(targets))}
+            raise RoomAccessError("Choose valid drawing objects.")
+        result = {"tool": tool, "color": "transparent", "strokeWidth": 1, "points": [], "targets": list(dict.fromkeys(targets))}
+        if tool == 'move':
+            for key in ('dx', 'dy'):
+                value = element.get(key)
+                if type(value) not in (int, float) or not math.isfinite(value) or abs(value) > 1e9:
+                    raise RoomAccessError('Choose a valid move distance.')
+                result[key] = round(value * 2) / 2
+        return result
     if tool not in {"pen", "eraser", "rectangle", "ellipse", "line", "arrow", "text"}:
         raise RoomAccessError("Unknown drawing tool.")
     color, width, points = element.get("color"), element.get("strokeWidth"), element.get("points")
@@ -101,19 +121,48 @@ def answer(fn):
     return wrapped
 
 
+def active_board(room):
+    from ..rooms.whiteboards import find_board
+    info = _joined.get(request.sid)
+    if info is None or info[1] != room.id:
+        raise RoomAccessError('Open this board first.', 404)
+    return find_board(room, info[4])
+
+
+def validate_targets(element, board_id):
+    if element['tool'] not in {'move', 'stroke-erase'}:
+        return
+    targets = element['targets']
+    query = select(BoardElement.id).where(BoardElement.board_id == board_id, BoardElement.id.in_(targets))
+    if element['tool'] == 'move':
+        query = query.where(BoardElement.active.is_(True), BoardElement.element['tool'].as_string().not_in(['eraser', 'stroke-erase', 'move']))
+    if set(db.session.scalars(query)) != set(targets):
+        raise RoomAccessError('Some selected objects are no longer available on this board.', 409)
+
+
 @answer
-def join(token):
+def join(payload):
+    from ..rooms.whiteboards import default_board, find_board
+    token = payload.get('token') if isinstance(payload, dict) else payload
+    if not isinstance(token, str) or not token:
+        raise RoomAccessError('Open a valid room first.', 404)
     room, member, role = access(token)
+    board_id = payload.get('boardId') if isinstance(payload, dict) else None
+    board = default_board(room) if board_id is None else find_board(room, board_id)
     previous = _joined.get(request.sid)
-    if previous and previous[1] != room.id:
-        leave_room(channel(previous[1]))
-        presence(previous[1])
+    if previous and (previous[1] != room.id or previous[4] != board.id):
+        leave_room(channel(previous[1], previous[4]))
+        if previous[1] != room.id:
+            leave_room(channel(previous[1]))
+        socketio.emit('board:peer-left', {'peer': request.sid}, to=channel(previous[1], previous[4]))
+        presence(previous[1], previous[4])
     from ..auth.services import session_user
-    _joined[request.sid] = (token, room.id, member.user_id, session_user().name)
+    _joined[request.sid] = (token, room.id, member.user_id, session_user().name, board.id)
     join_room(channel(room.id))
-    presence(room.id)
-    rows = db.session.scalars(select(BoardElement).where(BoardElement.room_id == room.id).order_by(BoardElement.id)).all()
-    return {"board": {"publicId": token, "title": "Whiteboard", "elements": [row.to_dict() for row in rows],
+    join_room(channel(room.id, board.id))
+    presence(room.id, board.id)
+    rows = db.session.scalars(select(BoardElement).where(BoardElement.board_id == board.id).order_by(BoardElement.id)).all()
+    return {"board": {"id": board.id, "publicId": f'{token}:{board.id}', "title": board.title, "elements": [row.to_dict() for row in rows],
                       "viewport": {"x": 0, "y": 0, "zoom": 1}}}
 
 
@@ -122,21 +171,25 @@ def commit(payload):
     room, member, _ = access(writing=True)
     if not isinstance(payload, dict):
         raise RoomAccessError("Invalid drawing action.")
+    board = active_board(room)
     key, element = action_key(payload.get("key")), normalize(payload.get("element"))
     row = db.session.scalar(select(BoardElement).where(BoardElement.room_id == room.id, BoardElement.action_key == key))
+    if row is not None and row.board_id != board.id:
+        raise RoomAccessError("This action belongs to another board.", 403)
     if row is not None and row.author_id != member.user_id:
         raise RoomAccessError("This action belongs to another member.", 403)
     if row is None:
-        count = db.session.scalar(select(func.count()).select_from(BoardElement).where(BoardElement.room_id == room.id))
+        validate_targets(element, board.id)
+        count = db.session.scalar(select(func.count()).select_from(BoardElement).where(BoardElement.board_id == board.id))
         if count >= 5000:
             raise RoomAccessError("This board has reached its 5,000 action limit.")
-        row = BoardElement(room_id=room.id, author_id=member.user_id, action_key=key, element=element)
+        row = BoardElement(room_id=room.id, board_id=board.id, author_id=member.user_id, action_key=key, element=element)
         db.session.add(row)
         db.session.flush()
         credit(room.id,member.user_id,'board',room.id,'Whiteboard editing session',daily=True)
         db.session.commit()
     data = row.to_dict()
-    socketio.emit("board:change", {"element": data, "peer": request.sid, "key": key}, to=channel(room.id))
+    socketio.emit("board:change", {"element": data, "peer": request.sid, "key": key}, to=channel(room.id, board.id))
     return {"element": data}
 
 
@@ -145,12 +198,13 @@ def history(payload):
     room, member, _ = access(writing=True)
     if not isinstance(payload, dict) or type(payload.get("active")) is not bool:
         raise RoomAccessError("Invalid history action.")
-    row = db.session.scalar(select(BoardElement).where(BoardElement.room_id == room.id, BoardElement.action_key == action_key(payload.get("key")), BoardElement.author_id == member.user_id))
+    board = active_board(room)
+    row = db.session.scalar(select(BoardElement).where(BoardElement.board_id == board.id, BoardElement.action_key == action_key(payload.get("key")), BoardElement.author_id == member.user_id))
     if row is None:
         raise RoomAccessError("Drawing action not found.", 404)
     row.active = payload["active"]
     db.session.commit()
-    socketio.emit("board:change", {"element": row.to_dict()}, to=channel(room.id))
+    socketio.emit("board:change", {"element": row.to_dict()}, to=channel(room.id, board.id))
     return {"element": row.to_dict()}
 
 
@@ -164,8 +218,11 @@ def preview(payload):
         if payload.get("element") is not None and now - _preview_times.get(request.sid, 0) < .035:
             return
         _preview_times[request.sid] = now
+        board = active_board(room)
         element = normalize(payload["element"]) if payload.get("element") is not None else None
-        socketio.emit("board:preview", {"peer": request.sid, "key": key, "element": element}, to=channel(room.id), skip_sid=request.sid)
+        if element:
+            validate_targets(element, board.id)
+        socketio.emit("board:preview", {"peer": request.sid, "key": key, "element": element}, to=channel(room.id, board.id), skip_sid=request.sid)
     except RoomAccessError:
         pass
 
@@ -175,8 +232,8 @@ def disconnect(*_args):
         info = _joined.pop(request.sid, None)
         _preview_times.pop(request.sid, None)
         if info:
-            socketio.emit("board:peer-left", {"peer": request.sid}, to=channel(info[1]))
-            presence(info[1])
+            socketio.emit("board:peer-left", {"peer": request.sid}, to=channel(info[1], info[4]))
+            presence(info[1], info[4])
 
 
 def register_board_events():

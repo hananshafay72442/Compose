@@ -8,6 +8,7 @@ import LibraryPicker from './LibraryPicker';
 import useLibraryResources from './useLibraryResources';
 import styles from './ResourceLibrary.module.css';
 import { LibraryItemMenu, LibraryOperationDialog } from './LibraryActions';
+import RoomDocuments from '../collaboration/RoomDocuments';
 import ShareDialog from '../sharing/ShareDialog';
 import useLibraryFileDrop, { uploadAccept, uploadError } from './useLibraryFileDrop';
 
@@ -155,14 +156,33 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const filtered = searching || kind !== 'all' || filter !== 'all';
     function resetFilters() { clearFocus(); setQuery(''); setSearch(''); setKind('all'); setFilter('all'); }
 
+    const documentsTab = params.get('library') === 'documents' || params.has('document') || params.get('view') === 'documents';
+    function changeSection(documents, create = false) {
+        setAdding(false);
+        setParams(current => {
+            const next = new URLSearchParams(current);
+            next.set('view', 'library');
+            for (const key of ['document', 'newDocument', 'resource', 'review']) next.delete(key);
+            if (documents) next.set('library', 'documents'); else next.delete('library');
+            if (create) next.set('newDocument', '1');
+            return next;
+        }, { preventScrollReset: true });
+    }
+    const sections = <nav className={styles.sections} aria-label="Library sections">
+        <button type="button" aria-current={!documentsTab ? 'page' : undefined} onClick={() => changeSection(false)}>Resources</button>
+        <button type="button" aria-current={documentsTab ? 'page' : undefined} onClick={() => changeSection(true)}>Live documents</button>
+    </nav>;
+    if (documentsTab) return <RoomDocuments key={params.get('newDocument') || 'documents'} room={room} revision={revision} libraryNavigation={sections} />;
+
     return <section className={styles.library} data-view={layout} aria-label="Resource Library">
         <header className={styles.header}>
-            <div><h1>Resource Library</h1><p>Find and share files, links and notes.</p></div>
+            <div><h1>Resource Library</h1><p>Files, references and live documents for your room.</p></div>
             {!room.archived && <div className={styles.headerActions}>
                 <button type="button" onClick={startFolder}><LibraryIcon name="folderAdd" />New folder</button>
                 <button type="button" className={styles.primary} onClick={startResource}><LibraryIcon name="resourceAdd" />Add resource</button>
             </div>}
         </header>
+        {sections}
         <div className={styles.toolbar}>
             <div data-search-field className={styles.search}>
                 <label><LibraryIcon name="search" /><input ref={searchField} type="search" aria-label="Search library" maxLength={200} value={query} onChange={event => { clearFocus(); setSelection([]); setQuery(event.target.value); }} placeholder="Search files, notes, links or tags…" /></label>
@@ -255,7 +275,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}
         {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
         {sharing && <ShareDialog room={room} groups={groups} source={sharing} onClose={() => setSharing(null)} onSent={() => setNotice('Shared to the selected group.')} />}
-        {adding && <ResourceAddDialog allowUploads={uploadsAllowed} onChoose={chooseKind} onFiles={chooseFile} error={error} onClose={() => { setAdding(false); setError(''); }} />}
+        {adding && <ResourceAddDialog onDocument={() => changeSection(true, true)} allowUploads={uploadsAllowed} onChoose={chooseKind} onFiles={chooseFile} error={error} onClose={() => { setAdding(false); setError(''); }} />}
         {editor && <ResourceEditor room={room} editor={editor} setEditor={setEditor} folders={folders} busy={busy} error={error} onFiles={chooseFile} onSave={saveResource} onClose={closeEditor} />}
         {folderEditor && <FolderEditor editor={folderEditor} setEditor={setFolderEditor} folders={folders} busy={busy} error={error} onClose={closeEditor} onSave={event => { event.preventDefault(); perform(() => api(`${root}/resource-folders`, { method: 'POST', body: folderEditor })); }} />}
         {review && <ResourceReview review={review} setReview={setReview} busy={busy} error={error} onClose={closeEditor} onSave={event => { event.preventDefault(); perform(() => api(`${root}/resources/${review.id}/review`, { method: 'PATCH', body: { decision: review.decision, reason: review.reason.trim() || (review.decision === 'approve' ? 'Approved for the room.' : '') } })); }} />}

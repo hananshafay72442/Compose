@@ -44,6 +44,9 @@ def delete_room(token):
 
     for filename in filenames:
         discard_stored_file(filename)
+    from ..whiteboard.events import revoke_access
+    for user_id in members:
+        revoke_access(room_id, user_id)
     workspace = f'workspace:{room_id}'
     socketio.emit('room:changed', {'area': 'workspace'}, to=workspace)
     for name in (workspace, f'whiteboard:{room_id}', *(channel(room_id, group_id) for group_id in groups)):

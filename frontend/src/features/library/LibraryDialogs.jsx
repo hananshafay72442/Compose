@@ -11,9 +11,10 @@ function FolderOptions({ folders }) {
     return <><option value="">Library root</option>{folderOptions(folders).map(folder => <option key={folder.id} value={folder.id}>{folder.path}</option>)}</>;
 }
 
-export function ResourceAddDialog({ allowUploads, onChoose, onFiles, error, onClose }) {
+export function ResourceAddDialog({ allowUploads, onChoose, onFiles, onDocument, error, onClose }) {
     const input = useRef(null);
     const choices = [
+        ...(onDocument ? [{ kind: 'document', label: 'Live document', description: 'Write and edit together in real time', icon: 'note' }] : []),
         { kind: 'file', label: 'Upload file', description: 'Choose from your device · Up to 10 MB', icon: 'upload' },
         { kind: 'link', label: 'Add link', description: 'Share a website or online reference', icon: 'link' },
         { kind: 'note', label: 'Write note', description: 'Keep useful information in the library', icon: 'note' },
@@ -21,7 +22,7 @@ export function ResourceAddDialog({ allowUploads, onChoose, onFiles, error, onCl
     return <Modal title="Add resource" focusField={false} onClose={onClose}>
         <div className={styles.resourceChoices}>
             <input ref={input} hidden type="file" accept={uploadAccept} aria-label="Choose resource file" onChange={event => { if (event.target.files.length) onFiles(Array.from(event.target.files)); event.target.value = ''; }} />
-            {choices.map(choice => <button key={choice.kind} type="button" disabled={choice.kind === 'file' && !allowUploads} onClick={() => choice.kind === 'file' ? input.current.click() : onChoose(choice.kind)}>
+            {choices.map(choice => <button key={choice.kind} type="button" disabled={choice.kind === 'file' && !allowUploads} onClick={() => choice.kind === 'file' ? input.current.click() : choice.kind === 'document' ? onDocument() : onChoose(choice.kind)}>
                 <span className={styles.choiceIcon} data-kind={choice.kind}><LibraryIcon name={choice.icon} size={23} /></span>
                 <span><strong>{choice.label}</strong><small>{choice.kind === 'file' && !allowUploads ? 'File uploads are disabled in this room' : choice.description}</small></span>
                 <LibraryIcon name="chevron" size={16} />

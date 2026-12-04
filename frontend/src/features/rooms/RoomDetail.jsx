@@ -16,10 +16,8 @@ import RoomSkeleton from "./RoomSkeleton";
 import SidebarResizeHandle from './SidebarResizeHandle';
 
 const Announcement = lazy(() => import('../announcements/Announcement'));
-const RoomDocuments = lazy(() => import('../collaboration/RoomDocuments'));
 const ContributionPulse = lazy(() => import('../collaboration/ContributionPulse'));
 const ResourceLibrary = lazy(() => import('../library/ResourceLibrary'));
-const RoomSearch = lazy(() => import('../library/RoomSearch'));
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const DeadlinesPanel = lazy(() => import('../deadlines/DeadlinesPanel'));
@@ -28,8 +26,6 @@ const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
 const tools = [
     ['pulse', 'Contributions', 'pulse', 'See participation and shared work across your room.'],
-    ['documents', 'Documents', 'documents', 'Write and edit together in real time.'],
-    ['search', 'Search & Activity', 'search', 'Find room content and see recent changes.'],
     ['visual-board', 'Visual Board', 'pin', 'Connect ideas, notes, and references.'],
     ['board', 'Whiteboard', 'board', 'Sketch and work through ideas together.'],
     ['videos', 'Video Workbench', 'video', 'Review videos and leave timestamped notes.'],
@@ -174,7 +170,7 @@ function RoomWorkspace({ token }) {
     const toolIsOpen = availableTools.some(([id]) => id === requested);
     const knownView = toolIsOpen || requested === 'settings' || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
-        : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : defaultConversation && group ? 'chat' : 'tools';
+        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : defaultConversation && group ? 'chat' : 'tools';
 
     useEffect(() => {
         if (!workspace || !legacyEntry) return;
@@ -210,7 +206,7 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id) {
         const search = new URLSearchParams(params);
-        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document']) {
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document', 'whiteboard', 'library', 'newDocument']) {
             search.delete(key);
         }
         search.set('view', next);
@@ -284,12 +280,10 @@ function RoomWorkspace({ token }) {
                         {view === 'tools' ? <RoomTools tools={availableTools} roomUrl={roomUrl} />
                             : view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
-                            : view === 'documents' ? <RoomDocuments key={roomId} room={room} revision={pinRevision} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
                             : view === 'library' ? <ResourceLibrary key={roomId} room={room} groups={workspace.groups} revision={pinRevision} />
-                            : view === 'search' ? <RoomSearch key={roomId} room={room} members={workspace.members} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
-                            : view === 'board' ? <RoomWhiteboard room={room} />
+                            : view === 'board' ? <RoomWhiteboard room={room} revision={pinRevision} />
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />

@@ -317,3 +317,8 @@
     .library[data-view='list'] .itemMoreInline,.library[data-view='large'] .itemMoreInline { position:static; grid-row:1; grid-column:3; }
     .library[data-view='list'] .resourceCheckbox,.library[data-view='large'] .resourceCheckbox { position:static; }
 }
+
+.sections { display:flex; gap:24px; border-bottom:1px solid var(--border-divider); margin:0 0 18px; }
+.sections button { font:inherit; font-size:.87rem; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; color:var(--text-secondary); padding:12px 2px; cursor:pointer; }
+.sections button[aria-current='page'] { color:var(--accent-strong); border-bottom-color:var(--accent); font-weight:600; }
+.sections button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }

@@ -4,6 +4,7 @@ const BoardContext = createContext(null);
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
 const queuedActions = new Map();
+const boardHistories = new Map();
 
 function readCamera(board) {
   try {
@@ -23,7 +24,9 @@ function withoutPreview(previews, peer, key) {
   return remaining;
 }
 
-export function BoardProvider({ children, room }) {
+export function BoardProvider({ children, room, boardId, onRemoved }) {
+  const queueKey = `${room.userId}:${room.token}:${boardId}`;
+  const surfaceSize = useRef({width:innerWidth,height:innerHeight});
   const [board, setBoard] = useState(null);
   const [elements, setElements] = useState([]);
   const [previews, setPreviews] = useState({});
@@ -34,7 +37,8 @@ export function BoardProvider({ children, room }) {
   const [problem, setProblem] = useState(null);
   const [fatalError, setFatalError] = useState(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
-  const [history, setHistory] = useState({ undo: [], redo: [] });
+  const [history, setHistory] = useState(() => boardHistories.get(queueKey) || { undo: [], redo: [] });
+  useEffect(() => { boardHistories.set(queueKey, history); }, [queueKey, history]);
   const socketRef = useRef(null);
   const controls = useRef(null);
 
@@ -47,7 +51,6 @@ export function BoardProvider({ children, room }) {
       } catch { if (!disposed) callback({}); }
     } });
     socketRef.current = socket;
-    const queueKey = `${room.userId}:${room.token}`;
     const queue = queuedActions.get(queueKey) || [];
     queuedActions.set(queueKey, queue);
     let joined = false;
@@ -141,6 +144,8 @@ export function BoardProvider({ children, room }) {
 
     socket.on('disconnect', disconnected);
     socket.on('board:presence', ({ people }) => setPeople(people));
+    socket.on('board:renamed', data => setBoard(current => current && {...current,title:data.title}));
+    socket.on('board:removed', () => {queue.splice(0); updatePending(); joined=false; setConnection('offline'); setProblem('This board was deleted. Choose another board to continue.'); setFatalError('This board was deleted.'); onRemoved?.();});
     socket.on('connect_error', () => setConnection('offline'));
     socket.on('board:peer-left', ({ peer }) => setPreviews(current => {
       const next = { ...current }; delete next[peer]; return next;
@@ -162,7 +167,7 @@ export function BoardProvider({ children, room }) {
 
     function join(id) {
       const attempt = generation;
-      socket.timeout(6000).emit('board:join', id, (error, result) => {
+      socket.timeout(6000).emit('board:join', {token:id,boardId}, (error, result) => {
         if (disposed || attempt !== generation) return;
         if (error || result?.retryable) {
           setConnection('offline');
@@ -203,7 +208,7 @@ export function BoardProvider({ children, room }) {
       socketRef.current = null;
       socket.disconnect();
     };
-  }, [room.token, room.userId]);
+  }, [room.token, room.userId, boardId, queueKey, onRemoved]);
 
   useEffect(() => {
     if (!board?.publicId) return;
@@ -227,7 +232,7 @@ export function BoardProvider({ children, room }) {
   function zoomAt(factor, anchor) {
     setCamera((current) => {
       const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom * factor));
-      const point = anchor ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const point = anchor ?? { x: surfaceSize.current.width / 2, y: surfaceSize.current.height / 2 };
       const ratio = zoom / current.zoom;
       return { zoom, x: point.x - (point.x - current.x) * ratio, y: point.y - (point.y - current.y) * ratio };
     });
@@ -237,8 +242,10 @@ export function BoardProvider({ children, room }) {
   return (
     <BoardContext.Provider value={{
       board, elements, previews, pending, connection, people, problem, fatalError, camera,
-      readOnly,
+      readOnly, saving:busy,
       preview, zoomAt,
+      setCanvasSize: (width,height) => {surfaceSize.current={width,height};},
+      pinchTo: (requested,world,screen) => {const zoom=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,requested));setCamera({zoom,x:screen.x-world.x*zoom,y:screen.y-world.y*zoom});},
       canUndo: !readOnly && connection === 'live' && !busy && history.undo.length > 0,
       canRedo: !readOnly && connection === 'live' && !busy && history.redo.length > 0,
       commit: (key, element) => !readOnly && controls.current?.enqueue('board:commit', { key, element }),

@@ -57,7 +57,7 @@ function lineWidth(element) {
   return element.tool === 'eraser' ? element.strokeWidth * 4 : element.strokeWidth;
 }
 
-function drawElement(ctx, element, cache = true) {
+function drawRawElement(ctx, element, cache = true) {
   const { points, tool, color } = element;
   if (!points?.length) return;
   ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
@@ -96,14 +96,81 @@ function hiddenTargets(elements) {
   return hidden;
 }
 
-export function drawBoard(ctx, elements, drafts) {
-  const hidden = hiddenTargets([...elements, ...drafts]);
+const sceneCache = new WeakMap();
+const layerCache = new WeakMap();
+
+// Replay transformations rather than changing the original ink. Undoing a move
+// therefore restores its position, and partial erasing travels with the object.
+export function materializeElements(elements, cache = true) {
+  if (cache && sceneCache.has(elements)) return sceneCache.get(elements);
+  const objects = [];
+  const byId = new Map();
+  const hidden = hiddenTargets(elements);
+  for (const element of elements) {
+    if (element.active === false) continue;
+    if (element.tool === 'move') {
+      for (const id of element.targets) {
+        const object = byId.get(id);
+        if (object) { object.offset.x += element.dx; object.offset.y += element.dy; }
+      }
+    } else if (element.tool === 'eraser') {
+      for (const object of objects) {
+        if (overlaps(elementBounds(object), elementBounds(element))) {
+          object.masks.push({ element, x: -object.offset.x, y: -object.offset.y });
+        }
+      }
+    } else if (element.tool !== 'stroke-erase' && element.points?.length) {
+      const object = { ...element, base: element, offset: { x: 0, y: 0 }, masks: [] };
+      objects.push(object);
+      if (element.id != null) byId.set(element.id, object);
+    }
+  }
+  const visible = objects.filter(object => !hidden.has(object.id));
+  if (cache) sceneCache.set(elements, visible);
+  return visible;
+}
+
+function drawObject(ctx, object, cache = true) {
+  ctx.save();
+  ctx.translate(object.offset.x, object.offset.y);
+  drawRawElement(ctx, object.base, cache);
+  for (const mask of object.masks) {
+    ctx.save();
+    ctx.translate(mask.x, mask.y);
+    drawRawElement(ctx, mask.element, cache);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function drawBoard(ctx, elements, drafts = []) {
+  const all = drafts.length ? [...elements, ...drafts] : elements;
+  const objects = materializeElements(all, !drafts.length);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const element of elements) {
-    if (element.active !== false && !hidden.has(element.id)) drawElement(ctx, element);
+  for (const object of objects) {
+    if (!object.masks.length) { drawObject(ctx, object, !drafts.length); continue; }
+    let layer = layerCache.get(ctx);
+    if (!layer) {
+      const surface = document.createElement('canvas');
+      layer = { surface, context: surface.getContext('2d') };
+      layerCache.set(ctx, layer);
+    }
+    const { surface, context } = layer;
+    if (surface.width !== ctx.canvas.width) surface.width = ctx.canvas.width;
+    if (surface.height !== ctx.canvas.height) surface.height = ctx.canvas.height;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, surface.width, surface.height);
+    context.setTransform(ctx.getTransform());
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    drawObject(context, object, !drafts.length);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(surface, 0, 0);
+    ctx.restore();
   }
-  for (const draft of drafts) drawElement(ctx, draft, false);
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -122,6 +189,11 @@ function getBounds(points, margin) {
 }
 
 export function elementBounds(element) {
+  if (element.base) {
+    const box = elementBounds(element.base);
+    return { left: box.left + element.offset.x, right: box.right + element.offset.x,
+      top: box.top + element.offset.y, bottom: box.bottom + element.offset.y };
+  }
   if (!boundsCache.has(element)) {
     let points = element.tool === 'arrow'
       ? [...element.points, ...arrowHead(...element.points)] : element.points;
@@ -144,9 +216,7 @@ function overlaps(a, b) {
 // Marquee selection uses object bounds, including text and arrowheads. Hidden
 // strokes and eraser actions are not selectable drawing objects.
 export function selectableElements(elements) {
-  const hidden = hiddenTargets(elements);
-  return elements.filter(element => element.active !== false && element.points?.length
-    && element.tool !== 'eraser' && element.tool !== 'stroke-erase' && !hidden.has(element.id));
+  return materializeElements(elements);
 }
 
 export function selectionBounds(from, to) {
@@ -165,20 +235,16 @@ export function createStrokeHitTest() {
 
   return function collectHits(elements, targets, from, to, radius) {
     const region = getBounds([from, to], radius + 1);
-    const hidden = hiddenTargets(elements);
-    const masks = [];
+    const objects = materializeElements(elements);
     const width = region.right - region.left;
     const height = region.bottom - region.top;
     const scale = Math.min(2, 112 / Math.max(width, height));
     canvas.width = Math.ceil(width * scale);
     canvas.height = Math.ceil(height * scale);
 
-    for (let index = elements.length - 1; index >= 0; index -= 1) {
-      const element = elements[index];
-      if (element.active === false || element.tool === 'stroke-erase'
-        || !overlaps(region, elementBounds(element))) continue;
-      if (element.tool === 'eraser') masks.push(element);
-      else if (!hidden.has(element.id) && !targets.has(element.id) && hitsInk(element)) targets.add(element.id);
+    for (let index = objects.length - 1; index >= 0; index -= 1) {
+      const element = objects[index];
+      if (overlaps(region, elementBounds(element)) && !targets.has(element.id) && hitsInk(element)) targets.add(element.id);
     }
 
     function hitsInk(element) {
@@ -187,8 +253,7 @@ export function createStrokeHitTest() {
       ctx.setTransform(scale, 0, 0, scale, -region.left * scale, -region.top * scale);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      drawElement(ctx, element);
-      for (const mask of masks) drawElement(ctx, mask);
+      drawObject(ctx, element);
 
       ctx.globalCompositeOperation = 'destination-in';
       ctx.fillStyle = '#000000';

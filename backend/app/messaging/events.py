@@ -40,8 +40,8 @@ def revoke_room_access(room_id, user_id):
     for sid, _ in list(socketio.server.manager.get_participants("/", f"user:{user_id}")):
         for name in rooms:
             socketio.server.leave_room(sid, name, namespace="/")
-    from ..whiteboard.events import presence
-    presence(room_id)
+    from ..whiteboard.events import revoke_access
+    revoke_access(room_id, user_id)
 
 
 def connect(auth=None):

@@ -7,3 +7,5 @@ from . import routes, workspace_routes, moderation, tasks
 from . import library, search, library_operations
 
 from . import deletion, documents, pulse
+
+from . import whiteboards
