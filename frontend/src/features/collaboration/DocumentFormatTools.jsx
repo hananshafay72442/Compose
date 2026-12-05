@@ -23,8 +23,9 @@ function FontOptions({disabled,selection,active,onCommand}){
     </select></label>
   </div>;
 }
-export default function DocumentFormatTools({disabled,selection,active,onCommand,context=false}){
+export default function DocumentFormatTools({disabled,selection,active,onCommand,context=false,children}){
   return <div className={context?styles.contextTools:styles.formatRibbon} role="group" aria-label="Text formatting">
     {groups.map(([name,commands])=><div className={styles.formatGroup} key={name}><div className={styles.formatButtons}>{commands.map(([command,label])=><button type="button" key={command} title={label} aria-label={label} aria-pressed={Boolean(active?.[command])} disabled={disabled||(['bold','italic','underline'].includes(command)&&!selection)} onMouseDown={event=>event.preventDefault()} onClick={()=>onCommand(command)}><Icon name={command}/>{context&&<span>{label.split(' (')[0]}</span>}</button>)}{name==='Font'&&<FontOptions disabled={disabled} selection={selection} active={active} onCommand={onCommand}/>}</div>{!context&&<span className={styles.formatLabel}>{name}</span>}</div>)}
+    {!context&&children}
   </div>;
 }
