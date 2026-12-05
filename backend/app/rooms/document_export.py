@@ -69,6 +69,43 @@ def formatted_lines(runs):
             if part: lines[-1].append({**run,'text':part})
     return lines
 
+def table_rows(value):
+    """Read structured Compose tables and older pipe-delimited documents."""
+    try:
+        import json
+        payload = json.loads(value)
+        if (isinstance(payload, dict) and payload.get('type') == 'compose-table'
+                and payload.get('version') == 1 and isinstance(payload.get('rows'), list)):
+            source_rows = payload['rows']
+            width = max(1, max((len(row) for row in source_rows if isinstance(row, list)), default=1))
+            return [[xml_text(row[index]) if isinstance(row, list) and index < len(row) else ''
+                     for index in range(width)] for row in source_rows]
+    except (TypeError, ValueError):
+        pass
+
+    # Backwards-compatible parser for older pipe-delimited documents.
+    rows = []
+    for line in str(value or '').replace(r'\n', '\n').splitlines():
+        cells, cell, escaped = [], [], False
+        for char in line:
+            if escaped:
+                cell.append(char)
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == '|':
+                cells.append(''.join(cell))
+                cell = []
+            else:
+                cell.append(char)
+        if escaped:
+            cell.append('\\')
+        cells.append(''.join(cell))
+        rows.append(cells)
+    width = max(1, max((len(row) for row in rows), default=1))
+    return [row + [''] * (width - len(row)) for row in rows]
+
+
 def word_document(saved, author='Compose'):
     document = Document()
     section = document.sections[0]
@@ -100,7 +137,7 @@ def word_document(saved, author='Compose'):
                 if ''.join(run['text'] for run in line).strip():
                     formatted_paragraph(document.add_paragraph(style='List Bullet'), block, line)
         elif kind == 'table':
-            rows = [line.split('|') for line in value.split('\n')]
+            rows = table_rows(value)
             columns = max(map(len, rows), default=1)
             # Keep unusually large pasted tables readable without expanding thousands of cells.
             if columns > 20 or len(rows) > 300:
@@ -111,7 +148,7 @@ def word_document(saved, author='Compose'):
             for index, row in enumerate(rows):
                 cells = table.add_row().cells
                 for column, cell in enumerate(cells):
-                    cell.text = row[column].strip() if column < len(row) else ''
+                    cell.text = row[column] if column < len(row) else ''
                     if index == 0:
                         for run in cell.paragraphs[0].runs:
                             run.bold = True
