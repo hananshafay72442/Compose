@@ -1,5 +1,5 @@
 import {applyTextChange,mapPoint} from './documentText.js';
-import {formattedRuns,projectedRuns,runStyle} from './documentFormatting.js';
+import {formattedRuns,projectedRuns,runStyle,splitLines} from './documentFormatting.js';
 
 export function selectionOffsets(field) {
   if (!field) return null;
@@ -32,7 +32,14 @@ export function bindRichText(field,text,doc,origin,undo) {
   let previous=text.toString(),composing=false,remote=[],local=false;
   const paint=range=>{
     field.replaceChildren();
-    appendRuns(field,formattedRuns({text:text.toString(),runs:projectedRuns(text)}));
+    const block={text:text.toString(),runs:projectedRuns(text)};
+    if(field.dataset.list==='true'&&text.length){
+      splitLines(block).forEach((line,i)=>{
+        if(i)field.append(field.ownerDocument.createTextNode('\n'));
+        const wrapper=field.ownerDocument.createElement('span');wrapper.dataset.bulletLine='true';
+        appendRuns(wrapper,line);field.append(wrapper);
+      });
+    }else appendRuns(field,formattedRuns(block));
     field.dataset.empty=String(text.length===0);
     if(range && field===field.ownerDocument.activeElement)setOffsets(field,range.start,range.end);
   };
@@ -47,7 +54,7 @@ export function bindRichText(field,text,doc,origin,undo) {
   function commit() {
     if(composing)return;
     const selection=selectionOffsets(field),next=field.textContent;
-    if(next.length>12000){paint(selection);return;}
+    if(next.length>12000){previous=text.toString();paint(selection);remote=[];return;}
     local=true;let caret;
     try{doc.transact(()=>{caret=applyTextChange(text,previous,next,remote);},origin);}finally{local=false;}
     previous=text.toString();paint(remote.length?{start:caret,end:caret}:selection);remote=[];

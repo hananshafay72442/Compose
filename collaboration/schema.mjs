@@ -5,7 +5,7 @@ const aligns=['left','center','right','justify'];
 export function newBlock(id,kind,text='',runs,align){
     const map=new Y.Map(), body=new Y.Text();
     map.set('id',id);map.set('kind',kind);map.set('text',body);
-    if(runs?.length){for(const run of runs)if(run.text)body.insert(body.length,run.text,Object.fromEntries(marks.filter(m=>run[m]===true).map(m=>[m,true])));}
+    if(runs?.length){let offset=0;for(const run of runs)if(run.text){body.insert(offset,run.text,Object.fromEntries(marks.filter(m=>run[m]===true).map(m=>[m,true])));offset+=run.text.length;}}
     else if(text)body.insert(0,text);
     if(align && align!=='left')map.set('align',align);
     return map;

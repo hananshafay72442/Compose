@@ -22,8 +22,9 @@ export function canonicalBlock({id,kind,text,runs,align}) {
 }
 export function seedText(text,source) {
   if (typeof source === 'string') { if(source)text.insert(0,source); return; }
+  let offset=0;
   for (const run of formattedRuns(source || {})) {
-    if(run.text)text.insert(text.length,run.text,Object.fromEntries(marks.filter(m=>run[m]===true).map(m=>[m,true])));
+    if(run.text){text.insert(offset,run.text,Object.fromEntries(marks.filter(m=>run[m]===true).map(m=>[m,true])));offset+=run.text.length;}
   }
 }
 export function splitLines(block) {

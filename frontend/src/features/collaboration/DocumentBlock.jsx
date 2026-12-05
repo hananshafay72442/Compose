@@ -18,7 +18,7 @@ const placeholders={paragraph:'Start writing…',heading:'Section heading',list:
 const DocumentBlock=memo(function DocumentBlock({block,index,active,editable,bind,onActivate,onKind,onDuplicate,onRemove,onComment,onSelection,onContext,onFormat,people,comments}) {
   const field=useRef(null), menu=useRef(null), menuId=useId();
   const rich=richKind(block.kind);
-  useEffect(()=>{if(!active||!editable||!field.current)return;const node=field.current,cleanup=bind(block.id,node);node.focus({preventScroll:true});return cleanup;},[active,editable,bind,block.id,block.binding,rich]);
+  useEffect(()=>{if(!active||!editable||!field.current)return;const node=field.current,cleanup=bind(block.id,node);node.focus({preventScroll:true});return cleanup;},[active,editable,bind,block.id,block.binding,rich,block.kind]);
   useEffect(()=>{if(!active||!editable||!rich)return;const doc=field.current?.ownerDocument;if(!doc)return;const listener=()=>onSelection(block.id,field.current);doc.addEventListener('selectionchange',listener);return()=>doc.removeEventListener('selectionchange',listener);},[active,editable,rich,block.id,onSelection]);
   function comment(){onComment(block.id,selectedText(field.current).slice(0,500));}
   return <article id={`document-block-${block.id}`} className={styles.block} data-active={active} data-kind={block.kind} data-peer={people.length>0}>

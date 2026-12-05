@@ -71,7 +71,7 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
   async function action(fn){if(busy)return null;setBusy(true);setError('');try{const result=await fn();if(result?.blocks&&typeof result.revision==='number'&&result.id===id)update(result);return result;}catch(error){setError(error.message);return null;}finally{setBusy(false);}}
   function open(next){if(unsaved&&!window.confirm('Changes are still saving. Leave this document?'))return;setData(null);setActive(null);setDialog(null);setError('');setNotice('');const nextParams=new URLSearchParams(params);nextParams.delete('newDocument');if(next)nextParams.set('document',next);else nextParams.delete('document');setParams(nextParams);}
   function closeDialog(){setDialog(null);setError('');if(params.has('newDocument'))setParams(current=>{const next=new URLSearchParams(current);next.delete('newDocument');return next;},{replace:true});}
-  function activate(blockId){if(blockId!==active){selectionRef.current=null;setSelection(null);formatMenu.current?.hidePopover();}setActive(blockId);collab.focus(blockId);}
+  function activate(blockId){if(blockId!==active){selectionRef.current=null;setSelection(null);if(formatMenu.current?.matches(':popover-open'))formatMenu.current.hidePopover();}setActive(blockId);collab.focus(blockId);}
   const rememberSelection=useCallback((blockId,field)=>{
     const range=selectionOffsets(field);if(!range)return;
     const next={id:blockId,...range},previous=selectionRef.current;
@@ -91,7 +91,7 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
     if(!editable||!blockId)return;
     const range=field?selectionOffsets(field):selectionRef.current?.id===blockId?selectionRef.current:null;
     collab.format(blockId,command,range);
-    formatMenu.current?.hidePopover();
+    if(formatMenu.current?.matches(':popover-open'))formatMenu.current.hidePopover();
   }
   const selectedRange=selection?.id===activeBlock&&selection.end>selection.start?selection:null;
   const formatActive=activeRow?{list:activeRow.kind==='list',[activeRow.align||'left']:true,...(selectedRange?Object.fromEntries(['bold','italic','underline'].map(mark=>[mark,markActive(formattedRuns(activeRow),selectedRange.start,selectedRange.end,mark)])): {})}:{};
