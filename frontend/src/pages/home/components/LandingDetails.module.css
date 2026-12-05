@@ -4,6 +4,7 @@
 }
 .roomSection {
     display: grid;
+    margin-bottom: clamp(28px, 4vw, 52px);
     grid-template-columns: .9fr 1.12fr;
     align-items: center;
     margin-top: var(--landing-section-gap);
