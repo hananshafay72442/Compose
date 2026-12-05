@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { startupMarkup, LOCK_END, LETTER_START, FOLD_DURATION } from '../src/app/startupMarkup.js';
+import { startupMarkup, FACE_DURATION, FACE_STEP, LOCK_START, LOCK_DURATION, LOCK_END, LETTER_START, LETTER_DURATION, FOLD_DURATION } from '../src/app/startupMarkup.js';
 import { finishStartup, waitForStartup, initialContentPending, STARTUP_TIMEOUT } from '../src/app/finishStartup.js';
 
 test('first-paint splash uses original faces and delays all letters until the mark locks', () => {
@@ -12,8 +12,10 @@ test('first-paint splash uses original faces and delays all letters until the ma
     assert.equal((html.match(/class="cp-startup-letter"/g)||[]).length,6);
     assert.ok(LETTER_START>LOCK_END);
     assert.ok(html.includes('--letter-delay:'+LETTER_START+'ms'));
-    assert.ok(html.includes('cp-startup-lock 280ms 430ms'));
-    assert.ok(html.includes('cp-startup-letter 260ms'));
+    assert.ok(LOCK_START > FACE_DURATION + 2 * FACE_STEP);
+    assert.ok(html.includes('cp-startup-lock '+LOCK_DURATION+'ms '+LOCK_START+'ms'));
+    assert.ok(html.includes('cp-startup-letter '+LETTER_DURATION+'ms'));
+    assert.equal(FOLD_DURATION,1800);
     assert.ok(html.includes('from{opacity:0;transform:translateY(8px)}'));
     assert.ok(FOLD_DURATION>LETTER_START);
     assert.ok(html.includes('prefers-reduced-motion:no-preference'));

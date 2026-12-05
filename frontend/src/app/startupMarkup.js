@@ -1,8 +1,12 @@
 // Build-time inline artwork. The original C is the first letter of Compose.
-export const LOCK_END = 710;
-export const LETTER_START = LOCK_END + 40;
-export const LETTER_STEP = 55;
-export const LETTER_DURATION = 260;
+export const FACE_DURATION = 450;
+export const FACE_STEP = 65;
+export const LOCK_START = FACE_DURATION + 2 * FACE_STEP + 20;
+export const LOCK_DURATION = 400;
+export const LOCK_END = LOCK_START + LOCK_DURATION;
+export const LETTER_START = LOCK_END + 60;
+export const LETTER_STEP = 80;
+export const LETTER_DURATION = 340;
 export const FOLD_DURATION = LETTER_START + 5 * LETTER_STEP + LETTER_DURATION;
 
 export function startupMarkup(foldSvg) {
@@ -25,8 +29,8 @@ html[data-theme="dark"] #compose-startup{--compose-ink:#f2eff8}
 #compose-startup .cp-startup-center{position:relative;display:grid;justify-items:center}
 #compose-startup svg{display:block;width:min(82vw,clamp(245px,39vw,450px));height:auto;overflow:visible}
 #compose-startup .cp-face-1{fill:var(--compose-top);--fold-x:20px;--fold-y:-32px;--fold-angle:-12deg;--fold-delay:0ms}
-#compose-startup .cp-face-2{fill:var(--compose-spine);--fold-x:-30px;--fold-y:1px;--fold-angle:-10deg;--fold-delay:45ms}
-#compose-startup .cp-face-3{fill:var(--compose-base);--fold-x:23px;--fold-y:34px;--fold-angle:12deg;--fold-delay:90ms}
+#compose-startup .cp-face-2{fill:var(--compose-spine);--fold-x:-30px;--fold-y:1px;--fold-angle:-10deg;--fold-delay:${FACE_STEP}ms}
+#compose-startup .cp-face-3{fill:var(--compose-base);--fold-x:23px;--fold-y:34px;--fold-angle:12deg;--fold-delay:${2 * FACE_STEP}ms}
 #compose-startup .cp-word{fill:var(--compose-ink)}
 #compose-startup .cp-startup-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #compose-startup .cp-startup-recovery{display:none;position:absolute;top:calc(100% + 24px);width:min(90vw,360px);font:14px system-ui,sans-serif;text-align:center;line-height:1.6}
@@ -34,8 +38,8 @@ html[data-theme="dark"] #compose-startup{--compose-ink:#f2eff8}
 #compose-startup .cp-startup-recovery a{color:inherit;text-decoration:underline}
 html[data-compose-starting] #compose-startup[data-ready]{opacity:0;pointer-events:none;transition:opacity 120ms ease-out}
 @media(prefers-reduced-motion:no-preference){
-  html[data-compose-starting] #compose-startup .cp-startup-mark{animation:cp-startup-lock 280ms 430ms cubic-bezier(.25,.8,.25,1) both}
-  html[data-compose-starting] #compose-startup .cp-face{transform-origin:50px 51px;animation:cp-startup-fold 330ms var(--fold-delay) cubic-bezier(.25,.8,.25,1) both}
+  html[data-compose-starting] #compose-startup .cp-startup-mark{animation:cp-startup-lock ${LOCK_DURATION}ms ${LOCK_START}ms cubic-bezier(.25,.8,.25,1) both}
+  html[data-compose-starting] #compose-startup .cp-face{transform-origin:50px 51px;animation:cp-startup-fold ${FACE_DURATION}ms var(--fold-delay) cubic-bezier(.25,.8,.25,1) both}
   html[data-compose-starting] #compose-startup .cp-startup-letter{animation:cp-startup-letter ${LETTER_DURATION}ms var(--letter-delay) cubic-bezier(.25,.8,.25,1) both}
 }
 @keyframes cp-startup-lock{from{transform:translateX(214px)}to{transform:translateX(0)}}
