@@ -6,29 +6,93 @@ import styles from './Documents.module.css';
 import {blockTypes} from './documentTypes';
 function safeLink(value){try{const url=new URL(value.trim());return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}}
 const renderRuns=runs=>runs.map((run,i)=><span key={i} style={runStyle(run)}>{run.text}</span>);
+function splitTableRow(line){
+  const cells=[];let cell='',escaped=false;
+  for(const char of line){
+    if(escaped){cell+=char;escaped=false;}
+    else if(char==='\\')escaped=true;
+    else if(char==='|'){cells.push(cell);cell='';}
+    else cell+=char;
+  }
+  if(escaped)cell+='\\';
+  cells.push(cell);
+  return cells;
+}
+function parseTable(value){
+  const lines=(value||'').split(/\r?\n/);
+  const parsed=lines.map(splitTableRow);
+  const width=Math.max(2,...parsed.map(row=>row.length));
+  return parsed.map(row=>Array.from({length:width},(_,i)=>row[i]??''));
+}
+function serializeTable(rows){
+  return rows.map(row=>row.map(cell=>String(cell).replace(/\\/g,'\\\\').replace(/\|/g,'\\|')).join(' | ')).join('\n');
+}
 export function RenderBlock({block}) {
   const style={textAlign:block.align||'left'};
   if(block.kind==='heading')return <h2 style={style}>{renderRuns(formattedRuns(block))}</h2>;
   if(block.kind==='list')return <ul style={style}>{splitLines(block).filter(line=>line.length).map((line,i)=><li key={i}>{renderRuns(line)}</li>)}</ul>;
-  if(block.kind==='table')return <div className={styles.tableWrap}><table><tbody>{block.text.split('\n').map((row,i)=><tr key={i}>{row.split('|').map((cell,j)=>i===0?<th key={j}>{cell.trim()}</th>:<td key={j}>{cell.trim()}</td>)}</tr>)}</tbody></table></div>;
+  if(block.kind==='table')return <div className={styles.tableWrap}><table><tbody>{parseTable(block.text).map((row,i)=><tr key={i}>{row.map((cell,j)=>i===0?<th key={j}>{cell.trim()}</th>:<td key={j}>{cell.trim()}</td>)}</tr>)}</tbody></table></div>;
   if(block.kind==='link'){const url=safeLink(block.text);if(url)return <a href={url} target="_blank" rel="noopener noreferrer">{block.text}</a>;}
   return <p style={style}>{renderRuns(formattedRuns(block))}</p>;
 }
-function parseTable(value){const rows=(value||'').split('\\n').map(line=>line.split('|'));const width=Math.max(2,...rows.map(row=>row.length));return rows.map(row=>Array.from({length:width},(_,i)=>row[i]??''));}
 function TableEditor({block,field}) {
   const rows=parseTable(block.text);
-  function commit(next){if(!field.current)return;field.current.value=next.map(row=>row.join(' | ')).join('\\n');field.current.dispatchEvent(new Event('input',{bubbles:true}));}
-  function updateCell(r,c,value){const next=rows.map(row=>[...row]);next[r][c]=value;commit(next);}
-  function addRow(){commit([...rows,Array(rows[0]?.length||2).fill('')]);}
-  function removeRow(){if(rows.length>1)commit(rows.slice(0,-1));}
-  function addColumn(){commit(rows.map(row=>[...row,'']));}
-  function removeColumn(){if((rows[0]?.length||0)>1)commit(rows.map(row=>row.slice(0,-1)));}
+  const activeCell=useRef({row:0,col:0});
+  function commit(next){
+    if(!field.current)return;
+    field.current.value=serializeTable(next);
+    field.current.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function updateCell(r,c,value){
+    activeCell.current={row:r,col:c};
+    const next=rows.map(row=>[...row]);
+    next[r][c]=value;
+    commit(next);
+  }
+  function addRow(){
+    const at=Math.min(activeCell.current.row,rows.length-1);
+    const next=rows.map(row=>[...row]);
+    next.splice(at+1,0,Array(rows[0]?.length||2).fill(''));
+    activeCell.current={row:at+1,col:Math.min(activeCell.current.col,next[0].length-1)};
+    commit(next);
+  }
+  function removeRow(){
+    if(rows.length<=1)return;
+    const at=Math.min(activeCell.current.row,rows.length-1);
+    const next=rows.map(row=>[...row]);
+    next.splice(at,1);
+    activeCell.current={row:Math.min(at,next.length-1),col:Math.min(activeCell.current.col,next[0].length-1)};
+    commit(next);
+  }
+  function addColumn(){
+    const at=Math.min(activeCell.current.col,rows[0].length-1);
+    const next=rows.map(row=>[...row]);
+    next.forEach(row=>row.splice(at+1,0,''));
+    activeCell.current={row:Math.min(activeCell.current.row,next.length-1),col:at+1};
+    commit(next);
+  }
+  function removeColumn(){
+    if((rows[0]?.length||0)<=1)return;
+    const at=Math.min(activeCell.current.col,rows[0].length-1);
+    const next=rows.map(row=>[...row]);
+    next.forEach(row=>row.splice(at,1));
+    activeCell.current={row:Math.min(activeCell.current.row,next.length-1),col:Math.min(at,next[0].length-1)};
+    commit(next);
+  }
   return <div className={styles.tableEditor}>
     <div className={styles.tableTools}>
-      <span>Table</span>
-      <div><button type="button" onClick={addRow}>+ Row</button><button type="button" onClick={addColumn}>+ Column</button><button type="button" onClick={removeRow} disabled={rows.length<=1}>− Row</button><button type="button" onClick={removeColumn} disabled={(rows[0]?.length||0)<=1}>− Column</button></div>
+      <span>Table structure</span>
+      <div className={styles.tableToolGroup} aria-label="Add rows and columns">
+        <button type="button" onClick={addRow} title="Insert a row below the selected row">＋ Row</button>
+        <button type="button" onClick={addColumn} title="Insert a column after the selected column">＋ Column</button>
+      </div>
+      <div className={styles.tableToolGroup} aria-label="Remove rows and columns">
+        <button type="button" onClick={removeRow} disabled={rows.length<=1} title="Remove the selected row">− Row</button>
+        <button type="button" onClick={removeColumn} disabled={(rows[0]?.length||0)<=1} title="Remove the selected column">− Column</button>
+      </div>
+      <small className={styles.tableHint}>Select a cell first to choose where changes apply</small>
     </div>
-    <div className={styles.tableWrap}><table><thead><tr>{rows[0].map((cell,index)=><th key={index}><input aria-label={`Column ${index+1} heading`} value={cell} onChange={event=>updateCell(0,index,event.target.value)} placeholder={`Column ${index+1}`}/></th>)}</tr></thead><tbody>{rows.slice(1).map((row,r)=><tr key={r}>{row.map((cell,col)=><td key={col}><input aria-label={`Row ${r+1}, column ${col+1}`} value={cell} onChange={event=>updateCell(r+1,col,event.target.value)} placeholder="Enter value"/></td>)}</tr>)}</tbody></table></div>
+    <div className={styles.tableWrap}><table><thead><tr>{rows[0].map((cell,index)=><th key={index}><input aria-label={\`Column \${index+1} heading\`} value={cell} onFocus={()=>{activeCell.current={row:0,col:index};}} onChange={event=>updateCell(0,index,event.target.value)} placeholder={\`Column \${index+1}\`}/></th>)}</tr></thead><tbody>{rows.slice(1).map((row,r)=><tr key={r}>{row.map((cell,col)=><td key={col}><input aria-label={\`Row \${r+1}, column \${col+1}\`} value={cell} onFocus={()=>{activeCell.current={row:r+1,col};}} onChange={event=>updateCell(r+1,col,event.target.value)} placeholder="Enter value"/></td>)}</tr>)}</tbody></table></div>
     <textarea ref={field} className={styles.tableSyncField} tabIndex={-1} aria-hidden="true" rows={1}/>
   </div>;
 }
