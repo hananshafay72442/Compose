@@ -18,7 +18,7 @@ def serializer():
 def trusted():
     secret=current_app.config.get('COLLAB_INTERNAL_SECRET','')
     supplied=request.headers.get('X-Collaboration-Secret','')
-    if not secret or not hmac.compare_digest(secret.encode(),supplied.encode()): abort(404)
+    if not isinstance(secret,str) or len(secret)<32 or not hmac.compare_digest(secret.encode(),supplied.encode()): abort(404)
     request.max_content_length=4*1024*1024
 
 def data():
@@ -38,8 +38,11 @@ def document(name,lock=False):
     if not row: abort(404)
     return row,room
 
+def valid_identity(uid,version):
+    return type(uid) is int and 0<uid<=2147483647 and type(version) is int and 0<=version<=2147483647
+
 def identity(room,uid,version):
-    if type(uid) is not int or type(version) is not int: abort(403)
+    if not valid_identity(uid,version): abort(403)
     user=db.session.get(User,uid)
     if not user or user.session_version!=version or not db.session.get(RoomMember,(room.id,uid)): abort(403)
     return {'uid':uid,'version':version,'name':user.name,'readOnly':bool(room.archived_at)}
@@ -48,7 +51,9 @@ def identity(room,uid,version):
 @csrf.exempt
 def authenticate():
     value=data()
-    try: claims=serializer().loads(value.get('token',''),max_age=120)
+    token=value.get('token')
+    if not isinstance(token,str) or not 1<=len(token)<=4096: abort(403)
+    try: claims=serializer().loads(token,max_age=120)
     except (BadSignature,TypeError,ValueError): abort(403)
     if not isinstance(claims,dict) or claims.get('document')!=value.get('document'): abort(403)
     _,room=document(value['document'])
@@ -61,7 +66,7 @@ def authorize():
     name,uid,version=value.get('document'),value.get('uid'),value.get('version')
     if not isinstance(name,str) or not re.fullmatch(r'doc-[1-9][0-9]{0,9}',name): abort(404)
     did=int(name[4:])
-    if did>2147483647 or type(uid) is not int or type(version) is not int: abort(403)
+    if did>2147483647 or not valid_identity(uid,version): abort(403)
     # Hot path: a single narrow authorization query; never fetch Yjs state or document text.
     row=db.session.execute(select(User.name,Room.archived_at).select_from(RoomDocument)
         .join(Room,Room.id==RoomDocument.room_id)

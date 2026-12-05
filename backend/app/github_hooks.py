@@ -18,6 +18,8 @@ def github_push(token):
     row=db.session.execute(select(Room,PulseSettings).join(PulseSettings,PulseSettings.room_id==Room.id).where(Room.token==token)).first()
     if not row or not row[1].webhook_secret or row[0].archived_at: return {'error':'Not available.'},404
     room,settings=row
+    # Capture the configuration that authenticated this delivery before any external call.
+    room_id,original_repo,original_secret=room.id,settings.repository,settings.webhook_secret
     signature=request.headers.get('X-Hub-Signature-256','')
     expected='sha256='+hmac.new(settings.webhook_secret.encode(),raw,hashlib.sha256).hexdigest()
     if not signature.isascii() or not hmac.compare_digest(signature,expected): return {'error':'Invalid signature.'},403
@@ -30,24 +32,27 @@ def github_push(token):
     if not str(data.get('ref','')).startswith('refs/heads/') or data.get('deleted'): return {'ignored':True}
     commits=data.get('commits')
     size=data.get('size',len(commits) if isinstance(commits,list) else 0)
-    if not isinstance(commits,list) or len(commits)>100 or type(size) is not int or size>len(commits):
+    if not isinstance(commits,list) or len(commits)>100 or type(size) is not int or not 0<=size<=len(commits):
         return {'error':'Incomplete or oversized push; deliver a smaller push.'},422
     headers={'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
     api_token=current_app.config.get('GITHUB_COMMIT_READ_TOKEN')
     if api_token: headers['Authorization']='Bearer '+api_token
     verified=[]
+    seen=set()
     try:
         for item in commits:
             sha=item.get('id') if isinstance(item,dict) else None
             if not isinstance(sha,str) or not re.fullmatch(r'[0-9a-f]{40}',sha): return {'error':'Invalid commit.'},400
-            key=f'commit:{settings.repository}:{sha}'
+            if sha in seen: continue
+            seen.add(sha)
+            key=f'commit:{original_repo}:{sha}'
             # Long repository names cannot overflow the unique key column.
             key='commit:'+hashlib.sha256(key.encode()).hexdigest()
             if db.session.scalar(select(Contribution.id).where(Contribution.room_id==room.id,Contribution.credit_key==key)): continue
-            response=requests.get(f'https://api.github.com/repos/{settings.repository}/commits/{sha}',headers=headers,timeout=(3,6),allow_redirects=False)
+            response=requests.get(f'https://api.github.com/repos/{original_repo}/commits/{sha}',headers=headers,timeout=(3,6),allow_redirects=False)
             if response.status_code!=200: return {'error':'GitHub commit verification unavailable; redeliver.'},503
             value=response.json()
-            if value.get('sha')!=sha: return {'error':'Commit identity mismatch.'},422
+            if not isinstance(value,dict) or value.get('sha')!=sha: return {'error':'Commit identity mismatch.'},422
             author=value.get('author')
             if not isinstance(author,dict) or author.get('type')!='User' or str(author.get('login','')).endswith('[bot]'): continue
             github_id=author.get('id')
@@ -59,15 +64,22 @@ def github_push(token):
             from .models.messaging import utc_now
             if at>utc_now(): at=utc_now()
             title=str(meta.get('message','Commit')).split('\n',1)[0][:150] or 'Commit'
-            verified.append((user.id,key,title,sha,at))
+            verified.append((user.id,github_id,key,title,sha,at))
     except (requests.RequestException,ValueError,KeyError,TypeError,AttributeError):
         return {'error':'GitHub verification failed; redeliver.'},503
     # Recheck configuration after external calls; a disconnected repo cannot credit a delivery.
-    original_repo,original_secret=settings.repository,settings.webhook_secret
-    db.session.expire_all()
-    current=db.session.get(PulseSettings,room.id,with_for_update=True)
+    # End the read transaction before taking locks: MySQL/TiDB snapshots must not
+    # authorize an outdated configuration or membership after slow provider requests.
+    db.session.rollback()
+    locked_room=db.session.get(Room,room_id,with_for_update=True,populate_existing=True)
+    if not locked_room or locked_room.archived_at: return {'error':'Room unavailable.'},409
+    current=db.session.get(PulseSettings,room_id,with_for_update=True,populate_existing=True)
     if not current or current.repository!=original_repo or current.webhook_secret!=original_secret: return {'error':'Connection changed.'},409
-    if db.session.get(Room,room.id).archived_at: return {'error':'Room archived.'},409
-    count=sum(credit(room.id,uid,'commit',None,title,key=key,url=f'https://github.com/{original_repo}/commit/{sha}',at=at) for uid,key,title,sha,at in verified)
+    count=0
+    for uid,github_id,key,title,sha,at in sorted(verified,key=lambda item:item[0]):
+        user=db.session.get(User,uid,with_for_update=True,populate_existing=True)
+        member=db.session.get(RoomMember,(room_id,uid),with_for_update=True,populate_existing=True)
+        if not user or user.github_id!=github_id or not member: continue
+        count+=credit(room_id,uid,'commit',None,title,key=key,url=f'https://github.com/{original_repo}/commit/{sha}',at=at)
     db.session.commit()
     return {'credited':count}

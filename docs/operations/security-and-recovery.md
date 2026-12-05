@@ -54,3 +54,15 @@ The production logs on 1 December 2026 showed Google's token endpoint rejecting 
 The sending account owner must renew authorization when the grant is no longer usable. Use [Google OAuth Playground](https://developers.google.com/oauthplayground/) with **Use your own OAuth credentials**, the same client ID/secret as Railway's `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`, offline access and only `https://www.googleapis.com/auth/gmail.send`. The sender OAuth client must allow `https://developers.google.com/oauthplayground` as a redirect URI. Authorize the configured sending Gmail account, exchange the code and replace `GMAIL_REFRESH_TOKEN` in Railway. Do not share the token, authorization code or client secret in chat, screenshots or commits. Changing provider credentials is an owner operation; application code cannot renew a revoked grant by itself.
 
 [Google documents](https://developers.google.com/identity/protocols/oauth2#expiration) several reasons refresh tokens stop working, including password changes affecting Gmail scopes and revoked grants. External apps in Testing can receive seven-day refresh tokens when requesting Gmail scopes. Check the sender app's audience/publishing configuration before issuing a replacement; do not assume this was the actual cause without the provider error. A successful build or mocked mail test does not establish live email receipt. Confirm with an owner-requested verification email after updating the sender credentials.
+
+## Phase 3 — isolated restore verification
+
+After restoring a provider backup into a separate database, use a read-only account and set `COMPOSE_RESTORE_DATABASE_URL` securely in the local environment. From the backend directory, run:
+
+```sh
+python tools/verify_restored_database.py --isolated-copy
+```
+
+The verifier uses SELECT queries only and reports counts, missing schema tables, missing or invalid file chunks, cross-room file references, orphaned documents/checkpoints, and invalid Yjs state sizes. Missing legacy attachment chunks must be investigated against the legacy file store; a report is not evidence that those historical files can be recovered. Exit 0 means these consistency checks passed, not that the backup is complete or all documents render. Compare counts with a pre-backup inventory and open sampled files and documents using an isolated app instance. Never expose recovered credentials or run jobs that could deliver real notifications from a restored copy.
+
+The regression suite makes an isolated SQLite backup of actual test-room data, verifies document and uploaded file persistence, and detects deliberately removed chunks. It does not establish TiDB backup availability or production restore success. GitHub delivery now captures its authenticated configuration before provider calls and rechecks it, room state, membership and linked identity in a fresh transaction before recording credit. Collaboration authorization rejects malformed or out-of-range identity claims. Production backup configuration remains an operator responsibility.

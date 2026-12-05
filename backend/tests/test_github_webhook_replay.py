@@ -51,3 +51,30 @@ class GithubWebhookReplayTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].user_id, 2)
         self.assertTrue(rows[0].external_url.endswith(sha))
+
+    def test_rotated_webhook_secret_cannot_credit_inflight_delivery(self):
+        from app.models import PulseSettings
+        db.session.get(User, 2).github_id = 4321
+        db.session.commit()
+        settings = self.write(self.base + '/pulse/settings', {'repository': 'owner/project'}, 'PUT')
+        secret = settings.json['secret']
+        sha = 'c' * 40
+        body = json.dumps({'repository': {'full_name': 'owner/project'}, 'ref': 'refs/heads/main',
+                           'size': 1, 'commits': [{'id': sha}, {'id': sha}]}).encode()
+        digest = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        def verify(*args, **kwargs):
+            row = db.session.get(PulseSettings, self.room_id)
+            row.webhook_secret = 'f' * 64
+            db.session.commit()
+            from unittest.mock import Mock
+            response = Mock(status_code=200)
+            response.json.return_value = {'sha': sha, 'author': {'id': 4321, 'type': 'User', 'login': 'member'},
+                'commit': {'author': {'date': '2026-01-01T00:00:00Z'}, 'message': 'Old delivery'}}
+            return response
+        with patch('app.github_hooks.requests.get', side_effect=verify) as get:
+            response = self.client.post('/api/github-hooks/' + self.token, data=body, content_type='application/json',
+                                        headers={'X-Hub-Signature-256': 'sha256=' + digest, 'X-GitHub-Event': 'push'})
+            self.assertEqual(response.status_code, 409, response.json)
+            self.assertEqual(get.call_count, 1)
+        self.assertEqual(db.session.scalars(select(Contribution).where(Contribution.room_id == self.room_id,
+                                                        Contribution.kind == 'commit')).all(), [])

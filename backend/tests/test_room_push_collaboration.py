@@ -49,6 +49,10 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(authorize(version=version+1).status_code,403)
         self.assertEqual(authorize(document='invalid').status_code,404)
         self.assertEqual(authorize(uid=True).status_code,403)
+        for invalid in (0,-1,2**100):
+            self.assertEqual(authorize(uid=invalid).status_code,403)
+        for invalid in (-1,2**100,True):
+            self.assertEqual(authorize(version=invalid).status_code,403)
         room=db.session.get(Room,self.room_id)
         room.archived_at=utc_now()
         db.session.commit()
