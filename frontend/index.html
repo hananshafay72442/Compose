@@ -23,36 +23,68 @@
         document.documentElement.setAttribute('data-compose-starting', '');
       }
     </script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/compose-fold-192.png" />
     <link rel="icon" type="image/svg+xml" href="/compose-fold.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/compose-fold-touch-180.png" />
-    <title>Compose</title>
+    <title>Compose – Collaborative Workspace for Students &amp; Teams</title>
     <link rel="canonical" href="https://createcompose.com/" />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://createcompose.com/#website","name":"Compose","url":"https://createcompose.com/"},{"@type":"SoftwareApplication","name":"Compose","url":"https://createcompose.com/","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Chat, files, and deadlines in one room.","image":"https://createcompose.com/compose-social-square.jpg"}]}
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://createcompose.com/#website",
+            "name": "Compose",
+            "alternateName": "Compose Workspace",
+            "url": "https://createcompose.com/"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://createcompose.com/#application",
+            "name": "Compose",
+            "url": "https://createcompose.com/",
+            "applicationCategory": "ProductivityApplication",
+            "operatingSystem": "Web",
+            "description": "Compose brings study groups and project teams together to chat, share files, write documents, plan tasks, manage deadlines, and collaborate on boards in one shared workspace.",
+            "image": "https://createcompose.com/compose-social-square.jpg"
+          }
+        ]
+      }
     </script>
-    <meta name="description" content="Chat, files, and deadlines in one room." />
+    <meta
+      name="description"
+      content="Compose brings study groups and project teams together to chat, share files, write documents, plan tasks, manage deadlines, and collaborate on boards in one shared workspace."
+    />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Compose" />
     <meta property="og:url" content="https://createcompose.com/" />
-    <meta property="og:title" content="Compose for teams and study groups" />
-    <meta property="og:description" content="Chat, files, and deadlines in one room." />
+    <meta property="og:title" content="Compose – Collaborative Workspace for Students &amp; Teams" />
+    <meta
+      property="og:description"
+      content="Chat, share files, write together, plan tasks, and keep deadlines organised in one workspace for study groups and project teams."
+    />
     <meta property="og:image" content="https://createcompose.com/compose-social-square.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="800" />
     <meta property="og:image:height" content="800" />
     <meta property="og:image:alt" content="A violet folder with the Compose mark holds a checklist and calendar." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Compose – Collaborative Workspace for Students &amp; Teams" />
+    <meta
+      name="twitter:description"
+      content="Chat, share files, write together, plan tasks, and keep deadlines organised in one workspace for study groups and project teams."
+    />
     <meta name="twitter:image" content="https://createcompose.com/compose-social-card.jpg" />
     <meta name="twitter:image:alt" content="Compose. A room for the whole project. A violet folder holds a checklist and calendar, with two chat bubbles beside it." />
     <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#ffffff" media="(max-width: 760px)" data-mobile-theme-color />
-  <meta name="theme-color" content="#6452eb" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-</head>
+    <meta name="theme-color" content="#ffffff" media="(max-width: 760px)" data-mobile-theme-color />
+    <meta name="theme-color" content="#6452eb" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+  </head>
   <body>
     <!-- compose-startup-markup -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
-
