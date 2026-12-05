@@ -122,7 +122,8 @@ function RoomWorkspace({ token }) {
         poll();
         const onVisible = () => { if (!document.hidden) refresh().catch(() => {}); };
         document.addEventListener('visibilitychange', onVisible);
-        return () => { controller.abort(); inFlight.current = null; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
+        window.addEventListener('compose:connection-restored', onVisible);
+        return () => { controller.abort(); inFlight.current = null; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('compose:connection-restored', onVisible); };
     }, [refresh]);
 
     const room = workspace?.room;
@@ -239,7 +240,7 @@ function RoomWorkspace({ token }) {
     if (error && !workspace) throw error;
 
     return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen}>
-        {error && <div className={styles.errorBanner}>
+        {error && error.code !== 'network_error' && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
         {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell} data-info-open={infoOpen}>

@@ -1,3 +1,5 @@
+import {connectionFetch} from '../../app/connection';
+
 function buildUrl(baseUrl, path) {
     return baseUrl.replace(/\/+$/, '') + path;
 }
@@ -5,14 +7,14 @@ function buildUrl(baseUrl, path) {
 async function request(path, { baseUrl = '/api', signal, ...options } = {}) {
     let response;
     try {
-        response = await fetch(buildUrl(baseUrl, path), {
+        response = await (baseUrl==='/api'?connectionFetch:fetch)(buildUrl(baseUrl, path), {
             ...options,
             credentials: 'same-origin',
             cache: 'no-store',
             signal,
         });
     } catch (error) {
-        if (error.name === 'AbortError') throw error;
+        if (error.name === 'AbortError' || error.code === 'network_error' || signal?.aborted) throw error;
         throw new Error('Could not reach the server. Please try again.', { cause: error });
     }
     const data = await response.json().catch(() => ({}));

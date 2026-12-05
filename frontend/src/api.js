@@ -1,3 +1,5 @@
+import {connectionFetch} from './app/connection';
+
 // Cache only the CSRF token in memory. A rejected token is refreshed once;
 // Flask rejects that request before any data can be changed.
 let csrfToken;
@@ -6,7 +8,7 @@ let csrfRequest;
 async function token() {
   if (csrfToken && Date.now() < csrfExpires) return csrfToken;
   if (!csrfRequest) {
-    csrfRequest = fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' })
+    csrfRequest = connectionFetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' })
       .then(async response => {
         if (!response.ok) throw new Error('Please sign in again.');
         const data = await response.json();
@@ -27,7 +29,7 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (method !== 'GET') headers['X-CSRFToken'] = await token();
-    const response = await fetch('/api' + path, {
+    const response = await connectionFetch('/api' + path, {
       method, body, headers, signal, credentials: 'same-origin', cache: 'no-store',
     }).catch(cause => {
       if (signal?.aborted || cause.name === 'AbortError') throw cause;

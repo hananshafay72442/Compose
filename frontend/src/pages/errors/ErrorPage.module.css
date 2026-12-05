@@ -152,3 +152,5 @@
 @media (prefers-reduced-motion: reduce) {
     .rabbit, .rabbit:hover .marks { animation: none; }
 }
+
+.connectionDialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--surface);color:var(--text);overflow:auto;overscroll-behavior:contain}.connectionDialog::backdrop{background:var(--surface)}.connectionDialog .frame{min-height:100dvh}.recoveryBrand{display:flex;align-items:center;justify-content:center;padding:18px;border-bottom:1px solid var(--border)}

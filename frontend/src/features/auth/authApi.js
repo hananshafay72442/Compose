@@ -1,13 +1,15 @@
+import {connectionFetch} from '../../app/connection';
+
 async function request(path, options = {}) {
     let response;
 
     try {
-        response = await fetch(`/api/auth${path}`, {
+        response = await connectionFetch(`/api/auth${path}`, {
             ...options,
             credentials: 'same-origin',
         });
-    } catch {
-        throw new Error('Could not reach the server. Please try again.');
+    } catch (error) {
+        throw error;
     }
 
     const data = await response.json().catch(() => ({}));
@@ -68,7 +70,7 @@ export function registrationContext(verificationToken) {
 }
 
 export async function getUser(signal) {
-    const response = await fetch('/api/auth/me', {
+    const response = await connectionFetch('/api/auth/me', {
         credentials: 'same-origin',
         cache: 'no-store',
         signal,

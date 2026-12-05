@@ -60,13 +60,13 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
       if(inFlight||controller.signal.aborted||document.hidden)return;
       const interval=dirty.current?2000:12000;if(!force&&Date.now()-last<interval)return;
       inFlight=true;last=Date.now();
-      try{const result=await api(endpoint,{signal:controller.signal});if(!controller.signal.aborted){update(result);setOnline(true);}}
-      catch(error){if(!controller.signal.aborted){setOnline(false);setError(error.message);if([401,404].includes(error.status))setData(null);}}
+      try{const result=await api(endpoint,{signal:controller.signal});if(!controller.signal.aborted){update(result);setOnline(true);setError(old=>old==='Could not reach the server. Please try again.'?'':old);}}
+      catch(error){if(!controller.signal.aborted){setOnline(error.code==='network_error'?false:navigator.onLine);setError(error.message);if([401,404].includes(error.status))setData(null);}}
       finally{inFlight=false;}
     }
     pollNow.current=()=>poll(true);poll(true);const timer=setInterval(()=>poll(),2000);
-    const visible=()=>{if(!document.hidden)poll(true);};document.addEventListener('visibilitychange',visible);
-    return()=>{controller.abort();clearInterval(timer);pollNow.current=null;document.removeEventListener('visibilitychange',visible);};
+    const visible=()=>{if(!document.hidden)poll(true);};document.addEventListener('visibilitychange',visible);window.addEventListener('compose:connection-restored',visible);
+    return()=>{controller.abort();clearInterval(timer);pollNow.current=null;document.removeEventListener('visibilitychange',visible);window.removeEventListener('compose:connection-restored',visible);};
   },[endpoint,id,revision,update]);
   async function action(fn){if(busy)return null;setBusy(true);setError('');try{const result=await fn();if(result?.blocks&&typeof result.revision==='number'&&result.id===id)update(result);return result;}catch(error){setError(error.message);return null;}finally{setBusy(false);}}
   function open(next){if(unsaved&&!window.confirm('Changes are still saving. Leave this document?'))return;setData(null);setActive(null);setDialog(null);setError('');setNotice('');const nextParams=new URLSearchParams(params);nextParams.delete('newDocument');if(next)nextParams.set('document',next);else nextParams.delete('document');setParams(nextParams);}

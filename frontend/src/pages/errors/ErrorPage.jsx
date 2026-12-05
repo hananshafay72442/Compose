@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useParams, useRouteError, useRouteLoaderData } from 'react-router';
+import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx';
 import Navbar from '../../layouts/public/Navbar';
 import LandingCta from '../home/components/LandingCta';
 import RabbitArt from './RabbitArt';
@@ -28,9 +29,10 @@ function getPageCode(error) {
     return '500';
 }
 
-function ErrorPage({ code, room = false, user, preview = false }) {
+export function ErrorPage({ code, room = false, user, preview = false, recovery }) {
     const heading = useRef(null);
     const [retryNote, setRetryNote] = useState('');
+    const [checking, setChecking] = useState(false);
     const location = useLocation();
     const page = pages[code];
     const retry = retryCodes.has(code);
@@ -48,9 +50,16 @@ function ErrorPage({ code, room = false, user, preview = false }) {
         return () => { document.title = previousTitle; };
     }, [title, location.key]);
 
-    function retryPage() {
+    async function retryPage() {
+        if(checking)return;
         if (!navigator.onLine) {
             setRetryNote('You’re still offline. Try again after reconnecting.');
+            return;
+        }
+        if(recovery){
+            setChecking(true);setRetryNote('Checking the connection…');
+            const ok=await recovery();
+            if(!ok){setChecking(false);setRetryNote('Still unable to connect. Compose will keep checking.');}
             return;
         }
         window.location.reload();
@@ -60,7 +69,7 @@ function ErrorPage({ code, room = false, user, preview = false }) {
         <div className={styles.frame}>
             {preview && <meta name="robots" content="noindex" />}
             <div className={styles.panel}>
-                <Navbar className={styles.navbar} user={user} />
+                {recovery?<div className={styles.recoveryBrand}><ComposeLogo palette="theme" motion="fold" width={140} label="Compose" /></div>:<Navbar className={styles.navbar} user={user} />}
                 <main className={styles.main} aria-labelledby="error-title" data-error-code={code}>
                     <span className={styles.code}>{code === 'offline' ? 'Offline' : code}</span>
                     <h1 id="error-title" ref={heading} tabIndex={-1}>{title}</h1>
@@ -69,8 +78,9 @@ function ErrorPage({ code, room = false, user, preview = false }) {
                         {code === '401' ? <LandingCta to={signInUrl}>Sign in</LandingCta>
                             : retry ? <LandingCta onClick={retryPage}>Try again</LandingCta>
                                 : <LandingCta to={home}>{homeText}</LandingCta>}
-                        {(retry || code === '401') && <Link to={home} className={styles.secondary}>{homeText}</Link>}
+                        {!recovery && (retry || code === '401') && <Link to={home} className={styles.secondary}>{homeText}</Link>}
                     </div>
+                    {recovery && <p>Your current workspace stays open. Compose will reconnect automatically.</p>}
                     {retryNote && <p role="status">{retryNote}</p>}
                     <RabbitArt key={page.scene} scene={page.scene} />
                 </main>
