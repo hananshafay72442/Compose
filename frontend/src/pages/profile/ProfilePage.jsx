@@ -104,7 +104,7 @@ function DeleteAccount({ user }) {
     const [open, setOpen] = useState(false);
 
     return (
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.dangerZone}`}>
             <div>
                 <h2>Delete account</h2>
                 <p className={styles.hint}>Permanently remove your Compose account.</p>
