@@ -39,3 +39,28 @@
     .accountNavigation a { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: 13px; font-weight: 650; text-decoration: none; }
     .accountNavigation a[aria-current='page'] { background: var(--accent-selection); color: var(--accent-strong); }
 }
+
+/* Keep destructive account actions visually separate from routine session controls. */
+.dangerZone {
+    position: relative;
+    margin-top: 34px;
+    padding-top: clamp(28px, 4vw, 38px);
+    border-color: color-mix(in srgb, var(--error) 30%, var(--border));
+    text-align: center;
+    justify-items: center;
+}
+.dangerZone::before {
+    content: '';
+    position: absolute;
+    top: -18px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--border-divider);
+}
+.dangerZone > div { display: grid; justify-items: center; gap: 8px; }
+.dangerZone .hint { margin-top: 0; }
+.dangerZone .dangerOutline { justify-self: center; }
+@media (max-width: 600px) {
+    .dangerZone { margin-top: 30px; }
+}
