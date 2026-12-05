@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 from zipfile import ZipFile
 from docx import Document
@@ -43,6 +44,24 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(path+'/export.docx').status_code, 404)
         self.sign_in(None)
         self.assertEqual(self.client.get(path+'/export.docx').status_code, 401)
+
+    def test_word_export_preserves_structured_table_cell_whitespace(self):
+        doc, path = self.create()
+        row = db.session.get(RoomDocument, doc['id'])
+        table = {'type':'compose-table','version':1,
+                 'rows':[['First heading', 'Second heading'],
+                         ['trailing space ', ' leading space'],
+                         ['two  spaces', 'value | with separator']]}
+        row.blocks = [{'id':row.blocks[0]['id'],'kind':'table',
+                       'text':json.dumps(table,separators=(',',':')),'version':1}]
+        db.session.commit()
+        response = self.client.get(path+'/export.docx')
+        self.assertEqual(response.status_code, 200)
+        exported = Document(io.BytesIO(response.data)).tables[0]
+        self.assertEqual(exported.cell(1,0).text, 'trailing space ')
+        self.assertEqual(exported.cell(1,1).text, ' leading space')
+        self.assertEqual(exported.cell(2,0).text, 'two  spaces')
+        self.assertEqual(exported.cell(2,1).text, 'value | with separator')
 
     def test_word_export_preserves_font_size_and_color(self):
         doc, path = self.create()
