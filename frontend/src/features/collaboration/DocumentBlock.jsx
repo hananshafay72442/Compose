@@ -31,7 +31,7 @@ export function RenderBlock({block}) {
   const style={textAlign:block.align||'left'};
   if(block.kind==='heading')return <h2 style={style}>{renderRuns(formattedRuns(block))}</h2>;
   if(block.kind==='list')return <ul style={style}>{splitLines(block).filter(line=>line.length).map((line,i)=><li key={i}>{renderRuns(line)}</li>)}</ul>;
-  if(block.kind==='table')return <div className={styles.tableWrap}><table><tbody>{parseTable(block.text).map((row,i)=><tr key={i}>{row.map((cell,j)=>i===0?<th key={j}>{cell.trim()}</th>:<td key={j}>{cell.trim()}</td>)}</tr>)}</tbody></table></div>;
+  if(block.kind==='table')return <div className={styles.tableWrap}><table><tbody>{parseTable(block.text).map((row,i)=><tr key={i}>{row.map((cell,j)=>i===0?<th key={j}>{cell}</th>:<td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>;
   if(block.kind==='link'){const url=safeLink(block.text);if(url)return <a href={url} target="_blank" rel="noopener noreferrer">{block.text}</a>;}
   return <p style={style}>{renderRuns(formattedRuns(block))}</p>;
 }
