@@ -34,6 +34,11 @@ def install_public_site(app):
         response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'")
         if request.is_secure:
             response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+        if request.path in {'/offline.html', '/notifications-sw.js'}:
+            response.headers['Cache-Control'] = 'no-cache'
+            response.headers['X-Robots-Tag'] = 'noindex'
+        if request.path == '/offline.html':
+            response.headers['Referrer-Policy'] = 'no-referrer'
         if request.path in {'/forgot-password', '/reset-password'}:
             response.headers['Cache-Control'] = 'no-store'
             response.headers['Referrer-Policy'] = 'same-origin'

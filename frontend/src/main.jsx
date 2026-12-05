@@ -17,6 +17,12 @@ window.addEventListener('storage', event => {
 installPreloadRecovery()
 installInputModality()
 
+// Offline fallback is independent of the optional notification permission.
+if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/notifications-sw.js', { scope: '/', updateViaCache: 'none' })
+    .catch(() => { /* Browsers may disable service workers or local storage. */ })
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

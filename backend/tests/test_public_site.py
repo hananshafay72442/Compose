@@ -28,6 +28,13 @@ class PublicSiteTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 301)
                 self.assertEqual(response.location, 'https://createcompose.com' + new + '?source=footer')
 
+    def test_offline_assets_are_not_indexed_and_worker_revalidates(self):
+        for path in ('/offline.html', '/notifications-sw.js'):
+            response = self.client.get(path)
+            self.assertEqual(response.headers['X-Robots-Tag'], 'noindex')
+            self.assertEqual(response.headers['Cache-Control'], 'no-cache')
+        self.assertEqual(self.client.get('/offline.html').headers['Referrer-Policy'], 'no-referrer')
+
     def test_robots_advertises_sitemap_and_excludes_private_routes(self):
         response = self.client.get('/robots.txt')
         self.assertEqual(response.mimetype, 'text/plain')

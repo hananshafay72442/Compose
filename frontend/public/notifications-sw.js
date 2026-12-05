@@ -1,6 +1,63 @@
-/* This worker handles notifications only; authenticated pages are never cached. */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+/* Push notifications and a public, self-contained offline fallback.
+ * Never cache authenticated HTML, API responses, workspace data or OAuth redirects.
+ * Bump this version when the fallback document changes.
+ */
+const offlineCachePrefix = 'compose-offline-';
+const offlineCache = offlineCachePrefix + 'v1';
+const offlinePath = '/offline.html';
+
+self.addEventListener('install', event => event.waitUntil((async () => {
+    const response = await fetch(offlinePath, { cache:'reload', credentials:'omit', redirect:'error' });
+    if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) throw new Error('Offline page unavailable');
+    const html = await response.text();
+    // Reject an accidental SPA fallback or login redirect rather than caching it.
+    if (!html.includes('name="compose-offline" content="v1"')) throw new Error('Invalid offline page');
+    const cache = await caches.open(offlineCache);
+    await cache.put(offlinePath, new Response(html, { headers: {'Content-Type':'text/html; charset=utf-8'} }));
+    await self.skipWaiting();
+})()));
+
+self.addEventListener('activate', event => event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(offlineCachePrefix) && key !== offlineCache).map(key => caches.delete(key)));
+    await self.clients.claim();
+})()));
+
+function appNavigation(request) {
+    if (request.method !== 'GET' || request.mode !== 'navigate') return false;
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return false;
+    // Do not turn API, authentication callbacks, static files or downloads into HTML.
+    if (url.pathname === offlinePath) return true;
+    if (/^\/(api|internal|socket\.io|collab|assets|static)(\/|$)/i.test(url.pathname)) return false;
+    return !/\.[^/]+$/.test(url.pathname);
+}
+
+async function offlineResponse() {
+    const cached = await caches.open(offlineCache).then(cache => cache.match(offlinePath)).catch(() => null);
+    const html = cached ? await cached.text() : '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · Compose</title><h1>Compose — You’re offline</h1><p>Reconnect to the internet and refresh this page.</p></html>';
+    // A synthetic response retains the requested route, including any document link.
+    return new Response(html, {status:503, headers:{
+        'Content-Type':'text/html; charset=utf-8',
+        'Cache-Control':'no-store',
+        'X-Robots-Tag':'noindex',
+        'Referrer-Policy':'no-referrer',
+        'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    }});
+}
+
+async function navigateOnlineFirst(request) {
+    try {
+        const response = await fetch(request);
+        // Preserve successful pages, redirects and genuine 401/403/404 responses.
+        if (![502,503,504].includes(response.status)) return response;
+    } catch { /* The network is unreachable. */ }
+    return offlineResponse();
+}
+
+self.addEventListener('fetch', event => {
+    if (appNavigation(event.request)) event.respondWith(navigateOnlineFirst(event.request));
+});
 
 const inboxUrl = '/dashboard/notifications';
 const chatUpdates = new Map();

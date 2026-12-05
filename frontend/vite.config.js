@@ -17,6 +17,10 @@ export default defineConfig({
   }, {
     name: 'compose-route-paths',
     generateBundle() {
+      const offline = readFileSync(new URL('./src/pages/errors/offline.html', import.meta.url), 'utf8');
+      const css = ['./src/styles/tokens.css', './src/styles/palettes.css', './src/pages/errors/ErrorPage.module.css'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
+      const logo = readFileSync(new URL('./public/compose-fold.svg', import.meta.url), 'utf8');
+      this.emitFile({type: 'asset', fileName: 'offline.html', source: offline.replace('<!-- offline-styles -->', () => css).replace('<!-- offline-brand -->', () => logo)});
       this.emitFile({
         type: 'asset',
         fileName: 'route-paths.json',
