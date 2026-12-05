@@ -6,40 +6,8 @@ import styles from './Documents.module.css';
 import {blockTypes} from './documentTypes';
 function safeLink(value){try{const url=new URL(value.trim());return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}}
 const renderRuns=runs=>runs.map((run,i)=><span key={i} style={runStyle(run)}>{run.text}</span>);
-function splitLegacyTableRow(line){
-  const cells=[];let cell='',escaped=false;
-  for(const char of line){
-    if(escaped){cell+=char;escaped=false;}
-    else if(char==='\\\\')escaped=true;
-    else if(char==='|'){cells.push(cell);cell='';}
-    else cell+=char;
-  }
-  if(escaped)cell+='\\\\';
-  cells.push(cell);
-  return cells.map((value,index)=>{
-    const withoutLeading=index>0&&value.startsWith(' ')?value.slice(1):value;
-    return index<cells.length-1&&withoutLeading.endsWith(' ')
-      ?withoutLeading.slice(0,-1)
-      :withoutLeading;
-  });
-}
-export function parseTable(value){
-  const source=String(value||'');
-  try{
-    const parsed=JSON.parse(source);
-    if(parsed?.type==='compose-table'&&parsed.version===1&&Array.isArray(parsed.rows)){
-      const width=Math.max(1,...parsed.rows.map(row=>Array.isArray(row)?row.length:0));
-      return parsed.rows.map(row=>Array.from({length:width},(_,i)=>String(row?.[i]??'')));
-    }
-  }catch{}
-  const normalized=source.replace(/(?<!\\\\)\\\\n/g,'\\n');
-  const parsed=normalized.split(/\\r?\\n/).map(splitLegacyTableRow);
-  const width=Math.max(2,...parsed.map(row=>row.length));
-  return parsed.map(row=>Array.from({length:width},(_,i)=>row[i]??''));
-}
-function serializeTable(rows){
-  return JSON.stringify({type:'compose-table',version:1,rows});
-}
+import {parseTable,serializeTable} from './documentTables.js';
+export {parseTable} from './documentTables.js';
 export function RenderBlock({block}) {
   const style={textAlign:block.align||'left'};
   if(block.kind==='heading')return <h2 style={style}>{renderRuns(formattedRuns(block))}</h2>;
@@ -103,7 +71,7 @@ function TableEditor({block,onTextChange}) {
       </div>
       <small className={styles.tableHint}>Select a cell first to choose where changes apply</small>
     </div>
-    <div className={styles.tableWrap}><table><thead><tr>{rows[0].map((cell,index)=><th key={index}><input aria-label={\`Column \${index+1} heading\`} value={cell} onFocus={()=>{activeCell.current={row:0,col:index};}} onChange={event=>updateCell(0,index,event.target.value)} placeholder={\`Column \${index+1}\`}/></th>)}</tr></thead><tbody>{rows.slice(1).map((row,r)=><tr key={r}>{row.map((cell,col)=><td key={col}><input aria-label={\`Row \${r+1}, column \${col+1}\`} value={cell} onFocus={()=>{activeCell.current={row:r+1,col};}} onChange={event=>updateCell(r+1,col,event.target.value)} placeholder="Enter value"/></td>)}</tr>)}</tbody></table></div>
+    <div className={styles.tableWrap}><table><thead><tr>{rows[0].map((cell,index)=><th key={index}><input aria-label={`Column ${index+1} heading`} value={cell} onFocus={()=>{activeCell.current={row:0,col:index};}} onChange={event=>updateCell(0,index,event.target.value)} placeholder={`Column ${index+1}`}/></th>)}</tr></thead><tbody>{rows.slice(1).map((row,r)=><tr key={r}>{row.map((cell,col)=><td key={col}><input aria-label={`Row ${r+1}, column ${col+1}`} value={cell} onFocus={()=>{activeCell.current={row:r+1,col};}} onChange={event=>updateCell(r+1,col,event.target.value)} placeholder="Enter value"/></td>)}</tr>)}</tbody></table></div>
 
   </div>;
 }
