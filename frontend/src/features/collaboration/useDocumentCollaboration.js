@@ -51,6 +51,21 @@ export default function useDocumentCollaboration(endpoint, id) {
     const l=live.current, block=l?.array.toArray().find(map=>map.get('id')===id);
     return block ? (field.tagName==='TEXTAREA'?bindDocumentText:bindRichText)(field,block.get('text'),l.doc,l.origin,l.undo) : undefined;
   }, []);
+  const setText = useCallback((id, value) => {
+    const l=live.current,block=l?.array.toArray().find(map=>map.get('id')===id);
+    if(!block||l.readOnly)return;
+    const text=block.get('text'),next=String(value??''),previous=text.toString();
+    if(previous===next)return;
+    let start=0,tail=0;
+    while(start<previous.length&&start<next.length&&previous[start]===next[start])start++;
+    while(tail<previous.length-start&&tail<next.length-start&&previous[previous.length-1-tail]===next[next.length-1-tail])tail++;
+    l.doc.transact(()=>{
+      const remove=previous.length-start-tail;
+      if(remove)text.delete(start,remove);
+      const insert=next.slice(start,next.length-tail);
+      if(insert)text.insert(start,insert);
+    },l.origin);
+  }, []);
   const focus = useCallback(id => live.current?.provider.setAwarenessField('section',id || null), []);
   const add = useCallback((kind, after, source) => {
     const l=live.current;if (!l || l.readOnly) return null;
@@ -92,5 +107,5 @@ export default function useDocumentCollaboration(endpoint, id) {
   },[]);
   const undo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.undo();},[]);
   const redo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.redo();},[]);
-  return {...state,bind,focus,add,remove,kind,replace,format,undo,redo};
+  return {...state,bind,focus,setText,add,remove,kind,replace,format,undo,redo};
 }
