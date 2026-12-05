@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { bindDocumentText } from './documentText';
 import {bindRichText} from './richDocumentText';
-import {blockFormat,seedText,marks,alignments,markActive,formattedRuns} from './documentFormatting';
+import {blockFormat,seedText,marks,alignments,markActive,formattedRuns,valueMarks,validMark} from './documentFormatting';
 
 const empty = { ready:false, initialized:false, blocks:[], people:[], status:'Connecting', pending:false, canUndo:false, canRedo:false };
 export default function useDocumentCollaboration(endpoint, id) {
@@ -75,14 +75,17 @@ export default function useDocumentCollaboration(endpoint, id) {
       const map=new l.Y.Map(), text=new l.Y.Text();map.set('id',b.id);map.set('kind',b.kind);map.set('text',text);seedText(text,b);if(b.align)map.set('align',b.align);return map;
     }));},l.origin);l.undo.stopCapturing();
   }, []);
-  const format = useCallback((id,command,range) => {
+  const format = useCallback((id,command,range,value) => {
     const l=live.current,block=l?.array.toArray().find(map=>map.get('id')===id);
     if(!block||l.readOnly||!['paragraph','heading','list'].includes(block.get('kind')))return;
     const text=block.get('text');
     l.undo.stopCapturing();l.doc.transact(()=>{
-      if(marks.includes(command)&&range){
+      if((marks.includes(command)||valueMarks.includes(command))&&range){
         const start=Math.max(0,Math.min(text.length,range.start)),end=Math.max(start,Math.min(text.length,range.end));
-        if(end>start){const enabled=markActive(formattedRuns({text:text.toString(),...blockFormat(block)}),start,end,command);text.format(start,end-start,{[command]:enabled?null:true});}
+        if(end>start){
+          if(valueMarks.includes(command)){if(value===null||validMark(command,value))text.format(start,end-start,{[command]:value});}
+          else {const enabled=markActive(formattedRuns({text:text.toString(),...blockFormat(block)}),start,end,command);text.format(start,end-start,{[command]:enabled?null:true});}
+        }
       }else if(alignments.includes(command)){if(command==='left')block.delete('align');else block.set('align',command);}
       else if(command==='list')block.set('kind',block.get('kind')==='list'?'paragraph':'list');
     },l.origin);l.undo.stopCapturing();

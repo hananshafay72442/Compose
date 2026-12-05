@@ -31,3 +31,15 @@ test('formatting and alignment survive projection and reload',()=>{
  block.get('text').format(0,1,{unsafe:'html'});assert.throws(()=>project(doc),/Invalid text mark/);
  for(const d of [doc,other,restored])d.destroy();
 });
+
+test('font size and color round-trip through Yjs projection and checkpoints',()=>{
+ const doc=new Y.Doc(),id='00000000-0000-4000-8000-000000000001';
+ doc.getArray('blocks').push([newBlock(id,'paragraph','Red plain')]);
+ const text=doc.getArray('blocks').get(0).get('text');text.format(0,3,{fontSize:24,color:'#d32f2f'});
+ const expected={id,kind:'paragraph',text:'Red plain',runs:[{text:'Red',fontSize:24,color:'#d32f2f'},{text:' plain'}]};
+ assert.deepEqual(project(doc),[expected]);
+ const restored=new Y.Doc();restored.getArray('blocks').push([newBlock(id,expected.kind,expected.text,expected.runs)]);assert.deepEqual(project(restored),[expected]);
+ text.format(0,3,{fontSize:null,color:null});assert.deepEqual(project(doc),[{id,kind:'paragraph',text:'Red plain'}]);
+ text.format(0,1,{fontSize:1000});assert.throws(()=>project(doc),/Invalid text mark/);
+ doc.destroy();restored.destroy();
+});

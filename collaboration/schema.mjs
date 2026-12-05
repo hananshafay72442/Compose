@@ -1,11 +1,17 @@
 import * as Y from 'yjs';
 export const kinds=['paragraph','heading','list','table','link'];
-const marks=['bold','italic','underline'];
+const marks=['bold','italic','underline','fontSize','color'];
+function validMark(key,value){
+    if(['bold','italic','underline'].includes(key))return value===true;
+    if(key==='fontSize')return Number.isInteger(value)&&value>=8&&value<=72;
+    if(key==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/.test(value);
+    return false;
+}
 const aligns=['left','center','right','justify'];
 export function newBlock(id,kind,text='',runs,align){
     const map=new Y.Map(), body=new Y.Text();
     map.set('id',id);map.set('kind',kind);map.set('text',body);
-    if(runs?.length){let offset=0;for(const run of runs)if(run.text){body.insert(offset,run.text,Object.fromEntries(marks.filter(m=>run[m]===true).map(m=>[m,true])));offset+=run.text.length;}}
+    if(runs?.length){let offset=0;for(const run of runs)if(run.text){body.insert(offset,run.text,Object.fromEntries(marks.filter(m=>validMark(m,run[m])).map(m=>[m,run[m]])));offset+=run.text.length;}}
     else if(text)body.insert(0,text);
     if(align && align!=='left')map.set('align',align);
     return map;
@@ -26,8 +32,8 @@ export function project(doc){
         const runs=body.toDelta().map(part=>{
             if(typeof part.insert!=='string'||!part.insert.length)throw Error('Invalid text run');
             const attrs=part.attributes||{};
-            if(Object.entries(attrs).some(([key,value])=>!marks.includes(key)||value!==true))throw Error('Invalid text mark');
-            return {text:part.insert,...Object.fromEntries(marks.filter(m=>attrs[m]===true).map(m=>[m,true]))};
+            if(Object.entries(attrs).some(([key,value])=>!validMark(key,value)))throw Error('Invalid text mark');
+            return {text:part.insert,...Object.fromEntries(marks.filter(m=>validMark(m,attrs[m])).map(m=>[m,attrs[m]]))};
         });
         if(runs.map(run=>run.text).join('')!==text)throw Error('Invalid text projection');
         return {id,kind,text,...(runs.some(run=>marks.some(m=>run[m]))?{runs}:{}),...(align&&align!=='left'?{align}:{})};

@@ -44,6 +44,20 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.sign_in(None)
         self.assertEqual(self.client.get(path+'/export.docx').status_code, 401)
 
+    def test_word_export_preserves_font_size_and_color(self):
+        doc, path = self.create()
+        row = db.session.get(RoomDocument, doc['id'])
+        row.blocks = [{'id':row.blocks[0]['id'],'kind':'paragraph','text':'Red plain','version':1,
+                       'runs':[{'text':'Red','fontSize':24,'color':'#d32f2f','bold':True},{'text':' plain'}]}]
+        db.session.commit()
+        response = self.client.get(path+'/export.docx')
+        self.assertEqual(response.status_code, 200)
+        paragraph = next(p for p in Document(io.BytesIO(response.data)).paragraphs if p.text=='Red plain')
+        self.assertEqual(paragraph.runs[0].font.size.pt, 24)
+        self.assertEqual(str(paragraph.runs[0].font.color.rgb), 'D32F2F')
+        self.assertTrue(paragraph.runs[0].bold)
+        self.assertIsNone(paragraph.runs[1].font.size)
+
     def test_library_share_is_live_and_retries_do_not_duplicate_it(self):
         doc, path = self.create()
         response = self.write(path+'/library', {})

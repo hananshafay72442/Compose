@@ -44,6 +44,12 @@ def formatted_paragraph(paragraph, block, runs):
         run = paragraph.add_run(xml_text(part['text']))
         for mark in ('bold','italic','underline'):
             if part.get(mark) is True: setattr(run, mark, True)
+        size=part.get('fontSize')
+        if type(size) is int and 8 <= size <= 72: run.font.size=Pt(size)
+        color=part.get('color')
+        if isinstance(color,str) and len(color)==7 and color.startswith('#'):
+            try: run.font.color.rgb=RGBColor.from_string(color[1:].upper())
+            except ValueError: pass
     return paragraph
 
 def formatted_lines(runs):
