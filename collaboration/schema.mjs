@@ -1,10 +1,11 @@
 import * as Y from 'yjs';
 export const kinds=['paragraph','heading','list','table','link'];
-const marks=['bold','italic','underline','fontSize','color'];
+const marks=['bold','italic','underline','fontSize','color','highlight'];
 function validMark(key,value){
     if(['bold','italic','underline'].includes(key))return value===true;
     if(key==='fontSize')return Number.isInteger(value)&&value>=8&&value<=72;
     if(key==='color')return typeof value==='string'&&/^#[0-9a-f]{6}$/.test(value);
+    if(key==='highlight')return ['#ffff00','#00ff00','#00ffff','#ff00ff','#ff0000','#c0c0c0'].includes(value);
     return false;
 }
 const aligns=['left','center','right','justify'];

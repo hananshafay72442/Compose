@@ -1,11 +1,13 @@
 // Persist typed formatting attributes, never user HTML.
 export const marks = ['bold','italic','underline'];
-export const valueMarks = ['fontSize','color'];
+export const valueMarks = ['fontSize','color','highlight'];
+export const highlightColors = [['#ffff00','Yellow'],['#00ff00','Green'],['#00ffff','Cyan'],['#ff00ff','Pink'],['#ff0000','Red'],['#c0c0c0','Light gray']];
+export const validHighlight = value => highlightColors.some(([code])=>code===value);
 export const fontSizes = [8,9,10,11,12,14,16,18,20,22,24,26,28,32,36,40,48,56,64,72];
 export const validFontSize = value => Number.isInteger(value) && value>=8 && value<=72;
 export const validColor = value => typeof value==='string' && /^#[0-9a-f]{6}$/.test(value);
 export function validMark(key,value) {
-  return marks.includes(key)?value===true:key==='fontSize'?validFontSize(value):key==='color'?validColor(value):false;
+  return marks.includes(key)?value===true:key==='fontSize'?validFontSize(value):key==='color'?validColor(value):key==='highlight'?validHighlight(value):false;
 }
 export function attributes(value={}) {
   return Object.fromEntries([...marks,...valueMarks].filter(key=>validMark(key,value[key])).map(key=>[key,value[key]]));
@@ -56,5 +58,5 @@ export function markActive(runs,start,end,mark) {
   return found;
 }
 export function runStyle(run) {
-  return {fontWeight:run.bold?'700':undefined,fontStyle:run.italic?'italic':undefined,textDecoration:run.underline?'underline':undefined,fontSize:validFontSize(run.fontSize)?run.fontSize+'pt':undefined,color:validColor(run.color)?run.color:undefined};
+  return {fontWeight:run.bold?'700':undefined,fontStyle:run.italic?'italic':undefined,textDecoration:run.underline?'underline':undefined,fontSize:validFontSize(run.fontSize)?run.fontSize+'pt':undefined,color:validColor(run.color)?run.color:validHighlight(run.highlight)?'#20242e':undefined,backgroundColor:validHighlight(run.highlight)?run.highlight:undefined};
 }

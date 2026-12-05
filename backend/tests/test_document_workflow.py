@@ -58,6 +58,20 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertTrue(paragraph.runs[0].bold)
         self.assertIsNone(paragraph.runs[1].font.size)
 
+    def test_word_export_preserves_highlight(self):
+        doc, path = self.create()
+        row = db.session.get(RoomDocument, doc['id'])
+        row.blocks = [{'id':row.blocks[0]['id'],'kind':'paragraph','text':'Important text','version':1,
+                       'runs':[{'text':'Important','highlight':'#ffff00','color':'#2458c7'},{'text':' text'}]}]
+        db.session.commit()
+        response = self.client.get(path+'/export.docx')
+        self.assertEqual(response.status_code, 200)
+        paragraph = next(p for p in Document(io.BytesIO(response.data)).paragraphs if p.text=='Important text')
+        from docx.enum.text import WD_COLOR_INDEX
+        self.assertEqual(paragraph.runs[0].font.highlight_color, WD_COLOR_INDEX.YELLOW)
+        self.assertEqual(str(paragraph.runs[0].font.color.rgb), '2458C7')
+        self.assertIsNone(paragraph.runs[1].font.highlight_color)
+
     def test_library_share_is_live_and_retries_do_not_duplicate_it(self):
         doc, path = self.create()
         response = self.write(path+'/library', {})

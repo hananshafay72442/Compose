@@ -36,3 +36,5 @@ button.primary:hover:not(:disabled){background:var(--action-hover)}
 
 /* Font size and color controls preserve the selected text while applying values. */
 .fontOptions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.fontChoice{display:flex;align-items:center;gap:4px;min-width:0;color:var(--text-secondary);font:600 10px var(--font-body)}.fontChoice select{min-height:32px;max-width:112px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;color:var(--text);background:var(--surface);font:12px var(--font-body)}.fontChoice select:disabled{opacity:.45;cursor:default}.colorGlyph{display:inline-block;font:700 15px/1.1 var(--font-body);border-bottom:3px solid currentColor;padding:0 2px 1px}.contextTools .fontOptions{flex-direction:column;align-items:stretch;padding:5px 8px;gap:6px}.contextTools .fontChoice{justify-content:space-between}.contextTools .fontChoice select{flex:1;max-width:130px}.richInput,.blockPreview,.versionContent{overflow-wrap:anywhere}
+
+.highlightGlyph{display:inline-flex;align-items:center;justify-content:center;padding:0 2px 1px;border-bottom:3px solid #ffff00;color:var(--text)}.highlightGlyph svg{flex:none}

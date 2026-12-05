@@ -102,11 +102,12 @@ def store():
         if align!='left': block['align']=align
         if 'runs' in b:
             runs=b['runs']
-            marks=('bold','italic','underline','fontSize','color')
+            marks=('bold','italic','underline','fontSize','color','highlight')
             def valid_mark(key, value):
                 if key in ('bold','italic','underline'): return value is True
                 if key == 'fontSize': return type(value) is int and 8 <= value <= 72
                 if key == 'color': return isinstance(value,str) and re.fullmatch(r'#[0-9a-f]{6}',value) is not None
+                if key == 'highlight': return value in ('#ffff00','#00ff00','#00ffff','#ff00ff','#ff0000','#c0c0c0')
                 return False
             if not isinstance(runs,list) or len(runs)>12000: abort(400)
             for run in runs:

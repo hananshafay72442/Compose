@@ -3,7 +3,7 @@ from io import BytesIO
 from urllib.parse import urlsplit
 
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
@@ -37,6 +37,11 @@ def hyperlink(paragraph, value):
     paragraph._p.append(link)
 
 
+HIGHLIGHT_COLORS = {'#ffff00': WD_COLOR_INDEX.YELLOW, '#00ff00': WD_COLOR_INDEX.BRIGHT_GREEN,
+                    '#00ffff': WD_COLOR_INDEX.TURQUOISE, '#ff00ff': WD_COLOR_INDEX.PINK,
+                    '#ff0000': WD_COLOR_INDEX.RED, '#c0c0c0': WD_COLOR_INDEX.GRAY_25}
+
+
 def formatted_paragraph(paragraph, block, runs):
     paragraph.alignment = {'left': WD_ALIGN_PARAGRAPH.LEFT, 'center': WD_ALIGN_PARAGRAPH.CENTER,
                            'right': WD_ALIGN_PARAGRAPH.RIGHT, 'justify': WD_ALIGN_PARAGRAPH.JUSTIFY}.get(block.get('align','left'), WD_ALIGN_PARAGRAPH.LEFT)
@@ -50,6 +55,10 @@ def formatted_paragraph(paragraph, block, runs):
         if isinstance(color,str) and len(color)==7 and color.startswith('#'):
             try: run.font.color.rgb=RGBColor.from_string(color[1:].upper())
             except ValueError: pass
+        highlight=part.get('highlight')
+        if isinstance(highlight,str) and highlight in HIGHLIGHT_COLORS:
+            run.font.highlight_color=HIGHLIGHT_COLORS[highlight]
+            if not color: run.font.color.rgb=RGBColor.from_string('20242E')
     return paragraph
 
 def formatted_lines(runs):
