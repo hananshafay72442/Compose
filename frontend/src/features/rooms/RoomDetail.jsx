@@ -185,7 +185,9 @@ function RoomWorkspace({ token }) {
         navigate({ search: next.toString() }, { replace: true, preventScrollReset: true });
     }, [workspace, legacyEntry, params, view, group, navigate]);
 
-    const sidebarOpen = sidebar?.view === view ? sidebar.open : view === 'chat' || navigation.some(([id]) => id === view);
+    const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
+    const sidebarView = documentOpen ? 'live-document' : view;
+    const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
     const createDeadline = params.get('create') === '1';
@@ -251,7 +253,7 @@ function RoomWorkspace({ token }) {
                 <BackToRooms />
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
                     aria-controls="room-sidebar" aria-expanded={sidebarOpen}
-                    onClick={() => setSidebar({ view, open: !sidebarOpen })}>
+                    onClick={() => setSidebar({ view: sidebarView, open: !sidebarOpen })}>
                     <RoomIcon name="sidebar" size={18} />
                     <span>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</span>
                 </button>

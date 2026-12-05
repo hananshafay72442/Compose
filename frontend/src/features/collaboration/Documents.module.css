@@ -259,3 +259,39 @@ button.primary:hover:not(:disabled){background:var(--action-hover)}
   .tableTools>.tableToolGroup button{flex:1 1 auto;padding:7px 5px}
   .tableTools>.tableHint{margin:0;line-height:1.4}
 }
+
+/* Focused editor: compact unified ribbon and edge-to-edge writing area. */
+.page[data-editor=true]{max-width:none;min-height:100%;display:flex;flex-direction:column;padding:6px 8px 8px}
+.page[data-editor=true] .documentHeader{padding:0 4px 5px}
+.page[data-editor=true] .editorLayout{flex:1;align-items:stretch;min-height:0;gap:10px}
+.page[data-editor=true] .editorColumn{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0;background:transparent;border:0;border-radius:0}
+.page[data-editor=true] .toolbar{position:sticky;top:0;z-index:3;gap:6px 8px;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);align-items:center}
+.page[data-editor=true] .toolbar>.toolGroup{flex:0 1 auto;margin:0;padding-inline-end:8px}
+.page[data-editor=true] .toolbar>.formatRibbon{flex:0 1 auto;align-items:center;gap:5px;padding:0;border:0;background:transparent;min-width:0}
+.page[data-editor=true] .formatRibbon>.formatGroup{gap:0;padding-inline-end:5px}
+.page[data-editor=true] .formatRibbon>.formatGroup:last-child{border:0;padding:0}
+.page[data-editor=true] .formatRibbon .formatLabel{display:none}
+.page[data-editor=true] .formatRibbon .formatButtons{align-items:center;gap:1px}
+.page[data-editor=true] .formatRibbon .formatButtons button{min-width:27px;padding:4px}
+.page[data-editor=true] .formatRibbon .fontOptions{gap:3px}
+.page[data-editor=true] .formatRibbon .fontChoice select{max-width:102px;padding:4px}
+.page[data-editor=true] .toolbar>.ribbonDocumentControls{flex:1 1 auto;justify-content:flex-end;gap:5px 8px;min-width:0;border:0;padding:0;margin:0}
+.page[data-editor=true] .ribbonDocumentControls .headerActions{margin:0;flex-wrap:nowrap}
+.page[data-editor=true] .ribbonDocumentControls .headerActions>.primary{margin:0}
+.page[data-editor=true] .ribbonDocumentControls .reviewTools{margin:0;padding:0;border:0}
+.page[data-editor=true] .ribbonDocumentControls .documentMeta{white-space:normal;gap:5px}
+.page[data-editor=true] .ribbonDocumentControls .people{margin:0}
+.page[data-editor=true] .paper{flex:1;max-width:none;width:auto;min-height:clamp(410px,65vh,760px);margin:8px 0 0;padding:clamp(18px,2.4vw,36px) clamp(12px,2.2vw,32px) 20px;border-radius:8px;box-shadow:none}
+.page[data-editor=true] .paperTitle{padding:0 20px 22px 28px}
+.page[data-editor=true] .editorFooter{padding:8px 4px 0}
+.page[data-editor=true] .reviewSlot{align-self:start}
+@media(max-width:650px){
+  .page[data-editor=true]{padding:4px 6px 8px}
+  .page[data-editor=true] .toolbar{padding:5px;gap:5px}
+  .page[data-editor=true] .toolbar>.formatRibbon{flex:1 1 100%;order:2;border-top:1px solid var(--border);padding-top:5px}
+  .page[data-editor=true] .toolbar>.ribbonDocumentControls{justify-content:flex-end;flex:1 1 auto}
+  .page[data-editor=true] .ribbonDocumentControls .headerActions{flex-wrap:wrap}
+  .page[data-editor=true] .ribbonDocumentControls .people>small{display:none}
+  .page[data-editor=true] .paperTitle{padding-inline:20px}
+  .page[data-editor=true] .paper{min-height:410px}
+}
