@@ -1,51 +1,59 @@
-import { logoSweepMarkup } from '../brand/logo/react/logoSweep.js';
+// Build-time inline artwork. The original C is the first letter of Compose.
+export const LOCK_END = 710;
+export const LETTER_START = LOCK_END + 40;
+export const LETTER_STEP = 55;
+export const LETTER_DURATION = 260;
+export const FOLD_DURATION = LETTER_START + 5 * LETTER_STEP + LETTER_DURATION;
 
-// Build-time only: use the original dashboard logo faces and Prism Sweep
-// geometry, not a second hand-drawn mark or a runtime animation library.
 export function startupMarkup(foldSvg) {
     const faces = foldSvg.match(/<g class="cp-faces">([\s\S]*?)<\/g>/)?.[1];
     if (!faces) throw new Error('Compose startup: missing original logo faces');
-    const paths = Array.from(faces.matchAll(/<path\b[^>]*\bd="([^"]+)"[^>]*\/>/g), ([, d]) => ({d, transform:'translate(0 3)'}));
-    if (paths.length !== 3) throw new Error('Compose startup: expected three original logo faces');
-    const viewBox = '0 0 100 100';
-    const effects = logoSweepMarkup(paths, 'cp-startup', viewBox);
+    if ((faces.match(/<path\b[^>]*\/>/g) || []).length !== 3) throw new Error('Compose startup: expected three original logo faces');
+    const word = foldSvg.match(/<g class="cp-word"[^>]*>([\s\S]*?)<\/g>/)?.[1];
+    const letters = word?.match(/<path\b[^>]*\/>/g) || [];
+    if (letters.length !== 6) throw new Error('Compose startup: expected six original wordmark letters');
+    // The letters remain completely invisible until the moving mark is locked.
+    const glyphs = letters.map((path,index) => '<g class="cp-startup-letter" style="--letter-delay:'+ (LETTER_START+index*LETTER_STEP) +'ms">'+path+'</g>').join('');
     return `<style>
 #compose-startup{display:none}
-html[data-compose-starting] #compose-startup{display:grid;position:fixed;inset:0;z-index:2147483646;place-items:center;background:#fff;background:var(--surface,#fff);color:#302664;opacity:1}
-html[data-theme="dark"][data-compose-starting] #compose-startup{background:var(--surface,#23262d);color:#ddd8ff}
-#compose-startup{--idle-top:#6452eb;--idle-spine:#332782;--idle-base:#9182f5;--compose-top:var(--brand-top,var(--idle-top));--compose-spine:var(--brand-spine,var(--idle-spine));--compose-base:var(--brand-base,var(--idle-base))}
-html[data-palette="cobalt"] #compose-startup{--idle-top:#245be2;--idle-spine:#153683;--idle-base:#6597ff}
-html[data-palette="green"] #compose-startup{--idle-top:#23734f;--idle-spine:#154532;--idle-base:#55a982}
+html[data-compose-starting] #compose-startup{display:grid;position:fixed;inset:0;z-index:2147483646;place-items:center;background:var(--surface,#fff);color:var(--text,#252332);opacity:1}
+html[data-theme="dark"][data-compose-starting] #compose-startup{background:var(--surface,#23262d);color:var(--text,#f2eff8)}
+#compose-startup{--idle-top:#6452eb;--idle-spine:#332782;--idle-base:#9182f5;--idle-ink:#211d32;--compose-top:var(--brand-top,var(--idle-top));--compose-spine:var(--brand-spine,var(--idle-spine));--compose-base:var(--brand-base,var(--idle-base));--compose-ink:var(--idle-ink)}
+html[data-palette="cobalt"] #compose-startup{--idle-top:#245be2;--idle-spine:#153683;--idle-base:#6597ff;--idle-ink:#172c56}
+html[data-palette="green"] #compose-startup{--idle-top:#23734f;--idle-spine:#154532;--idle-base:#55a982;--idle-ink:#154532}
+html[data-theme="dark"] #compose-startup{--compose-ink:#f2eff8}
 #compose-startup .cp-startup-center{position:relative;display:grid;justify-items:center}
-#compose-startup svg{display:block;width:clamp(94px,28vw,144px);height:auto;overflow:visible}
-#compose-startup .cp-face-1{fill:var(--compose-top)}
-#compose-startup .cp-face-2{fill:var(--compose-spine)}
-#compose-startup .cp-face-3{fill:var(--compose-base)}
-#compose-startup .cp-sweep-effects{pointer-events:none}
-#compose-startup .cp-sweep-prism{clip-path:inset(0 100% 0 0) view-box}
-#compose-startup .cp-sweep-outline,#compose-startup .cp-sweep-beam{opacity:0}
+#compose-startup svg{display:block;width:min(82vw,clamp(245px,39vw,450px));height:auto;overflow:visible}
+#compose-startup .cp-face-1{fill:var(--compose-top);--fold-x:20px;--fold-y:-32px;--fold-angle:-12deg;--fold-delay:0ms}
+#compose-startup .cp-face-2{fill:var(--compose-spine);--fold-x:-30px;--fold-y:1px;--fold-angle:-10deg;--fold-delay:45ms}
+#compose-startup .cp-face-3{fill:var(--compose-base);--fold-x:23px;--fold-y:34px;--fold-angle:12deg;--fold-delay:90ms}
+#compose-startup .cp-word{fill:var(--compose-ink)}
 #compose-startup .cp-startup-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#compose-startup .cp-startup-recovery{display:none;position:absolute;top:calc(100% + 24px);white-space:nowrap;font:14px system-ui,sans-serif;text-align:center;line-height:1.6}
+#compose-startup .cp-startup-recovery{display:none;position:absolute;top:calc(100% + 24px);width:min(90vw,360px);font:14px system-ui,sans-serif;text-align:center;line-height:1.6}
 #compose-startup[data-slow] .cp-startup-recovery{display:block}
 #compose-startup .cp-startup-recovery a{color:inherit;text-decoration:underline}
 html[data-compose-starting] #compose-startup[data-ready]{opacity:0;pointer-events:none;transition:opacity 120ms ease-out}
 @media(prefers-reduced-motion:no-preference){
-  html[data-compose-starting] #compose-startup .cp-sweep-prism{animation:cp-startup-prism 800ms cubic-bezier(.25,.65,.3,1) both}
-  html[data-compose-starting] #compose-startup .cp-beam-prism{animation:cp-startup-beam 800ms linear both}
+  html[data-compose-starting] #compose-startup .cp-startup-mark{animation:cp-startup-lock 280ms 430ms cubic-bezier(.25,.8,.25,1) both}
+  html[data-compose-starting] #compose-startup .cp-face{transform-origin:50px 51px;animation:cp-startup-fold 330ms var(--fold-delay) cubic-bezier(.25,.8,.25,1) both}
+  html[data-compose-starting] #compose-startup .cp-startup-letter{animation:cp-startup-letter ${LETTER_DURATION}ms var(--letter-delay) cubic-bezier(.25,.8,.25,1) both}
 }
-@keyframes cp-startup-prism{0%{clip-path:inset(0 100% 0 0) view-box}48%,52%{clip-path:inset(0) view-box}100%{clip-path:inset(0 0 0 100%) view-box}}
-@keyframes cp-startup-beam{0%{opacity:0;transform:translateX(0)}10%,75%{opacity:1}100%{opacity:0;transform:translateX(var(--sweep-travel))}}
+@keyframes cp-startup-lock{from{transform:translateX(214px)}to{transform:translateX(0)}}
+@keyframes cp-startup-fold{from{opacity:.2;transform:translate(var(--fold-x),var(--fold-y)) rotate(var(--fold-angle))}to{opacity:1;transform:none}}
+@keyframes cp-startup-letter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){html[data-compose-starting] #compose-startup[data-ready]{transition:none}}
 </style>
 <div id="compose-startup">
   <div class="cp-startup-center">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" aria-hidden="true" focusable="false"><g transform="translate(0 3)">${faces}</g>${effects}</svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="5 -32 530 180" aria-hidden="true" focusable="false"><g class="cp-startup-mark"><g transform="translate(0 3)">${faces}</g></g><g transform="translate(92 10) scale(1.26)"><g class="cp-word" fill-rule="evenodd">${glyphs}</g></g></svg>
     <span role="status" class="cp-startup-sr">Loading Compose</span>
     <div class="cp-startup-recovery" role="status">Compose is taking longer to load.<br/><a href="">Try again</a></div>
   </div>
 </div>
 <script>
   if (document.documentElement.hasAttribute('data-compose-starting')) {
+    var cpSplash = document.getElementById('compose-startup');
+    cpSplash.dataset.startedAt = String(performance.now());
     setTimeout(function () {
       var splash = document.getElementById('compose-startup');
       if (splash && !splash.hasAttribute('data-ready')) splash.setAttribute('data-slow', '');

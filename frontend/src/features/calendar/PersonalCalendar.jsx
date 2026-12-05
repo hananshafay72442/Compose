@@ -125,7 +125,7 @@ export default function PersonalCalendar() {
                 <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelection(today); }}>Today</button>
                 <button type="button" aria-label="Next month" onClick={() => move(1)}>›</button></div>
         </div>
-        {!loaded && <p role="status">Loading calendar…</p>}
+        {!loaded && <p data-startup-pending="true" role="status">Loading calendar…</p>}
         {loaded?.error && <p role="alert">{loaded.error} <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
         {view === 'month' ? <div className={styles.grid} role="group" aria-label={first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <div className={styles.weekday} key={day}>{day}</div>)}

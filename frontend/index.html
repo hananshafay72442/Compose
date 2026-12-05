@@ -17,11 +17,8 @@
       }
     </script>
     <script>
-      // Only initial workspace/auth entry or an installed-app launch uses the splash.
-      if (/^\/(dashboard|admin|login)(\/|$)/.test(location.pathname)
-          || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
-        document.documentElement.setAttribute('data-compose-starting', '');
-      }
+      // Fresh web app launches only, not client-side route changes.
+      document.documentElement.setAttribute('data-compose-starting', '');
     </script>
     <link rel="icon" type="image/png" sizes="192x192" href="/compose-fold-192.png" />
     <link rel="icon" type="image/svg+xml" href="/compose-fold.svg" />

@@ -49,16 +49,17 @@ export default function SupportPage() {
 
 function FeedbackPanel() {
     const [tickets, setTickets] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState(null);
     const [error, setError] = useState('');
     useEffect(() => {
         const controller = new AbortController();
         api('/support', { signal: controller.signal }).then(data => setTickets(data.tickets)).catch(err => {
             if (!controller.signal.aborted) setError(err.message);
-        });
+        }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, []);
-    return <aside className={styles.report} aria-labelledby="feedback-title">
+    return <aside className={styles.report} aria-labelledby="feedback-title" data-startup-pending={loading}>
         <h2 id="feedback-title">Feedback</h2>
         <p>Share your experience with Compose or suggest an improvement.</p>
         <Link className={styles.primary} to="/feedback">Leave feedback <span aria-hidden="true">→</span></Link>

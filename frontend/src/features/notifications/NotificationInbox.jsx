@@ -18,7 +18,7 @@ export default function NotificationInbox({ page = false, onOpenLink, backLink }
             </button>
         </header>
         {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
-        {loading ? <p className={styles.empty}>Loading notifications…</p>
+        {loading ? <p className={styles.empty} data-startup-pending="true">Loading notifications…</p>
             : !notifications.length ? <p className={styles.empty}>You’re all caught up.</p>
             : <ul>{notifications.map(row => <NotificationItem key={row.id} row={row} timezone={settings?.timezone} read={read} dismiss={dismiss} onOpenLink={onOpenLink} />)}</ul>}
         {nextCursor && <button type="button" className={styles.loadMore} onClick={more}>Earlier notifications</button>}

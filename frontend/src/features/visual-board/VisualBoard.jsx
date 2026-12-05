@@ -371,7 +371,7 @@ export default function VisualBoard({ room, members, revision }) {
                 <BoardThreads threads={threads} positions={positions} firstPin={threading ? startPin?.id : null}
                     looseEnd={camera.panning ? null : looseEnd} />
             </div>
-            {!result && !loadError && <p className={styles.boardStatus} role="status">Loading pins…</p>}
+            {!result && !loadError && <p className={styles.boardStatus} data-startup-pending="true" role="status">Loading pins…</p>}
             {result && !visible.length && <div className={styles.boardStatus}>
                 <strong>{pins.length ? 'No matching pins' : 'Start your visual board'}</strong>
                 <p>{pins.length ? 'Clear your search and filters to see all pins.'

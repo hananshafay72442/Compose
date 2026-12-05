@@ -1,17 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { startupMarkup } from '../src/app/startupMarkup.js';
-import { finishStartup } from '../src/app/finishStartup.js';
+import { startupMarkup, LOCK_END, LETTER_START, FOLD_DURATION } from '../src/app/startupMarkup.js';
+import { finishStartup, waitForStartup, initialContentPending, STARTUP_TIMEOUT } from '../src/app/finishStartup.js';
 
-test('first-paint splash reuses the three original Compose faces and prism effect', () => {
+test('first-paint splash uses original faces and delays all letters until the mark locks', () => {
     const original = readFileSync(new URL('../src/brand/logo/motion/violet/fold.svg', import.meta.url), 'utf8');
     const html = startupMarkup(original);
     const originalFaces = original.match(/<g class="cp-faces">([\s\S]*?)<\/g>/)[1];
     assert.ok(html.includes(originalFaces));
-    assert.ok(html.includes('id="cp-startup-prism"'));
-    assert.ok(html.includes('class="cp-beam-prism"') || html.includes('cp-sweep-beam cp-beam-prism'));
-    assert.ok(html.includes('800ms'));
+    assert.equal((html.match(/class="cp-startup-letter"/g)||[]).length,6);
+    assert.ok(LETTER_START>LOCK_END);
+    assert.ok(html.includes('--letter-delay:'+LETTER_START+'ms'));
+    assert.ok(html.includes('cp-startup-lock 280ms 430ms'));
+    assert.ok(html.includes('cp-startup-letter 260ms'));
+    assert.ok(html.includes('from{opacity:0;transform:translateY(8px)}'));
+    assert.ok(FOLD_DURATION>LETTER_START);
     assert.ok(html.includes('prefers-reduced-motion:no-preference'));
     assert.ok(html.includes('Loading Compose'));
     assert.ok(html.includes('Try again'));
@@ -64,4 +68,27 @@ test('reduced motion and non-workspace routes remove splash immediately', () => 
         assert.equal(f.removed(), true);
         assert.equal(f.callbacks.length, 0);
     }
+});
+
+test('initial content readiness waits for loading placeholders and non-lazy images',()=>{
+    assert.equal(initialContentPending(null),true);
+    assert.equal(initialContentPending({querySelector:()=>true}),true);
+    assert.equal(initialContentPending({querySelector:()=>null,querySelectorAll:()=>[{complete:false}]}),true);
+    assert.equal(initialContentPending({querySelector:()=>null,querySelectorAll:()=>[{complete:true}]}),false);
+});
+test('startup holds full wordmark while content is pending and releases after readiness',()=>{
+    const f=fixture();let now=0,busy=true;
+    f.splash.dataset={startedAt:'0'};
+    const get=f.doc.getElementById;
+    f.doc.getElementById=id=>id==='root'?{querySelector:()=>busy,querySelectorAll:()=>[]}:get();
+    f.doc.querySelector=()=>null;f.doc.defaultView.performance={now:()=>now};f.doc.defaultView.clearTimeout=()=>{};
+    const tick=t=>{now=t;f.callbacks.shift().callback();};
+    waitForStartup(f.doc);tick(0);tick(FOLD_DURATION+100);assert.equal(f.attrs.has('data-ready'),false);
+    busy=false;tick(FOLD_DURATION+200);assert.equal(f.attrs.has('data-ready'),false);
+    tick(FOLD_DURATION+300);assert.equal(f.attrs.has('data-ready'),true);
+});
+test('stalled initial content releases to existing recovery UI at safety timeout',()=>{
+    const f=fixture();f.splash.dataset={startedAt:'0'};
+    f.doc.querySelector=()=>null;f.doc.defaultView.performance={now:()=>STARTUP_TIMEOUT};f.doc.defaultView.clearTimeout=()=>{};
+    waitForStartup(f.doc);f.callbacks.shift().callback();assert.equal(f.attrs.has('data-ready'),true);
 });

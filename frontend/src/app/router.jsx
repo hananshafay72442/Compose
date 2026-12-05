@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { createBrowserRouter, redirect, Outlet } from 'react-router';
 import ConnectionErrorGate from './ConnectionErrorGate';
-import { finishStartup } from './finishStartup.js';
+import { finishStartup, waitForStartup } from './finishStartup.js';
 import { routePaths } from './routePaths';
 import { getUser } from '../features/auth/authApi';
 
@@ -95,7 +95,7 @@ const routes = [
 ];
 
 function StartupRoute() {
-    useLayoutEffect(() => { finishStartup(); }, []);
+    useLayoutEffect(() => waitForStartup(), []);
     return <><Outlet /><ConnectionErrorGate /></>;
 }
 

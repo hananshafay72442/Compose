@@ -258,7 +258,7 @@ function TaskBoard({ room, members }) {
           </button>
         </p>
       )}
-      {!data && !error && <p role="status">Loading tasks…</p>}
+      {!data && !error && <p data-startup-pending="true" role="status">Loading tasks…</p>}
       {data && (
         <div className={styles.columns}>
           {statuses.map(([status, label]) => (

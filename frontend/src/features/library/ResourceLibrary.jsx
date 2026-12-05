@@ -269,7 +269,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
                 <input ref={filePicker} hidden type="file" accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
             </div>}
-            {!data && !loadError && <div className={styles.loading} role="status"><span />Loading resources…</div>}
+            {!data && !loadError && <div className={styles.loading} data-startup-pending="true" role="status"><span />Loading resources…</div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
         {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}
