@@ -23,7 +23,7 @@ function splitLegacyTableRow(line){
       :withoutLeading;
   });
 }
-function parseTable(value){
+export function parseTable(value){
   const source=String(value||'');
   try{
     const parsed=JSON.parse(source);
