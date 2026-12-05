@@ -55,3 +55,24 @@ test('highlight survives checkpoint restoration and removal without changing tex
  text.format(0,1,{highlight:'invalid'});assert.throws(()=>project(doc),/Invalid text mark/);
  doc.destroy();restored.destroy();
 });
+
+test('disconnected edits converge with a saved peer and survive reload without duplicate text',()=>{
+ const id='00000000-0000-4000-8000-000000000001';
+ const server=new Y.Doc(),a=new Y.Doc(),b=new Y.Doc(),reloaded=new Y.Doc();
+ try{
+  server.getArray('blocks').push([newBlock(id,'paragraph','Shared')]);
+  const initial=Y.encodeStateAsUpdate(server);
+  Y.applyUpdate(a,initial);Y.applyUpdate(b,initial);
+  a.getArray('blocks').get(0).get('text').insert(0,'Offline ');
+  b.getArray('blocks').get(0).get('text').insert(6,' peer');
+  Y.applyUpdate(server,Y.encodeStateAsUpdate(b));
+  const persisted=Y.encodeStateAsUpdate(server);
+  Y.applyUpdate(reloaded,persisted);
+  const reconnect=Y.encodeStateAsUpdate(a,Y.encodeStateVector(reloaded));
+  Y.applyUpdate(reloaded,reconnect);Y.applyUpdate(reloaded,reconnect);
+  const merged=Y.encodeStateAsUpdate(reloaded);
+  Y.applyUpdate(a,merged);Y.applyUpdate(b,merged);
+  assert.equal(project(reloaded)[0].text,'Offline Shared peer');
+  assert.deepEqual(project(a),project(b));assert.deepEqual(project(a),project(reloaded));
+ }finally{for(const doc of [server,a,b,reloaded])doc.destroy();}
+});

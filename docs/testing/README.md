@@ -33,3 +33,9 @@ These regressions check query behavior and correctness, not latency with 100,000
 - Backup restoration is exercised against an isolated database.
 
 See [dated capacity results](capacity-results.md) for measurements and their limits. Raw JSON belongs in the harness results folder or workflow artifacts, not among user guides.
+
+## Stability release gate
+
+The Launch checks workflow now also runs the Yjs/schema regression suite and builds the production collaboration bundle before building the frontend with it. The offline-merge regression simulates a disconnected peer returning after another peer's saved edit, including repeated updates. It does not replace browser-level reconnect and server-restart tests.
+
+The initial collaboration ticket request retries transient transport failures and retryable HTTP responses with capped backoff. It stops on permission errors or navigation away; it does not retry document writes. A failed initial module download may still require a browser reload. The GitHub webhook regression uses mocked commit verification and tests replay and identity isolation. Live GitHub delivery, the ten-user warm-service live update target, database/file restoration, and student acceptance are still outstanding.

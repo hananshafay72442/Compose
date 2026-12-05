@@ -2,9 +2,9 @@ name: Launch checks
 on:
   push:
     branches: [main]
-    paths: ['backend/**', 'frontend/**', '.github/workflows/launch-checks.yml']
+    paths: ['backend/**', 'frontend/**', 'collaboration/**', 'Dockerfile', '.github/workflows/launch-checks.yml']
   pull_request:
-    paths: ['backend/**', 'frontend/**', '.github/workflows/launch-checks.yml']
+    paths: ['backend/**', 'frontend/**', 'collaboration/**', 'Dockerfile', '.github/workflows/launch-checks.yml']
 permissions:
   contents: read
 jobs:
@@ -26,5 +26,25 @@ jobs:
         working-directory: backend
         run: python -m unittest discover -s tests -q
       - name: Frontend build
+        working-directory: frontend
+        run: npm ci --include=dev && npm run build
+  collaboration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install collaboration dependencies
+        working-directory: collaboration
+        run: npm install --no-audit --no-fund
+      - name: Concurrent editing and schema regressions
+        working-directory: collaboration
+        run: npm test
+      - name: Build the production collaboration client
+        working-directory: collaboration
+        run: npm run build:client
+      - name: Build frontend with production collaboration bundle
         working-directory: frontend
         run: npm ci --include=dev && npm run build

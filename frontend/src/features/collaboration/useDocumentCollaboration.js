@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
+import {retryCollaborationTicket} from './collaborationRetry.js';
 import { bindDocumentText } from './documentText';
 import {bindRichText} from './richDocumentText';
 import {blockFormat,seedText,marks,alignments,markActive,formattedRuns,valueMarks,validMark} from './documentFormatting';
@@ -12,11 +13,15 @@ export default function useDocumentCollaboration(endpoint, id) {
     if (!id) return;
     let cancelled = false, provider, doc, undo;
     const controller = new AbortController();
-    const initial = setTimeout(() => setState(empty), 0);
+    setState({...empty,endpoint});
     async function connect() {
       try {
+        const ticket = await retryCollaborationTicket(
+          signal => api(endpoint+'/collaboration-ticket', {method:'POST',body:{},signal}),
+          {signal:controller.signal,onRetry:()=>{if(!cancelled)setState(old=>({...old,ready:false,status:'Reconnecting'}));}}
+        );
+        if(cancelled)return;
         const lib = await import(/* @vite-ignore */ `${location.origin}/compose-collaboration.js`);
-        const ticket = await api(endpoint+'/collaboration-ticket', { method:'POST', body:{}, signal:controller.signal });
         if (cancelled) return;
         doc = new lib.Y.Doc();
         const array = doc.getArray('blocks'), origin = Symbol('document-local-edit');
@@ -45,7 +50,7 @@ export default function useDocumentCollaboration(endpoint, id) {
       } catch (error) { if (!cancelled) setState(old => ({ ...old,ready:false,status:error.message })); }
     }
     connect();
-    return () => { cancelled=true; clearTimeout(initial); controller.abort(); live.current=null; provider?.destroy(); undo?.destroy(); doc?.destroy(); };
+    return () => { cancelled=true; controller.abort(); live.current=null; provider?.destroy(); undo?.destroy(); doc?.destroy(); };
   }, [endpoint,id]);
   const bind = useCallback((id, field) => {
     const l=live.current, block=l?.array.toArray().find(map=>map.get('id')===id);
@@ -107,5 +112,5 @@ export default function useDocumentCollaboration(endpoint, id) {
   },[]);
   const undo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.undo();},[]);
   const redo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.redo();},[]);
-  return {...state,bind,focus,setText,add,remove,kind,replace,format,undo,redo};
+  return {...(id&&state.endpoint===endpoint?state:empty),bind,focus,setText,add,remove,kind,replace,format,undo,redo};
 }
