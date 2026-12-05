@@ -64,3 +64,39 @@
 @media (max-width: 600px) {
     .dangerZone { margin-top: 30px; }
 }
+
+.settingsSelect {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-width: 0;
+    padding: 12px 42px 12px 14px;
+    border: 1px solid var(--border-field);
+    border-radius: var(--radius-control);
+    color: var(--text);
+    background-color: var(--surface-soft);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a9a4c4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.settingsSelect:hover:not(:disabled) {
+    border-color: var(--accent);
+    background-color: var(--surface);
+}
+.settingsSelect:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+.settingsSelect:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+.settingsSelect option {
+    color: var(--text);
+    background: var(--surface);
+}
