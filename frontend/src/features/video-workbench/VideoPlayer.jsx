@@ -37,6 +37,10 @@ export default function VideoPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isFull, setIsFull] = useState(false);
+  const [ready,setReady]=useState(false);
+  const [volume,setVolume]=useState(100);
+  const [rate,setRate]=useState(1);
+  const [rates,setRates]=useState([1]);
 
   // Read the player's current time a few times per second.
   useEffect(() => {
@@ -59,6 +63,11 @@ export default function VideoPlayer({
     playerRef.current = event.target;
     onDuration(event.target.getDuration());
     setIsMuted(event.target.isMuted());
+    setReady(true);
+    setVolume(event.target.getVolume());
+    const available=event.target.getAvailablePlaybackRates();
+    setRates(available?.length?available:[1]);
+    setRate(event.target.getPlaybackRate());
   }
 
   function onStateChange(event) {
@@ -69,6 +78,7 @@ export default function VideoPlayer({
   }
 
   function onPlayerError() {
+    setReady(false);playerRef.current=null;
     setError("This video can't be played (private or embedding is blocked).");
   }
 
@@ -91,6 +101,9 @@ export default function VideoPlayer({
     }
   }
 
+  function changeVolume(value){const player=playerRef.current;if(!player)return;player.setVolume(value);setVolume(value);if(value>0&&player.isMuted()){player.unMute();setIsMuted(false);}}
+  function changeRate(value){if(rates.includes(value)&&playerRef.current)playerRef.current.setPlaybackRate(value);}
+
   async function toggleFull() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -101,10 +114,7 @@ export default function VideoPlayer({
 
   return (
     <section className="wb-card wb-player-card">
-      <p className="wb-hint">
-        Each person controls their own playback. Changing the version opens a
-        separate discussion; old notes do not move to a new cut.
-      </p>
+      <div className="wb-player-heading"><div><span className="wb-eyebrow">Recording</span><h3>{recording.title||"Shared video"}</h3></div><span className="wb-version-pill">Version {recording.version}</span></div>
 
       {error && (
         <p className="wb-inline-error" role="alert">
@@ -113,8 +123,8 @@ export default function VideoPlayer({
       )}
 
       {videoId && allowedVideo !== videoId ? <div className="wb-video-placeholder">
-        <h3>Load the YouTube player?</h3><p>YouTube receives your IP address and browser information when the player loads and may use its own storage. Your notes remain available without loading it.</p>
-        <button type="button" onClick={() => setAllowedVideo(videoId)}>Load this video</button>
+        <span className="wb-placeholder-play" aria-hidden="true">▶</span><h3>Load the YouTube player?</h3><p>YouTube receives your IP address and browser information when the player loads and may use its own storage. Your notes remain available without loading it.</p>
+        <button type="button" className="wb-button wb-button-primary" onClick={() => setAllowedVideo(videoId)}>Load this video</button>
         <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
         <a href="/cookies">Privacy choices</a>
       </div> : videoId ? (
@@ -127,6 +137,7 @@ export default function VideoPlayer({
               iframeClassName="wb-youtube-frame"
               onReady={onPlayerReady}
               onStateChange={onStateChange}
+              onPlaybackRateChange={event=>setRate(event.data)}
               onError={onPlayerError}
             />
           </div>
@@ -139,6 +150,8 @@ export default function VideoPlayer({
             isPlaying={isPlaying}
             isMuted={isMuted}
             isFull={isFull}
+            ready={ready} volume={volume} rate={rate} rates={rates}
+            onVolume={changeVolume} onRate={changeRate}
             onTogglePlay={togglePlay}
             onToggleMute={toggleMute}
             onToggleFull={toggleFull}
@@ -150,7 +163,7 @@ export default function VideoPlayer({
               <span className="wb-version-pill">Version {recording.version}</span>
               <span>{recording.title || "Loaded recording"}</span>
               <span className="wb-source">
-                {sourceUrl || recording.source_url}
+                <a href={sourceUrl || recording.source_url || `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
               </span>
             </div>
           )}

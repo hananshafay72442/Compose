@@ -90,10 +90,9 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
       <header className="wb-header">
         <div className="wb-header-copy">
           <p className="wb-eyebrow">Review together</p>
-          <h2 className="wb-title">Video workbench</h2>
+          <h2 className="wb-title">Video review</h2>
           <p className="wb-subtitle">
-            Watch a recording and keep every question attached to the exact
-            moment it belongs to.
+            Review at your own pace. Notes stay attached to this recording version.
           </p>
         </div>
 

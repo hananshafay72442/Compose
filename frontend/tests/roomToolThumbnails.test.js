@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-
-test('all room tools have compact local WebP thumbnail assets',()=>{
-  for(const id of ['pulse','visual-board','board','videos','tasks']){
-    const data=readFileSync(new URL('../public/room-tools/'+id+'.webp',import.meta.url));
-    assert.equal(data.toString('ascii',0,4),'RIFF');
-    assert.equal(data.toString('ascii',8,12),'WEBP');
-    assert.ok(data.length<16000);
-  }
+test('all five tools use complete lightweight local vector illustrations',()=>{
+ const source=readFileSync(new URL('../src/features/rooms/RoomDetail.jsx',import.meta.url),'utf8');
+ assert.ok(source.includes('/room-tools/${id}.svg'));
+ for(const id of ['pulse','visual-board','board','videos','tasks']){
+  const svg=readFileSync(new URL('../public/room-tools/'+id+'.svg',import.meta.url),'utf8');
+  assert.match(svg,/viewBox="0 0 480 270"/);
+  assert.match(svg,/<\/svg>$/);
+  assert.ok((svg.match(/<rect /g)||[]).length>=15);
+  assert.ok(svg.length<24000);
+  assert.doesNotMatch(svg,/<script|<image|<foreignObject/i);
+ }
 });

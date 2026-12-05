@@ -58,7 +58,7 @@ function RoomTools({ tools, roomUrl }) {
         <ul className={styles.toolGrid}>
             {tools.map(([id, title, icon, description]) => <li key={id}>
                 <Link to={roomUrl(id)} preventScrollReset>
-                    <img className={styles.toolThumbnail} src={`/room-tools/${id}.webp`} alt="" width={288} height={162} decoding="async" />
+                    <img className={styles.toolThumbnail} src={`/room-tools/${id}.svg`} alt="" width={480} height={270} decoding="async" />
                     <div className={styles.toolCardBody}>
                         <RoomMark name={title} icon={icon} />
                         <span className={styles.toolCardCopy}><strong>{title}</strong><small>{description}</small></span>

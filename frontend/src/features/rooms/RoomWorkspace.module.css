@@ -125,7 +125,7 @@
 }
 .toolGrid a:is(:hover, :focus-visible) { border-color: var(--accent-border); background: var(--accent-soft); }
 .toolThumbnail {
-    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;
     border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--accent-soft);
 }
 .toolCardBody { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
@@ -302,3 +302,6 @@
     .toolGrid a small { font-size: .72rem; }
 }
 @media (max-width: 320px) { .toolGrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Complete, uncropped tool artwork. */
+.toolGrid a{gap:10px}.toolThumbnail{background:#f1f4f2;border-color:var(--border)}.toolCardBody{align-items:flex-start}.toolCardCopy{gap:5px}.toolGrid a small{line-height:1.45}

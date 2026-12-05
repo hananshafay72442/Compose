@@ -43,6 +43,7 @@ export default function NotesPanel({
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshError,setRefreshError]=useState("");
   const listRef = useRef(null);
 
   const authors = useMemo(
@@ -90,8 +91,8 @@ export default function NotesPanel({
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      await onRefresh?.();
-    } finally {
+      setRefreshError("");await onRefresh?.();
+    } catch(error){setRefreshError(error.message||"Could not refresh discussion.");} finally {
       setRefreshing(false);
     }
   }
@@ -119,6 +120,7 @@ export default function NotesPanel({
         </button>
       </div>
 
+      {refreshError&&<p className="wb-inline-error" role="alert">{refreshError}</p>}
       <div className="wb-notes-summary" aria-live="polite">
         <span>
           {notes.length} {notes.length === 1 ? "thread" : "threads"}
