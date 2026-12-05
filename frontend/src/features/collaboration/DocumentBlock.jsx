@@ -16,7 +16,12 @@ function splitTableRow(line){
   }
   if(escaped)cell+='\\';
   cells.push(cell);
-  return cells;
+  return cells.map((value,index)=>{
+    const withoutLeading=index>0&&value.startsWith(' ')?value.slice(1):value;
+    return index<cells.length-1&&withoutLeading.endsWith(' ')
+      ?withoutLeading.slice(0,-1)
+      :withoutLeading;
+  });
 }
 function parseTable(value){
   const normalized=String(value||'').replace(/(?<!\\)\\n/g,'\n');
