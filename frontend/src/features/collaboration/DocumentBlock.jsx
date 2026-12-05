@@ -19,7 +19,8 @@ function splitTableRow(line){
   return cells;
 }
 function parseTable(value){
-  const lines=(value||'').split(/\r?\n/);
+  const normalized=String(value||'').replace(/(?<!\\)\\n/g,'\n');
+  const lines=normalized.split(/\r?\n/);
   const parsed=lines.map(splitTableRow);
   const width=Math.max(2,...parsed.map(row=>row.length));
   return parsed.map(row=>Array.from({length:width},(_,i)=>row[i]??''));
