@@ -113,21 +113,26 @@
 .toolsPage { max-width: 1170px; margin-inline: auto; padding: var(--room-space); }
 .toolsPage h1 { margin: 0 0 18px; color: var(--text); font: 650 clamp(1.5rem, 3vw, 2.15rem)/1.2 var(--font-display); }
 .toolGrid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
     gap: clamp(8px, 1.2vw, 16px); margin: 0; padding: 0; list-style: none;
 }
 .toolGrid li { display: flex; min-width: 0; }
 .toolGrid a {
-    display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 90px;
+    display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 14px; min-width: 0; min-height: 90px;
     padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-panel);
     background: var(--surface-soft); color: var(--text); text-decoration: none;
     transition: border-color 160ms ease, background-color 160ms ease;
 }
 .toolGrid a:is(:hover, :focus-visible) { border-color: var(--accent-border); background: var(--accent-soft); }
-.toolGrid a > span:nth-child(2) { display: grid; flex: 1; min-width: 0; gap: 4px; }
+.toolThumbnail {
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+    border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--accent-soft);
+}
+.toolCardBody { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.toolCardCopy { display: grid; flex: 1; min-width: 0; gap: 4px; }
 .toolGrid a strong { font: 650 .96rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .toolGrid a small { color: var(--text-secondary); font-size: .78rem; line-height: 1.35; }
-.toolGrid a > svg { flex: none; color: var(--text-muted); }
+.toolCardBody > svg { flex: none; color: var(--text-muted); }
 .content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 .events, .errorBanner { padding: var(--room-space); }
 .errorBanner { flex: none; }
@@ -285,3 +290,15 @@
     .shell[data-sidebar-resizing] .sidebarResize::after { background:var(--accent); }
     .workspace[data-sidebar-open='false'] .sidebarResize[data-side='groups'] { display:none; }
 }
+
+/* Thumbnails stay compact on narrow room views without losing the text labels. */
+@media (max-width: 480px) {
+    .toolGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .toolGrid a { padding: 8px; gap: 9px; }
+    .toolCardBody { gap: 6px; align-items: flex-start; flex-wrap: wrap; }
+    .toolCardBody > svg { display: none; }
+    .toolCardCopy { flex: 1 1 100%; }
+    .toolGrid a strong { font-size: .85rem; }
+    .toolGrid a small { font-size: .72rem; }
+}
+@media (max-width: 320px) { .toolGrid { grid-template-columns: minmax(0, 1fr); } }
