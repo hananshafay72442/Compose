@@ -8,8 +8,7 @@ const icons={
  mute:<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>,
  full:<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>,
  exit:<path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>,
- back:<><path d="M10 5 4 10l6 5M4 10h10a6 6 0 0 1 0 12"/><path d="M12 4h1m4 0h1"/></>,
- forward:<><path d="m14 5 6 5-6 5m6-5H10a6 6 0 0 0 0 12"/><path d="M6 4h1m4 0h1"/></>
+
 };
 function ControlIcon({name}){return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>}
 function IconButton({name,label,onClick,disabled=false}){return <button type="button" className="wb-player-button" aria-label={label} title={label} disabled={disabled} onClick={onClick}><ControlIcon name={name}/></button>}

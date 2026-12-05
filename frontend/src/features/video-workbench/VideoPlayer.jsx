@@ -31,7 +31,6 @@ export default function VideoPlayer({
 }) {
   const boxRef = useRef(null);
   const videoId = recording.external_id;
-  const sourceUrl = recording.source_url;
   const [allowedVideo, setAllowedVideo] = useState(null);
   const [error, setError] = useState("");
   const [isPlaying, setIsPlaying] = useState(false);
@@ -163,7 +162,7 @@ export default function VideoPlayer({
               <span className="wb-version-pill">Version {recording.version}</span>
               <span>{recording.title || "Loaded recording"}</span>
               <span className="wb-source">
-                <a href={sourceUrl || recording.source_url || `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+                <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
               </span>
             </div>
           )}
