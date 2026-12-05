@@ -6,15 +6,15 @@ import styles from './Documents.module.css';
 import {blockTypes} from './documentTypes';
 function safeLink(value){try{const url=new URL(value.trim());return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}}
 const renderRuns=runs=>runs.map((run,i)=><span key={i} style={runStyle(run)}>{run.text}</span>);
-function splitTableRow(line){
+function splitLegacyTableRow(line){
   const cells=[];let cell='',escaped=false;
   for(const char of line){
     if(escaped){cell+=char;escaped=false;}
-    else if(char==='\\')escaped=true;
+    else if(char==='\\\\')escaped=true;
     else if(char==='|'){cells.push(cell);cell='';}
     else cell+=char;
   }
-  if(escaped)cell+='\\';
+  if(escaped)cell+='\\\\';
   cells.push(cell);
   return cells.map((value,index)=>{
     const withoutLeading=index>0&&value.startsWith(' ')?value.slice(1):value;
@@ -24,14 +24,21 @@ function splitTableRow(line){
   });
 }
 function parseTable(value){
-  const normalized=String(value||'').replace(/(?<!\\)\\n/g,'\n');
-  const lines=normalized.split(/\r?\n/);
-  const parsed=lines.map(splitTableRow);
+  const source=String(value||'');
+  try{
+    const parsed=JSON.parse(source);
+    if(parsed?.type==='compose-table'&&parsed.version===1&&Array.isArray(parsed.rows)){
+      const width=Math.max(1,...parsed.rows.map(row=>Array.isArray(row)?row.length:0));
+      return parsed.rows.map(row=>Array.from({length:width},(_,i)=>String(row?.[i]??'')));
+    }
+  }catch{}
+  const normalized=source.replace(/(?<!\\\\)\\\\n/g,'\\n');
+  const parsed=normalized.split(/\\r?\\n/).map(splitLegacyTableRow);
   const width=Math.max(2,...parsed.map(row=>row.length));
   return parsed.map(row=>Array.from({length:width},(_,i)=>row[i]??''));
 }
 function serializeTable(rows){
-  return rows.map(row=>row.map(cell=>String(cell).replace(/\\/g,'\\\\').replace(/\|/g,'\\|')).join(' | ')).join('\n');
+  return JSON.stringify({type:'compose-table',version:1,rows});
 }
 export function RenderBlock({block}) {
   const style={textAlign:block.align||'left'};
@@ -106,7 +113,7 @@ const placeholders={paragraph:'Start writing…',heading:'Section heading',list:
 const DocumentBlock=memo(function DocumentBlock({block,index,active,editable,bind,onActivate,onKind,onDuplicate,onRemove,onComment,onSelection,onContext,onFormat,people,comments}) {
   const field=useRef(null), menu=useRef(null), menuId=useId();
   const rich=richKind(block.kind);
-  useEffect(()=>{if(!active||!editable||!field.current)return;const node=field.current,cleanup=bind(block.id,node);node.focus({preventScroll:true});return cleanup;},[active,editable,bind,block.id,block.binding,rich,block.kind]);
+  useEffect(()=>{if(!active||!editable||!field.current)return;const node=field.current,cleanup=bind(block.id,node);if(block.kind!=='table')node.focus({preventScroll:true});return cleanup;},[active,editable,bind,block.id,block.binding,rich,block.kind]);
   useEffect(()=>{if(!active||!editable||!rich)return;const doc=field.current?.ownerDocument;if(!doc)return;const listener=()=>onSelection(block.id,field.current);doc.addEventListener('selectionchange',listener);return()=>doc.removeEventListener('selectionchange',listener);},[active,editable,rich,block.id,onSelection]);
   function comment(){onComment(block.id,selectedText(field.current).slice(0,500));}
   return <article id={`document-block-${block.id}`} className={styles.block} data-active={active} data-kind={block.kind} data-peer={people.length>0}>
