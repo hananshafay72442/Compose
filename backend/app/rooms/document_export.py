@@ -3,6 +3,7 @@ from io import BytesIO
 from urllib.parse import urlsplit
 
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
@@ -36,6 +37,23 @@ def hyperlink(paragraph, value):
     paragraph._p.append(link)
 
 
+def formatted_paragraph(paragraph, block, runs):
+    paragraph.alignment = {'left': WD_ALIGN_PARAGRAPH.LEFT, 'center': WD_ALIGN_PARAGRAPH.CENTER,
+                           'right': WD_ALIGN_PARAGRAPH.RIGHT, 'justify': WD_ALIGN_PARAGRAPH.JUSTIFY}.get(block.get('align','left'), WD_ALIGN_PARAGRAPH.LEFT)
+    for part in runs:
+        run = paragraph.add_run(xml_text(part['text']))
+        for mark in ('bold','italic','underline'):
+            if part.get(mark) is True: setattr(run, mark, True)
+    return paragraph
+
+def formatted_lines(runs):
+    lines=[[]]
+    for run in runs:
+        for i, part in enumerate(run['text'].split('\n')):
+            if i: lines.append([])
+            if part: lines[-1].append({**run,'text':part})
+    return lines
+
 def word_document(saved, author='Compose'):
     document = Document()
     section = document.sections[0]
@@ -59,12 +77,13 @@ def word_document(saved, author='Compose'):
         document.add_paragraph(xml_text(saved.topic), 'Subtitle')
     for block in saved.blocks:
         kind, value = block.get('kind'), xml_text(block.get('text'))
+        runs = block.get('runs') or [{'text':value}]
         if kind == 'heading':
-            document.add_heading(value, 1)
+            formatted_paragraph(document.add_heading('', 1), block, runs)
         elif kind == 'list':
-            for line in value.splitlines():
-                if line.strip():
-                    document.add_paragraph(line, 'List Bullet')
+            for line in formatted_lines(runs):
+                if ''.join(run['text'] for run in line).strip():
+                    formatted_paragraph(document.add_paragraph(style='List Bullet'), block, line)
         elif kind == 'table':
             rows = [line.split('|') for line in value.split('\n')]
             columns = max(map(len, rows), default=1)
@@ -85,7 +104,7 @@ def word_document(saved, author='Compose'):
         elif kind == 'link':
             hyperlink(document.add_paragraph(), value.strip())
         else:
-            document.add_paragraph(value)
+            formatted_paragraph(document.add_paragraph(), block, runs)
     page = section.footer.paragraphs[0]
     page.alignment = 2
     field = OxmlElement('w:fldSimple')

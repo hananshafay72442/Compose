@@ -1,25 +1,31 @@
 import { memo, useEffect, useId, useRef } from 'react';
+import {formattedRuns,splitLines,runStyle,richKind} from './documentFormatting';
+import {selectedText} from './richDocumentText';
 import Icon from './DocumentIcon';
 import styles from './Documents.module.css';
 import {blockTypes} from './documentTypes';
 function safeLink(value){try{const url=new URL(value.trim());return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}}
+const renderRuns=runs=>runs.map((run,i)=><span key={i} style={runStyle(run)}>{run.text}</span>);
 export function RenderBlock({block}) {
-  if(block.kind==='heading')return <h2>{block.text}</h2>;
-  if(block.kind==='list')return <ul>{block.text.split('\n').filter(Boolean).map((text,i)=><li key={i}>{text}</li>)}</ul>;
+  const style={textAlign:block.align||'left'};
+  if(block.kind==='heading')return <h2 style={style}>{renderRuns(formattedRuns(block))}</h2>;
+  if(block.kind==='list')return <ul style={style}>{splitLines(block).filter(line=>line.length).map((line,i)=><li key={i}>{renderRuns(line)}</li>)}</ul>;
   if(block.kind==='table')return <div className={styles.tableWrap}><table><tbody>{block.text.split('\n').map((row,i)=><tr key={i}>{row.split('|').map((cell,j)=>i===0?<th key={j}>{cell.trim()}</th>:<td key={j}>{cell.trim()}</td>)}</tr>)}</tbody></table></div>;
   if(block.kind==='link'){const url=safeLink(block.text);if(url)return <a href={url} target="_blank" rel="noopener noreferrer">{block.text}</a>;}
-  return <p>{block.text}</p>;
+  return <p style={style}>{renderRuns(formattedRuns(block))}</p>;
 }
 const placeholders={paragraph:'Start writing…',heading:'Section heading',list:'One item per line…',table:'Column 1 | Column 2\nValue | Value',link:'https://…'};
-const DocumentBlock=memo(function DocumentBlock({block,index,active,editable,bind,onActivate,onKind,onDuplicate,onRemove,onComment,people,comments}) {
+const DocumentBlock=memo(function DocumentBlock({block,index,active,editable,bind,onActivate,onKind,onDuplicate,onRemove,onComment,onSelection,onContext,onFormat,people,comments}) {
   const field=useRef(null), menu=useRef(null), menuId=useId();
-  useEffect(()=>{if(!active||!editable||!field.current)return;const cleanup=bind(block.id,field.current);field.current.focus({preventScroll:true});return cleanup;},[active,editable,bind,block.id,block.binding]);
-  function comment(){const node=field.current;onComment(block.id,node?node.value.slice(node.selectionStart,node.selectionEnd).slice(0,500):'');}
+  const rich=richKind(block.kind);
+  useEffect(()=>{if(!active||!editable||!field.current)return;const node=field.current,cleanup=bind(block.id,node);node.focus({preventScroll:true});return cleanup;},[active,editable,bind,block.id,block.binding,rich]);
+  useEffect(()=>{if(!active||!editable||!rich)return;const doc=field.current?.ownerDocument;if(!doc)return;const listener=()=>onSelection(block.id,field.current);doc.addEventListener('selectionchange',listener);return()=>doc.removeEventListener('selectionchange',listener);},[active,editable,rich,block.id,onSelection]);
+  function comment(){onComment(block.id,selectedText(field.current).slice(0,500));}
   return <article id={`document-block-${block.id}`} className={styles.block} data-active={active} data-kind={block.kind} data-peer={people.length>0}>
     <div className={styles.blockGutter}><span>{String(index+1).padStart(2,'0')}</span>{comments>0&&<button type="button" title={`${comments} open comments`} aria-label={`Review ${comments} comments on section ${index+1}`} onClick={()=>onComment(block.id,null)}><Icon name="comment"/><small>{comments}</small></button>}</div>
     <div className={styles.blockBody}>
       {people.length>0&&<div className={styles.blockPeople}>{people.map(p=>p.name).join(', ')} {people.length===1?'is':'are'} here</div>}
-      {active&&editable?<><label className={styles.blockLabel}>{blockTypes.find(([kind])=>kind===block.kind)?.[1]}<span>{block.kind==='table'?'Separate columns with | and rows with a new line.':block.kind==='list'?'One item per line.':'Changes are shared as you type.'}</span></label><textarea ref={field} data-document-input={block.id} aria-label={`Section ${index+1} content`} maxLength={12000} rows={block.kind==='heading'?1:3} spellCheck={block.kind!=='link'} placeholder={placeholders[block.kind]}/></>
+      {active&&editable?<><label className={styles.blockLabel}>{blockTypes.find(([kind])=>kind===block.kind)?.[1]}<span>{block.kind==='table'?'Separate columns with | and rows with a new line.':block.kind==='list'?'One item per line.':'Changes are shared as you type.'}</span></label>{rich?<div ref={field} className={styles.richInput} data-document-input={block.id} data-placeholder={placeholders[block.kind]} data-empty="true" data-list={block.kind==='list'} style={{textAlign:block.align||'left'}} contentEditable="plaintext-only" suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Section ${index+1} content`} spellCheck onContextMenu={event=>onContext(event,block.id,field.current)} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.isComposing){const cmd={b:'bold',i:'italic',u:'underline'}[event.key.toLowerCase()];if(cmd){event.preventDefault();onFormat(cmd,block.id,field.current);}}}}/>:<textarea ref={field} data-document-input={block.id} aria-label={`Section ${index+1} content`} maxLength={12000} rows={3} spellCheck={block.kind!=='link'} placeholder={placeholders[block.kind]}/>} </>
       :<div className={styles.blockPreview} tabIndex={editable?0:undefined} role={editable?'button':undefined} aria-label={editable?`Edit section ${index+1}`:undefined} onClick={()=>editable&&onActivate(block.id)} onKeyDown={event=>{if(editable&&event.target===event.currentTarget&&['Enter',' '].includes(event.key)){event.preventDefault();onActivate(block.id);}}}>{block.text?<RenderBlock block={block}/>:<p className={styles.placeholder}>{editable?placeholders[block.kind]:'Empty section'}</p>}</div>}
     </div>
     {editable&&<div className={styles.blockActions}>

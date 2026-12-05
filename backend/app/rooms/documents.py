@@ -154,6 +154,7 @@ def edit_document(token,did):
             value=text(data.get('text'),12000)
             if value==current['text'] and kind==current['kind']: return details(row,room)
             blocks[idx]={**current,'text':value,'kind':kind,'version':revision}
+            if value != current['text']: blocks[idx].pop('runs',None)
     else: raise RoomAccessError('Choose a document operation.')
     row.blocks,row.revision=blocks,revision
     return saved(row,room,member,action!='add' or bool(data.get('text','').strip()))

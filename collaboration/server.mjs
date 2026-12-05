@@ -44,7 +44,7 @@ const server=new Server({
         const stored=await bridge('load',{document:documentName,uid:context.uid,version:context.version});
         if(stored.state){Y.applyUpdate(document,Buffer.from(stored.state,'base64'));}
         else{
-            document.getArray('blocks').push(stored.blocks.map(b=>newBlock(b.id,b.kind,b.text)));
+            document.getArray('blocks').push(stored.blocks.map(b=>newBlock(b.id,b.kind,b.text,b.runs,b.align)));
             await persist(documentName,document,true);
         }
         return document;

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { bindDocumentText } from './documentText';
+import {bindRichText} from './richDocumentText';
+import {blockFormat,seedText,marks,alignments,markActive,formattedRuns} from './documentFormatting';
 
 const empty = { ready:false, initialized:false, blocks:[], people:[], status:'Connecting', pending:false, canUndo:false, canRedo:false };
 export default function useDocumentCollaboration(endpoint, id) {
@@ -22,7 +24,7 @@ export default function useDocumentCollaboration(endpoint, id) {
         const stacks = () => { if (!cancelled) setState(old => ({ ...old, canUndo:undo.undoStack.length>0, canRedo:undo.redoStack.length>0 })); };
         const refresh = () => {
           if (cancelled) return;
-          const blocks = array.toArray().map(map => ({ id:map.get('id'), kind:map.get('kind'), text:map.get('text').toString(),binding:map.get('text') }));
+          const blocks = array.toArray().map(map => ({ id:map.get('id'), kind:map.get('kind'), text:map.get('text').toString(),...blockFormat(map),binding:map.get('text') }));
           setState(old => ({ ...old, blocks, pending:Boolean(provider?.hasUnsyncedChanges) }));
         };
         const people = () => {
@@ -47,13 +49,13 @@ export default function useDocumentCollaboration(endpoint, id) {
   }, [endpoint,id]);
   const bind = useCallback((id, field) => {
     const l=live.current, block=l?.array.toArray().find(map=>map.get('id')===id);
-    return block ? bindDocumentText(field,block.get('text'),l.doc,l.origin,l.undo) : undefined;
+    return block ? (field.tagName==='TEXTAREA'?bindDocumentText:bindRichText)(field,block.get('text'),l.doc,l.origin,l.undo) : undefined;
   }, []);
   const focus = useCallback(id => live.current?.provider.setAwarenessField('section',id || null), []);
   const add = useCallback((kind, after, source) => {
     const l=live.current;if (!l || l.readOnly) return null;
     const id=crypto.randomUUID(), map=new l.Y.Map(), text=new l.Y.Text();
-    map.set('id',id);map.set('kind',kind);map.set('text',text);if(source) text.insert(0,source);
+    map.set('id',id);map.set('kind',kind);map.set('text',text);if(source){seedText(text,source);if(source.align)map.set('align',source.align);}
     const index=l.array.toArray().findIndex(row=>row.get('id')===after);
     l.undo.stopCapturing();l.doc.transact(()=>l.array.insert(index<0?l.array.length:index+1,[map]),l.origin);l.undo.stopCapturing();
     return id;
@@ -70,10 +72,22 @@ export default function useDocumentCollaboration(endpoint, id) {
   const replace = useCallback(blocks => {
     const l=live.current;if(!l||l.readOnly)return;
     l.undo.stopCapturing();l.doc.transact(()=>{l.array.delete(0,l.array.length);l.array.push(blocks.map(b=>{
-      const map=new l.Y.Map(), text=new l.Y.Text();map.set('id',b.id);map.set('kind',b.kind);map.set('text',text);if(b.text)text.insert(0,b.text);return map;
+      const map=new l.Y.Map(), text=new l.Y.Text();map.set('id',b.id);map.set('kind',b.kind);map.set('text',text);seedText(text,b);if(b.align)map.set('align',b.align);return map;
     }));},l.origin);l.undo.stopCapturing();
   }, []);
+  const format = useCallback((id,command,range) => {
+    const l=live.current,block=l?.array.toArray().find(map=>map.get('id')===id);
+    if(!block||l.readOnly||!['paragraph','heading','list'].includes(block.get('kind')))return;
+    const text=block.get('text');
+    l.undo.stopCapturing();l.doc.transact(()=>{
+      if(marks.includes(command)&&range){
+        const start=Math.max(0,Math.min(text.length,range.start)),end=Math.max(start,Math.min(text.length,range.end));
+        if(end>start){const enabled=markActive(formattedRuns({text:text.toString(),...blockFormat(block)}),start,end,command);text.format(start,end-start,{[command]:enabled?null:true});}
+      }else if(alignments.includes(command)){if(command==='left')block.delete('align');else block.set('align',command);}
+      else if(command==='list')block.set('kind',block.get('kind')==='list'?'paragraph':'list');
+    },l.origin);l.undo.stopCapturing();
+  },[]);
   const undo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.undo();},[]);
   const redo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.redo();},[]);
-  return {...state,bind,focus,add,remove,kind,replace,undo,redo};
+  return {...state,bind,focus,add,remove,kind,replace,format,undo,redo};
 }

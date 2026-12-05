@@ -44,7 +44,7 @@
 .role { flex: none; font-size: .66rem; color: var(--accent-strong); background: var(--accent-soft); padding: 4px 6px; border-radius: 4px; text-transform: capitalize; }
 .section .empty { padding-block: 12px; }
 .section .refreshError { color: var(--error); }
-.settings { padding: 0 16px 16px; }
+.settings { padding: 14px 16px 16px; }
 .settings > section { max-width: none; padding: 0; }
 .settings > section > header { display: none; }
 .settings p { color: var(--text-muted); font-size: .76rem; line-height: 1.6; overflow-wrap: anywhere; }

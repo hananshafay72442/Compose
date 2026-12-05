@@ -96,7 +96,19 @@ def store():
         bid,kind,text=b.get('id'),b.get('kind'),b.get('text')
         if not isinstance(bid,str) or not re.fullmatch(r'[0-9a-f-]{36}',bid) or bid in seen or kind not in ('paragraph','heading','list','table','link') or not isinstance(text,str) or len(text)>12000: abort(400)
         seen.add(bid)
-        clean.append({'id':bid,'kind':kind,'text':text})
+        block={'id':bid,'kind':kind,'text':text}
+        align=b.get('align','left')
+        if align not in ('left','center','right','justify'): abort(400)
+        if align!='left': block['align']=align
+        if 'runs' in b:
+            runs=b['runs']
+            marks=('bold','italic','underline')
+            if not isinstance(runs,list) or len(runs)>12000: abort(400)
+            for run in runs:
+                if not isinstance(run,dict) or not isinstance(run.get('text'),str) or not run['text'] or any(k!='text' and (k not in marks or v is not True) for k,v in run.items()): abort(400)
+            if ''.join(run['text'] for run in runs)!=text: abort(400)
+            if any(any(run.get(m) for m in marks) for run in runs): block['runs']=runs
+        clean.append(block)
     search='\n'.join(b['text'] for b in clean)
     if len(search.encode('utf-8'))>60000: abort(413)
     if value.get('seed') is True:
@@ -107,7 +119,7 @@ def store():
     if row.y_state==state: return {'ok':True}
     if room.archived_at: abort(403)
     row.y_state=state
-    before=[{k:b.get(k) for k in ('id','kind','text')} for b in row.blocks]
+    before=[{k:b[k] for k in ('id','kind','text','runs','align') if k in b} for b in row.blocks]
     if before!=clean:
         row.revision+=1
         row.blocks=[{**b,'version':row.revision} for b in clean]

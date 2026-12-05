@@ -19,3 +19,15 @@ test('concurrent edits in the same passage merge and persist',()=>{
     assert.deepEqual(project(reloaded),project(a));
     for(const d of [seed,a,b,reloaded])d.destroy();
 });
+
+test('formatting and alignment survive projection and reload',()=>{
+ const doc=new Y.Doc();const id='00000000-0000-4000-8000-000000000001';
+ doc.getArray('blocks').push([newBlock(id,'paragraph','Hello world')]);
+ const block=doc.getArray('blocks').get(0);block.get('text').format(0,5,{bold:true,underline:true});block.set('align','justify');
+ const expected={id,kind:'paragraph',text:'Hello world',runs:[{text:'Hello',bold:true,underline:true},{text:' world'}],align:'justify'};
+ assert.deepEqual(project(doc),[expected]);const other=new Y.Doc();Y.applyUpdate(other,Y.encodeStateAsUpdate(doc));assert.deepEqual(project(other),[expected]);
+ const restored=new Y.Doc();restored.getArray('blocks').push([newBlock(id,expected.kind,expected.text,expected.runs,expected.align)]);assert.deepEqual(project(restored),[expected]);
+ block.get('text').format(0,5,{bold:null,underline:null});assert.deepEqual(project(doc),[{id,kind:'paragraph',text:'Hello world',align:'justify'}]);
+ block.get('text').format(0,1,{unsafe:'html'});assert.throws(()=>project(doc),/Invalid text mark/);
+ for(const d of [doc,other,restored])d.destroy();
+});
