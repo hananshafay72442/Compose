@@ -101,6 +101,10 @@ def table_rows(value):
         if escaped:
             cell.append('\\')
         cells.append(''.join(cell))
+        cells = [(value[1:] if index > 0 and value.startswith(' ') else value)
+                 for index, value in enumerate(cells)]
+        cells = [(value[:-1] if index < len(cells) - 1 and value.endswith(' ') else value)
+                 for index, value in enumerate(cells)]
         rows.append(cells)
     width = max(1, max((len(row) for row in rows), default=1))
     return [row + [''] * (width - len(row)) for row in rows]
