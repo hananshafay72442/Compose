@@ -45,6 +45,7 @@ export default function Footer({ signedIn }) {
             </div>
             <div className={styles.colophon}>
                 <span>© {new Date().getFullYear()} Compose</span>
+                <span className={styles.creatorCredit}>Created by <strong>Hanan Shafay</strong> & <strong>Mohid Ahmed</strong></span>
                 <a className={styles.textLink} href="#hero">
                     <span>Back to top</span>
                     <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"
