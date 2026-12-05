@@ -14,6 +14,24 @@ export function RenderBlock({block}) {
   if(block.kind==='link'){const url=safeLink(block.text);if(url)return <a href={url} target="_blank" rel="noopener noreferrer">{block.text}</a>;}
   return <p style={style}>{renderRuns(formattedRuns(block))}</p>;
 }
+function parseTable(value){const rows=(value||'').split('\\n').map(line=>line.split('|'));const width=Math.max(2,...rows.map(row=>row.length));return rows.map(row=>Array.from({length:width},(_,i)=>row[i]??''));}
+function TableEditor({block,field}) {
+  const rows=parseTable(block.text);
+  function commit(next){if(!field.current)return;field.current.value=next.map(row=>row.join(' | ')).join('\\n');field.current.dispatchEvent(new Event('input',{bubbles:true}));}
+  function updateCell(r,c,value){const next=rows.map(row=>[...row]);next[r][c]=value;commit(next);}
+  function addRow(){commit([...rows,Array(rows[0]?.length||2).fill('')]);}
+  function removeRow(){if(rows.length>1)commit(rows.slice(0,-1));}
+  function addColumn(){commit(rows.map(row=>[...row,'']));}
+  function removeColumn(){if((rows[0]?.length||0)>1)commit(rows.map(row=>row.slice(0,-1)));}
+  return <div className={styles.tableEditor}>
+    <div className={styles.tableTools}>
+      <span>Table</span>
+      <div><button type="button" onClick={addRow}>+ Row</button><button type="button" onClick={addColumn}>+ Column</button><button type="button" onClick={removeRow} disabled={rows.length<=1}>− Row</button><button type="button" onClick={removeColumn} disabled={(rows[0]?.length||0)<=1}>− Column</button></div>
+    </div>
+    <div className={styles.tableWrap}><table><thead><tr>{rows[0].map((cell,index)=><th key={index}><input aria-label={`Column ${index+1} heading`} value={cell} onChange={event=>updateCell(0,index,event.target.value)} placeholder={`Column ${index+1}`}/></th>)}</tr></thead><tbody>{rows.slice(1).map((row,r)=><tr key={r}>{row.map((cell,col)=><td key={col}><input aria-label={`Row ${r+1}, column ${col+1}`} value={cell} onChange={event=>updateCell(r+1,col,event.target.value)} placeholder="Enter value"/></td>)}</tr>)}</tbody></table></div>
+    <textarea ref={field} className={styles.tableSyncField} tabIndex={-1} aria-hidden="true" rows={1}/>
+  </div>;
+}
 const placeholders={paragraph:'Start writing…',heading:'Section heading',list:'One item per line…',table:'Column 1 | Column 2\nValue | Value',link:'https://…'};
 const DocumentBlock=memo(function DocumentBlock({block,index,active,editable,bind,onActivate,onKind,onDuplicate,onRemove,onComment,onSelection,onContext,onFormat,people,comments}) {
   const field=useRef(null), menu=useRef(null), menuId=useId();
@@ -25,7 +43,7 @@ const DocumentBlock=memo(function DocumentBlock({block,index,active,editable,bin
     <div className={styles.blockGutter}><span>{String(index+1).padStart(2,'0')}</span>{comments>0&&<button type="button" title={`${comments} open comments`} aria-label={`Review ${comments} comments on section ${index+1}`} onClick={()=>onComment(block.id,null)}><Icon name="comment"/><small>{comments}</small></button>}</div>
     <div className={styles.blockBody}>
       {people.length>0&&<div className={styles.blockPeople}>{people.map(p=>p.name).join(', ')} {people.length===1?'is':'are'} here</div>}
-      {active&&editable?<><label className={styles.blockLabel}>{blockTypes.find(([kind])=>kind===block.kind)?.[1]}<span>{block.kind==='table'?'Separate columns with | and rows with a new line.':block.kind==='list'?'One item per line.':'Changes are shared as you type.'}</span></label>{rich?<div ref={field} className={styles.richInput} data-document-input={block.id} data-placeholder={placeholders[block.kind]} data-empty="true" data-list={block.kind==='list'} style={{textAlign:block.align||'left'}} contentEditable="plaintext-only" suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Section ${index+1} content`} spellCheck onContextMenu={event=>onContext(event,block.id,field.current)} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.isComposing){const cmd={b:'bold',i:'italic',u:'underline'}[event.key.toLowerCase()];if(cmd){event.preventDefault();onFormat(cmd,block.id,field.current);}}}}/>:<textarea ref={field} data-document-input={block.id} aria-label={`Section ${index+1} content`} maxLength={12000} rows={3} spellCheck={block.kind!=='link'} placeholder={placeholders[block.kind]}/>} </>
+      {active&&editable?<><label className={styles.blockLabel}>{blockTypes.find(([kind])=>kind===block.kind)?.[1]}<span>{block.kind==='table'?'Edit cells directly and add or remove rows and columns.':block.kind==='list'?'One item per line.':'Changes are shared as you type.'}</span></label>{block.kind==='table'?<TableEditor block={block} field={field}/>:rich?<div ref={field} className={styles.richInput} data-document-input={block.id} data-placeholder={placeholders[block.kind]} data-empty="true" data-list={block.kind==='list'} style={{textAlign:block.align||'left'}} contentEditable="plaintext-only" suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Section ${index+1} content`} spellCheck onContextMenu={event=>onContext(event,block.id,field.current)} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.isComposing){const cmd={b:'bold',i:'italic',u:'underline'}[event.key.toLowerCase()];if(cmd){event.preventDefault();onFormat(cmd,block.id,field.current);}}}}/>:<textarea ref={field} data-document-input={block.id} aria-label={`Section ${index+1} content`} maxLength={12000} rows={3} spellCheck={block.kind!=='link'} placeholder={placeholders[block.kind]}/>} </>
       :<div className={styles.blockPreview} tabIndex={editable?0:undefined} role={editable?'button':undefined} aria-label={editable?`Edit section ${index+1}`:undefined} onClick={()=>editable&&onActivate(block.id)} onKeyDown={event=>{if(editable&&event.target===event.currentTarget&&['Enter',' '].includes(event.key)){event.preventDefault();onActivate(block.id);}}}>{block.text?<RenderBlock block={block}/>:<p className={styles.placeholder}>{editable?placeholders[block.kind]:'Empty section'}</p>}</div>}
     </div>
     {editable&&<div className={styles.blockActions}>
