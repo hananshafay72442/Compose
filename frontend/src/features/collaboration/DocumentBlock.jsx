@@ -104,7 +104,7 @@ function TableEditor({block,onTextChange}) {
       <small className={styles.tableHint}>Select a cell first to choose where changes apply</small>
     </div>
     <div className={styles.tableWrap}><table><thead><tr>{rows[0].map((cell,index)=><th key={index}><input aria-label={\`Column \${index+1} heading\`} value={cell} onFocus={()=>{activeCell.current={row:0,col:index};}} onChange={event=>updateCell(0,index,event.target.value)} placeholder={\`Column \${index+1}\`}/></th>)}</tr></thead><tbody>{rows.slice(1).map((row,r)=><tr key={r}>{row.map((cell,col)=><td key={col}><input aria-label={\`Row \${r+1}, column \${col+1}\`} value={cell} onFocus={()=>{activeCell.current={row:r+1,col};}} onChange={event=>updateCell(r+1,col,event.target.value)} placeholder="Enter value"/></td>)}</tr>)}</tbody></table></div>
-    <textarea ref={field} className={styles.tableSyncField} tabIndex={-1} aria-hidden="true" rows={1}/>
+
   </div>;
 }
 const placeholders={paragraph:'Start writing…',heading:'Section heading',list:'One item per line…',table:'Column 1 | Column 2\nValue | Value',link:'https://…'};
