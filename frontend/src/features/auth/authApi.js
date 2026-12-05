@@ -1,4 +1,4 @@
-import {connectionFetch} from '../../app/connection';
+import {connectionFetch} from '../../app/connection.js';
 
 async function request(path, options = {}) {
     let response;

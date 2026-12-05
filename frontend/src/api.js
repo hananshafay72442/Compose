@@ -1,4 +1,4 @@
-import {connectionFetch} from './app/connection';
+import {connectionFetch} from './app/connection.js';
 
 // Cache only the CSRF token in memory. A rejected token is refreshed once;
 // Flask rejects that request before any data can be changed.

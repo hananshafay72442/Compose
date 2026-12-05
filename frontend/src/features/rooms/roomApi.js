@@ -1,4 +1,4 @@
-import {connectionFetch} from '../../app/connection';
+import {connectionFetch} from '../../app/connection.js';
 
 function buildUrl(baseUrl, path) {
     return baseUrl.replace(/\/+$/, '') + path;

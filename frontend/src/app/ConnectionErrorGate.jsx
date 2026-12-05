@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useSyncExternalStore} from 'react';
 import {ErrorPage} from '../pages/errors/ErrorPage';
-import {connection} from './connection';
+import {connection} from './connection.js';
 import styles from '../pages/errors/ErrorPage.module.css';
 
 export default function ConnectionErrorGate() {
