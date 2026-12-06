@@ -17,6 +17,17 @@ function displayDate(value) {
     return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
+function PinIcon() {
+    return (
+        <svg className={styles.pinIcon} viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+            strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 4 5 5-3 1-2 4v3l-3 1-6-6 1-3h3l4-2Z" />
+            <path d="m9 15-5 5" />
+        </svg>
+    );
+}
+
 export default function Announcement({ roomId, readOnly = false }) {
     const [params] = useSearchParams();
     const focus = Number(params.get("announcement"));
@@ -185,7 +196,22 @@ export default function Announcement({ roomId, readOnly = false }) {
                     return (
                         <article className={styles.card} key={item.id}>
                             <div className={styles.cardContent}>
-                                <h3>{item.title}{item.pinned && <small className={styles.pinned}> Pinned</small>}</h3>
+                                <div className={styles.cardHeading}>
+                                    <h3>{item.title}</h3>
+                                    {item.pinned && (readOnly || !item.canPin) ? (
+                                        <span className={styles.pinIndicator} role="img" aria-label="Pinned announcement">
+                                            <PinIcon />
+                                        </span>
+                                    ) : !readOnly && item.canPin ? (
+                                        <button type="button" className={styles.pinButton}
+                                            aria-label={item.pinned ? "Unpin announcement" : "Pin announcement"}
+                                            title={item.pinned ? "Unpin announcement" : "Pin announcement"}
+                                            aria-pressed={item.pinned} disabled={pinning !== null}
+                                            onClick={() => togglePinned(item)}>
+                                            <PinIcon />
+                                        </button>
+                                    ) : null}
+                                </div>
                                 {date && <time className={styles.date} dateTime={item.createdAt}>{date}</time>}
                                 <p className={`${styles.body} ${long && !open ? styles.clamped : ""}`}>
                                     {item.announcement}
@@ -195,18 +221,18 @@ export default function Announcement({ roomId, readOnly = false }) {
                                     {open ? "Show less" : "Read more"}
                                 </button>}
                             </div>
-                            <div className={styles.cardTools}>
-                            {!readOnly && item.canPin && <button type="button" className={styles.readMore} disabled={pinning !== null}
-                                onClick={() => togglePinned(item)}>{item.pinned ? "Unpin" : "Pin"}</button>}
-                            {!readOnly && item.canDelete && <button type="button" className={styles.deleteButton}
-                                onPointerEnter={startDeleteRipple}
-                                disabled={deleting !== null} onClick={() => handleDelete(item.id)}
-                                aria-label={`Delete announcement: ${item.title}`}>
-                                <span className={styles.deleteLabel}>
-                                    {deleting === item.id ? "Deleting…" : "Delete"}
-                                </span>
-                            </button>}
-                            </div>
+                            {!readOnly && item.canDelete && (
+                                <div className={styles.cardTools}>
+                                    <button type="button" className={styles.deleteButton}
+                                        onPointerEnter={startDeleteRipple}
+                                        disabled={deleting !== null} onClick={() => handleDelete(item.id)}
+                                        aria-label={`Delete announcement: ${item.title}`}>
+                                        <span className={styles.deleteLabel}>
+                                            {deleting === item.id ? "Deleting…" : "Delete"}
+                                        </span>
+                                    </button>
+                                </div>
+                            )}
                         </article>
                     );
                 })}

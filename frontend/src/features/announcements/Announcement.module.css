@@ -83,7 +83,39 @@
     background: var(--surface);
 }
 .cardContent { min-width: 0; overflow-wrap: anywhere; }
-.card h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.3px; }
+.cardHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.card h3 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; letter-spacing: -.3px; }
+.pinButton, .pinIndicator {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--border-soft);
+    border-radius: 50%;
+    background: var(--surface-soft);
+    color: var(--text-muted);
+}
+.pinButton { cursor: pointer; transition: color 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.pinIcon { width: 18px; height: 18px; fill: none; transition: fill 180ms ease; }
+.pinButton[aria-pressed="true"], .pinIndicator {
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+}
+.pinButton[aria-pressed="true"] .pinIcon, .pinIndicator .pinIcon { fill: currentColor; }
+@media (hover: hover) {
+    .pinButton:hover:not(:disabled) {
+        color: var(--accent-strong);
+        background: var(--accent-soft);
+        border-color: var(--accent-border);
+        box-shadow: 0 5px 14px rgba(100, 82, 235, .16);
+        transform: translateY(-2px) rotate(-8deg);
+    }
+}
+.pinButton:active:not(:disabled) { transform: scale(.94); }
 .date { display: block; margin-top: 6px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 .body { margin: 8px 0 0; color: var(--text-label); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 .clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
@@ -134,7 +166,8 @@
     opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-    .panel .deleteButton, .deleteButton::before { transition: none; }
+    .panel .deleteButton, .deleteButton::before, .pinButton, .pinIcon { transition: none; }
+    .pinButton:hover:not(:disabled), .pinButton:active:not(:disabled) { transform: none; }
 }
 .panel .viewAll { display: inline-flex; align-items: center; gap: 12px; color: var(--accent); margin-top: 18px; min-height: 36px; font-size: 13px; }
 .panel .readMore { color: var(--accent); margin-top: 8px; min-height: 28px; }
@@ -154,4 +187,3 @@
 .cancelButton:hover:not(:disabled) { background:var(--surface-soft); }
 
 .cardTools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.pinned { margin-left: 6px; color: var(--accent-quiet); font-size: .65rem; }
