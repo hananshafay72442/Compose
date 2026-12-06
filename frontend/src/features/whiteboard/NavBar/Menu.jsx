@@ -217,15 +217,30 @@ export default function Menu() {
           <label className="custom-color">Custom color<input type="color" value={settings.color}
             onChange={(event) => { settings.setTool('pen'); settings.setColor(event.target.value); }} /></label>
           <h3 className="pen-width-heading">Stroke width</h3>
-          <div className="pen-widths" role="group" aria-label="Stroke width">
-            {[2, 4, 6, 8, 12].map(width => (
-              <button key={width} type="button" className="panel-option width-option"
-                aria-label={width + ' pixels'} aria-pressed={settings.strokeWidth === width}
-                onClick={() => { settings.setTool('pen'); settings.setStrokeWidth(width); }}>
-                <span className="width-sample"><i style={{ height: width, backgroundColor: settings.color }} /></span>
-                <span>{width}</span>
-              </button>
-            ))}
+          <div className="pen-width-control">
+            <div className="pen-width-value">
+              <span>Size</span>
+              <output htmlFor="pen-stroke-width">{settings.strokeWidth}px</output>
+            </div>
+            <input
+              id="pen-stroke-width"
+              className="pen-width-slider"
+              type="range"
+              min="1"
+              max="40"
+              step="0.5"
+              value={settings.strokeWidth}
+              aria-label="Stroke width"
+              onChange={event => {
+                settings.setTool('pen');
+                settings.setStrokeWidth(Number(event.target.value));
+              }}
+              style={{ '--range-progress': `${((settings.strokeWidth - 1) / 39) * 100}%`, '--ink': settings.color }}
+            />
+            <div className="pen-width-limits"><span>1 px</span><span>40 px</span></div>
+            <div className="pen-width-preview" aria-hidden="true">
+              <i style={{ width: settings.strokeWidth, height: settings.strokeWidth, backgroundColor: settings.color }} />
+            </div>
           </div>
         </section>
       )}
