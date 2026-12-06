@@ -502,13 +502,23 @@ export default function WhiteboardV2() {
         aria-hidden="true"
         hidden
       />
-      <div className="board-selection">
+      <div className="board-selection" aria-label="Selection actions">
         {selected.length > 0 && <>
-          <span className="selection-count" role="status">{selected.length} selected</span>
-          {!board.readOnly && <button type="button" onClick={removeSelected} disabled={board.connection !== 'live'}>Remove selected</button>}
-          <button type="button" onClick={() => setSelectedIds([])}>Clear selection</button>
+          <span className="selection-count" role="status" aria-label={selected.length + " selected"}>{selected.length}</span>
+          {!board.readOnly && (
+            <button type="button" className="selection-action" aria-label="Delete selection" data-tooltip="Delete selection"
+              onClick={removeSelected} disabled={board.connection !== 'live'}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6.5 7l1 13h9l1-13M9 7V4h6v3" /></svg>
+            </button>
+          )}
+          <button type="button" className="selection-action" aria-label="Clear selection" data-tooltip="Clear selection"
+            onClick={() => setSelectedIds([])}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /><circle cx="12" cy="12" r="9" /></svg>
+          </button>
         </>}
-        <button type="button" onClick={snapshot}>Save PNG</button>
+        <button type="button" className="selection-action" aria-label="Save as PNG" data-tooltip="Save as PNG" onClick={snapshot}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4" /></svg>
+        </button>
       </div>
       {textAt && <Modal title="Add whiteboard text" onClose={() => setTextAt(null)}>
         <form className="board-text-form" onSubmit={saveText}>
