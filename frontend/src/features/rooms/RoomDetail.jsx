@@ -173,7 +173,7 @@ function RoomWorkspace({ token }) {
 
     const legacyEntry = !requested || requested === 'overview';
     const legacyAnnouncement = legacyEntry && params.has('announcement');
-    const defaultConversation = legacyEntry && !legacyAnnouncement && (room?.preset === 'general' || isMobile);
+    const defaultConversation = legacyEntry && !legacyAnnouncement && room?.preset === 'general';
     const group = workspace?.groups.find(item => String(item.id) === params.get('group'))
         || (defaultConversation ? workspace?.groups[0] : undefined);
     const legacySchedule = requested === 'events' || requested === 'schedule';
@@ -181,7 +181,7 @@ function RoomWorkspace({ token }) {
     const toolIsOpen = availableTools.some(([id]) => id === requested);
     const knownView = toolIsOpen || requested === 'settings' || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
-        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : defaultConversation ? (group ? 'chat' : 'groups') : 'tools';
+        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : isMobile && legacyEntry && !legacyAnnouncement ? 'groups' : defaultConversation ? (group ? 'chat' : 'groups') : 'tools';
 
     useEffect(() => {
         if (!workspace || !legacyEntry) return;
