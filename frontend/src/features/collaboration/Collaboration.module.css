@@ -57,7 +57,7 @@
 .calendarFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .calendarFooter .heatLegend{margin-left:auto}
 .heatLegend i{width:10px;height:10px;border-radius:2px}
-@media(max-width:760px){.heatScroll{--calendar-cell-size:10px}}
+@media(max-width:760px){.heatScroll{--calendar-cell-size:12px}}
 
 .repoStrip{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start}
 .repoHeading{display:grid;gap:3px;min-width:0}
