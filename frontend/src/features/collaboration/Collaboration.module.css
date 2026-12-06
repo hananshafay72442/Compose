@@ -60,7 +60,7 @@
 .calendarFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .calendarFooter .heatLegend{margin-left:auto}
 .heatLegend i{width:10px;height:10px;border-radius:2px}
-@media(max-width:1200px){
+@media(max-width:1215px){
     .heatScroll[data-period="30"]{--calendar-cell-size:25px;--calendar-gap:4px}
     .heatScroll[data-period="90"]{--calendar-cell-size:21px;--calendar-gap:4px}
     .heatScroll[data-period="365"]{--calendar-cell-size:16px;--calendar-gap:3px}
