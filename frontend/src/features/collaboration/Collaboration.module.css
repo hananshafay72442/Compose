@@ -60,20 +60,30 @@
 .calendarFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .calendarFooter .heatLegend{margin-left:auto}
 .heatLegend i{width:10px;height:10px;border-radius:2px}
+@media(max-width:1200px){
+    .heatScroll[data-period="30"]{--calendar-cell-size:25px;--calendar-gap:4px}
+    .heatScroll[data-period="90"]{--calendar-cell-size:21px;--calendar-gap:4px}
+    .heatScroll[data-period="365"]{--calendar-cell-size:16px;--calendar-gap:3px}
+}
 @media(max-width:1100px){
     .heatScroll[data-period="30"]{--calendar-cell-size:24px;--calendar-gap:4px}
     .heatScroll[data-period="90"]{--calendar-cell-size:19px;--calendar-gap:3px}
     .heatScroll[data-period="365"]{--calendar-cell-size:14px;--calendar-gap:3px}
 }
+@media(max-width:900px){
+    .heatScroll[data-period="30"]{--calendar-cell-size:23px;--calendar-gap:3px}
+    .heatScroll[data-period="90"]{--calendar-cell-size:18px;--calendar-gap:3px}
+    .heatScroll[data-period="365"]{--calendar-cell-size:12px;--calendar-gap:2px}
+}
 @media(max-width:760px){
     .heatScroll[data-period="30"]{--calendar-cell-size:23px;--calendar-gap:3px}
     .heatScroll[data-period="90"]{--calendar-cell-size:15px;--calendar-gap:2px}
-    .heatScroll[data-period="365"]{--calendar-cell-size:9px;--calendar-gap:2px}
+    .heatScroll[data-period="365"]{--calendar-cell-size:10px;--calendar-gap:2px}
 }
 @media(max-width:380px){
     .heatScroll[data-period="30"]{--calendar-cell-size:21px}
     .heatScroll[data-period="90"]{--calendar-cell-size:14px}
-    .heatScroll[data-period="365"]{--calendar-cell-size:8px}
+    .heatScroll[data-period="365"]{--calendar-cell-size:9px}
 }
 
 .repoStrip{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start}
