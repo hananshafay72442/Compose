@@ -10,6 +10,7 @@ from .work_sources import resolve_sources
 from ..extensions import db
 from ..models import Contribution,PulseSettings,Room,RoomMember,User
 from ..models.messaging import utc_now
+from ..github_app_client import enabled as github_app_enabled
 
 KINDS=('resource','task','document','board','visual-board','video-note','commit')
 def day_of(value,zone):
@@ -78,7 +79,7 @@ def pulse(token):
         items.append({'id':row.id,'kind':row.kind,'title':row.title,'name':name or 'Deleted account','at':row.created_at.isoformat()+'Z','date':day_of(row.created_at,zone).isoformat(),'source':source})
     return {'total':sum(counts.values()),'current':current,'longest':longest,'days':[{'date':(first+timedelta(days=i)).isoformat(),'count':counts.get((first+timedelta(days=i)).isoformat(),0)} for i in range(period)],
             'items':items,'nextOffset':offset+50 if len(rows)>50 else None,'timezone':str(zone),
-            'repository':settings.repository if settings else None,'canManage':role in MODERATORS and not room.archived_at}
+            'repository':settings.repository if settings else None,'githubAppEnabled':github_app_enabled(),'githubConnection':('app' if settings and settings.github_installation_id else 'manual' if settings and settings.repository else None),'canManage':role in MODERATORS and not room.archived_at}
 
 @rooms_bp.put('/<token>/pulse/settings')
 def pulse_settings(token):
@@ -100,6 +101,7 @@ def pulse_settings(token):
         row.timezone=zone
     if 'repository' in data:
         repository=data['repository']
+        row.github_installation_id=row.github_repository_id=None
         if repository is None:
             row.repository=row.webhook_secret=None
         else:

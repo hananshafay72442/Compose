@@ -29,6 +29,7 @@ RULES={
     ('POST','/api/auth/registration/verification'):('verification',12,12,3,3),
     ('POST','/api/auth/registration/context'):('signup-context',30,30,0,0),
     ('POST','/api/account/setup'):('password-setup',12,12,5,5),
+    ('GET','/api/github-app/callback'):('github-app-callback',20,20,0,0),
     ('GET','/api/auth/google/start'):('google-start',20,20,0,0),
     ('GET','/api/auth/google/callback'):('google-callback',20,20,0,0),
     ('GET','/api/auth/google/reauth'):('google-reauth',12,12,0,0),

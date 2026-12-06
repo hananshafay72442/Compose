@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Index, LargeBinary, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Index, LargeBinary, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 from ..extensions import db
@@ -68,3 +68,6 @@ class PulseSettings(db.Model):
     timezone: Mapped[str] = mapped_column(String(64),default='UTC')
     repository: Mapped[str | None] = mapped_column(String(200))
     webhook_secret: Mapped[str | None] = mapped_column(String(64))
+    github_installation_id: Mapped[int | None] = mapped_column(BigInteger)
+    github_repository_id: Mapped[int | None] = mapped_column(BigInteger)
+    __table_args__ = (Index('ix_pulse_github_app_repo','github_installation_id','github_repository_id'),)

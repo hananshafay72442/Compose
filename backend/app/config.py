@@ -96,3 +96,12 @@ class Config:
     GITHUB_COMMIT_READ_TOKEN = os.getenv('GITHUB_COMMIT_READ_TOKEN', '')
 
     COLLAB_INTERNAL_SECRET = os.getenv('COLLAB_INTERNAL_SECRET','')
+
+    # Separate GitHub App credentials; never replace existing identity OAuth credentials.
+    GITHUB_APP_ID = os.getenv('GITHUB_APP_ID','')
+    GITHUB_APP_SLUG = os.getenv('GITHUB_APP_SLUG','')
+    GITHUB_APP_CLIENT_ID = os.getenv('GITHUB_APP_CLIENT_ID','')
+    GITHUB_APP_CLIENT_SECRET = os.getenv('GITHUB_APP_CLIENT_SECRET','')
+    GITHUB_APP_PRIVATE_KEY = os.getenv('GITHUB_APP_PRIVATE_KEY','')
+    GITHUB_APP_WEBHOOK_SECRET = os.getenv('GITHUB_APP_WEBHOOK_SECRET','')
+    GITHUB_APP_REDIRECT_URI = os.getenv('GITHUB_APP_REDIRECT_URI') or PUBLIC_APP_URL + '/api/github-app/callback'

@@ -80,6 +80,8 @@ def create_app(config_class=None):
     app.register_blueprint(calendar_bp)
     from .github_hooks import hooks_bp
     app.register_blueprint(hooks_bp)
+    from .github_app import github_app_bp
+    app.register_blueprint(github_app_bp)
     from .collaboration_api import collaboration_bp
     app.register_blueprint(collaboration_bp)
 
