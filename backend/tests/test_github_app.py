@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from app.extensions import db
 from app.models import User, PulseSettings, Contribution
-from app.rooms.github_app import cipher
+from app.github_account import seal, authorization
 from sqlalchemy import select
 import test_messaging as fixtures
 
@@ -24,9 +24,10 @@ class GithubAppTest(unittest.TestCase):
             GITHUB_APP_REDIRECT_URI='https://example.com/api/github-app/callback')
 
     def selection(self):
-        with self.client.session_transaction() as session:
-            session['github_app_selection']={'room':self.token,'uid':1,'version':0,
-                'encrypted':cipher().encrypt(b'user-access-token').decode()}
+        user=db.session.get(User,1)
+        user.github_id,user.github_login=4321,'owner'
+        user.github_app_authorization=seal(user,{'access_token':'user-access-token','expires_in':3600})
+        db.session.commit()
 
     def deliver(self,event,body,signed=True):
         raw=json.dumps(body).encode()
@@ -97,3 +98,40 @@ class GithubAppTest(unittest.TestCase):
         self.assertEqual(self.write(self.base+'/pulse/github/start',{}).status_code,503)
         self.assertEqual(self.write(self.base+'/pulse/settings',{'repository':'owner/project'},'PUT').status_code,200)
         self.assertEqual(self.client.get(self.base+'/pulse').json['githubConnection'],'manual')
+
+    def test_account_repository_discovery_is_private_and_distinct_from_room_tracking(self):
+        self.configure()
+        self.selection()
+        root='/api/github-app/account'
+        status=self.client.get(root)
+        self.assertTrue(status.json['authorized'])
+        self.assertEqual(status.json['login'],'owner')
+        self.assertNotIn('user-access-token',status.get_data(as_text=True))
+        repo={'id':99,'full_name':'owner/project','permissions':{'admin':True},'private':True}
+        readonly={'id':100,'full_name':'team/shared','permissions':{'admin':False},'private':True}
+        with patch('app.github_app.accessible_installation',return_value=True),patch('app.github_app.repositories',return_value=[repo,readonly]):
+            response=self.client.get(root+'/repositories?installation=8')
+            self.assertEqual(response.status_code,200,response.json)
+            self.assertEqual([item['canManage'] for item in response.json['items']],[True,False])
+        row=db.session.get(PulseSettings,self.room_id)
+        self.assertFalse(row and row.repository)
+        self.assertTrue(self.client.get(self.base+'/pulse/github/info').json['authorized'])
+        self.sign_in(2)
+        self.assertFalse(self.client.get(root).json['authorized'])
+        self.assertEqual(self.client.get(root+'/repositories?installation=8').status_code,403)
+        self.sign_in(1)
+        self.assertTrue(self.client.get(root).json['authorized'])
+
+    def test_account_credentials_are_encrypted_and_bound_to_identity(self):
+        self.configure()
+        self.selection()
+        user=db.session.get(User,1)
+        self.assertNotIn('user-access-token',user.github_app_authorization)
+        self.assertEqual(authorization(user),'user-access-token')
+        other=db.session.get(User,2)
+        other.github_id=1234
+        other.github_app_authorization=user.github_app_authorization
+        self.assertIsNone(authorization(other))
+        user.github_app_authorization='invalid'
+        self.assertIsNone(authorization(user))
+        db.session.rollback()

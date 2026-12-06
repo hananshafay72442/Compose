@@ -8,6 +8,7 @@ import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import Switch from '../../components/Switch';
+import GitHubIntegration from '../../features/account/GitHubIntegration';
 import { rememberNotificationChoice } from '../../features/notifications/notificationPromptChoice';
 
 export default function SettingsPage() {
@@ -15,6 +16,7 @@ export default function SettingsPage() {
     return <section className={styles.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
         <AccountNavigation />
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
+        {account.settings && <GitHubIntegration reload={account.retry}/>}
         {account.settings && (account.user.hasPassword || account.user.googleLinked) && <PasswordForm user={account.user} addPassword={account.addPassword} />}
         {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}
     </section>;

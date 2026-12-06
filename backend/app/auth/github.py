@@ -100,6 +100,12 @@ def github_unlink():
     user = session_user()
     if user is None or not recently_authenticated():
         return {"error": "Sign in again to disconnect your GitHub account."}, 403
-    user.github_id = user.github_login = None
+    user = db.session.get(User,user.id,with_for_update=True,populate_existing=True)
+    if not user or user.session_version!=session.get('version',0):
+        return {'error':'Sign in again.'},403
+    user.github_id = user.github_login = user.github_app_authorization = None
+    session.pop('github_app_selection',None)
+    flow=session.pop('github_app_flow',None)
+    if flow: oauth.github_app.framework.clear_state_data(session,flow['state'])
     db.session.commit()
     return {"ok": True}

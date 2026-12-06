@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
@@ -19,10 +19,10 @@ export default function ProfilePage() {
         <AccountNavigation />
         {typeof location.state?.message === 'string' && <p className={styles.status} role="status">{location.state.message}</p>}
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
-        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} reload={account.retry} />}
+        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} />}
     </section>;
 }
-function ProfileForm({ user, saveProfile, reload }) {
+function ProfileForm({ user, saveProfile }) {
     const [name,setName] = useState(user.name);
     const [avatar, setAvatar] = useState(user.avatar || null);
     const [bio,setBio] = useState(user.bio || '');
@@ -53,7 +53,7 @@ function ProfileForm({ user, saveProfile, reload }) {
             <div className={styles.actions}><button className={styles.primary} type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save profile'}</button>{status && <p className={styles.status} role="status">{status}</p>}</div>
         </form>
         <GoogleLink linked={user.googleLinked} className={styles.card} />
-        <GitHubLink user={user} reload={reload} />
+        <GitHubProfileLink user={user} />
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
         <DeleteAccount user={user} />
     </>;
@@ -64,39 +64,12 @@ const githubResults = {
     failed: 'GitHub could not verify the account.', conflict: 'This GitHub identity could not be linked to your profile.',
 };
 
-function GitHubLink({ user, reload }) {
-    const [params] = useSearchParams();
-    const [enabled, setEnabled] = useState(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    useEffect(() => {
-        const controller = new AbortController();
-        api('/auth/github/status', { signal: controller.signal }).then(data => {
-            if (!controller.signal.aborted) setEnabled(data.enabled);
-        }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
-        return () => controller.abort();
-    }, []);
-    async function change() {
-        setBusy(true); setError('');
-        try {
-            if (user.githubLogin) {
-                await api('/auth/github/link', { method: 'DELETE' });
-                reload();
-            } else {
-                const data = await api('/auth/github/link', { method: 'POST' });
-                window.location.assign(data.url);
-            }
-        } catch (err) { setError(err.message); }
-        finally { setBusy(false); }
-    }
-    return <section className={styles.card}>
-        <h2>GitHub identity</h2>
-        {user.githubLogin && <p>Verified as @{user.githubLogin}</p>}
-        {githubResults[params.get('github')] && <p role="status">{githubResults[params.get('github')]}</p>}
-        {enabled === false && !user.githubLogin && <p className={styles.hint}>GitHub linking is currently unavailable.</p>}
-        {error && <p className={styles.error} role="alert">{error}</p>}
-        {(enabled || user.githubLogin) && <button className={styles.quiet} type="button" disabled={busy}
-            onClick={change}>{user.githubLogin ? 'Disconnect GitHub' : 'Connect GitHub'}</button>}
+function GitHubProfileLink({user}) {
+    const [params]=useSearchParams();
+    return <section className={styles.card}><h2>GitHub identity</h2>
+        <p className={styles.hint}>{user.githubLogin?'Verified as @'+user.githubLogin:'Link your GitHub account for verified room contributions.'}</p>
+        {githubResults[params.get('github')]&&<p role="status">{githubResults[params.get('github')]}</p>}
+        <Link className={styles.quiet} to="/dashboard/settings#github-integration">Manage GitHub in Settings</Link>
     </section>;
 }
 

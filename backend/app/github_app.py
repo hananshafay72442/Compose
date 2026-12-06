@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from time import time
 from urllib.parse import quote
 from authlib.integrations.base_client.errors import OAuthError
-from flask import Blueprint, current_app, redirect, request, session
+from flask import Blueprint, current_app, jsonify, redirect, request, session
 from requests import RequestException
 from sqlalchemy import select
 from .auth.google import oauth, private
@@ -15,10 +15,71 @@ from .extensions import db, csrf
 from .models import Room, RoomMember, User, PulseSettings, Contribution
 from .models.messaging import utc_now
 from .contributions import credit
-from .github_app_client import enabled, valid_id, installation_token, github, GitHubAppError
-from .rooms.github_app import cipher, FLOW_TTL
+from .github_app_client import enabled, valid_id, installation_token, github, GitHubAppError, installations, repositories, accessible_installation, repo_allowed, REPO
+from .github_account import authorization, begin, identity, seal, fingerprint, FLOW_TTL
+from sqlalchemy.exc import IntegrityError
 
 github_app_bp=Blueprint('github_app',__name__,url_prefix='/api/github-app')
+
+
+def account_result(**values):
+    return private(jsonify(**values))
+
+
+@github_app_bp.get('/account')
+def account():
+    user=session_user()
+    if not user: return {'error':'Sign in to manage GitHub.'},401
+    available=enabled()
+    return account_result(enabled=available,login=user.github_login,
+        authorized=bool(available and authorization(user)),
+        installUrl='https://github.com/apps/'+current_app.config['GITHUB_APP_SLUG']+'/installations/new' if available else None)
+
+
+@github_app_bp.post('/account/start')
+def account_start():
+    user=session_user()
+    if not user: return {'error':'Sign in to connect GitHub.'},401
+    if not enabled(): return {'error':'GitHub App unavailable.'},503
+    try: return account_result(url=begin(user))
+    except (OAuthError,RequestException,ValueError,RuntimeError):
+        return {'error':'Could not start GitHub authorization.'},503
+
+
+@github_app_bp.get('/account/installations')
+def account_installations():
+    user=session_user()
+    if not user: return {'error':'Sign in to manage GitHub.'},401
+    access=authorization(user) if enabled() else None
+    if not access: return {'error':'Authorize GitHub again.'},403
+    try:
+        page=int(request.args.get('page',1))
+        if not 1<=page<=5: raise ValueError()
+        rows=installations(access,page)
+        return account_result(items=[{'id':str(r['id']),'account':str((r.get('account') or {}).get('login','GitHub account'))[:100]} for r in rows],
+            nextPage=page+1 if len(rows)==100 and page<5 else None)
+    except ValueError: return {'error':'Invalid page.'},400
+    except GitHubAppError as error: return {'error':str(error)},503
+
+
+@github_app_bp.get('/account/repositories')
+def account_repositories():
+    user=session_user()
+    if not user: return {'error':'Sign in to manage GitHub.'},401
+    access=authorization(user) if enabled() else None
+    if not access: return {'error':'Authorize GitHub again.'},403
+    try:
+        installation=int(request.args.get('installation',0))
+        page=int(request.args.get('page',1))
+        if not valid_id(installation) or not 1<=page<=10: raise ValueError()
+        if not accessible_installation(access,installation): return {'error':'Installation access denied.'},403
+        rows=repositories(access,installation,page)
+        return account_result(items=[{'id':str(r['id']),'name':r['full_name'],'private':bool(r.get('private')),
+            'canManage':bool(repo_allowed(r))} for r in rows if isinstance(r,dict) and valid_id(r.get('id'))
+            and isinstance(r.get('full_name'),str) and REPO.fullmatch(r['full_name']) and r['full_name'].split('/')[1] not in ('.','..')],
+            nextPage=page+1 if len(rows)==100 and page<10 else None)
+    except ValueError: return {'error':'Invalid repository filter.'},400
+    except GitHubAppError as error: return {'error':str(error)},503
 
 
 @github_app_bp.get('/callback')
@@ -27,8 +88,8 @@ def callback():
     flow=session.get('github_app_flow')
     state=request.args.get('state','')
     def finish(code):
-        room=flow.get('room','') if flow else ''
-        path='/dashboard/rooms/'+quote(room,safe='')+'?view=pulse&githubApp='+code if room else '/dashboard/rooms'
+        room=flow.get('room') if flow else None
+        path='/dashboard/rooms/'+quote(room,safe='')+'?view=pulse&githubApp='+code if room else '/dashboard/settings?githubApp='+code
         return private(redirect(path))
     if not flow or not state.isascii() or not hmac.compare_digest(flow['state'],state): return finish('expired')
     session.pop('github_app_flow',None)
@@ -37,20 +98,33 @@ def callback():
     if not user or user.id!=flow['uid'] or user.session_version!=flow['version'] or not 0<=time()-flow['started']<=FLOW_TTL:
         client.framework.clear_state_data(session,state)
         return finish('expired')
-    room=db.session.scalar(select(Room).where(Room.token==flow['room']))
-    member=db.session.get(RoomMember,(room.id,user.id)) if room else None
-    if not room or room.archived_at or not member or (room.owner_id!=user.id and member.role!='admin'):
+    def room_allowed():
+        if not flow.get('room'): return True
+        room=db.session.scalar(select(Room).where(Room.token==flow['room']))
+        member=db.session.get(RoomMember,(room.id,flow['uid'])) if room else None
+        return bool(room and not room.archived_at and member and (room.owner_id==flow['uid'] or member.role=='admin'))
+    if not room_allowed():
         client.framework.clear_state_data(session,state)
         return finish('expired')
     try:
         token=client.authorize_access_token()
         access=token.get('access_token')
         if not isinstance(access,str) or not 1<=len(access)<=512: return finish('failed')
-        # Flask session cookies are signed, not secret; encrypt the short-lived selection credential.
-        session['github_app_selection']={'room':room.token,'uid':user.id,'version':user.session_version,
-            'encrypted':cipher().encrypt(access.encode()).decode()}
-        return finish('select')
-    except (OAuthError,RequestException,ValueError,TypeError,KeyError):
+        gid,login=identity(github('/user',access))
+        db.session.rollback()
+        user=db.session.get(User,flow['uid'],with_for_update=True,populate_existing=True)
+        if not user or user.session_version!=flow['version'] or user.github_id!=flow.get('identity') or fingerprint(user)!=flow.get('credential') or not room_allowed():
+            return finish('expired')
+        if user.github_id is not None and user.github_id!=gid: return finish('conflict')
+        user.github_id,user.github_login=gid,login
+        user.github_app_authorization=seal(user,token)
+        db.session.commit()
+        return finish('select' if flow.get('room') else 'linked')
+    except IntegrityError:
+        db.session.rollback()
+        return finish('conflict')
+    except (OAuthError,RequestException,ValueError,TypeError,KeyError,GitHubAppError,RuntimeError):
+        db.session.rollback()
         return finish('failed')
 
 
