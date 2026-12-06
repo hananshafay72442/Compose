@@ -91,6 +91,7 @@
     font-size:.85rem; color:var(--text-secondary); background:var(--surface);
 }
 .options summary::-webkit-details-marker { display:none; }
+.optionsIcon { width:20px; height:20px; flex:none; }
 .options[open] summary { color:var(--accent-strong); border-color:var(--accent); }
 .filterDot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
 .optionsBody {

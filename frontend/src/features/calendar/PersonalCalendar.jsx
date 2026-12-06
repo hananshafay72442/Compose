@@ -92,7 +92,14 @@ export default function PersonalCalendar() {
                     event.currentTarget.querySelector('summary').focus();
                 }
             }}>
-                <summary>Options{(hidden.length > 0 || roomFilter !== 'all' || !completed) && <span className={styles.filterDot} aria-label="Filters active" />}</summary>
+                <summary aria-label="Calendar options" title="Calendar options">
+                    <svg className={styles.optionsIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+                        <circle cx="15" cy="7" r="2" />
+                        <circle cx="9" cy="17" r="2" />
+                    </svg>
+                    {(hidden.length > 0 || roomFilter !== 'all' || !completed) && <span className={styles.filterDot} aria-label="Filters active" />}
+                </summary>
                 <div className={styles.optionsBody}>
                     <p className={styles.zone}>Times in {zone.replaceAll('_', ' ')}. Date-only reminders at 9 AM in the item’s time zone.</p>
             <div className={styles.views} aria-label="Calendar view">{['month', 'agenda'].map(mode => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}>{mode === 'month' ? 'Month' : 'Agenda'}</button>)}</div>
