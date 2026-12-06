@@ -42,7 +42,7 @@ def selection(token,member):
     user=session_user()
     access=authorization(user)
     if not access or user.id!=member.user_id:
-        raise RoomAccessError('Connect GitHub in Settings or authorize again.',403)
+        raise RoomAccessError('Authorize GitHub in this room to choose a repository.',403)
     return access
 
 
@@ -135,4 +135,4 @@ def cancel(token):
 @rooms_bp.get('/<token>/pulse/github/info')
 def info(token):
     room_admin(token)
-    return result('available',authorized=bool(authorization(session_user())),installUrl='https://github.com/apps/'+current_app.config['GITHUB_APP_SLUG']+'/installations/new')
+    return result('available',authorized=bool(authorization(session_user())),login=session_user().github_login,installUrl='https://github.com/apps/'+current_app.config['GITHUB_APP_SLUG']+'/installations/new')

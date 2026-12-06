@@ -15,7 +15,7 @@ from .extensions import db, csrf
 from .models import Room, RoomMember, User, PulseSettings, Contribution
 from .models.messaging import utc_now
 from .contributions import credit
-from .github_app_client import enabled, valid_id, installation_token, github, GitHubAppError, installations, repositories, accessible_installation, repo_allowed, REPO
+from .github_app_client import enabled, valid_id, installation_token, github, GitHubAppError
 from .github_account import authorization, begin, identity, seal, fingerprint, FLOW_TTL
 from sqlalchemy.exc import IntegrityError
 
@@ -31,9 +31,31 @@ def account():
     user=session_user()
     if not user: return {'error':'Sign in to manage GitHub.'},401
     available=enabled()
-    return account_result(enabled=available,login=user.github_login,
-        authorized=bool(available and authorization(user)),
-        installUrl='https://github.com/apps/'+current_app.config['GITHUB_APP_SLUG']+'/installations/new' if available else None)
+    return account_result(enabled=available,login=user.github_login)
+
+
+@github_app_bp.get('/account/rooms')
+def account_rooms():
+    user=session_user()
+    if not user: return {'error':'Sign in to view connected rooms.'},401
+    try:
+        before=int(request.args.get('before',2147483648))
+        if not 1<=before<=2147483648: raise ValueError()
+    except ValueError: return {'error':'Invalid page.'},400
+    # The room membership, not the linked GitHub identity or installation owner,
+    # determines visibility. Repository names are already visible in room Pulse.
+    rows=db.session.execute(select(Room.id,Room.token,Room.room_name,Room.archived_at,
+        PulseSettings.repository,PulseSettings.github_installation_id,RoomMember.role,Room.owner_id)
+        .join(RoomMember,RoomMember.room_id==Room.id)
+        .join(PulseSettings,PulseSettings.room_id==Room.id)
+        .where(RoomMember.user_id==user.id,Room.id<before,PulseSettings.repository.is_not(None),
+            PulseSettings.repository!='')
+        .order_by(Room.id.desc()).limit(51)).all()
+    return account_result(items=[{'token':token,'name':name,'repository':repository,
+        'connection':'app' if installation else 'manual','archived':archived is not None,
+        'canManage':archived is None and (owner==user.id or role=='admin')}
+        for _,token,name,archived,repository,installation,role,owner in rows[:50]],
+        nextBefore=rows[49][0] if len(rows)>50 else None)
 
 
 @github_app_bp.post('/account/start')
@@ -44,42 +66,6 @@ def account_start():
     try: return account_result(url=begin(user))
     except (OAuthError,RequestException,ValueError,RuntimeError):
         return {'error':'Could not start GitHub authorization.'},503
-
-
-@github_app_bp.get('/account/installations')
-def account_installations():
-    user=session_user()
-    if not user: return {'error':'Sign in to manage GitHub.'},401
-    access=authorization(user) if enabled() else None
-    if not access: return {'error':'Authorize GitHub again.'},403
-    try:
-        page=int(request.args.get('page',1))
-        if not 1<=page<=5: raise ValueError()
-        rows=installations(access,page)
-        return account_result(items=[{'id':str(r['id']),'account':str((r.get('account') or {}).get('login','GitHub account'))[:100]} for r in rows],
-            nextPage=page+1 if len(rows)==100 and page<5 else None)
-    except ValueError: return {'error':'Invalid page.'},400
-    except GitHubAppError as error: return {'error':str(error)},503
-
-
-@github_app_bp.get('/account/repositories')
-def account_repositories():
-    user=session_user()
-    if not user: return {'error':'Sign in to manage GitHub.'},401
-    access=authorization(user) if enabled() else None
-    if not access: return {'error':'Authorize GitHub again.'},403
-    try:
-        installation=int(request.args.get('installation',0))
-        page=int(request.args.get('page',1))
-        if not valid_id(installation) or not 1<=page<=10: raise ValueError()
-        if not accessible_installation(access,installation): return {'error':'Installation access denied.'},403
-        rows=repositories(access,installation,page)
-        return account_result(items=[{'id':str(r['id']),'name':r['full_name'],'private':bool(r.get('private')),
-            'canManage':bool(repo_allowed(r))} for r in rows if isinstance(r,dict) and valid_id(r.get('id'))
-            and isinstance(r.get('full_name'),str) and REPO.fullmatch(r['full_name']) and r['full_name'].split('/')[1] not in ('.','..')],
-            nextPage=page+1 if len(rows)==100 and page<10 else None)
-    except ValueError: return {'error':'Invalid repository filter.'},400
-    except GitHubAppError as error: return {'error':str(error)},503
 
 
 @github_app_bp.get('/callback')

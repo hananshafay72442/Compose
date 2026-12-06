@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 from app.extensions import db
-from app.models import User, PulseSettings, Contribution
+from app.models import User, PulseSettings, Contribution, Room, RoomMember
 from app.github_account import seal, authorization
 from sqlalchemy import select
 import test_messaging as fixtures
@@ -99,28 +99,50 @@ class GithubAppTest(unittest.TestCase):
         self.assertEqual(self.write(self.base+'/pulse/settings',{'repository':'owner/project'},'PUT').status_code,200)
         self.assertEqual(self.client.get(self.base+'/pulse').json['githubConnection'],'manual')
 
-    def test_account_repository_discovery_is_private_and_distinct_from_room_tracking(self):
+    def test_settings_overview_respects_membership_and_room_connections_are_independent(self):
         self.configure()
         self.selection()
         root='/api/github-app/account'
         status=self.client.get(root)
-        self.assertTrue(status.json['authorized'])
         self.assertEqual(status.json['login'],'owner')
         self.assertNotIn('user-access-token',status.get_data(as_text=True))
-        repo={'id':99,'full_name':'owner/project','permissions':{'admin':True},'private':True}
-        readonly={'id':100,'full_name':'team/shared','permissions':{'admin':False},'private':True}
-        with patch('app.github_app.accessible_installation',return_value=True),patch('app.github_app.repositories',return_value=[repo,readonly]):
-            response=self.client.get(root+'/repositories?installation=8')
-            self.assertEqual(response.status_code,200,response.json)
-            self.assertEqual([item['canManage'] for item in response.json['items']],[True,False])
-        row=db.session.get(PulseSettings,self.room_id)
-        self.assertFalse(row and row.repository)
-        self.assertTrue(self.client.get(self.base+'/pulse/github/info').json['authorized'])
+        self.assertNotIn('authorized',status.json)
+        self.assertEqual(self.client.get(root+'/repositories?installation=8').status_code,404)
+        second=Room(token='654321',room_name='Second project',owner_id=1)
+        hidden=Room(token='654322',room_name='Private project',owner_id=3)
+        db.session.add_all([second,hidden])
+        db.session.flush()
+        second_id,hidden_id=second.id,hidden.id
+        db.session.add_all([RoomMember(room_id=second_id,user_id=1,role='owner'),
+            RoomMember(room_id=hidden_id,user_id=3,role='owner'),
+            PulseSettings(room_id=hidden_id,timezone='UTC',repository='private/hidden')])
+        db.session.commit()
+        self.assertEqual(self.client.get(root+'/rooms').json['items'],[])
+        repo={'id':99,'full_name':'owner/project','permissions':{'admin':True}}
+        def provider(path,token):
+            return {'id':4321,'login':'owner'} if path=='/user' else repo
+        body={'installation':'8','repository':'99','consent':True}
+        with patch('app.rooms.github_app.accessible_installation',return_value=True), patch('app.rooms.github_app.github',side_effect=provider), patch('app.rooms.github_app.installation_token',return_value='scoped'):
+            for room_path in (self.base,'/api/room/654321'):
+                response=self.write(room_path+'/pulse/github/connect',body)
+                self.assertEqual(response.status_code,200,response.json)
+        response=self.client.get(root+'/rooms')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual({item['token'] for item in response.json['items']},{self.token,'654321'})
+        self.assertTrue(all(item['repository']=='owner/project' for item in response.json['items']))
         self.sign_in(2)
-        self.assertFalse(self.client.get(root).json['authorized'])
-        self.assertEqual(self.client.get(root+'/repositories?installation=8').status_code,403)
+        self.assertEqual([item['token'] for item in self.client.get(root+'/rooms').json['items']],[self.token])
+        self.assertFalse(self.client.get(root+'/rooms').json['items'][0]['canManage'])
+        self.sign_in(3)
+        self.assertEqual([item['token'] for item in self.client.get(root+'/rooms').json['items']],['654322'])
         self.sign_in(1)
-        self.assertTrue(self.client.get(root).json['authorized'])
+        self.assertEqual(self.write(self.base+'/pulse/settings',{'repository':None},'PUT').status_code,200)
+        self.assertEqual([item['token'] for item in self.client.get(root+'/rooms').json['items']],['654321'])
+        self.assertEqual(db.session.get(User,1).github_id,4321)
+        self.assertEqual(db.session.get(PulseSettings,second_id).repository,'owner/project')
+        self.assertEqual(self.client.get(root+'/rooms?before=-1').status_code,400)
+        self.sign_in(None)
+        self.assertEqual(self.client.get(root+'/rooms').status_code,401)
 
     def test_account_credentials_are_encrypted_and_bound_to_identity(self):
         self.configure()
