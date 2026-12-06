@@ -4,6 +4,7 @@ import styles from './DashboardLayout.module.css';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
 import Topbar from './Topbar';
+import Onboarding from '../../features/onboarding/Onboarding';
 import MobileTabPager from './MobileTabPager';
 import { mobileTabs } from './mobileTabs';
 import { AccountProvider, useAccount } from '../../features/account/AccountContext';
@@ -68,6 +69,7 @@ function DashboardShell() {
                 {tabPager ? <MobileTabPager /> : <Outlet />}
             </main>
             {!focused && mobile && <MobileBottomNav />}
+            <Onboarding key={pathname} />
         </div>
     );
 }

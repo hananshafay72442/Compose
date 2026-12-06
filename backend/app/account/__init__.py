@@ -44,7 +44,9 @@ def settings_data(user_id):
             'deadlineFifteenEnabled': row.deadline_fifteen_enabled if row else True,
             'deadlineDueEnabled': row.deadline_due_enabled if row else True,
             'timezone': row.timezone if row else None,
-            'pushEnabled': row.push_enabled if row else False}
+            'pushEnabled': row.push_enabled if row else False,
+            'workspaceTourSeen': row.workspace_tour_seen if row else True,
+            'roomTourSeen': row.room_tour_seen if row else True}
 
 
 def profile_data(user):
@@ -166,7 +168,8 @@ def settings():
         row = UserSettings(user_id=user.id)
         db.session.add(row)
     for key, column in [('notificationsEnabled', 'notifications_enabled'), ('pushEnabled', 'push_enabled'),
-                        ('deadlineFifteenEnabled', 'deadline_fifteen_enabled'), ('deadlineDueEnabled', 'deadline_due_enabled')]:
+                        ('deadlineFifteenEnabled', 'deadline_fifteen_enabled'), ('deadlineDueEnabled', 'deadline_due_enabled'),
+                        ('workspaceTourSeen', 'workspace_tour_seen'), ('roomTourSeen', 'room_tour_seen')]:
         if key in data:
             if type(data[key]) is not bool:
                 raise RoomAccessError(f'{key} must be true or false.')

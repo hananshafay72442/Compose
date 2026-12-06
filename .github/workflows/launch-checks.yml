@@ -25,6 +25,9 @@ jobs:
       - name: Backend regression checks
         working-directory: backend
         run: python -m unittest discover -s tests -q
+      - name: Product tour logic regressions
+        working-directory: frontend
+        run: node --test tests/onboarding.test.js
       - name: Frontend build
         working-directory: frontend
         run: npm ci --include=dev && npm run build

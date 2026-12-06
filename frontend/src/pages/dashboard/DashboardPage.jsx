@@ -260,7 +260,7 @@ export default function DashboardPage() {
         </header>
         {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>Retry</button></p>}
         <div className={styles.sectionLabel}><h2>Your latest updates</h2><span>Swipe or use the arrows to browse</span></div>
-        {(data || loading) && <div className={styles.activityGrid}>
+        {(data || loading) && <div className={styles.activityGrid} data-tour="dashboard-updates">
             <ActivitySection title="Announcements" subtitle="Latest room updates" kind="announcements"
                 items={data?.announcements} loading={!data && loading} empty="No announcements yet." zone={zone} />
             <ActivitySection title="Deadlines" subtitle="Open deadlines, nearest due first" kind="deadlines"
@@ -272,7 +272,7 @@ export default function DashboardPage() {
             <section className={styles.startProject} aria-label="Start collaborating">
                 <RoomIllustration animated className={styles.launchArt} />
                 <div><span className={styles.eyebrow}>Make something together</span><h2>A space for your next idea.</h2><p>Start a project or join your team in a shared room.</p>
-                    <div className={styles.actions}>
+                    <div className={styles.actions} data-tour="room-actions">
                         <Link to="/dashboard/rooms/new" className={`${styles.newButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>+ Create room</span></Link>
                         <Link to="/dashboard/rooms/join" className={`${styles.joinButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>Join with code</span></Link>
                     </div>

@@ -88,7 +88,8 @@ def register_user(name, email, password, verification=None, *, google_subject=No
         db.session.add(user)
         db.session.flush()
         from ..models.notifications import UserSettings
-        db.session.add(UserSettings(user_id=user.id, notifications_enabled=notifications_enabled))
+        db.session.add(UserSettings(user_id=user.id, notifications_enabled=notifications_enabled,
+                                    workspace_tour_seen=False, room_tour_seen=False))
         if verification is not None:
             db.session.delete(verification)
         db.session.commit()

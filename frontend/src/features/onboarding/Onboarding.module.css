@@ -1,0 +1,36 @@
+.overlay {
+    position: fixed; inset: 0; margin: 0; padding: 0; width: 100%; height: 100%;
+    max-width: none; max-height: none; border: 0; background: transparent; overflow: hidden;
+    color: var(--text); font-family: var(--font-body);
+}
+.overlay::backdrop { background: transparent; }
+.spotlight { position: absolute; pointer-events: none; border: 2px solid var(--accent);
+    border-radius: 12px; box-shadow: 0 0 0 200vmax rgb(19 13 30 / .66), 0 0 0 5px var(--accent-soft);
+    transition: left .2s ease, top .2s ease, width .2s ease, height .2s ease; }
+.spotlight[hidden] { display: none; }
+.overlay:has(.spotlight[hidden]) { background: rgb(19 13 30 / .66); }
+.card { position: absolute; box-sizing: border-box; width: min(370px, calc(100% - 32px));
+    max-height: calc(100% - 32px); overflow: auto; overscroll-behavior: contain;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 21px; box-shadow: 0 14px 45px rgb(20 13 33 / .25); }
+.brand { display: flex; justify-content: center; margin-bottom: 14px; }
+.progress { display: flex; gap: 5px; margin-bottom: 13px; }
+.progress span { height: 4px; flex: 1; border-radius: 4px; background: var(--border-field); }
+.progress span[data-filled="true"] { background: var(--accent); }
+.eyebrow { font-size: 10px; color: var(--text-muted); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px; }
+.card h2 { font-family: var(--font-display); font-size: clamp(20px, 4vw, 24px); letter-spacing: -.6px; line-height: 1.2; margin: 0 0 9px; }
+.card h2:focus { outline: none; }
+.description { color: var(--text-muted); font-size: 13px; line-height: 1.65; margin: 0 0 18px; }
+.controls, .nextGroup { display: flex; align-items: center; gap: 8px; }
+.controls { justify-content: space-between; flex-wrap: wrap; }
+.card button, .notice button { border: 1px solid transparent; border-radius: 10px; padding: 9px 12px;
+    min-height: 44px; cursor: pointer; font: 600 12px var(--font-body); }
+.skip { background: transparent; color: var(--text-muted); padding-inline: 3px !important; }
+.back { background: var(--surface); color: var(--text); border-color: var(--border-field) !important; }
+.next, .notice button { background: var(--action); color: var(--text-on-accent); }
+.card button:focus-visible, .notice button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.hint { font-size: 10px; color: var(--text-muted); margin: 12px 0 0; }
+.notice { position: fixed; z-index: 40; bottom: max(85px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    width: min(440px, calc(100% - 24px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 12px; border-radius: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--card-shadow); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .spotlight { transition: none; } }
