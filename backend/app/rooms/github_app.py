@@ -3,13 +3,11 @@ import base64
 import hashlib
 import hmac
 from time import time
-from urllib.parse import quote
 from flask import current_app, jsonify, request, session
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.exc import IntegrityError
 from . import rooms_bp
 from .permissions import require_room, require_admin, RoomAccessError
-from ..auth.services import session_user
 from ..auth.google import oauth, private
 from ..extensions import db
 from ..models import User, PulseSettings

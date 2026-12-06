@@ -32,8 +32,9 @@ def callback():
         return private(redirect(path))
     if not flow or not state.isascii() or not hmac.compare_digest(flow['state'],state): return finish('expired')
     session.pop('github_app_flow',None)
+    if not enabled(): return finish('expired')
     client=oauth.github_app
-    if not user or not enabled() or user.id!=flow['uid'] or user.session_version!=flow['version'] or not 0<=time()-flow['started']<=FLOW_TTL:
+    if not user or user.id!=flow['uid'] or user.session_version!=flow['version'] or not 0<=time()-flow['started']<=FLOW_TTL:
         client.framework.clear_state_data(session,state)
         return finish('expired')
     room=db.session.scalar(select(Room).where(Room.token==flow['room']))
@@ -105,7 +106,7 @@ def webhook():
     if not isinstance(name,str) or not REPO.fullmatch(name) or name.split('/')[1] in ('.','..'): return {'error':'Invalid repository.'},400
     name=name.lower()
     commits=data.get('commits')
-    size=data.get('size')
+    size=data.get('size',len(commits) if isinstance(commits,list) else 0)
     if not isinstance(commits,list) or len(commits)>100 or type(size) is not int or not 0<=size<=len(commits):
         return {'error':'Incomplete or oversized push.'},422
     shas=set()

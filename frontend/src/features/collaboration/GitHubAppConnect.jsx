@@ -4,7 +4,7 @@ import Modal from '../../components/Modal';
 import styles from './Collaboration.module.css';
 
 export default function GitHubAppConnect({root,initialResult,repository,connected,onClose,onConnected}){
- const [step,setStep]=useState(initialResult==='select'?'select':'start');
+ const [step]=useState(initialResult==='select'?'select':'start');
  const [error,setError]=useState(initialResult&&initialResult!=='select'?'GitHub authorization did not finish. Try again.':'');
  const [installations,setInstallations]=useState([]),[installation,setInstallation]=useState('');
  const [repos,setRepos]=useState([]),[choice,setChoice]=useState(''),[consent,setConsent]=useState(false);

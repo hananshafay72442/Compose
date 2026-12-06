@@ -38,6 +38,8 @@ def install(app):
             elif path.endswith('/pulse'): rule=('pulse',8,30)
             elif path.endswith('/activity'): rule=('activity',8,30)
             elif path.endswith('/resources'): rule=('library',15,60)
+        if path.startswith('/api/room/') and '/pulse/github/' in path:
+            rule=('github-app',12,20)
         upload=request.method=='POST' and request.mimetype=='multipart/form-data' and (path.startswith('/api/room/') or path.startswith('/api/rooms/'))
         download=request.method=='GET' and path.startswith('/api/room/') and '/resources/' in path and path.endswith('/file')
         if upload: rule=('upload',6,15)
