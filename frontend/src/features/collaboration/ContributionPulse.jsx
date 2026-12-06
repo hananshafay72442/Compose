@@ -7,7 +7,7 @@ import Icon from './DocumentIcon';
 
 const kinds=[['all','All types'],['resource','Resources'],['task','Completed tasks'],['document','Document sessions'],['board','Whiteboard sessions'],['visual-board','Visual Board sessions'],['video-note','Video notes'],['commit','GitHub commits']];
 export default function ContributionPulse({room,members}){
-    const [period,setPeriod]=useState('90'),[member,setMember]=useState(''),[kind,setKind]=useState('all'),[data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState('');
+    const [period,setPeriod]=useState('365'),[member,setMember]=useState(''),[kind,setKind]=useState('all'),[data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState('');
     const [params,setParams]=useSearchParams();
     const [appDialog,setAppDialog]=useState(false),[appResult,setAppResult]=useState('');
     const root='/room/'+encodeURIComponent(room.token)+'/pulse';
