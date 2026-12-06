@@ -132,7 +132,7 @@
 .toolCardCopy { display: grid; flex: 1; min-width: 0; gap: 4px; }
 .toolGrid a strong { font: 650 .96rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .toolGrid a small { color: var(--text-secondary); font-size: .78rem; line-height: 1.35; }
-.content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .events, .errorBanner { padding: var(--room-space); }
 .errorBanner { flex: none; }
 .archiveNotice { padding: 9px var(--room-space); background: var(--surface-soft); color: var(--text-secondary); font-size: .8rem; }
