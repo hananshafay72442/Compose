@@ -81,6 +81,7 @@ export default function RoomDetail() {
 
 function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
+    const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 800px)').matches);
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const [dialog, setDialog] = useState(null);
@@ -92,6 +93,14 @@ function RoomWorkspace({ token }) {
     const lifetime = useRef(null);
     const inFlight = useRef(null);
     const root = '/room/' + encodeURIComponent(token);
+
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 800px)');
+        const updateViewport = event => setIsMobile(event.matches);
+        setIsMobile(media.matches);
+        media.addEventListener('change', updateViewport);
+        return () => media.removeEventListener('change', updateViewport);
+    }, []);
 
     const socketOnline = useRef(false);
     const refresh = useCallback(() => {
@@ -164,7 +173,7 @@ function RoomWorkspace({ token }) {
 
     const legacyEntry = !requested || requested === 'overview';
     const legacyAnnouncement = legacyEntry && params.has('announcement');
-    const defaultConversation = legacyEntry && !legacyAnnouncement && room?.preset === 'general';
+    const defaultConversation = legacyEntry && !legacyAnnouncement && (room?.preset === 'general' || isMobile);
     const group = workspace?.groups.find(item => String(item.id) === params.get('group'))
         || (defaultConversation ? workspace?.groups[0] : undefined);
     const legacySchedule = requested === 'events' || requested === 'schedule';
@@ -172,7 +181,7 @@ function RoomWorkspace({ token }) {
     const toolIsOpen = availableTools.some(([id]) => id === requested);
     const knownView = toolIsOpen || requested === 'settings' || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
-        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : defaultConversation && group ? 'chat' : 'tools';
+        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : defaultConversation ? (group ? 'chat' : 'groups') : 'tools';
 
     useEffect(() => {
         if (!workspace || !legacyEntry) return;
