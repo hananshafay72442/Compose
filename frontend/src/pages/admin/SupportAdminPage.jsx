@@ -5,14 +5,14 @@ import { AdminButton, AdminIcon } from './AdminControls';
 import { api } from '../../api';
 import styles from './SupportAdminPage.module.css';
 
-const statuses = ['open', 'pending', 'resolved', 'closed'];
-const labels = { open:'Open', pending:'Pending', resolved:'Resolved', closed:'Closed', feedback:'Feedback', problem:'Problem', suggestion:'Suggestion', access:'Accessibility', privacy:'Privacy', security:'Security' };
+const statuses = ['pending', 'closed', 'resolved'];
+const labels = { pending:'Pending', resolved:'Resolved', closed:'Closed', open:'Pending', feedback:'Feedback', problem:'Problem', suggestion:'Suggestion', access:'Accessibility', privacy:'Privacy', security:'Security' };
 const fullDate = value => new Date(value).toLocaleString(undefined, { day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit' });
 function shortDate(value) {
     const day = new Date(value);
     return day.toLocaleString(undefined, day.toDateString() === new Date().toDateString() ? {hour:'numeric', minute:'2-digit'} : {day:'numeric', month:'short'});
 }
-function Badge({ status }) { return <span className={styles.badge} data-status={status}><i aria-hidden="true"/>{labels[status] || status}</span>; }
+function Badge({ status }) { return <span className={styles.badge} data-status={status}>{labels[status] || status}</span>; }
 function Empty({ title, children, loading = false }) {
     return <div className={styles.empty} role={loading ? 'status' : undefined}><span className={styles.emptyIcon}><AdminIcon name={loading ? 'clock' : 'inbox'} size={28}/></span><h2>{title}</h2>{children && <p>{children}</p>}</div>;
 }
@@ -36,6 +36,7 @@ export default function SupportAdminPage() {
     const action = useRef(false);
     const detailHeading = useRef(null);
     const selectedRow = useRef(null);
+    const markSeenOnOpen = useRef(null);
     const scope = JSON.stringify([filter, search]);
     const listKey = `${scope}:${refresh}`;
     const detailKey = `${selected}:${refresh}`;
@@ -65,8 +66,26 @@ export default function SupportAdminPage() {
     useEffect(() => {
         if (selected === null) return;
         const controller = new AbortController();
-        api('/support/admin/' + selected, {signal:controller.signal}).then(data => {
-            if (!controller.signal.aborted) setDetail({id:selected, key:detailKey, ticket:data});
+        api('/support/admin/' + selected, {signal:controller.signal}).then(async data => {
+            if (controller.signal.aborted) return;
+            if (data.status === 'pending' && markSeenOnOpen.current === selected) {
+                markSeenOnOpen.current = null;
+                try {
+                    const seen = await api('/support/admin/' + selected, {method:'PATCH', body:{status:'closed'}, signal:controller.signal});
+                    if (!controller.signal.aborted) {
+                        setDetail({id:selected, key:detailKey, ticket:seen});
+                        setRefresh(value => value + 1);
+                    }
+                } catch (err) {
+                    if (!controller.signal.aborted) {
+                        setDetail({id:selected, key:detailKey, ticket:data});
+                        setActionError(err.message);
+                    }
+                }
+            } else {
+                if (markSeenOnOpen.current === selected) markSeenOnOpen.current = null;
+                setDetail({id:selected, key:detailKey, ticket:data});
+            }
         }).catch(err => {
             if (controller.signal.aborted) return;
             setDetailError({key:detailKey, message:err.message});
@@ -84,6 +103,7 @@ export default function SupportAdminPage() {
     function choose(id, event) {
         if (action.current || id === selected) return;
         if (event) selectedRow.current = event.currentTarget;
+        markSeenOnOpen.current = id;
         setSelected(id); setActionError(''); setNotice('');
     }
     function back() {
@@ -124,7 +144,8 @@ export default function SupportAdminPage() {
             const data = await api('/support/admin/' + selected + '/reply', {method:'POST',body:{body:draft.body.trim(), clientId:id}});
             setDetail({id:selected, key:detailKey, ticket:data});
             setDrafts(previous => ({...previous, [selected]:{body:'', clientId:null}}));
-            setNotice('Reply saved and queued for email.');
+            setRefresh(value => value + 1);
+            setNotice('Reply sent. This submission is now resolved.');
         } catch (err) { setActionError(err.message); }
         finally { action.current = false; setBusy(null); }
     }
@@ -135,7 +156,7 @@ export default function SupportAdminPage() {
         <main id="admin-main" tabIndex={-1} className={styles.main} data-reading={selected !== null}>
             <header className={styles.header}><div><h1>Feedback inbox</h1><p>Read member feedback, reply and keep track of resolutions.</p></div><AdminButton className={styles.secondary} aria-label="Refresh inbox" disabled={Boolean(busy) || listLoading} onClick={() => setRefresh(value => value + 1)}><AdminIcon name="refresh"/><span>{listLoading && list ? 'Refreshing…' : 'Refresh'}</span></AdminButton></header>
             <div className={styles.metrics} role="group" aria-label="Filter submissions by status">
-                {['all', ...statuses].map(status => <AdminButton key={status} className={styles.metric} disabled={Boolean(busy)} aria-pressed={filter === status} onClick={() => filterBy(status)}><span className={styles.metricLabel}>{status === 'all' ? 'All submissions' : labels[status]}</span><strong>{list ? status === 'all' ? total : counts[status] || 0 : '—'}</strong><span className={styles.metricMark} data-status={status} aria-hidden="true"><AdminIcon name={status === 'all' ? 'inbox' : status === 'resolved' ? 'check' : status === 'closed' ? 'close' : status === 'pending' ? 'clock' : 'chat'}/></span></AdminButton>)}
+                {['all', ...statuses].map(status => <AdminButton key={status} className={styles.metric} disabled={Boolean(busy)} aria-pressed={filter === status} onClick={() => filterBy(status)}><span className={styles.metricLabel}>{status === 'all' ? 'All submissions' : labels[status]}</span><strong>{list ? status === 'all' ? total : counts[status] || 0 : '—'}</strong><span className={styles.metricMark} data-status={status} aria-hidden="true"><AdminIcon name={status === 'all' ? 'inbox' : status === 'resolved' ? 'check' : status === 'closed' ? 'close' : 'clock'}/></span></AdminButton>)}
             </div>
             <div className={styles.workspace} data-selected={selected !== null}>
                 <section className={styles.inbox} aria-label="Submissions" aria-busy={listLoading}>
@@ -147,7 +168,7 @@ export default function SupportAdminPage() {
                     </header>
                     {currentListError && <div className={styles.listError} role="alert"><p>{currentListError}</p><AdminButton className={styles.textButton} onClick={() => setRefresh(value => value + 1)}>Try again</AdminButton></div>}
                     <div className={styles.ticketList}>
-                        {!rows ? !currentListError && <Empty title="Loading submissions…" loading/> : !rows.length ? <Empty title="Nothing here yet">{search ? 'Try a different title or clear your search.' : 'Submissions with this status will appear here.'}</Empty> : rows.map(row => <AdminButton disabled={Boolean(busy)} className={styles.ticket} aria-pressed={selected === row.id} key={row.id} onClick={event => choose(row.id, event)}><span className={styles.ticketType}><span>#{row.id} <span aria-hidden="true">·</span> {labels[row.kind] || row.kind}</span><AdminIcon name="arrow" size={16}/></span><strong>{row.title}</strong><span className={styles.ticketMeta}><Badge status={row.status}/><time dateTime={row.createdAt} title={fullDate(row.createdAt)}>{shortDate(row.createdAt)}</time></span>{drafts[row.id]?.body.trim() && <span className={styles.draftLabel}>Unsent reply</span>}</AdminButton>)}
+                        {!rows ? !currentListError && <Empty title="Loading submissions…" loading/> : !rows.length ? <Empty title="Nothing here yet">{search ? 'Try a different title or clear your search.' : 'Submissions with this status will appear here.'}</Empty> : rows.map(row => <AdminButton disabled={Boolean(busy)} className={styles.ticket} aria-pressed={selected === row.id} key={row.id} onClick={event => choose(row.id, event)}><span className={styles.ticketType}><span>#{row.id} <span aria-hidden="true">·</span> {labels[row.kind] || row.kind}</span><AdminIcon name="arrow" size={16}/></span><strong>{row.title}</strong><p className={styles.ticketPreview}>{row.preview || 'No message preview available.'}</p><span className={styles.ticketMeta}><Badge status={row.status}/><time dateTime={row.createdAt} title={fullDate(row.createdAt)}>{shortDate(row.createdAt)}</time></span>{drafts[row.id]?.body.trim() && <span className={styles.draftLabel}>Unsent reply</span>}</AdminButton>)}
                     </div>
                     {list?.next && rows && <div className={styles.listFooter}><AdminButton className={styles.secondary} disabled={moreBusy || listLoading} onClick={loadMore}>{moreBusy ? 'Loading…' : 'Load more submissions'}</AdminButton></div>}
                 </section>

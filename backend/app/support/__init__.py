@@ -19,7 +19,7 @@ class SupportTicket(db.Model):
     kind: Mapped[str] = mapped_column(String(12))
     title: Mapped[str] = mapped_column(String(120))
     details: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(12), default='open')
+    status: Mapped[str] = mapped_column(String(12), default='pending')
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     email_available_at: Mapped[datetime | None] = mapped_column(index=True)
     email_attempts: Mapped[int] = mapped_column(server_default=text('0'))
@@ -43,12 +43,15 @@ class SupportActivity(db.Model):
 support_bp = Blueprint('support', __name__, url_prefix='/api/support')
 
 
-def ticket_data(row):
-    return {'id': row.id, 'kind': row.kind, 'title': row.title, 'status': row.status,
-            'createdAt': row.created_at.isoformat() + 'Z'}
+def ticket_data(row, include_preview=False):
+    result = {'id': row.id, 'kind': row.kind, 'title': row.title, 'status': row.status,
+              'createdAt': row.created_at.isoformat() + 'Z'}
+    if include_preview:
+        result['preview'] = row.details[:220] + ('…' if len(row.details) > 220 else '')
+    return result
 
 
-STATUSES = ('open', 'pending', 'resolved', 'closed')
+STATUSES = ('pending', 'closed', 'resolved')
 
 
 def support_admin():
@@ -119,9 +122,12 @@ def add_reply(ticket, actor, kind):
     db.session.add(SupportActivity(ticket_id=ticket.id, actor_id=actor.id, kind=kind,
         body=body.strip(), client_id=client_id,
         email_available_at=utc_now() if kind == 'admin_reply' else None))
-    if kind == 'user_reply' and ticket.status != 'open':
-        ticket.status = 'open'
-        db.session.add(SupportActivity(ticket_id=ticket.id, actor_id=actor.id, kind='status', body='open'))
+    if kind == 'admin_reply' and ticket.status != 'resolved':
+        ticket.status = 'resolved'
+        db.session.add(SupportActivity(ticket_id=ticket.id, actor_id=actor.id, kind='status', body='resolved'))
+    elif kind == 'user_reply' and ticket.status != 'pending':
+        ticket.status = 'pending'
+        db.session.add(SupportActivity(ticket_id=ticket.id, actor_id=actor.id, kind='status', body='pending'))
     db.session.commit()
 
 
@@ -143,8 +149,8 @@ def user_reopen(ticket_id):
     user = current_user()
     ticket = get_ticket(ticket_id, owner=user, lock=True)
     if ticket.status in ('resolved', 'closed'):
-        ticket.status = 'open'
-        db.session.add(SupportActivity(ticket_id=ticket.id, actor_id=user.id, kind='status', body='open'))
+        ticket.status = 'pending'
+        db.session.add(SupportActivity(ticket_id=ticket.id, actor_id=user.id, kind='status', body='pending'))
         db.session.commit()
     return detail_data(ticket)
 
@@ -166,7 +172,7 @@ def admin_tickets():
         query = query.where(SupportTicket.title.contains(search, autoescape=True))
     rows = db.session.scalars(query.limit(51)).all()
     counts = dict(db.session.execute(select(SupportTicket.status, func.count()).group_by(SupportTicket.status)).all())
-    return {'tickets': [ticket_data(row) for row in rows[:50]],
+    return {'tickets': [ticket_data(row, include_preview=True) for row in rows[:50]],
             'next': rows[49].id if len(rows) > 50 else None, 'counts': counts}
 
 
@@ -250,7 +256,7 @@ def submit():
 def register_commands(app):
     @app.cli.command('support-tickets')
     @click.option('--ticket', type=int, help='Read one ticket.')
-    @click.option('--status', type=click.Choice(['open', 'resolved']), help='Update the selected ticket.')
+    @click.option('--status', type=click.Choice(['pending', 'closed', 'resolved']), help='Update the selected ticket.')
     def manage(ticket, status):
         if status and not ticket:
             raise click.UsageError('Choose --ticket to update its status.')

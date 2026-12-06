@@ -96,12 +96,15 @@ class SupportAdminTest(unittest.TestCase):
     def test_reply_delivery_status_history_and_user_reopen(self):
         self.sign_in(2)
         result = self.client.get('/api/support/admin').json
-        self.assertEqual(result['counts']['open'], 1)
+        self.assertEqual(result['counts']['pending'], 1)
         self.assertEqual(result['tickets'][0]['id'], self.id)
+        self.assertEqual(result['tickets'][0]['preview'], 'Help please')
+        self.assertNotIn('reporter', result['tickets'][0])
         self.assertEqual(self.client.get(self.admin_path).json['reporter']['email'], 'member@example.com')
         body = {'body':'We investigated.', 'clientId':str(uuid4())}
         response = self.write(self.admin_path+'/reply', body)
         self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json['status'], 'resolved')
         self.assertEqual(response.json['activity'][0]['emailStatus'], 'queued')
         self.assertEqual(len(self.write(self.admin_path+'/reply', body).json['activity']), 1)
         self.assertEqual(self.write(self.admin_path+'/reply', {**body,'body':'changed'}).status_code, 409)
@@ -121,7 +124,7 @@ class SupportAdminTest(unittest.TestCase):
         self.assertNotIn('actorId', result['activity'][0])
         self.assertNotIn('reporter', result)
         self.assertEqual(self.write(self.user_path+'/reply', {'body':'Still broken','clientId':str(uuid4())}).status_code,409)
-        self.assertEqual(self.write(self.user_path+'/reopen', {}).json['status'], 'open')
+        self.assertEqual(self.write(self.user_path+'/reopen', {}).json['status'], 'pending')
         self.assertEqual(self.write(self.user_path+'/reply', {'body':'Still broken','clientId':str(uuid4())}).status_code, 200)
         self.sign_in(2)
         self.assertEqual(self.client.get(self.admin_path).json['activity'][-1]['body'], 'Still broken')

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import styles from './SupportPage.module.css';
 
-const labels = {open:'Open', pending:'Pending', resolved:'Resolved', closed:'Closed'};
+const labels = {open:'Pending', pending:'Pending', resolved:'Resolved', closed:'Closed'};
 export default function TicketConversation({ticketId,onClose,onChange}) {
     const [ticket,setTicket] = useState(null);
     const [body,setBody] = useState('');
