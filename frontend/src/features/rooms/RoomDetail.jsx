@@ -25,11 +25,11 @@ const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 
 const tools = [
-    ['pulse', 'Contributions', 'pulse', 'See participation and shared work across your room.'],
-    ['visual-board', 'Visual Board', 'pin', 'Connect ideas, notes, and references.'],
-    ['board', 'Whiteboard', 'board', 'Sketch and work through ideas together.'],
-    ['videos', 'Video Workbench', 'video', 'Review videos and leave timestamped notes.'],
-    ['tasks', 'Tasks', 'tasks', 'Assign work and track what’s done.'],
+    ['pulse', 'Contributions', 'See participation and shared work across your room.'],
+    ['visual-board', 'Visual Board', 'Connect ideas, notes, and references.'],
+    ['board', 'Whiteboard', 'Sketch and work through ideas together.'],
+    ['videos', 'Video Workbench', 'Review videos and leave timestamped notes.'],
+    ['tasks', 'Tasks', 'Assign work and track what’s done.'],
 ];
 
 const navigation = [
@@ -56,13 +56,11 @@ function RoomTools({ tools, roomUrl }) {
     return <section className={styles.toolsPage} aria-labelledby="room-tools-title">
         <h1 id="room-tools-title">Room tools</h1>
         <ul className={styles.toolGrid}>
-            {tools.map(([id, title, icon, description]) => <li key={id}>
+            {tools.map(([id, title, description]) => <li key={id}>
                 <Link to={roomUrl(id)} preventScrollReset>
                     <img className={styles.toolThumbnail} src={`/room-tools/${id}.svg`} alt="" width={480} height={270} decoding="async" />
                     <div className={styles.toolCardBody}>
-                        <RoomMark name={title} icon={icon} />
                         <span className={styles.toolCardCopy}><strong>{title}</strong><small>{description}</small></span>
-                        <RoomIcon name="forward" size={16} />
                     </div>
                 </Link>
             </li>)}
