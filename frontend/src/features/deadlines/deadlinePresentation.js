@@ -56,7 +56,7 @@ export function deadlineDate(value, zone, dateOnly) {
     if (dateOnly) {
         const day = new Date(dateOnly + 'T12:00:00Z');
         return {
-            date: new Intl.DateTimeFormat('en', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(day),
+            date: new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(day),
             time: 'All day',
             day: Date.parse(dateOnly + 'T00:00:00Z'), timestamp: due.getTime(),
         };
@@ -67,6 +67,10 @@ export function deadlineDate(value, zone, dateOnly) {
         day: deadlineDay(due, zone),
         timestamp: due.getTime(),
     };
+}
+
+export function deadlineDaysRemaining(due, today) {
+    return Math.max(0, Math.round((due.day - today) / day));
 }
 
 export function deadlineState(due, today, now, completed) {

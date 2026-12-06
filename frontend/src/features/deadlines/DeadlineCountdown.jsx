@@ -1,7 +1,7 @@
 import { deadlineCountdown, deadlineLabels } from './deadlinePresentation';
 import styles from './DeadlineCountdown.module.css';
 
-export default function DeadlineCountdown({ remaining, state }) {
+export default function DeadlineCountdown({ remaining, state, dateOnly = false, daysRemaining = 0 }) {
     if (state === 'overdue' || state === 'completed') {
         return <span className={styles.status}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -9,6 +9,17 @@ export default function DeadlineCountdown({ remaining, state }) {
                 {state === 'completed' ? <path d="m5.4 8 1.8 1.8 3.4-3.4" /> : <path d="M8 4.7v3.7m0 2.8h.01" />}
             </svg>
             {deadlineLabels[state]}
+        </span>;
+    }
+
+    if (dateOnly) {
+        if (daysRemaining === 0) {
+            return <span className={styles.status} role="timer" aria-label="Due today">Today</span>;
+        }
+        const label = daysRemaining === 1 ? '1 day until due date' : `${daysRemaining} days until due date`;
+        return <span className={styles.dayCountdown} role="timer" aria-label={label}>
+            <b>{String(daysRemaining).padStart(2, '0')}</b>
+            <small>{daysRemaining === 1 ? 'Day left' : 'Days left'}</small>
         </span>;
     }
 

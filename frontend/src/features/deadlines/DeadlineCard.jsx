@@ -43,7 +43,7 @@ function ActionsMenu({ position, label, children, onClose, anchor }) {
         aria-label={label} onKeyDown={keyboard} style={{ left: position.x, top: position.y }}>{children}</div>, document.body);
 }
 
-export default function DeadlineCard({ row, timing, state, grouped, global, readOnly, busy, focused,
+export default function DeadlineCard({ row, timing, state, daysRemaining, grouped, global, readOnly, busy, focused,
     onEdit, onRemove, onComplete, onCompleteRoom, now }) {
     const [menu, setMenu] = useState(null);
     const trigger = useRef(null);
@@ -90,9 +90,10 @@ export default function DeadlineCard({ row, timing, state, grouped, global, read
                         {expandable && <span className={styles.detailsHint}>Details <svg className={styles.chevron} viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg></span>}
                     </span>
                     <span className={styles.schedule}>
-                        {!row.dueDate && <DeadlineCountdown remaining={timing.timestamp - now} state={state} />}
+                        <DeadlineCountdown remaining={timing.timestamp - now} state={state}
+                            dateOnly={Boolean(row.dueDate)} daysRemaining={daysRemaining} />
                         <span className={styles.dueDate}>
-                            {!grouped && (state === 'today' || state === 'tomorrow') && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
+                            {!row.dueDate && !grouped && (state === 'today' || state === 'tomorrow') && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
                             <time className={styles.when} dateTime={row.dueDate || row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
                         </span>
                     </span>

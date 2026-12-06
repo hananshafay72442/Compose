@@ -42,6 +42,28 @@
     text-transform:uppercase;
     letter-spacing:.05em;
 }
+.dayCountdown {
+    display:inline-flex;
+    align-items:baseline;
+    gap:6px;
+    max-inline-size:100%;
+    padding:7px 9px;
+    border-radius:8px;
+    background:var(--deadline-fill);
+    color:var(--deadline-ink);
+    white-space:nowrap;
+}
+.dayCountdown b {
+    font:700 1.15rem/1 var(--font-display);
+    font-variant-numeric:tabular-nums;
+}
+.dayCountdown small {
+    font-size:.625rem;
+    font-weight:750;
+    line-height:1.2;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+}
 .status {
     display:inline-flex;
     align-items:center;

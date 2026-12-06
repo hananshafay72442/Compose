@@ -7,7 +7,7 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
 import DeadlineIllustration from './DeadlineIllustration';
-import { deadlineDate, deadlineDay, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
+import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCard from './DeadlineCard';
 import countdownStyles from './DeadlineCountdown.module.css';
 
@@ -155,7 +155,12 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const now = useDeadlineClock(entries.some(({ row }) => !row.completed));
     const today = deadlineDay(now, zone);
     const visibleEntries = entries.map(({ row, timing }) => {
-        return { row, timing, state: deadlineState(timing, today, now, row.completed) };
+        return {
+            row,
+            timing,
+            state: deadlineState(timing, today, now, row.completed),
+            daysRemaining: row.dueDate ? deadlineDaysRemaining(timing, today) : undefined,
+        };
     });
     return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''} ${university ? styles.universityPanel : ''}`} aria-label={university ? 'Course activity deadlines' : 'Deadlines'}>
         <div className={`${styles.heading} ${global && !compact && !university ? styles.pageHeading : ''}`}>
@@ -223,12 +228,12 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : university ? 'You’re all caught up' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{university ? completed ? 'Finished course work will appear here.' : 'New course deadlines will appear after your next sync.' : completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && !university && <Link to="/dashboard/university">Open University</Link>}</div>}
 
         <div className={styles.list}>
-            {visibleEntries.map(({ row, timing, state }, index) => {
+            {visibleEntries.map(({ row, timing, state, daysRemaining }, index) => {
                 const grouped = global && !compact;
                 const showGroup = grouped && visibleEntries[index - 1]?.state !== state;
                 return <Fragment key={row.id}>
                     {showGroup && <h2 className={`${styles.groupHeading} ${countdownStyles.tone}`} data-state={state}>{deadlineLabels[state]}</h2>}
-                    <DeadlineCard row={row} timing={timing} state={state} grouped={grouped} global={global}
+                    <DeadlineCard row={row} timing={timing} state={state} daysRemaining={daysRemaining} grouped={grouped} global={global}
                         readOnly={readOnly} busy={busy} now={now} focused={String(row.id) === focusedId}
                         onEdit={openEditor} onRemove={remove}
                         onComplete={item => mutate(
