@@ -196,14 +196,14 @@ function RoomWorkspace({ token }) {
     useEffect(() => {
         const viewport = window.visualViewport;
         const element = workspaceRef.current;
-        if (!viewport) return;
+        if (!viewport || !element) return;
         function resize() {
-            if (viewport.scale === 1) element.style.setProperty('--room-visible-height', `${viewport.height}px`);
+            if (Math.abs(viewport.scale - 1) < .01) element.style.setProperty('--room-visible-height', `${viewport.height}px`);
             else element.style.removeProperty('--room-visible-height');
         }
         resize();
         viewport.addEventListener('resize', resize);
-        return () => viewport.removeEventListener('resize', resize);
+        return () => { viewport.removeEventListener('resize', resize); element.style.removeProperty('--room-visible-height'); };
     }, []);
 
     useEffect(() => {
@@ -244,7 +244,7 @@ function RoomWorkspace({ token }) {
 
     if (error && !workspace) throw error;
 
-    return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen}>
+    return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}>
         {error && error.code !== 'network_error' && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}

@@ -102,7 +102,7 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
   const formatActive=activeRow?{list:activeRow.kind==='list',[activeRow.align||'left']:true,...(selectedRange?{...Object.fromEntries(['bold','italic','underline'].map(mark=>[mark,markActive(formattedRuns(activeRow),selectedRange.start,selectedRange.end,mark)])),...Object.fromEntries(['fontSize','color','highlight'].map(mark=>[mark,selectionValue(formattedRuns(activeRow),selectedRange.start,selectedRange.end,mark)]))}: {})}:{};
   const formatDisabled=!editable||!activeRow||!richKind(activeRow.kind);
   function jump(blockId){document.getElementById(`document-block-${blockId}`)?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});activate(blockId);}
-  function showTools(next='review'){setTab(next);setSidebar(true);if(matchMedia('(max-width:1099px)').matches)requestAnimationFrame(()=>review.current?.scrollIntoView({block:'start',behavior:'smooth'}));}
+  function showTools(next='review'){setTab(next);setSidebar(true);if(matchMedia('(max-width:1099px)').matches)requestAnimationFrame(()=>review.current?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
   function comment(blockId,quote='',parentId){
     if(quote===null){setCommentFilter('open');showTools('review');jump(blockId);return;}
     const target=blockId||activeBlock||blocks[0]?.id;if(!target)return;
@@ -135,7 +135,7 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
       <div className={styles.documentList}>{documents.map(row=><button type="button" className={styles.documentCard} key={row.id} onClick={()=>open(row.id)}><span className={styles.fileIcon}><Icon/></span><span className={styles.documentInfo}><strong>{row.title}</strong><span>{row.topic||'Shared room document'}</span></span><span className={styles.cardMeta}><time dateTime={row.updatedAt}>Edited {updated(row.updatedAt)}</time></span><span className={styles.openArrow}><Icon name="back"/></span></button>)}</div>
     </>:null}
     {Boolean(id)&&!current&&!error&&<div className={styles.loading} data-startup-pending="true" role="status">Opening document…</div>}
-    {current&&<><header className={styles.documentHeader}><div className={styles.breadcrumb}><button type="button" className={styles.textButton} onClick={()=>open(0)}><Icon name="back"/>Documents</button><span>/</span><span>Live document</span></div></header>
+    {current&&<><header className={styles.documentHeader}><div className={styles.breadcrumb}><button type="button" className={styles.textButton} onClick={()=>open(0)}><Icon name="back"/>Documents</button><span>/</span><span>Live document</span></div><span className={styles.mobileSync} aria-hidden="true"><i data-state={!online||!collab.ready?'offline':unsaved?'saving':'saved'}/>{status}</span></header>
       {readOnly&&<p className={styles.notice}>This room is archived. You can read, review history and export the saved document.</p>}
       <div className={styles.editorLayout} data-sidebar={sidebar}><div className={styles.editorColumn} onKeyDown={event=>{
         if(!editable||event.defaultPrevented||event.nativeEvent?.isComposing||event.altKey||!(event.ctrlKey||event.metaKey))return;

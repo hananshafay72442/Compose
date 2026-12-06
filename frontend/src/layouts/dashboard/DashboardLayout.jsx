@@ -62,7 +62,8 @@ function DashboardShell() {
             </>)}
 
             {!focused && !mobile && !dashboardHome && <div className={styles.notifications}><NotificationBell /></div>}
-            <main className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
+            <a href="#dashboard-main" className={styles.skipLink}>Skip to content</a>
+            <main id="dashboard-main" tabIndex={-1} className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
                 {!focused && !dashboardHome && <Topbar />}
                 {tabPager ? <MobileTabPager /> : <Outlet />}
             </main>

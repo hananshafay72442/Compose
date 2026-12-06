@@ -1060,3 +1060,12 @@
 @container (min-width:850px){.wb-library .wb-layout{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}.wb-library .wb-notes-panel{position:sticky;top:10px;max-height:min(83vh,960px)}.wb-library .wb-notes-list{overflow-y:auto;min-height:0}.wb-library .wb-note{flex:none}}
 @container (max-width:520px){.wb-library .wb-control-row{gap:3px}.wb-library .wb-volume-range{width:46px}.wb-library .wb-control-spacer{flex-basis:0}.wb-library .wb-load-form{grid-template-columns:1fr}.wb-library .wb-header-status{justify-content:flex-start}.wb-library .wb-video-placeholder{aspect-ratio:auto}.wb-library .wb-source{max-width:100%}}
 @media(pointer:coarse){.wb-player-button,.wb-skip,.wb-rate{min-height:44px;min-width:40px}.wb-library .wb-note-actions button{min-height:36px}.wb-library .wb-time-button{min-height:34px}}
+
+/* Touch and narrow embedded-player refinements. */
+@container (max-width:600px){
+ .wb-library :is(.wb-field input,.wb-field textarea,.wb-field select,.wb-inline-form input,.wb-inline-form textarea){font-size:16px}
+ .wb-library .wb-control-row{gap:5px;align-items:center}.wb-library .wb-time-readout{flex:none}.wb-library .wb-player-meta{overflow-wrap:anywhere}
+ .wb-library .wb-player-heading{flex-wrap:wrap}.wb-library .wb-load-form{grid-template-columns:minmax(0,1fr)}
+ .wb-library .wb-notes-panel{max-height:none;position:static}
+}
+@media(pointer:coarse){.wb-library .wb-track{height:34px;margin-block:4px}.wb-library .wb-seek-range{height:34px}.wb-library .wb-marker::after{content:'';position:absolute;inset:-7px}.wb-library .wb-player-button,.wb-library .wb-skip,.wb-library .wb-rate,.wb-library .wb-time-button{min-height:44px;min-width:44px}}

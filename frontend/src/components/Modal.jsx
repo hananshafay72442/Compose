@@ -16,12 +16,16 @@ export default function Modal({ id, title, onClose, busy = false, focusField = t
         return () => {
             element.close();
             document.body.style.overflow = previousOverflow;
-            if (opener?.isConnected) opener.focus();
+            if (opener?.isConnected) opener.focus({preventScroll:true});
         };
     }, []);
 
     useEffect(() => {
-        if (focusField) dialog.current.querySelector('input:not(:disabled):not([hidden]):not([type="hidden"]), textarea:not(:disabled), select:not(:disabled)')?.focus();
+        const element=dialog.current;
+        if (!element || !focusField) return;
+        const field=[...element.querySelectorAll('input:not(:disabled):not([hidden]):not([type="hidden"]), textarea:not(:disabled), select:not(:disabled)')].find(node=>node.getClientRects().length && !node.closest('[inert],[hidden]'));
+        // Opening a dialog must not summon a phone keyboard before the user taps a field.
+        if (!window.matchMedia('(pointer: coarse)').matches) field?.focus({preventScroll:true});
     }, [focusField]);
 
     function outside(event) {

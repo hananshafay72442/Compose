@@ -227,3 +227,8 @@
  .mobileNew > span,.mobileJoin > span { display:none; }
  .mobileActions > a > svg { width:19px; height:19px; }
 }
+
+.skipLink{position:fixed;top:max(8px,env(safe-area-inset-top,0px));left:8px;z-index:100;transform:translateY(-180%);padding:12px 16px;color:var(--text-on-accent);background:var(--action);border-radius:var(--radius-control);font:600 14px var(--font-body)}
+.skipLink:focus{transform:none;outline:2px solid var(--focus-ring)}
+@media(max-width:760px){.layout:not(.focused) .main,.layout:not(.focused) .main.dashboardHome{padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px))}.mobileActions>div a{width:44px;min-height:44px}}
+@media(max-width:360px){.mobileBrand{flex-basis:112px}.mobileBrand svg{max-width:100%;height:auto}}

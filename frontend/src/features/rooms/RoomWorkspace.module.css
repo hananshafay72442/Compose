@@ -305,3 +305,17 @@
 
 /* Complete, uncropped tool artwork. */
 .toolGrid a{gap:10px}.toolThumbnail{background:#f1f4f2;border-color:var(--border)}.toolCardBody{align-items:flex-start}.toolCardCopy{gap:5px}.toolGrid a small{line-height:1.45}
+
+/* Phase 5: usable narrow workspaces, including notched devices. */
+@media(max-width:800px){
+ .workspaceHeader{padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px));gap:4px}
+ .roomControls{gap:4px}.roomIdentity{padding-inline:2px;gap:5px}
+ .workspace[data-document-open=true] .shell{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
+ .workspace[data-document-open=true] .roomMain{grid-area:2/1}
+ .workspace[data-document-open=true] .mobileNav{display:none}
+ .workspace[data-document-open=true] .content{padding-bottom:env(safe-area-inset-bottom,0px);scroll-padding-block-start:112px}
+ .mobileNav{border-top:1px solid var(--border);padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ .mobileNav a{min-height:48px;line-height:1.25}
+ .toolGrid a{min-height:0}
+}
+@media(max-width:360px){.roomControls .inviteButton,.roomControls>.iconButton,.workspaceHeader>.iconButton{min-width:40px;width:40px}.roomIdentity strong{font-size:.95rem}.roomIdentity small{font-size:.68rem}.roomControls{gap:2px}}

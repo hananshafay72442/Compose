@@ -295,3 +295,47 @@ button.primary:hover:not(:disabled){background:var(--action-hover)}
   .page[data-editor=true] .paperTitle{padding-inline:20px}
   .page[data-editor=true] .paper{min-height:410px}
 }
+
+/* Mobile editor: retain all commands while reserving vertical room for writing. */
+.mobileSync{display:none}
+@media(max-width:650px){
+ .page[data-editor=true]{padding:4px 6px 8px;gap:0}
+ .page[data-editor=true] .documentHeader{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 4px 3px;min-width:0}
+ .page[data-editor=true] .breadcrumb{min-width:0;gap:4px;flex-wrap:wrap}
+ .page[data-editor=true] .breadcrumb button{min-height:44px}
+ .mobileSync{display:flex;align-items:center;gap:4px;max-width:42%;font-size:11px;color:var(--text-muted);overflow-wrap:anywhere}
+ .mobileSync i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--text-muted)}
+ .mobileSync i[data-state=saved]{background:var(--success)}
+ .mobileSync i[data-state=saving]{background:var(--accent)}
+ .page[data-editor=true] .toolbar{display:flex;flex-wrap:wrap;gap:0 4px;padding:4px 4px 2px;max-width:100%;min-width:0}
+ .page[data-editor=true] .toolbar>.toolGroup{flex:0 0 auto;max-width:42%;flex-wrap:nowrap;padding:0 3px 0 0;margin:0;border:0}
+ .page[data-editor=true] .toolbar>.toolGroup>select{max-width:78px;font-size:16px;min-height:44px}
+ .page[data-editor=true] .toolbar>.toolGroup>.insertButton{min-height:44px;padding:5px 7px}
+ .page[data-editor=true] .toolbar>.ribbonDocumentControls{flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;flex-wrap:nowrap;justify-content:flex-start;gap:6px;padding:0 2px 3px}
+ .page[data-editor=true] .ribbonDocumentControls>*{flex:none}
+ .page[data-editor=true] .ribbonDocumentControls .headerActions{order:-3;flex:none;flex-wrap:nowrap;width:auto}
+ .page[data-editor=true] .ribbonDocumentControls .reviewTools{order:-2}
+ .page[data-editor=true] .ribbonDocumentControls .documentMeta{order:1;white-space:nowrap}
+ .page[data-editor=true] .ribbonDocumentControls .documentMeta>span:nth-child(2){display:none}
+ .page[data-editor=true] .ribbonDocumentControls .people{flex-wrap:nowrap;max-width:none}
+ .page[data-editor=true] .ribbonDocumentControls :is(.primary,.secondary,.iconButton,.reviewToggle){min-height:44px;min-width:44px;white-space:nowrap}
+ .page[data-editor=true] .ribbonDocumentControls .people button{min-width:36px;min-height:36px}
+ .page[data-editor=true] .toolbar>.formatRibbon{flex:1 1 100%;order:2;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px 2px;border-top:1px solid var(--border);max-width:100%}
+ .page[data-editor=true] .formatRibbon>.formatGroup{flex:none;min-width:max-content}
+ .page[data-editor=true] .formatRibbon .formatButtons,.page[data-editor=true] .formatRibbon .fontOptions{flex-wrap:nowrap}
+ .page[data-editor=true] .formatRibbon .formatButtons button{min-width:44px;min-height:44px}
+ .page[data-editor=true] .formatRibbon .fontChoice select{min-height:44px;font-size:16px;max-width:115px}
+ .page[data-editor=true] .paper{margin:6px 0 0;width:100%;max-width:100%;padding:18px 8px 12px;min-height:360px}
+ .page[data-editor=true] .paperTitle{padding:0 10px 16px 12px;margin-bottom:8px}
+ .page[data-editor=true] .paperTitle h1{font-size:23px}
+ .page[data-editor=true] .block{grid-template-columns:14px minmax(0,1fr) 44px;gap:3px;scroll-margin-block-start:120px}
+ .page[data-editor=true] .blockActions .iconButton{min-width:44px;width:44px;min-height:44px}
+ .page[data-editor=true] .blockActions{right:0}
+ .page[data-editor=true] .addSection{min-height:44px;width:100%;margin:12px 0 0}
+ .page[data-editor=true] .reviewSlot{width:100%;scroll-margin-block-start:108px}
+ .reviewHeader .iconButton,.sideTabs button,.thread footer .textButton{min-height:44px;min-width:44px}
+ .reviewControls select,.tableEditor th input,.tableEditor td input{font-size:16px}
+ .tableTools>.tableToolGroup button{min-height:44px}
+ .formatRibbon :focus-visible,.ribbonDocumentControls :focus-visible{outline-offset:-2px}
+}
+@media(max-width:380px){.page[data-editor=true] .toolbar>.toolGroup>select{max-width:62px}.page[data-editor=true] .toolbar>.toolGroup{max-width:44%}.page[data-editor=true] .ribbonDocumentControls .headerActions{gap:3px}}

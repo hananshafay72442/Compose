@@ -23,3 +23,9 @@
 .closeButton:disabled { opacity:.5; cursor:default; }
 .dialog :focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
 @media(max-width:600px) { .dialog { padding:20px; } }
+
+@media(max-width:600px){
+ .dialog{width:calc(100% - 20px);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:16px;overscroll-behavior:contain}
+ .heading{gap:8px;margin-bottom:14px}.heading h2{font-size:19px;overflow-wrap:anywhere}.closeButton{width:44px;height:44px}
+ .dialog :is(input:not([type=checkbox]):not([type=radio]),textarea,select){font-size:16px}
+}
