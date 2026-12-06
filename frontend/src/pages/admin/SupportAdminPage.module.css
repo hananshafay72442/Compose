@@ -27,7 +27,7 @@
 .secondary:hover:not(:disabled),.searchAction:hover:not(:disabled) { background:var(--accent-soft); border-color:var(--accent-border); color:var(--accent-strong); }
 .primary { background:var(--action); border-color:var(--action); color:var(--text-on-accent); min-height:42px; padding-inline:16px; }
 .primary:hover:not(:disabled) { background:var(--action-hover); border-color:var(--action-hover); }
-.metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:24px; }
+.metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:24px; }
 .metric { transition:background-color 140ms,border-color 140ms; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; text-align:left; gap:9px; min-width:0; padding:14px 16px; border:1px solid var(--border); border-radius:11px; color:var(--text); background:var(--surface); }
 .metricLabel { grid-column:1/-1; color:var(--text-muted); font-size:12px; line-height:1.4; }
 .metric > strong { font:600 26px/1.1 var(--font-display); font-variant-numeric:tabular-nums; }
