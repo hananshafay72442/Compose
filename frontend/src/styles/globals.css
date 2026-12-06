@@ -4,6 +4,8 @@
 
 /* Shared scrollbar treatment, derived from the active theme. */
 :root {
+    /* Keep the page width stable when expanding sections adds vertical overflow. */
+    scrollbar-gutter: stable;
     --scrollbar-thumb: color-mix(in srgb, var(--accent) 65%, transparent);
     --scrollbar-thumb-hover: var(--accent);
     --scrollbar-thumb-active: var(--accent-strong);
