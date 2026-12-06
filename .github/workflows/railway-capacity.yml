@@ -4,7 +4,7 @@ on:
     inputs:
       max_users:
         description: 'Maximum simulated users (1–100)'
-        default: '50'
+        default: '10'
         required: true
       seconds:
         description: 'Measured seconds per stage (10–300)'
@@ -12,7 +12,7 @@ on:
         required: true
       p95_ms:
         description: 'API p95 ceiling in milliseconds (2000 for strict usability)'
-        default: '5000'
+        default: '2000'
         required: true
       modes:
         description: 'Workloads'

@@ -18,7 +18,7 @@ python backend/load_testing/capacity.py --run-live --max-users 50 --seconds 60 -
 
 Nothing runs from an ordinary application start or CI push. This is an explicit live test. It uses existing registration, password hashing, CSRF, permissions and normal sessions. It does **not** enable `FLASK_LOAD_TEST_AUTH`, alter OAuth, or change hosting resources. If verification is required, it refuses before creating accounts; use dedicated verified fixtures in a future extension rather than weakening production authentication.
 
-The **Railway bounded capacity test** GitHub Actions workflow is manual-only (`workflow_dispatch`). Open Actions, select the workflow and choose **Run workflow**. Its inputs select the user cap, stage length, API latency ceiling and modes. The workflow defaults to a 5-second API ceiling for limit discovery, while the Python CLI defaults to the stricter 2-second target. Every report records the chosen values. Trial credit is consumed by actual platform usage during the test; no service upgrade or paid resource is created.
+The **Railway bounded capacity test** GitHub Actions workflow is manual-only (`workflow_dispatch`). Open Actions, select the workflow and choose **Run workflow**. Its inputs select the user cap, stage length, API latency ceiling and modes. The workflow defaults to ten users and a strict 2-second API ceiling to match the proposal; the Python CLI also defaults to the 2-second target. Select 5000 ms explicitly for separate limit-discovery runs. Every report records the chosen values. Trial credit is consumed by actual platform usage during the test; no service upgrade or paid resource is created.
 
 ## Workloads and pass criteria
 
@@ -51,3 +51,9 @@ Excluded: large uploads/downloads, browser paint and interaction, real Moellim/p
 ## Isolated HTTP benchmark
 
 The older localhost harness uses a disposable SQLite database. From backend, start `gunicorn --bind 127.0.0.1:5099 --workers 1 --threads 8 load_testing.server:app`, then run `python load_testing/run.py` in another terminal. Stop the fixture server afterward. It exercises 1, 5, 10 and 25 users but is not a Railway/TiDB measurement. Never retarget this fixture harness at production.
+
+## Phase 4 — query regression guard
+
+Contribution Pulse and room activity history resolve visible sources in batches, with one source query per represented content type instead of one per entry. Activity history retrieves actor names in the same query as audit records. Pulse aggregates timestamps without joining user profiles and retains timezone-aware historical streak calculations. Regression fixtures check 48 contributions (including pending, foreign, and missing references), activity pagination across 205 rows, and rejection of out-of-range filters. The tests measure query growth, not production latency.
+
+The manual Railway workflow defaults to 10 users, 60 measured seconds per stage, a 2-second API p95 ceiling, and all three workloads. Its existing 1-second document convergence ceiling and safe-stop conditions remain unchanged. Verified test accounts or an approved isolated test deployment are required before a new live run can proceed when signup verification is enabled. Do not disable production verification or alter live user records for load testing. No new production capacity claim is made by this change.

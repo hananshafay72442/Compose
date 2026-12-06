@@ -90,3 +90,70 @@ class QueryScalingTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(len(response.json['messages']), 3)
             self.assertTrue(all(row['source'] is None for row in response.json['messages']))
+
+    def test_pulse_and_activity_batch_sources_and_preserve_visibility(self):
+        from app.models import Contribution, RoomAudit
+        from app.models.messaging import utc_now
+        other = Room(token='444444', room_name='Other', owner_id=3)
+        db.session.add(other)
+        db.session.flush()
+        public = [Resource(room_id=self.room_id, author_id=1, title=f'Resource {i}',
+                           kind='note', status='published') for i in range(45)]
+        pending = Resource(room_id=self.room_id, author_id=1, title='Pending',
+                           kind='note', status='pending')
+        foreign = Resource(room_id=other.id, author_id=3, title='Foreign',
+                           kind='note', status='published')
+        db.session.add_all([*public, pending, foreign])
+        db.session.flush()
+        public_ids = {r.id for r in public}
+        all_ids = [r.id for r in [*public, pending, foreign]] + [999999]
+        now = utc_now()
+        for rid in all_ids:
+            db.session.add(Contribution(room_id=self.room_id, user_id=1, kind='resource',
+                source_id=rid, title='Recorded activity', credit_key=f'test:{rid}', created_at=now))
+            db.session.add(RoomAudit(room_id=self.room_id, actor_id=1, action='resource.upload',
+                target_type='resource', target_id=rid, reason='Test activity', created_at=now))
+        db.session.commit()
+        db.session.remove()
+        statements = []
+        def capture(_connection, _cursor, statement, _parameters, _context, _many):
+            if 'FROM room_resources' in statement:
+                statements.append(statement)
+        event.listen(db.engine, 'before_cursor_execute', capture)
+        try:
+            pulse = self.client.get(self.base + '/pulse?kind=resource')
+            self.assertEqual(pulse.status_code, 200)
+            self.assertEqual(pulse.json['total'], 48)
+            self.assertEqual(len(pulse.json['items']), 48)
+            self.assertEqual({x['source']['id'] for x in pulse.json['items'] if x['source']}, public_ids)
+            self.assertEqual(len(statements), 1)
+            statements.clear()
+            activity = self.client.get(self.base + '/activity')
+            self.assertEqual(activity.status_code, 200)
+            self.assertEqual({x['source']['id'] for x in activity.json['items']}, public_ids)
+            self.assertEqual(len(statements), 1)
+            self.sign_in(3)
+            self.assertEqual(self.client.get(self.base + '/pulse').status_code, 404)
+            self.assertEqual(self.client.get(self.base + '/activity').status_code, 404)
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', capture)
+
+    def test_history_pagination_and_numeric_filters(self):
+        from app.models import RoomAudit
+        resource = Resource(room_id=self.room_id, author_id=1, title='Shared',
+                            kind='note', status='published')
+        db.session.add(resource)
+        db.session.flush()
+        db.session.add_all([RoomAudit(room_id=self.room_id, actor_id=1, action='resource.edit',
+            target_type='resource', target_id=resource.id, reason='Test') for _ in range(205)])
+        db.session.commit()
+        first = self.client.get(self.base + '/activity').json
+        self.assertEqual(len(first['items']), 200)
+        second = self.client.get(self.base + '/activity?before=' + str(first['nextCursor'])).json
+        self.assertEqual(len(second['items']), 5)
+        self.assertIsNone(second['nextCursor'])
+        self.assertFalse({x['id'] for x in first['items']} & {x['id'] for x in second['items']})
+        for suffix in ('/pulse?member=999999999999999999999999999999',
+                       '/activity?before=999999999999999999999999999999',
+                       '/search?author=-1', '/search?to=9999-12-31'):
+            self.assertEqual(self.client.get(self.base + suffix).status_code, 400)

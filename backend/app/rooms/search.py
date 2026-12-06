@@ -4,7 +4,7 @@ from sqlalchemy.orm import joinedload,load_only
 from flask import request
 from . import rooms_bp
 from .permissions import require_room, RoomAccessError
-from .work_sources import source_data, resolve_source
+from .work_sources import source_data, resolve_sources
 from ..extensions import db
 from ..models import Resource,ResourceFolder,RoomMessage,RoomGroup,RoomTask,RoomDeadline,Note,Recording,Announcements,MessageAttachment,RoomAudit,User,RoomDocument
 
@@ -23,10 +23,11 @@ def search(token):
     author=request.args.get('author','')
     start,end=date_arg('from'),date_arg('to')
     if start and end and start>end: raise RoomAccessError('Invalid date range.')
+    if end and end.year==9999 and end.month==12 and end.day==31: raise RoomAccessError('Invalid date range.')
     try:
         aid=int(author) if author else None
         offset=int(request.args.get('offset',0))
-        if not 0<=offset<=1000: raise ValueError()
+        if not 0<=offset<=1000 or (aid is not None and not 0<aid<=2147483647): raise ValueError()
     except ValueError: raise RoomAccessError('Invalid search filter.') from None
     specs=[
       ('document',RoomDocument,select(RoomDocument).where(RoomDocument.room_id==room.id),RoomDocument.author_id,RoomDocument.created_at,[RoomDocument.title,RoomDocument.search_text],[RoomDocument.topic]),
@@ -76,12 +77,15 @@ def activity(token):
     room,_,_=require_room(token=token)
     try:
         before=int(request.args.get('before',2147483647))
-        if before<1: raise ValueError()
+        if not 1<=before<=2147483647: raise ValueError()
     except ValueError: raise RoomAccessError('Invalid activity page.') from None
     allowed=('resource.upload','resource.edit','resource.approve','file.upload','submission.approve','task.create','task.edit','task.assign','deadline.create','deadline.edit','announcement.create','document.edit')
-    rows=db.session.scalars(select(RoomAudit).where(RoomAudit.room_id==room.id,RoomAudit.id<before,RoomAudit.action.in_(allowed)).order_by(RoomAudit.id.desc()).limit(201)).all()
+    rows=db.session.execute(select(RoomAudit,User.name).outerjoin(User,User.id==RoomAudit.actor_id)
+        .where(RoomAudit.room_id==room.id,RoomAudit.id<before,RoomAudit.action.in_(allowed))
+        .order_by(RoomAudit.id.desc()).limit(201)).all()
+    sources=resolve_sources(room,[{'kind':row.target_type,'id':row.target_id} for row,_ in rows[:200]])
     items=[]
-    for row in rows[:200]:
-        source=resolve_source(room,{'kind':row.target_type,'id':row.target_id})
-        if source: items.append({'id':row.id,'action':row.action,'actor':row.actor.name if row.actor else 'Deleted account','createdAt':row.created_at.isoformat()+'Z','source':source})
-    return {'items':items,'nextCursor':rows[199].id if len(rows)>200 else None}
+    for row,name in rows[:200]:
+        source=sources.get((row.target_type,row.target_id))
+        if source: items.append({'id':row.id,'action':row.action,'actor':name if name is not None else 'Deleted account','createdAt':row.created_at.isoformat()+'Z','source':source})
+    return {'items':items,'nextCursor':rows[199][0].id if len(rows)>200 else None}

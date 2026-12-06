@@ -6,11 +6,10 @@ from flask import request,current_app
 from sqlalchemy import select,func
 from . import rooms_bp
 from .permissions import require_room,require_admin,RoomAccessError,MODERATORS
-from .work_sources import resolve_source
+from .work_sources import resolve_sources
 from ..extensions import db
 from ..models import Contribution,PulseSettings,Room,RoomMember,User
 from ..models.messaging import utc_now
-from ..contributions import zone_for
 
 KINDS=('resource','task','document','board','visual-board','video-note','commit')
 def day_of(value,zone):
@@ -32,27 +31,29 @@ def streaks(days,today):
 @rooms_bp.get('/<token>/pulse')
 def pulse(token):
     room,member,role=require_room(token=token)
-    zone=zone_for(room.id)
+    settings=db.session.get(PulseSettings,room.id)
+    zone=ZoneInfo(settings.timezone if settings else 'UTC')
     today=day_of(utc_now(),zone)
     try:
         period=int(request.args.get('days','90'))
         aid=int(request.args['member']) if request.args.get('member') else None
         kind=request.args.get('kind','all')
         offset=int(request.args.get('offset',0))
-        if period not in (30,90,365) or kind not in ('all',*KINDS) or not 0<=offset<=100000: raise ValueError()
+        if period not in (30,90,365) or kind not in ('all',*KINDS) or not 0<=offset<=100000 or (aid is not None and not 0<aid<=2147483647): raise ValueError()
     except ValueError: raise RoomAccessError('Invalid contribution filter.') from None
-    query=select(Contribution,User.name).outerjoin(User,User.id==Contribution.user_id).where(Contribution.room_id==room.id)
-    if aid is not None: query=query.where(Contribution.user_id==aid)
-    if kind!='all': query=query.where(Contribution.kind==kind)
+    filters=[Contribution.room_id==room.id]
+    if aid is not None: filters.append(Contribution.user_id==aid)
+    if kind!='all': filters.append(Contribution.kind==kind)
+    query=select(Contribution,User.name).outerjoin(User,User.id==Contribution.user_id).where(*filters)
     first=today-timedelta(days=period-1)
     start=datetime.combine(first,datetime.min.time(),zone).astimezone(timezone.utc).replace(tzinfo=None)
     # SQL aggregation for UTC; stream other zones for exact DST/local-day behavior.
-    dates=query.with_only_columns(Contribution.created_at,maintain_column_froms=True)
+    dates=select(Contribution.created_at).where(*filters)
     active=set()
     counts={}
     if str(zone) in ('UTC','Etc/UTC'):
         day=func.date(Contribution.created_at)
-        grouped=query.with_only_columns(day,func.count(),maintain_column_froms=True).group_by(day)
+        grouped=select(day,func.count()).where(*filters).group_by(day)
         for raw,count in db.session.execute(grouped):
             d=raw if isinstance(raw,date) else date.fromisoformat(str(raw))
             if d<=today: active.add(d)
@@ -67,13 +68,14 @@ def pulse(token):
         finally: stream.close()
     current,longest=streaks(active,today)
     rows=db.session.execute(query.where(Contribution.created_at>=start).order_by(Contribution.created_at.desc(),Contribution.id.desc()).offset(offset).limit(51)).all()
+    sources=resolve_sources(room,[{'kind':row.kind,'id':row.source_id} for row,_ in rows[:50]
+                                  if row.kind not in ('commit','board','visual-board') and row.source_id is not None])
     items=[]
     for row,name in rows[:50]:
         if row.kind=='commit': source={'title':row.title,'url':row.external_url}
         elif row.kind in ('board','visual-board'): source={'title':row.title,'url':f'/dashboard/rooms/{token}?view={row.kind}'}
-        else: source=resolve_source(room,{'kind':row.kind,'id':row.source_id})
+        else: source=sources.get((row.kind,row.source_id))
         items.append({'id':row.id,'kind':row.kind,'title':row.title,'name':name or 'Deleted account','at':row.created_at.isoformat()+'Z','date':day_of(row.created_at,zone).isoformat(),'source':source})
-    settings=db.session.get(PulseSettings,room.id)
     return {'total':sum(counts.values()),'current':current,'longest':longest,'days':[{'date':(first+timedelta(days=i)).isoformat(),'count':counts.get((first+timedelta(days=i)).isoformat(),0)} for i in range(period)],
             'items':items,'nextOffset':offset+50 if len(rows)>50 else None,'timezone':str(zone),
             'repository':settings.repository if settings else None,'canManage':role in MODERATORS and not room.archived_at}
