@@ -153,6 +153,22 @@ class LibrarySharingTest(unittest.TestCase):
         self.assertEqual(rejected.status_code, 403)
         self.assertEqual(db.session.scalar(select(func.count()).select_from(Announcements)), 1)
 
+    def test_group_chat_can_create_and_share_date_only_deadlines(self):
+        response = self.share(create={
+            'kind': 'deadline',
+            'title': 'Date-only submission',
+            'description': 'Submit before the end of the day.',
+            'dueDate': '2028-12-05',
+            'dueTimezone': 'Asia/Karachi',
+        })
+        self.assertEqual(response.status_code, 201, response.json)
+        deadline = db.session.scalar(select(RoomDeadline).where(
+            RoomDeadline.title == 'Date-only submission'))
+        self.assertIsNotNone(deadline)
+        self.assertEqual(deadline.due_date.isoformat(), '2028-12-05')
+        self.assertEqual(deadline.due_timezone, 'Asia/Karachi')
+        self.assertGreater(deadline.due_at, utc_now())
+
     def test_bulk_actions_are_atomic_and_request_ids_cannot_be_reused_for_other_actions(self):
         one = self.folder('One'); two = self.folder('Two')
         request = {'action': 'rename', 'items': [{'kind': 'folder', 'id': one}], 'name': 'Changed', 'requestId': str(uuid4())}

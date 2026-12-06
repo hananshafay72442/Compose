@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from '../../components/Modal';
 import { api } from '../../api';
 import LibraryIcon from '../library/LibraryIcon';
+import { timeZone } from '../events/eventTime';
 import { folderTrail } from '../library/libraryFolders';
 import styles from './ShareDialog.module.css';
 
@@ -12,7 +13,7 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
     const [folder, setFolder] = useState(null), [query, setQuery] = useState(''), [search, setSearch] = useState('');
     const [snapshot, setSnapshot] = useState(null), [version, setVersion] = useState(0);
     const [busy, setBusy] = useState(false), [paging, setPaging] = useState(false), [error, setError] = useState('');
-    const [values, setValues] = useState({ title: '', announcement: '', description: '', dueAt: '' });
+    const [values, setValues] = useState({ title: '', announcement: '', description: '', dueAt: '', dueDate: '', dateOnly: false });
     const [caption, setCaption] = useState(draft);
     const requestId = useRef(null);
     const root = `/room/${encodeURIComponent(room.token)}`;
@@ -59,9 +60,16 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
                 create = { kind: initialKind, title: values.title.trim() };
                 if (initialKind === 'announcement') create.announcement = values.announcement.trim();
                 else {
-                    const date = new Date(values.dueAt);
-                    if (!Number.isFinite(date.getTime()) || date <= new Date()) throw new Error('Choose a future due date and time.');
-                    create.description = values.description.trim(); create.dueAt = date.toISOString();
+                    create.description = values.description.trim();
+                    if (values.dateOnly) {
+                        if (!values.dueDate) throw new Error('Choose a due date.');
+                        create.dueDate = values.dueDate;
+                        create.dueTimezone = timeZone();
+                    } else {
+                        const date = new Date(values.dueAt);
+                        if (!Number.isFinite(date.getTime()) || date <= new Date()) throw new Error('Choose a future due date and time.');
+                        create.dueAt = date.toISOString();
+                    }
                 }
             }
             requestId.current ||= crypto.randomUUID();
@@ -91,7 +99,20 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
             </div>}
             {mode === 'create' && <fieldset disabled={busy} className={styles.fields}>
                 <label>Title<input autoFocus required maxLength={150} value={values.title} onChange={event => change('title', event.target.value)} /></label>
-                {initialKind === 'announcement' ? <label>Announcement<textarea required rows={4} maxLength={10000} value={values.announcement} onChange={event => change('announcement', event.target.value)} /></label> : <><label>Due date and time<input type="datetime-local" required value={values.dueAt} onChange={event => change('dueAt', event.target.value)} /></label><p className={styles.hint}>Times use your device’s time zone.</p><label>Description<textarea rows={3} maxLength={3000} value={values.description} onChange={event => change('description', event.target.value)} /></label></>}
+                {initialKind === 'announcement' ? <label>Announcement<textarea required rows={4} maxLength={10000} value={values.announcement} onChange={event => change('announcement', event.target.value)} /></label> : <>
+                    <label className={styles.dateOnlyToggle}>
+                        <input type="checkbox" checked={values.dateOnly} onChange={event => change('dateOnly', event.target.checked)} />
+                        <span>Date only (all day)</span>
+                    </label>
+                    {values.dateOnly ? <>
+                        <label>Date<input type="date" required value={values.dueDate} onChange={event => change('dueDate', event.target.value)} /></label>
+                        <p className={styles.hint}>Reminder at 9 AM in {timeZone()}. No specific due time.</p>
+                    </> : <>
+                        <label>Due date and time<input type="datetime-local" required value={values.dueAt} onChange={event => change('dueAt', event.target.value)} /></label>
+                        <p className={styles.hint}>Times use your device’s time zone.</p>
+                    </>}
+                    <label>Description<textarea rows={3} maxLength={3000} value={values.description} onChange={event => change('description', event.target.value)} /></label>
+                </>}
             </fieldset>}
             {chosen && mode === 'ready' && <div className={styles.chosen}><LibraryIcon name={chosen.kind === 'resource' ? chosen.resourceKind || 'file' : chosen.kind} size={26} /><span><small>{chosen.kind === 'resource' ? 'Library resource' : chosen.kind}</small><strong>{chosen.title}</strong></span>{!source && <button type="button" disabled={busy} onClick={() => { setMode('browse'); setChosen(null); requestId.current = null; }}>Change</button>}</div>}
             {(mode === 'ready' || mode === 'create') && <label>Message <span className={styles.optional}>Optional</span><textarea rows={2} maxLength={2000} disabled={busy} value={caption} onChange={event => { requestId.current = null; setCaption(event.target.value); }} placeholder="Add a message…" /></label>}
