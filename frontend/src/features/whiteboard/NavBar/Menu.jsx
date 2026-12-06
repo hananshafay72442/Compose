@@ -228,7 +228,7 @@ export default function Menu() {
               type="range"
               min="1"
               max="40"
-              step="0.5"
+              step="1"
               value={settings.strokeWidth}
               aria-label="Stroke width"
               onChange={event => {
