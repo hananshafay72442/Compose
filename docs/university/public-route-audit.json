@@ -646,5 +646,110 @@
     "accountTested": false,
     "status": 503,
     "finalUrl": "https://canvas.instructure.com"
+  },
+  {
+    "id": "numl-fah-fec",
+    "siteUrl": "https://lms2.numl.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms2.numl.edu.pk/login/index.php",
+    "title": [
+      "Learning Management System: Log in to the site"
+    ],
+    "moodleVisible": true,
+    "calendarLinkVisible": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "sitename": "Learning Management System",
+      "wwwroot": "https://lms2.numl.edu.pk",
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://lms2.numl.edu.pk/admin/tool/mobile/launch.php"
+    }
+  },
+  {
+    "id": "numl-fms-fss-fol",
+    "siteUrl": "https://lms1.numl.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms1.numl.edu.pk/login/index.php",
+    "title": [
+      "Learning Management System: Log in to the site"
+    ],
+    "moodleVisible": true,
+    "calendarLinkVisible": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "sitename": "Learning Management System",
+      "wwwroot": "https://lms1.numl.edu.pk",
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://lms1.numl.edu.pk/admin/tool/mobile/launch.php"
+    }
+  },
+  {
+    "id": "numl-regional",
+    "siteUrl": "https://lms3.numl.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms3.numl.edu.pk/login/index.php",
+    "title": [
+      "Learning Management System: Log in to the site"
+    ],
+    "moodleVisible": true,
+    "calendarLinkVisible": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "sitename": "Learning Management System",
+      "wwwroot": "https://lms3.numl.edu.pk",
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://lms3.numl.edu.pk/admin/tool/mobile/launch.php"
+    }
+  },
+  {
+    "id": "iobm",
+    "siteUrl": "https://lms.iobm.edu.pk/moodle",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms.iobm.edu.pk/moodle/login/index.php",
+    "title": [
+      "Log in to the site | Learning Management System"
+    ],
+    "moodleVisible": true,
+    "calendarLinkVisible": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "sitename": "IoBM Learning Management System",
+      "wwwroot": "https://lms.iobm.edu.pk/moodle",
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://lms.iobm.edu.pk/moodle/admin/tool/mobile/launch.php"
+    }
+  },
+  {
+    "id": "ist",
+    "siteUrl": "https://lms.ist.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms.ist.edu.pk",
+    "title": [
+      "Home | IST LMS"
+    ],
+    "moodleVisible": true,
+    "calendarLinkVisible": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "sitename": "IST Learning Management System",
+      "wwwroot": "https://lms.ist.edu.pk",
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://lms.ist.edu.pk/admin/tool/mobile/launch.php"
+    }
   }
 ]

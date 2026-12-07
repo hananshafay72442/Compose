@@ -32,13 +32,28 @@
 .textButton { flex: none; min-height: 44px; padding: 8px 0 8px 8px; border: 0; background: transparent; color: var(--accent-strong); font: 600 12px/1.5 var(--font-body); cursor: pointer; }
 .setupHeading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 24px 0 18px; }
 .setupHeading h3, .unavailable h3 { font: 600 15px/1.5 var(--font-display); }
-.setupHeading a, .unavailable a { color: var(--accent-strong); font-size: 11px; text-underline-offset: 3px; }
+.unavailable a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent-strong); font-size: 12px; text-decoration: none; }
+.portalLink, .inlineLink { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-strong); text-decoration: none; }
+.portalLink { flex: none; justify-content: center; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); font: 600 12px/1.5 var(--font-body); }
+.portalLink:hover { border-color: var(--accent-border); background: var(--accent-hover); }
+.portalLink svg, .inlineLink svg { flex: none; width: 16px; height: 16px; }
+.inlineLink { min-height: 32px; font-size: inherit; font-weight: 500; }
+.inlineLink:hover > span:first-child { text-decoration: underline; text-underline-offset: 4px; }
+.sourceLinks { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; }
 .methods { display: flex; gap: 4px; padding: 4px; margin-bottom: 23px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface-soft); }
 .methods button { flex: 1; min-height: 42px; padding: 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-secondary); font: 600 11px/1.5 var(--font-body); cursor: pointer; }
 .methods button[aria-pressed='true'] { background: var(--surface); border-color: var(--border); color: var(--accent-strong); }
 .form { display: grid; gap: 19px; }
 .form label { display: grid; gap: 9px; min-width: 0; color: var(--text); font-size: 12px; font-weight: 600; }
 .form input { width: 100%; min-width: 0; min-height: 46px; border: 1px solid var(--border-field); border-radius: 9px; padding: 11px 13px; background: var(--surface-soft); color: var(--text); font: 400 13px/1.5 var(--font-body); }
+.secretField { display: grid; gap: 9px; min-width: 0; }
+.secretControl { display: flex; align-items: center; min-width: 0; border: 1px solid var(--border-field); border-radius: 9px; background: var(--surface-soft); }
+.secretControl:focus-within { border-color: var(--accent); outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.secretControl input { flex: 1; width: 0; border: 0; background: transparent; outline: none; }
+.secretControl input:focus-visible { outline: none; }
+.secretControl input::-ms-reveal { display: none; }
+.secretToggle { flex: none; min-width: 58px; min-height: 44px; margin-inline-end: 2px; padding: 10px; border: 0; border-radius: 7px; background: transparent; color: var(--accent-strong); font: 600 12px/1.5 var(--font-body); cursor: pointer; }
+.secretToggle:hover:not(:disabled) { background: var(--accent-hover); }
 .intro { color: var(--text-secondary); font-size: 13px; line-height: 1.75; }
 .help { color: var(--text-secondary); font-size: 12px; line-height: 1.8; }
 .help summary { cursor: pointer; min-height: 28px; color: var(--accent-strong); }
@@ -51,10 +66,9 @@
 .connectButton > span { font-size: 19px; font-weight: 400; }
 .layout button:disabled { opacity: .55; cursor: default; }
 .layout :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.evidence { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 11px; color: var(--text-secondary); line-height: 1.8; }
+.evidence { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--text-secondary); line-height: 1.8; }
 .evidence summary { cursor: pointer; color: var(--text-secondary); min-height: 28px; }
 .evidence p { margin-top: 12px; }
-.evidence a { display: block; margin-top: 10px; color: var(--accent-strong); }
 .notice, .unavailable { color: var(--text-secondary); font-size: 12px; line-height: 1.8; }
 .unavailable { padding-top: 25px; }
 .unavailable p { margin: 10px 0 16px; }

@@ -5,9 +5,27 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from app.moellim.directory import universities
 from app.moellim.calendar import feed_url, parse_calendar
+from app.moellim.client import MoodleError
+from app.moellim.directory import university
+from app.moellim.providers import approved_site
+from flask import Flask
 
 
 class UniversityDirectoryTest(unittest.TestCase):
+    def test_new_pakistani_routes_preserve_campus_hosts_and_moodle_subpaths(self):
+        with Flask(__name__).app_context():
+            for identifier in ('numl-fah-fec', 'numl-fms-fss-fol', 'numl-regional', 'iobm', 'ist'):
+                entry = university(identifier)
+                self.assertEqual(approved_site('moodle', entry['siteUrl']), entry['siteUrl'])
+                self.assertIn('credentials', entry['methods'])
+        iobm = university('iobm')
+        self.assertEqual(feed_url('https://lms.iobm.edu.pk/moodle/calendar/export_execute.php?userid=1&authtoken=fixture', iobm),
+                         'https://lms.iobm.edu.pk/moodle/calendar/export_execute.php?userid=1&authtoken=fixture')
+        with self.assertRaises(MoodleError):
+            feed_url('https://lms.iobm.edu.pk/calendar/export_execute.php?userid=1&authtoken=fixture', iobm)
+        with self.assertRaises(MoodleError):
+            feed_url('https://lms1.numl.edu.pk/calendar/export_execute.php?userid=1&authtoken=fixture', university('numl-fah-fec'))
+
     def test_every_advertised_calendar_route_passes_its_own_url_contract(self):
         for entry in universities():
             if 'calendar' not in entry['methods']:

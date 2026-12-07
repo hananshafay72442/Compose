@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import UniversityLogo from './UniversityLogo';
-import { countryNames, platformNames, indexUniversities, searchUniversities } from './universitySearch';
+import UniversityLink from './UniversityLink';
+import UniversitySecretField from './UniversitySecretField';
+import { countryNames, indexUniversities, searchUniversities } from './universitySearch';
 import styles from './UniversityConnect.module.css';
 
 const methodNames = { credentials: 'University sign-in', calendar: 'Calendar link', token: 'Existing API token' };
@@ -18,6 +20,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
     const [active, setActive] = useState(-1);
     const [selectedId, setSelectedId] = useState('');
     const [method, setMethod] = useState('');
+    const [visibleSecret, setVisibleSecret] = useState(false);
     const picker = useRef(null);
     const search = useRef(null);
     const formPanel = useRef(null);
@@ -50,10 +53,12 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
         setSelectedId(item.id); setQuery(item.name);
         setMethod(item.methods.includes('credentials') ? 'credentials' : item.methods[0] || '');
         setOpen(false); setActive(-1);
+        setVisibleSecret(false);
         window.requestAnimationFrame(() => formPanel.current?.querySelector('h2')?.focus({ preventScroll: true }));
     }
     function editSearch(value) {
         setQuery(value); setSelectedId(''); setMethod(''); setOpen(true); setLimit(8); setActive(-1);
+        setVisibleSecret(false);
     }
     function searchKey(event) {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1); return; }
@@ -76,6 +81,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
         if (method === 'token') body.token = values.token;
         try { if (await onConnect(body)) form.reset(); }
         finally {
+            setVisibleSecret(false);
             for (const name of ['password', 'token']) {
                 const field = form.elements.namedItem(name);
                 if (field) field.value = '';
@@ -94,7 +100,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                     placeholder="Search by name or abbreviation" value={query} disabled={busy}
                     aria-expanded={open} aria-controls={open && directory ? 'university-results' : undefined}
                     aria-autocomplete="list" aria-activedescendant={open && visible[active] ? 'university-option-' + active : undefined}
-                    onFocus={() => setOpen(true)} onChange={event => editSearch(event.target.value)} onKeyDown={searchKey} />
+                    onFocus={() => { setOpen(true); setVisibleSecret(false); }} onChange={event => editSearch(event.target.value)} onKeyDown={searchKey} />
                 {open && <button type="button" className={styles.closeSearch} aria-label="Close university suggestions" onMouseDown={event => event.preventDefault()} onClick={() => setOpen(false)}>Esc</button>}
             </div>
             {open && <div className={styles.suggestions}>
@@ -126,15 +132,15 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
             <header className={styles.connectionHeading}>
                 <UniversityLogo institution={selected} large />
                 <div><h2 id="university-connect-title" tabIndex={-1}>{selected.name}</h2><p>{countryNames[selected.country]}</p></div>
-                <button className={styles.textButton} type="button" disabled={busy} onClick={() => { editSearch(''); search.current?.focus(); }}>Change</button>
+                <button className={styles.textButton} type="button" disabled={busy} onClick={() => { setCountry(''); editSearch(''); search.current?.focus(); }}>Change</button>
             </header>
             {!selected.methods.length ? <div className={styles.unavailable}>
                 <h3>Connection isn’t available yet</h3><p>We haven’t verified a supported way to import from this university. You can still keep track of your deadlines in Compose.</p>
                 <Link to="/dashboard/deadlines">Add a deadline <span aria-hidden="true">↗</span></Link>
             </div> : <>
-                <div className={styles.setupHeading}><h3>Connect your account</h3><a href={selected.siteUrl} target="_blank" rel="noopener noreferrer">Open {platformNames[selected.platform]} <span aria-hidden="true">↗</span></a></div>
+                <div className={styles.setupHeading}><h3>Connect your account</h3><UniversityLink href={selected.siteUrl}>Open portal</UniversityLink></div>
                 {selected.methods.length > 1 && <div className={styles.methods} role="group" aria-label="Connection method">
-                    {selected.methods.map(value => <button disabled={busy} key={value} type="button" aria-pressed={method === value} onClick={() => setMethod(value)}>{methodNames[value]}</button>)}
+                    {selected.methods.map(value => <button disabled={busy} key={value} type="button" aria-pressed={method === value} onClick={() => { setMethod(value); setVisibleSecret(false); }}>{methodNames[value]}</button>)}
                 </div>}
                 <form className={styles.form} key={selected.id + '-' + method} onSubmit={submit}>
                     {method === 'calendar' ? <>
@@ -143,7 +149,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                             placeholder="Paste your calendar subscription link" disabled={busy} /></label>
                         <details className={styles.help}><summary>Where do I find my calendar link?</summary>
                             <ol className={styles.instructions}>
-                                <li><a href={selected.siteUrl} target="_blank" rel="noopener noreferrer">Sign in to your university portal.</a></li>
+                                <li><UniversityLink href={selected.siteUrl} inline>Sign in to your university portal</UniversityLink></li>
                                 {selected.platform === 'canvas' ? <li>Open Calendar, then Calendar Feed. Copy the subscription URL.</li>
                                     : selected.platform === 'sakai' ? <li>Open Home, then Calendar. Choose Publish (private), then Generate and copy the URL.</li>
                                         : <li>Open Calendar, then Export calendar. Choose your course events and date range, then Get calendar URL.</li>}
@@ -158,11 +164,13 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                     </> : method === 'credentials' ? <>
                         <p className={styles.intro}>Use the same sign-in as your university’s Moodle portal.</p>
                         <label>{selected.id === 'riphah' ? 'SAP ID or Moodle username' : 'Moodle username'}<input name="username" required maxLength={254} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy} /></label>
-                        <label>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="current-password" disabled={busy} /></label>
+                        <UniversitySecretField label="Moodle password" name="password" maxLength={1024} autoComplete="current-password"
+                            visible={visibleSecret} onToggle={() => setVisibleSecret(value => !value)} disabled={busy} />
                         <p className={styles.safeNote}>Your password is used to connect and is never saved.</p>
                     </> : <>
                         <p className={styles.intro}>Connect with a Moodle access token you already have permission to use.</p>
-                        <label>Moodle access token<input name="token" type="password" required maxLength={256} autoComplete="off" disabled={busy} /></label>
+                        <UniversitySecretField label="Moodle access token" name="token" maxLength={256} autoComplete="off"
+                            visible={visibleSecret} onToggle={() => setVisibleSecret(value => !value)} disabled={busy} />
                     </>}
                     <button className={styles.connectButton} type="submit" disabled={busy || !configured}>{busy ? 'Checking connection…' : method === 'calendar' ? 'Connect calendar' : 'Connect university'}<span aria-hidden="true">→</span></button>
                     {!configured && <p className={styles.notice}>Connections aren’t available right now. Please contact your Compose administrator.</p>}
@@ -173,7 +181,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                 <p>{selected.verification === 'administrator-configured' ? 'Added by your Compose administrator.' : 'Public guidance reviewed ' + selected.checkedAt + '.'} Your account’s access is checked when you connect.</p>
                 {selected.methods.length > 0 && <p>{method === 'calendar' ? 'Your private calendar URL is encrypted. Only dates available in the feed can be imported.' : 'Connection tokens and sessions are encrypted. Confirmed Moodle submissions can be marked done automatically when your university exposes their status. If your university requires browser SSO, MFA or CAPTCHA, use its calendar link.'}</p>}
                 <p>Only connect data your university permits you to export.</p>
-                {selected.sources.map((url, position) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{position === 0 ? 'University guidance' : 'Additional guidance'} <span aria-hidden="true">↗</span></a>)}
+                <div className={styles.sourceLinks}>{selected.sources.map((url, position) => <UniversityLink key={url} href={url} inline>{position === 0 ? 'University guidance' : 'Additional guidance'}</UniversityLink>)}</div>
             </details>
         </section>}
     </div>;

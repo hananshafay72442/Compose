@@ -1,10 +1,12 @@
 # Reviewed university directory
 
-Reviewed on 8 December 2026. The directory contains 68 entries: 59 offer a conditional connection route and 9 currently have no verified connector. These counts describe routes, not successful student-account tests.
+Reviewed on 8 December 2026. The directory contains 73 entries: 64 offer a conditional connection route and 9 currently have no verified connector. These counts describe routes, not successful student-account tests.
 
 The machine-readable source is `backend/app/moellim/universities.json`. [Public route checks](public-route-audit.json) record portal HTTP responses and public mobile settings. A portal returning 200, redirecting to sign-in, or documenting an LMS does not establish permission to import a particular student’s data. Some sign-in providers reject automated public checks. Private feeds and account capabilities are validated when connecting.
 
-Direct Moodle sign-in remains available only for Riphah’s existing connector and the Cambridge/EPFL sites whose current public configuration advertises enabled mobile services and direct app login. NUST’s old `/portal` returns 404; its root redirects to another system, so its connector is unavailable pending new evidence. The remaining Moodle sites use calendar links when their campus permits export. LUMS’s own Sakai help documents private publishing for students. FAST and IBA retain conditional calendar routes; their portals returned 503 during the public check, so live account access remains unverified.
+Direct Moodle sign-in is available for Riphah’s existing connector, Cambridge, EPFL, IoBM, IST and NUML’s three faculty/regional portals. The generic sites’ current public configuration advertises enabled mobile services and direct app login. NUST’s old `/portal` returns 404; its root redirects to another system, so its connector is unavailable pending new evidence. Other Moodle sites use calendar links when their campus permits export. LUMS’s own Sakai help documents private publishing for students. FAST and IBA retain conditional calendar routes; their portals returned 503 during the public check, so live account access remains unverified.
+
+[The final Pakistan review](pakistan.md) adds three NUML campus/faculty routes, IoBM and IST.
 
 Arid was researched but not added. Its March 2026 [student manual](https://www.uaar.edu.pk/media/departments/UAAR%20Class%20Manual%20for%20Students.pdf) describes a custom UMS classroom and assignment workflow without documenting a compatible private calendar feed or supported student API.
 
@@ -78,3 +80,8 @@ Arid was researched but not added. Its March 2026 [student manual](https://www.u
 | University of Wisconsin Madison | US | Canvas | Calendar link | platform-confirmed | [Source 1](https://kb.wisc.edu/101518) |
 | Yale University | US | Canvas | Calendar link | calendar-documented | [Source 1](https://help.canvas.yale.edu/a/916297-calendar-vendor-guides), [Source 2](https://canvas.yale.edu/canvas-administration) |
 | Other Canvas university | ZZ | Canvas | Calendar link | feed-validation-required | [Source 1](https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-import-and-subscribe-to-an-external-calendar) |
+| National University of Modern Languages (FAH and FEC) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms2.numl.edu.pk/login/index.php) |
+| National University of Modern Languages (FMS, FSS and FOL) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms1.numl.edu.pk/login/index.php) |
+| National University of Modern Languages (Regional campuses) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms3.numl.edu.pk/login/index.php) |
+| Institute of Business Management | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://iobm.edu.pk), [Source 2](https://lms.iobm.edu.pk/moodle/login/index.php) |
+| Institute of Space Technology | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://lms.ist.edu.pk), [Source 2](https://www.ist.edu.pk/) |

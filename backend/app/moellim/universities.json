@@ -1323,5 +1323,139 @@
     ],
     "checkedAt": "2026-12-07",
     "logo": "/university/canvas.svg"
+  },
+  {
+    "id": "numl-fah-fec",
+    "name": "National University of Modern Languages (FAH and FEC)",
+    "country": "PK",
+    "platform": "moodle",
+    "siteUrl": "https://lms2.numl.edu.pk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "mobile-app-confirmed",
+    "checkedAt": "2026-12-08",
+    "note": "For the Faculty of Arts and Humanities and the Faculty of Engineering and Computing. Use your assigned LMS2 account; NUML uses separate portals for other faculties and regional campuses. Public Moodle configuration confirms enabled mobile services and direct app sign-in. Compose rechecks this before sending credentials; account permissions determine available imports. Calendar export is an alternative when offered.",
+    "sources": [
+      "https://numl.edu.pk/lms",
+      "https://lms2.numl.edu.pk/login/index.php"
+    ],
+    "aliases": [
+      "NUML",
+      "FAH",
+      "FEC",
+      "FE&C",
+      "Arts and Humanities",
+      "Engineering and Computing"
+    ],
+    "logo": "/university/logos/numl.webp"
+  },
+  {
+    "id": "numl-fms-fss-fol",
+    "name": "National University of Modern Languages (FMS, FSS and FOL)",
+    "country": "PK",
+    "platform": "moodle",
+    "siteUrl": "https://lms1.numl.edu.pk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "mobile-app-confirmed",
+    "checkedAt": "2026-12-08",
+    "note": "For the faculties of Management Sciences, Social Sciences and Languages. Use your assigned LMS1 account; other faculties and regional campuses have separate portals. Public Moodle configuration confirms enabled mobile services and direct app sign-in. Compose rechecks this before sending credentials; account permissions determine available imports. Calendar export is an alternative when offered.",
+    "sources": [
+      "https://numl.edu.pk/lms",
+      "https://lms1.numl.edu.pk/login/index.php"
+    ],
+    "aliases": [
+      "NUML",
+      "FMS",
+      "FSS",
+      "FOL",
+      "Management Sciences",
+      "Social Sciences",
+      "Languages"
+    ],
+    "logo": "/university/logos/numl.webp"
+  },
+  {
+    "id": "numl-regional",
+    "name": "National University of Modern Languages (Regional campuses)",
+    "country": "PK",
+    "platform": "moodle",
+    "siteUrl": "https://lms3.numl.edu.pk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "mobile-app-confirmed",
+    "checkedAt": "2026-12-08",
+    "note": "For regional-campus students assigned to NUML LMS3. Confirm that this is your usual university portal before connecting. Public Moodle configuration confirms enabled mobile services and direct app sign-in. Compose rechecks this before sending credentials; account permissions determine available imports. Calendar export is an alternative when offered.",
+    "sources": [
+      "https://numl.edu.pk/lms",
+      "https://lms3.numl.edu.pk/login/index.php"
+    ],
+    "aliases": [
+      "NUML",
+      "RCs",
+      "Regional campuses",
+      "Lahore",
+      "Karachi",
+      "Faisalabad",
+      "Multan",
+      "Peshawar",
+      "Quetta",
+      "Hyderabad",
+      "Mirpur"
+    ],
+    "logo": "/university/logos/numl.webp"
+  },
+  {
+    "id": "iobm",
+    "name": "Institute of Business Management",
+    "country": "PK",
+    "platform": "moodle",
+    "siteUrl": "https://lms.iobm.edu.pk/moodle",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "mobile-app-confirmed",
+    "checkedAt": "2026-12-08",
+    "note": "Use the IoBM Moodle account assigned to you. The Moodle installation is under /moodle; calendar exports must come from that same path. Public Moodle configuration confirms enabled mobile services and direct app sign-in. Compose rechecks this before sending credentials; account permissions determine available imports. Calendar export is an alternative when offered.",
+    "sources": [
+      "https://iobm.edu.pk",
+      "https://lms.iobm.edu.pk/moodle/login/index.php"
+    ],
+    "aliases": [
+      "IoBM",
+      "CBM",
+      "Karachi"
+    ],
+    "logo": "/university/logos/iobm.webp"
+  },
+  {
+    "id": "ist",
+    "name": "Institute of Space Technology",
+    "country": "PK",
+    "platform": "moodle",
+    "siteUrl": "https://lms.ist.edu.pk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "mobile-app-confirmed",
+    "checkedAt": "2026-12-08",
+    "note": "Use the account assigned to you on IST’s official learning management system. Public Moodle configuration confirms enabled mobile services and direct app sign-in. Compose rechecks this before sending credentials; account permissions determine available imports. Calendar export is an alternative when offered.",
+    "sources": [
+      "https://lms.ist.edu.pk",
+      "https://www.ist.edu.pk/"
+    ],
+    "aliases": [
+      "IST",
+      "Islamabad"
+    ],
+    "logo": "/university/logos/ist.webp"
   }
 ]

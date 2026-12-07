@@ -6,7 +6,9 @@ Focusing search loads the directory once. Suggestions show eight rows at a time 
 
 The picker supports Up/Down, Enter, Escape and pointer selection. Focus moves to the selected university heading. Changing the search clears the old selection and unmounts its form so credentials cannot be reused for another university.
 
-After selection, the university name and logo appear above its available methods. Only the active method renders fields. Calendar instructions, timezone adjustment and compatibility evidence are collapsed initially. Passwords and existing tokens clear after a connection attempt. Unavailable institutions show a manual-deadline link and no connection form.
+After selection, the university name and logo appear above its available methods. Only the active method renders fields. Calendar instructions, timezone adjustment and compatibility evidence are collapsed initially. Passwords and existing tokens clear after a connection attempt. Accessible Show/Hide buttons reveal only the active field without submitting the form; visibility resets on every attempt, method change and university change. Unavailable institutions show a manual-deadline link and no connection form.
+
+Portal links are secondary actions with vector external-link icons. Help and evidence links use consistent inline styling and announce that they open a new tab.
 
 The design uses Compose’s typography, shared search treatment, palette variables, keyboard focus and reduced-motion behavior. Method controls wrap on narrow screens.
 
@@ -20,6 +22,6 @@ The marks identify institutions; their names and trademarks belong to their resp
 
 ## Validation
 
-Search tests exercise aliases, accents, country filtering and ranking. Directory tests check every advertised feed URL shape and local logo reference. Browser checks cover the empty first screen, keyboard selection, form switching, credential clearing, calendar payload/timezone, unavailable institutions, empty results, a single directory fetch, narrow screens and reduced motion. Axe reported no accessibility violations in the initial, selected and dark mobile states. All 68 local marks decoded successfully in Chromium. Layout checks covered 320, 360, 390, 768, 1024 and 1440 CSS pixels without horizontal overflow. These checks use fixture accounts and calendars; they do not establish live university authorization.
+Search tests exercise aliases, accents, country filtering and ranking. Directory tests check every advertised feed URL shape and local logo reference. Browser checks cover the empty first screen, keyboard selection, form switching, credential clearing, calendar payload/timezone, unavailable institutions, empty results, a single directory fetch, narrow screens and reduced motion. Axe reported no accessibility violations in the initial, selected and dark mobile states. All directory marks decoded successfully in Chromium. Layout checks covered 320, 360, 390, 768, 1024 and 1440 CSS pixels without horizontal overflow. These checks use fixture accounts and calendars; they do not establish live university authorization.
 
-The production build and lint for the changed University files pass. The frontend suite passes 70 tests; the University and legacy Moodle suites pass 127 and 41 test executions respectively (some fixtures are inherited). Repository-wide lint still reports 28 errors and one warning in unchanged files outside University.
+The production build and lint for the changed University files pass. The frontend suite passes 71 tests; the University and legacy Moodle suites pass 127 and 41 test executions respectively (some fixtures are inherited). Repository-wide lint still reports 28 errors and one warning in unchanged files outside University.

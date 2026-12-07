@@ -811,5 +811,60 @@
     "checkedAt": "2026-12-08",
     "bytes": 2359,
     "sha256": "6ed95716598b8a0bc957de6c20f3a9c145305da858b7cbdc4f2ddae133f9ba4b"
+  },
+  {
+    "id": "numl-fah-fec",
+    "file": "/university/logos/numl.webp",
+    "sourceUrl": "https://numl.edu.pk/templates/template10/images/numl_logo.png",
+    "kind": "official website asset",
+    "width": 160,
+    "height": 49,
+    "bytes": 4450,
+    "sha256": "04f56ec8896b49abc82907e48ea21275ccbfc120b92d8acec64f421407bce6af",
+    "checkedAt": "2026-12-08"
+  },
+  {
+    "id": "numl-fms-fss-fol",
+    "file": "/university/logos/numl.webp",
+    "sourceUrl": "https://numl.edu.pk/templates/template10/images/numl_logo.png",
+    "kind": "official website asset",
+    "width": 160,
+    "height": 49,
+    "bytes": 4450,
+    "sha256": "04f56ec8896b49abc82907e48ea21275ccbfc120b92d8acec64f421407bce6af",
+    "checkedAt": "2026-12-08"
+  },
+  {
+    "id": "numl-regional",
+    "file": "/university/logos/numl.webp",
+    "sourceUrl": "https://numl.edu.pk/templates/template10/images/numl_logo.png",
+    "kind": "official website asset",
+    "width": 160,
+    "height": 49,
+    "bytes": 4450,
+    "sha256": "04f56ec8896b49abc82907e48ea21275ccbfc120b92d8acec64f421407bce6af",
+    "checkedAt": "2026-12-08"
+  },
+  {
+    "id": "iobm",
+    "file": "/university/logos/iobm.webp",
+    "sourceUrl": "https://iobm.edu.pk/wp-content/uploads/2023/09/cropped-IoBM-Logo-2020-Complete-B-03-180x180.png",
+    "kind": "official website asset",
+    "width": 160,
+    "height": 160,
+    "bytes": 9650,
+    "sha256": "032b66897536c2e36bfe75f80a8380e0a9942cbc50696bbcae9cacf230f75a0e",
+    "checkedAt": "2026-12-08"
+  },
+  {
+    "id": "ist",
+    "file": "/university/logos/ist.webp",
+    "sourceUrl": "https://lms.ist.edu.pk/pluginfile.php/1/core_admin/logocompact/300x300/1796035791/ist_compact.png",
+    "kind": "official website asset",
+    "width": 160,
+    "height": 46,
+    "bytes": 7960,
+    "sha256": "7252050472ddf0b3758525f9fa00965495bafc8fc8b2d99eab073c4b2d124699",
+    "checkedAt": "2026-12-08"
   }
 ]
