@@ -43,3 +43,39 @@
 @media (max-width: 760px) {
     .main section[id] { scroll-margin-top: 78px; }
 }
+
+.creatorSection {
+    padding: clamp(30px, 4.5vw, 58px) var(--landing-inset);
+    border-top: 1px solid var(--border-subtle, var(--border));
+}
+.creatorInner {
+    width: min(100%, var(--landing-width));
+    margin-inline: auto;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+}
+.creatorInner > p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: .76rem;
+    font-weight: 650;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.creatorInner h2 {
+    margin: 0;
+    max-width: 30ch;
+    color: var(--text);
+    font: 600 clamp(1.2rem, 2.2vw, 1.65rem)/1.25 var(--font-display);
+    letter-spacing: -.035em;
+    text-wrap: balance;
+}
+.creatorInner > span {
+    max-width: 62ch;
+    color: var(--text-secondary);
+    font-size: .9rem;
+    line-height: 1.6;
+    text-wrap: balance;
+}
