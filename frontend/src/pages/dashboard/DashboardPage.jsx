@@ -173,7 +173,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
 
     return <section className={styles.activitySection} data-kind={kind} aria-label={title}>
         <header className={styles.sectionHeading}>
-            <div><h2><svg className={styles.sectionIcon} viewBox="0 0 24 24" aria-hidden="true">{kind === 'deadlines' ? <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16m-11 5h6" /></> : <path d="M4 10v6h4l10 4V6L8 10H4Zm4 6 2 5h3l-2-4m10-7v6" />}</svg>{title}</h2><p>{subtitle}</p></div>
+            <div><h2><svg className={styles.sectionIcon} viewBox="0 0 24 24" aria-hidden="true">{kind === 'deadlines' ? <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16m-11 5h6" /></> : <path d="M4 10v6h4l10 4V6L8 10H4Zm4 6 2 5h3l-2-4m10-7v6" />}</svg>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
             {kind === 'deadlines' && <Link to="/dashboard/deadlines">View all</Link>}
         </header>
         {loading ? <div className={styles.loadingRow} role="status" aria-label={`Loading dashboard ${kind}`}>
@@ -255,13 +255,13 @@ export default function DashboardPage() {
     const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
     return <section className={styles.dashboard} aria-label="Dashboard">
         <header className={styles.welcome}>
-            <div><span className={styles.eyebrow}>Your workspace</span><h1>Welcome back, {firstName}.</h1></div>
-            <span className={styles.today}>{data?.asOf ? new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', timeZone: zone }).format(new Date(data.asOf)) : 'Your daily overview'}</span>
+            <div><h1>Welcome back, {firstName}.</h1></div>
+            {data?.asOf && <span className={styles.today}>{new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', timeZone: zone }).format(new Date(data.asOf))}</span>}
         </header>
         {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>Retry</button></p>}
-        <div className={styles.sectionLabel}><h2>Your latest updates</h2><span>Swipe or use the arrows to browse</span></div>
+        <div className={styles.sectionLabel}><h2>Your latest updates</h2></div>
         {(data || loading) && <div className={styles.activityGrid} data-tour="dashboard-updates">
-            <ActivitySection title="Announcements" subtitle="Latest room updates" kind="announcements"
+            <ActivitySection title="Announcements" kind="announcements"
                 items={data?.announcements} loading={!data && loading} empty="No announcements yet." zone={zone} />
             <ActivitySection title="Deadlines" subtitle="Open deadlines, nearest due first" kind="deadlines"
                 items={data?.deadlines}
@@ -271,7 +271,7 @@ export default function DashboardPage() {
         <div className={styles.launchPad}>
             <section className={styles.startProject} aria-label="Start collaborating">
                 <RoomIllustration animated className={styles.launchArt} />
-                <div><span className={styles.eyebrow}>Make something together</span><h2>A space for your next idea.</h2><p>Start a project or join your team in a shared room.</p>
+                <div><h2>Create or join a room</h2>
                     <div className={styles.actions} data-tour="room-actions">
                         <Link to="/dashboard/rooms/new" className={`${styles.newButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>+ Create room</span></Link>
                         <Link to="/dashboard/rooms/join" className={`${styles.joinButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>Join with code</span></Link>
@@ -280,7 +280,7 @@ export default function DashboardPage() {
             </section>
             <nav className={styles.utilityLinks} aria-label="Dashboard shortcuts">
                 <Link to="/dashboard/university"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /></svg><span><strong>University work</strong><small>Courses and university sync</small></span><span aria-hidden="true">→</span></Link>
-                <Link to="/dashboard/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4M12 2v2" /></svg><span><strong>Your reminders</strong><small>Notifications, on your terms</small></span><span aria-hidden="true">→</span></Link>
+                <Link to="/dashboard/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4M12 2v2" /></svg><span><strong>Your reminders</strong></span><span aria-hidden="true">→</span></Link>
             </nav>
         </div>
         <ThemeToggle />

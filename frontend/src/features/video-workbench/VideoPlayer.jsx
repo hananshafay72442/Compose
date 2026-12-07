@@ -113,7 +113,7 @@ export default function VideoPlayer({
 
   return (
     <section className="wb-card wb-player-card">
-      <div className="wb-player-heading"><div><span className="wb-eyebrow">Recording</span><h3>{recording.title||"Shared video"}</h3></div><span className="wb-version-pill">Version {recording.version}</span></div>
+      <div className="wb-player-heading"><h3>{recording.title || "Shared video"}</h3></div>
 
       {error && (
         <p className="wb-inline-error" role="alert">

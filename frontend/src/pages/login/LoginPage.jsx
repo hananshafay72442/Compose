@@ -52,7 +52,6 @@ export default function LoginPage() {
                         <path d="M0 1H66C92 1 104 8 120 18C140 31 157 35 180 35C203 35 220 31 240 18C256 8 268 1 294 1H360" fill="none" vectorEffect="non-scaling-stroke" />
                     </svg>
                     <h1 id="login-heading">Welcome back.</h1>
-                    <p className={styles.description}>Sign in to your Compose workspace.</p>
 
                     <LoginForm
                         challenge={challenge.widget}

@@ -15,7 +15,6 @@ export default function Footer({ signedIn }) {
         <div className={styles.inner}>
             <div className={styles.directory}>
                 <div className={styles.invitation}>
-                    <h2>Pull up a chair.</h2>
                     <LandingCta className={styles.action} to={signedIn ? '/dashboard' : '/register'}>
                         {signedIn ? 'Open dashboard' : 'Join Compose'}
                     </LandingCta>

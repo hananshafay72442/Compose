@@ -15,16 +15,16 @@ export function ResourceAddDialog({ allowUploads, onChoose, onFiles, onDocument,
     const input = useRef(null);
     const choices = [
         ...(onDocument ? [{ kind: 'document', label: 'Live document', description: 'Write and edit together in real time', icon: 'note' }] : []),
-        { kind: 'file', label: 'Upload file', description: 'Choose from your device · Up to 10 MB', icon: 'upload' },
-        { kind: 'link', label: 'Add link', description: 'Share a website or online reference', icon: 'link' },
-        { kind: 'note', label: 'Write note', description: 'Keep useful information in the library', icon: 'note' },
+        { kind: 'file', label: 'Upload file', description: allowUploads ? 'Up to 10 MB' : 'File uploads are disabled in this room', icon: 'upload' },
+        { kind: 'link', label: 'Add link', icon: 'link' },
+        { kind: 'note', label: 'Write note', icon: 'note' },
     ];
     return <Modal title="Add resource" focusField={false} onClose={onClose}>
         <div className={styles.resourceChoices}>
             <input ref={input} hidden type="file" accept={uploadAccept} aria-label="Choose resource file" onChange={event => { if (event.target.files.length) onFiles(Array.from(event.target.files)); event.target.value = ''; }} />
             {choices.map(choice => <button key={choice.kind} type="button" disabled={choice.kind === 'file' && !allowUploads} onClick={() => choice.kind === 'file' ? input.current.click() : choice.kind === 'document' ? onDocument() : onChoose(choice.kind)}>
                 <span className={styles.choiceIcon} data-kind={choice.kind}><LibraryIcon name={choice.icon} size={23} /></span>
-                <span><strong>{choice.label}</strong><small>{choice.kind === 'file' && !allowUploads ? 'File uploads are disabled in this room' : choice.description}</small></span>
+                <span><strong>{choice.label}</strong>{choice.description && <small>{choice.description}</small>}</span>
                 <LibraryIcon name="chevron" size={16} />
             </button>)}
         </div>

@@ -149,7 +149,6 @@ export default function FeatureRail() {
                 <header className={styles.heading}>
                     <div>
                         <h2 id="about-title">A room for how you work.</h2>
-                        <p>Start with a room and bring in the tools your team needs.</p>
                     </div>
                     <div className={styles.controls}>
                         <button type="button" aria-label="Scroll features left" aria-controls="landing-features" aria-disabled={edge === 'start' || edge === 'both'}

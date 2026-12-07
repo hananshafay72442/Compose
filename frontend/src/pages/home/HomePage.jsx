@@ -23,9 +23,7 @@ export default function HomePage() {
                 <GettingStarted signedIn={Boolean(user)} />
                 <section id="creators" className={styles.creatorSection} aria-labelledby="creator-title">
                     <div className={styles.creatorInner}>
-                        <p>The people behind Compose</p>
                         <h2 id="creator-title">Created by Hanan Shafay and Mohid Ahmed.</h2>
-                        <span>Compose brings conversations, shared work, and deadlines together for student groups and project teams.</span>
                     </div>
                 </section>
             </main>

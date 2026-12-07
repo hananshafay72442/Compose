@@ -22,7 +22,7 @@ export default function PrivacyNotice() {
     const [visible, setVisible] = useState(() => !readPreferences());
     if (!visible) return null;
     return <aside className={styles.notice} aria-label="Privacy choices">
-        <strong>Your privacy, your choice.</strong><p>Essential storage keeps Compose working. Optional Google analytics loads only if you allow it. You can change your choice on the <a href="/cookies">cookies page</a>.</p>
+        <p>Essential storage keeps Compose working. Optional Google analytics loads only if you allow it. You can change your choice on the <a href="/cookies">cookies page</a>.</p>
         <PreferenceControls onSaved={() => setVisible(false)} />
     </aside>;
 }

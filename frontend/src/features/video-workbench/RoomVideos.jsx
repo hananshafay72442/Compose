@@ -63,7 +63,7 @@ function VideoLibrary({ room, currentUser }) {
     finally { setBusy(false); }
   }
   return <div className="video-workbench wb-library">
-    <div className="wb-card-head"><div><p className="wb-eyebrow">Room recordings</p><h2>Watch, annotate, discuss.</h2></div>
+    <div className="wb-card-head"><h2>Room recordings</h2>
       {recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>
     {canShare ? <form className="wb-load-form" onSubmit={share}>
       <label className="wb-field wb-load-link"><span>YouTube link</span><input type="url" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" maxLength={1000} disabled={busy} /></label>
@@ -72,7 +72,7 @@ function VideoLibrary({ room, currentUser }) {
       <button type="submit" className="wb-button wb-button-primary" disabled={busy}>{busy ? 'Sharing…' : 'Share video'}</button>
     </form> : <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Room admins can share videos here.'} You can watch shared recordings below.</p>}
     {error && <p className="wb-inline-error" role="alert">{error}</p>}
-    {!recordings ? <Skeleton kind="workspace" /> : !recordings.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
+    {!recordings ? <Skeleton kind="workspace" /> : !recordings.length ? <div className="wb-empty"><strong>No recordings yet</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
       <label className="wb-field wb-library-select"><span>Shared recording</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} · Version {item.version}</option>)}</select></label>
       {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
         focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}

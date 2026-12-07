@@ -178,7 +178,6 @@ function TaskBoard({ room, members }) {
       <header className={styles.header}>
         <div>
           <h1>Tasks</h1>
-          <p>Keep work moving, together.</p>
         </div>
         {!room.archived && (
           <button

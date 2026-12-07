@@ -18,7 +18,7 @@ export default function AdminProfilePage() {
         return () => controller.abort();
     }, []);
     return <div className={styles.shell}><AdminSidebar /><main className={styles.main}>
-        <header className={styles.header}><div><p>Administration / Profile</p><h1>Administrator profile</h1><p>Manage access to your internal workspace.</p></div></header>
+        <header className={styles.header}><div><h1>Administrator profile</h1></div></header>
         <section className={styles.detail}><h2>{user.name}</h2><p>{user.email}</p><p>Role: Support administrator</p><p>Email: Verified</p></section>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {profile && <GoogleLink linked={profile.googleLinked} className={styles.profileCard}/>}

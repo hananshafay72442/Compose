@@ -9,7 +9,7 @@ export function PlatformLogo({ platform }) {
 export default function UniversityIdentity({ connected }) {
     const Heading = connected ? 'h2' : 'h1';
     return <header className={styles.universityHero}>
-        <div><span>University</span><Heading>Your learning, connected.</Heading><p>Course work, due dates and your team. One place to keep up.</p></div>
+        <Heading>University</Heading>
         <svg className={styles.universityArt} viewBox="0 0 280 164" fill="none" aria-hidden="true">
             <path d="M18 120c-5-48 65-103 143-80s100 65 75 97" stroke="var(--accent-quiet)" strokeWidth="1.5" strokeDasharray="3 6" />
             <g className={styles.floatingPage}>

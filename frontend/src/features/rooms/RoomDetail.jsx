@@ -304,7 +304,7 @@ function RoomWorkspace({ token }) {
                                 backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />
                             : <div className={styles.conversationEmpty}>
                                 <RoomMark name="Conversations" icon="chat" />
-                                <h2>Choose a conversation</h2><p>Open a group to catch up or share an update.</p>
+                                <h2>Choose a conversation</h2>
                             </div>}
                     </LazyPanel>
                 </div>

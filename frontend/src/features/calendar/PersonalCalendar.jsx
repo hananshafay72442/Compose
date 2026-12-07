@@ -159,7 +159,6 @@ export default function PersonalCalendar() {
             {!loaded ? <p role="status">Loading items…</p> : loaded.error ? <p>Items could not be loaded. Use Retry above.</p>
                 : byDay.get(selectedDate)?.length ? renderItems(byDay.get(selectedDate)) : <p>No matching items on this date.</p>}
         </section>}
-        <p className={styles.hint}>Select a date to see its items below.</p>
         {syncOpen && <CalendarSubscription onClose={() => setSyncOpen(false)} />}
     </section>;
 }

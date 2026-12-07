@@ -107,7 +107,6 @@ export default function NotesPanel({
     <aside className="wb-card wb-notes-panel" aria-labelledby="wb-notes-title">
       <div className="wb-card-head">
         <div>
-          <p className="wb-eyebrow">Shared panel</p>
           <h2 id="wb-notes-title">Notes &amp; discussion</h2>
         </div>
         <button

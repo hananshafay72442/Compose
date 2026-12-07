@@ -176,7 +176,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
 
     return <section className={styles.library} data-view={layout} aria-label="Resource Library">
         <header className={styles.header}>
-            <div><h1>Resource Library</h1><p>Files, references and live documents for your room.</p></div>
+            <div><h1>Resource Library</h1></div>
             {!room.archived && <div className={styles.headerActions}>
                 <button type="button" onClick={startFolder}><LibraryIcon name="folderAdd" />New folder</button>
                 <button type="button" className={styles.primary} onClick={startResource}><LibraryIcon name="resourceAdd" />Add resource</button>

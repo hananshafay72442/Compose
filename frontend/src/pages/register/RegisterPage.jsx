@@ -111,9 +111,9 @@ export default function RegisterPage() {
                         <path d="M0 1H66C92 1 104 8 120 18C140 31 157 35 180 35C203 35 220 31 240 18C256 8 268 1 294 1H360" fill="none" vectorEffect="non-scaling-stroke" />
                     </svg>
                     <h1 id="register-heading">{finishing ? 'Finish creating your account.' : 'Create your account.'}</h1>
-                    <p className={styles.description}>
-                        {completing ? 'Confirm your name and review your account choices.' : finishing ? 'Confirm your name, create a password, and review your account choices.' : 'A shared space for you and your team.'}
-                    </p>
+                    {finishing && <p className={styles.description}>
+                        {completing ? 'Confirm your name and review your account choices.' : 'Confirm your name, create a password, and review your account choices.'}
+                    </p>}
 
                     {loadTestMode && !finishing && <p className={formStyles.hint}>Test registration only: use loadtest-yourname@example.com. No verification email will be sent.</p>}
 

@@ -33,7 +33,6 @@ export default function RoomJoin() {
             <div className={styles.roomCard}>
                 <Link to="/dashboard/rooms" className={styles.backLink}>← Your rooms</Link>
                 <header className={styles.roomHeader}>
-                    <p className={styles.roomEyebrow}>Your team is waiting</p>
                     <h1>Join a room</h1>
                     <p className={styles.roomMuted}>Enter the invitation code shared by your teammate.</p>
                 </header>

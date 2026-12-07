@@ -35,8 +35,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         await onRefresh().catch(() => {});
     }
     return <section className={styles.settings} aria-label="Room settings">
-        <header><h2>Room settings</h2>
-            <p>Keep conversations organised and decide how your team participates.</p></header>
+        <header><h2>Room settings</h2></header>
         <div className={adminStyles.tabs} role="group" aria-label="Room settings sections">
             <button type="button" aria-pressed={section === 'general'} onClick={() => setTab('general')}>General</button>
             {admin && <button type="button" aria-pressed={section === 'moderation'} onClick={() => setTab('moderation')}>Moderation</button>}
