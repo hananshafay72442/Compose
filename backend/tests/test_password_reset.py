@@ -24,7 +24,8 @@ class PasswordResetTest(unittest.TestCase):
             SECRET_KEY = 'test-only'
             SQLALCHEMY_DATABASE_URI = 'sqlite://'
             PUBLIC_APP_URL = 'https://compose.example.com'
-            GMAIL_CLIENT_ID = GMAIL_CLIENT_SECRET = GMAIL_REFRESH_TOKEN = GMAIL_SENDER_EMAIL = 'test'
+            RESEND_API_KEY = 'test-resend-key'
+            RESEND_AUTH_FROM_EMAIL = 'accounts@createcompose.com'
         self.app = create_app(Config)
         context = self.app.app_context(); context.push(); self.addCleanup(context.pop)
         db.create_all(); self.addCleanup(db.drop_all)
@@ -103,17 +104,19 @@ class PasswordResetTest(unittest.TestCase):
         self.assertEqual(self.reset(token).status_code, 200)
 
     def test_reset_email_uses_recovery_content_and_never_verification_copy(self):
-        from base64 import urlsafe_b64decode
-        from email import policy
-        from email.parser import BytesParser
         from types import SimpleNamespace
         from app.auth.email_verification import send_link
-        responses = [SimpleNamespace(status_code=200, json=lambda: {'access_token': 'test-access'}), SimpleNamespace(status_code=200)]
-        with patch('app.gmail.requests.post', side_effect=responses) as send:
+        response = SimpleNamespace(status_code=200, json=lambda: {'id': '12345678-1234-1234-1234-123456789abc'})
+        with patch('app.auth.mail.requests.post', return_value=response) as send:
             self.assertTrue(send_link(EMAIL, 'https://compose.example.com/reset-password#token=example', purpose='reset'))
-            message = BytesParser(policy=policy.default).parsebytes(urlsafe_b64decode(send.call_args.kwargs['json']['raw']))
-            self.assertEqual(message['Subject'], 'Reset your Compose password')
-            html = message.get_body(preferencelist=('html',)).get_content()
+            send.assert_called_once()
+            message = send.call_args.kwargs['json']
+            self.assertEqual(message['subject'], 'Reset your Compose password')
+            self.assertEqual(message['from'], 'Compose Accounts <accounts@createcompose.com>')
+            self.assertEqual(message['to'], [EMAIL])
+            self.assertEqual(message['tags'], [{'name': 'purpose', 'value': 'reset'}])
+            self.assertIn('/reset-password#token=example', message['text'])
+            html = message['html']
             self.assertIn('Reset password', html)
             self.assertIn('30 minutes', html)
             self.assertNotIn('Verify email address', html)

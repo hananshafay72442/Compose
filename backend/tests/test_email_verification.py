@@ -1,8 +1,5 @@
 import unittest
-from base64 import urlsafe_b64decode
 from datetime import timedelta, timezone
-from email import policy
-from email.parser import BytesParser
 from html import escape
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,14 +18,12 @@ SIGNUP = "/api/auth/registration"
 VERIFY = f"{SIGNUP}/verification"
 PASSWORD = "a-long-enough-password"
 EMAIL = "member@example.com"
-GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
-GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
-GMAIL_ENV = {
-    "GMAIL_CLIENT_ID": "test-sender-client",
-    "GMAIL_CLIENT_SECRET": "test-sender-secret",
-    "GMAIL_REFRESH_TOKEN": "test-refresh-token",
-    "GMAIL_SENDER_EMAIL": "compose@example.com",
+RESEND_URL = "https://api.resend.com/emails"
+RESEND_ENV = {
+    "RESEND_API_KEY": "test-resend-key",
+    "RESEND_AUTH_FROM_EMAIL": "accounts@createcompose.com",
 }
+MESSAGE_ID = "12345678-1234-1234-1234-123456789abc"
 
 
 class EmailVerificationTest(unittest.TestCase):
@@ -41,24 +36,21 @@ class EmailVerificationTest(unittest.TestCase):
             VERIFICATION_IMAGE_ORIGIN = "https://images.compose.example.com"
 
         self.app = create_app(Config)
-        self.app.config.update(GMAIL_ENV)
+        self.app.config.update(RESEND_ENV)
         context = self.app.app_context()
         context.push()
         self.addCleanup(context.pop)
         db.create_all()
         self.addCleanup(db.drop_all)
         self.client = self.app.test_client()
-        self.token_status = 200
         self.send_status = 200
-        self.send_body = {}
-        send = patch("app.gmail.requests.post", side_effect=self.google_response)
+        self.send_body = {"id": MESSAGE_ID}
+        send = patch("app.auth.mail.requests.post", side_effect=self.resend_response)
         self.send = send.start()
         self.addCleanup(send.stop)
 
-    def google_response(self, url, **kwargs):
-        if url == GOOGLE_TOKEN_URL:
-            return SimpleNamespace(status_code=self.token_status, json=lambda: {"access_token": "google-access-token"})
-        self.assertEqual(url, GMAIL_SEND_URL)
+    def resend_response(self, url, **kwargs):
+        self.assertEqual(url, RESEND_URL)
         return SimpleNamespace(status_code=self.send_status, json=lambda: self.send_body)
 
     def post(self, url, body):
@@ -73,41 +65,32 @@ class EmailVerificationTest(unittest.TestCase):
         })
 
     def verification_message(self):
-        raw = self.send.call_args.kwargs["json"]["raw"]
-        return BytesParser(policy=policy.default).parsebytes(urlsafe_b64decode(raw))
+        return self.send.call_args.kwargs["json"]
 
     def verification_link(self):
-        return urlsplit(self.verification_message().get_body(preferencelist=("plain",)).get_content().splitlines()[2])
+        return urlsplit(self.verification_message()["text"].splitlines()[2])
 
     def test_verifies_before_creating_account_and_consumes_link(self):
         self.assertEqual(self.client.get(VERIFY).json, {"required": True})
         self.assertEqual(self.signup().status_code, 400)
         self.assertEqual(self.post(VERIFY, {"email": "Member@example.com", "next": "/dashboard/rooms/123456"}).status_code, 202)
         self.assertIsNone(db.session.scalar(select(User)))
-        refresh, delivery = self.send.call_args_list
-        self.assertEqual(refresh.args[0], GOOGLE_TOKEN_URL)
-        self.assertEqual(refresh.kwargs["data"], {
-            "client_id": GMAIL_ENV["GMAIL_CLIENT_ID"],
-            "client_secret": GMAIL_ENV["GMAIL_CLIENT_SECRET"],
-            "refresh_token": GMAIL_ENV["GMAIL_REFRESH_TOKEN"],
-            "grant_type": "refresh_token",
-        })
-        self.assertEqual(delivery.args[0], GMAIL_SEND_URL)
-        self.assertEqual(delivery.kwargs["headers"], {"Authorization": "Bearer google-access-token"})
-        self.assertFalse(refresh.kwargs["allow_redirects"])
+        self.send.assert_called_once()
+        delivery = self.send.call_args
+        self.assertEqual(delivery.args[0], RESEND_URL)
+        self.assertEqual(delivery.kwargs["headers"], {"Authorization": "Bearer test-resend-key"})
         self.assertFalse(delivery.kwargs["allow_redirects"])
         message = self.verification_message()
-        self.assertEqual(message["To"], EMAIL)
-        self.assertEqual(message["From"], "Compose <compose@example.com>")
+        self.assertEqual(message["to"], [EMAIL])
+        self.assertEqual(message["from"], "Compose Accounts <accounts@createcompose.com>")
+        self.assertEqual(message["subject"], "Verify your email for Compose")
+        self.assertEqual(message["tags"], [{"name": "purpose", "value": "verification"}])
         url = self.verification_link()
         self.assertEqual((url.scheme, url.netloc, url.path, url.query), ("https", "compose.example.com", "/verify-email", ""))
-        self.assertEqual(message.get_content_type(), "multipart/alternative")
-        html = message.get_body(preferencelist=("html",)).get_content()
+        html = message["html"]
         self.assertIn(f'href="{escape(url.geturl(), quote=True)}"', html)
         self.assertIn("Verify email address", html)
         self.assertIn("expires in 30 minutes", html)
-        self.assertEqual([part.get_content_type() for part in message.iter_parts()], ["text/plain", "text/html"])
-        self.assertEqual(list(message.iter_attachments()), [])
         anonymous = self.app.test_client()
         for filename in ("wordmark.png", "envelope.png"):
             asset_path = f"/api/auth/verification-email-images/{filename}"
@@ -154,35 +137,31 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
         self.client = self.app.test_client()
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
-        self.assertEqual(self.send.call_count, 2)
+        self.assertEqual(self.send.call_count, 1)
 
     def test_failed_delivery_can_be_retried(self):
         self.send_status = 403
-        self.send_body = {"error": {
-            "message": "provider diagnostic containing private values",
-            "details": [{"reason": "SERVICE_DISABLED", "metadata": {"project": "private-project"}}],
-            "errors": [{"reason": "accessNotConfigured"}],
-        }}
+        self.send_body = {"message": "provider diagnostic containing private values"}
         with self.assertLogs(self.app.logger, level="WARNING") as logs:
             self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
-        self.assertIn("HTTP 403, reason: SERVICE_DISABLED", logs.output[0])
+        self.assertIn("HTTP 403, purpose: verification", logs.output[0])
         self.assertNotIn("private", logs.output[0])
         self.assertIsNone(db.session.get(EmailVerification, EMAIL))
         self.send_status = 200
+        self.send_body = {"id": MESSAGE_ID}
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 202)
 
-    def test_expired_sender_token_stops_before_gmail_send(self):
-        self.token_status = 400
+    def test_missing_delivery_id_is_not_reported_as_sent(self):
+        self.send_body = {}
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
         self.assertIsNone(db.session.get(EmailVerification, EMAIL))
         self.send.assert_called_once()
-        self.assertEqual(self.send.call_args.args[0], GOOGLE_TOKEN_URL)
 
     def test_existing_accounts_keep_working_and_cannot_be_replaced(self):
-        self.app.config.update(dict.fromkeys(GMAIL_ENV, ""))
+        self.app.config.update(dict.fromkeys(RESEND_ENV, ""))
         self.assertEqual(self.client.get(VERIFY).json, {"required": False})
         self.assertEqual(self.signup().status_code, 201)
-        self.app.config.update(GMAIL_ENV)
+        self.app.config.update(RESEND_ENV)
         with self.client.session_transaction() as session:
             session["verification_requested_at"] = int(utc_now().replace(tzinfo=timezone.utc).timestamp())
         duplicate = self.post(VERIFY, {"email": EMAIL})
@@ -192,7 +171,7 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(self.post("/api/auth/login", {"email": EMAIL, "password": PASSWORD}).status_code, 200)
 
     def test_incomplete_configuration_cannot_skip_verification(self):
-        self.app.config["GMAIL_REFRESH_TOKEN"] = ""
+        self.app.config["RESEND_API_KEY"] = ""
         self.assertEqual(self.client.get(VERIFY).json, {"required": True})
         self.assertEqual(self.post(VERIFY, {"email": EMAIL}).status_code, 503)
         self.assertEqual(self.signup().status_code, 400)
@@ -217,7 +196,7 @@ class EmailVerificationTest(unittest.TestCase):
         self.assertEqual(user.policy_version, '2026-12-01')
 
     def test_production_signup_never_skips_verification_when_sender_config_is_absent(self):
-        self.app.config.update(dict.fromkeys(GMAIL_ENV, ''))
+        self.app.config.update(dict.fromkeys(RESEND_ENV, ''))
         self.app.config['TESTING'] = False
         self.assertEqual(self.client.get(VERIFY).json, {'required': True})
         self.assertEqual(self.signup().status_code, 400)
@@ -225,12 +204,12 @@ class EmailVerificationTest(unittest.TestCase):
 
     def test_sender_authorization_diagnostics_never_log_provider_secrets(self):
         response = SimpleNamespace(status_code=400, json=lambda: {
-            'error': 'invalid_grant', 'error_description': 'private-token-and-account-details'})
-        with patch('app.gmail.requests.post', return_value=response):
+            'message': 'private-token-and-account-details'})
+        with patch('app.auth.mail.requests.post', return_value=response):
             with self.assertLogs(self.app.logger, level='WARNING') as logs:
                 failure = self.post(VERIFY, {'email': EMAIL})
         self.assertEqual(failure.status_code, 503)
         self.assertEqual(failure.json['code'], 'email_delivery_unavailable')
-        self.assertIn('reason: invalid_grant', logs.output[0])
+        self.assertIn('HTTP 400, purpose: verification', logs.output[0])
         self.assertNotIn('private-token', ' '.join(logs.output))
         self.assertIsNone(db.session.get(EmailVerification, EMAIL))

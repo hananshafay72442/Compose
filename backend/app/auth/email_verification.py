@@ -1,6 +1,4 @@
 from datetime import timedelta
-from email.message import EmailMessage
-from email.policy import SMTP
 from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
@@ -16,7 +14,7 @@ from .forms import VerificationEmailForm
 from .google import safe_destination
 from .load_test_mode import enabled as load_test_auth_enabled
 from ..extensions import db
-from ..gmail import GMAIL_CONFIG, send_gmail_message
+from .mail import AUTH_MAIL_CONFIG, send_account_email
 from ..models import User
 from ..models.email_verification import EmailVerification
 from ..models.messaging import utc_now
@@ -30,7 +28,7 @@ def verification_enabled():
     # Public signup fails closed even when the mail sender is misconfigured.
     # Isolated test fixtures can still exercise direct registration without mail.
     return not load_test_auth_enabled() and (not current_app.testing or any(
-        current_app.config.get(key) for key in GMAIL_CONFIG))
+        current_app.config.get(key) for key in AUTH_MAIL_CONFIG))
 
 
 @auth_bp.get("/verification-email-images/<any(wordmark.png,envelope.png):filename>")
@@ -41,13 +39,10 @@ def verification_email_image(filename):
 def send_link(to_email, url, *, purpose="verification"):
     config = current_app.config
     expires_in_minutes = LINK_LIFETIME // timedelta(minutes=1)
-    message = EmailMessage(policy=SMTP)
-    message["From"] = f'Compose <{config["GMAIL_SENDER_EMAIL"]}>'
-    message["To"] = to_email
     resetting = purpose == "reset"
-    message["Subject"] = "Reset your Compose password" if resetting else "Verify your email for Compose"
+    subject = "Reset your Compose password" if resetting else "Verify your email for Compose"
     instruction = "Open this link to reset your Compose password:" if resetting else "Open this link to verify your email and finish creating your Compose account:"
-    message.set_content(f"{instruction}\n\n{url}\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, ignore this email.")
+    text = f"{instruction}\n\n{url}\n\nThis link expires in {expires_in_minutes} minutes. If you didn't request it, ignore this email."
     image_origin = config.get("VERIFICATION_IMAGE_ORIGIN") or config["PUBLIC_APP_URL"]
     html = render_template(
         "auth/password_reset_email.html" if resetting else "auth/verification_email.html",
@@ -56,8 +51,7 @@ def send_link(to_email, url, *, purpose="verification"):
         wordmark_url=image_origin + "/api/auth/verification-email-images/wordmark.png",
         envelope_url=image_origin + "/api/auth/verification-email-images/envelope.png",
     )
-    message.add_alternative(html, subtype="html")
-    return send_gmail_message(message)
+    return send_account_email(to_email, subject, text, html, purpose=purpose)
 
 
 def token_hash(token):
@@ -88,7 +82,7 @@ def verification_status():
 def request_verification():
     if load_test_auth_enabled():
         return {"error": "Email verification is disabled in test mode."}, 503
-    missing = [key for key in (*GMAIL_CONFIG, "PUBLIC_APP_URL") if not current_app.config.get(key)]
+    missing = [key for key in (*AUTH_MAIL_CONFIG, "PUBLIC_APP_URL") if not current_app.config.get(key)]
     if missing:
         if verification_enabled():
             current_app.logger.warning("Email verification is missing settings: %s", ", ".join(missing))

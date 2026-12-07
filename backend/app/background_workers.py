@@ -49,11 +49,11 @@ def university_loop(app):
 
 def email_loop(app):
     from .auth.password_reset import dispatch_password_resets
-    from .gmail import GMAIL_CONFIG
+    from .auth.mail import AUTH_MAIL_CONFIG
     from .support.mail import dispatch_support_email, dispatch_support_replies
 
-    configured = all(app.config.get(key) for key in GMAIL_CONFIG)
-    click.echo('Email worker started. Gmail sender ' + ('configured.' if configured else 'unavailable.'))
+    configured = all(app.config.get(key) for key in AUTH_MAIL_CONFIG)
+    click.echo('Email worker started. Resend account sender ' + ('configured.' if configured else 'unavailable.'))
     while True:
         for dispatch, name in ((dispatch_password_resets, 'Password recovery'), (dispatch_support_email, 'Support email'), (dispatch_support_replies, 'Support replies')):
             with app.app_context():

@@ -12,10 +12,8 @@ class LoadTestAuthTest(unittest.TestCase):
             SECRET_KEY='test-only-secret'
             SQLALCHEMY_DATABASE_URI='sqlite://'
             LOAD_TEST_AUTH=True
-            GMAIL_CLIENT_ID='configured'
-            GMAIL_CLIENT_SECRET='configured'
-            GMAIL_REFRESH_TOKEN='configured'
-            GMAIL_SENDER_EMAIL='compose@example.com'
+            RESEND_API_KEY='configured'
+            RESEND_AUTH_FROM_EMAIL='accounts@createcompose.com'
             PUBLIC_APP_URL='https://compose.example.com'
             GOOGLE_CLIENT_ID='configured'
             GOOGLE_CLIENT_SECRET='configured'

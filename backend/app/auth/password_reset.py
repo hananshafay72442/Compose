@@ -10,7 +10,7 @@ from .email_verification import send_link, token_hash
 from .forms import VerificationEmailForm, ResetPasswordForm
 from .services import hash_password
 from ..extensions import db
-from ..gmail import GMAIL_CONFIG
+from .mail import AUTH_MAIL_CONFIG, configured
 from ..models import User
 from ..models.password_reset import PasswordReset
 from ..models.messaging import utc_now
@@ -30,7 +30,7 @@ def recovery_headers(response):
 
 @auth_bp.post('/password/forgot')
 def forgot_password():
-    if not all(current_app.config.get(k) for k in (*GMAIL_CONFIG, 'PUBLIC_APP_URL')):
+    if not all(current_app.config.get(k) for k in (*AUTH_MAIL_CONFIG, 'PUBLIC_APP_URL')):
         return {'error': 'Password reset email is unavailable. Contact trilogicode@gmail.com.'}, 503
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get('email'), str):
@@ -56,6 +56,7 @@ def forgot_password():
 
 def dispatch_password_resets():
     """A dedicated worker resolves accounts and delivers queued recovery mail."""
+    if not configured(): return
     now = utc_now()
     db.session.execute(delete(PasswordReset).where(PasswordReset.expires_at <= now))
     db.session.commit()

@@ -76,6 +76,7 @@ class Config:
     SUPPORT_ADMIN_EMAILS = os.getenv("SUPPORT_ADMIN_EMAILS", "trilogicode@gmail.com")
     RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
     RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "support@createcompose.com")
+    RESEND_AUTH_FROM_EMAIL = os.getenv("RESEND_AUTH_FROM_EMAIL", "accounts@createcompose.com")
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
     GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
     GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "")
