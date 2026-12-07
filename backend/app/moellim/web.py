@@ -10,6 +10,7 @@ from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, parse_qs
 import requests
+from flask import current_app
 from .client import MoodleError, base_url, plain, timestamp
 
 PREFIX = 'web-session:'
@@ -19,11 +20,17 @@ class LoginForm(HTMLParser):
     def __init__(self):
         super().__init__()
         self.token = None
+        self.has_password = False
+        self.challenge = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == 'input' and attrs.get('name') == 'logintoken':
             self.token = attrs.get('value')
+        if tag == 'input' and (attrs.get('name') == 'password' or attrs.get('type') == 'password'):
+            self.has_password = True
+        if (tag == 'input' and attrs.get('name', '').lower() in ('captcha', 'recaptcha_response_field', 'g-recaptcha-response', 'h-captcha-response', 'otp')) or 'g-recaptcha' in (attrs.get('class') or '').split() or 'h-captcha' in (attrs.get('class') or '').split():
+            self.challenge = True
 
 
 class ProfileName(HTMLParser):
@@ -101,11 +108,17 @@ class WebClient:
             form['logintoken'] = parser.token
         self.request('POST', '/login/index.php', data=form)
         dashboard = self.request('GET', '/my/').text
+        returned = LoginForm()
+        returned.feed(dashboard)
         key = re.search(r'"sesskey"\s*:\s*"([\w]+)"', dashboard)
         # A login page may contain a guest sesskey too. Course AJAX validation
         # below is required before this session can be saved.
-        if not key or re.search(r'name=[\"\']password[\"\']', dashboard):
-            raise MoodleError('Moellim sign-in failed. Check your credentials; CAPTCHA or additional sign-in steps must be completed on Moellim.')
+        if not key or returned.has_password:
+            if returned.challenge:
+                current_app.logger.warning('Moellim connection rejected: interactive challenge required.')
+                raise MoodleError('Moellim requires an additional sign-in step. Open Moellim directly and follow its instructions. If the challenge persists, use a university-authorized API token.')
+            current_app.logger.warning('Moellim connection rejected: authenticated dashboard not established.')
+            raise MoodleError('Moellim did not accept this sign-in. Use your SAP ID and Moellim password (not your Compose password). Check that you can sign in on Moellim directly.')
         self.sesskey, self.username = key.group(1), username.strip().casefold()
         courses = self.courses()
         name = re.search(r'class=[\"\']usertext[^\"\']*[\"\'][^>]*>(.*?)<', dashboard, re.S)

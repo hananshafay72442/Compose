@@ -87,6 +87,8 @@ def connect():
     info = None
     if not token:
         username, password = data.get('username'), data.get('password')
+        # Mobile keyboards and paste can add surrounding whitespace. Never modify passwords.
+        if isinstance(username, str): username = username.strip()
         if not isinstance(username, str) or not 1 <= len(username) <= 254 or not isinstance(password, str) or not 1 <= len(password) <= 1024:
             raise RoomAccessError('Enter an API token or your Moodle username and password.')
         try:
@@ -119,7 +121,7 @@ def connect():
         db.session.add(row)
     row.provider, row.site_url = provider, site
     row.token_ciphertext = encryption.encrypt(token.encode()).decode()
-    row.remote_username = str(info['username'])[:254] if info.get('username') else (data.get('username') if isinstance(data.get('username'), str) else row.remote_username)
+    row.remote_username = str(info['username'])[:254] if info.get('username') else (data['username'].strip() if isinstance(data.get('username'), str) else row.remote_username)
     row.display_name = str(info.get('fullname') or 'Moellim account')[:200]
     row.enabled, row.next_sync_at, row.error = True, utc_now(), None
     # Show courses immediately, even while the independent worker is starting.

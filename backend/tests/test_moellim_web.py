@@ -106,3 +106,24 @@ class WebSessionTest(unittest.TestCase):
         self.assertNotIn('private-cookie', json.dumps(status))
         self.assertNotIn('private-key', json.dumps(status))
         web.close()
+
+
+    def test_mobile_username_whitespace_is_removed_without_changing_password(self):
+        self.app.config['MOODLE_TOKEN_KEY'] = Fernet.generate_key().decode()
+        with patch('app.moellim.token_from_credentials', side_effect=MoodleError('Invalid login')) as token:
+            result = self.write('/api/moellim/connection', {'username': ' 72442\u00a0', 'password': ' exact password '})
+            self.assertEqual(result.status_code, 400)
+            token.assert_called_once_with('72442', ' exact password ')
+
+    def test_login_page_rejection_never_saves_guest_session(self):
+        web = WebClient()
+        for dashboard, message in [
+            ('<input type="password" name="password"><script>{"sesskey":"guest"}</script>', 'did not accept'),
+            ('<input name="password"><div class="g-recaptcha"></div>', 'additional sign-in step'),
+        ]:
+            with patch.object(web, 'request', side_effect=[Mock(text='<input name="logintoken" value="csrf">'), Mock(), Mock(text=dashboard)]), patch.object(web, 'courses') as courses:
+                with self.assertRaisesRegex(MoodleError, message):
+                    web.login('72442', 'private-password')
+                courses.assert_not_called()
+                self.assertIsNone(web.sesskey)
+        web.close()

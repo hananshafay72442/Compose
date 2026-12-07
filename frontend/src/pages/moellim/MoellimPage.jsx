@@ -102,7 +102,7 @@ export default function MoellimPage() {
         event.preventDefault();
         const form = event.currentTarget;
         const values = Object.fromEntries(new FormData(form));
-        const body = { provider, siteUrl: siteUrl || undefined, ...(provider !== 'moellim' || mode === 'token' ? { token: values.token } : { username: values.username, password: values.password }) };
+        const body = { provider, siteUrl: siteUrl || undefined, ...(provider !== 'moellim' || mode === 'token' ? { token: values.token } : { username: String(values.username || '').trim(), password: values.password }) };
         if (await change('/moellim/connection', { method: 'POST', body }, 'Connected. Your first sync is queued.', 'connect')) form.reset();
     }
     async function more() {
@@ -150,8 +150,9 @@ export default function MoellimPage() {
                     <form ref={connectionForm} className={local.form} onSubmit={connect}>
                         {provider !== 'moellim' && <label className={styles.field}>University server<select value={siteUrl || data.platforms?.find(site => site.provider === provider)?.url || ''} onChange={event => setSiteUrl(event.target.value)}>{data.platforms?.filter(site => site.provider === provider).map(site => <option key={site.url} value={site.url}>{site.name} · {new URL(site.url).hostname}</option>)}</select><small className={local.safeNote}>Only approved servers are listed. Ask the Compose administrator to add your university if it is missing.</small></label>}
                         {provider !== 'moellim' || mode === 'token' ? <label className={styles.field}>{brand} API token<input name="token" type="password" autoComplete="off" required maxLength={256} disabled={busy} /></label>
-                            : <><label className={styles.field}>SAP ID / username<input name="username" required maxLength={254} autoComplete="username" disabled={busy} placeholder="e.g. 72442" /></label><label className={styles.field}>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="current-password" disabled={busy} /></label></>}
+                            : <><label className={styles.field}>SAP ID / username<input name="username" required maxLength={254} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy} placeholder="e.g. 72442" /></label><label className={styles.field}>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy} /></label></>}
                         <button className={styles.primary} disabled={busy || !data.configured}>{busy ? 'Connecting…' : `Connect ${brand}`}</button>
+                        {provider === 'moellim' && mode === 'credentials' && <small className={local.safeNote}>Use your SAP ID and Moellim password, not your Compose password. <a href={data.siteUrl} target="_blank" rel="noopener noreferrer">Check your university sign-in</a>.</small>}
                         <small className={local.safeNote}>Your password is used for sign-in and never saved. Connection tokens and sessions are encrypted.</small>
                         {!data.configured && <p className={local.notice}>Connections are not configured on this server yet.</p>}
                     </form>
