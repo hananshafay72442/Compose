@@ -1,5 +1,5 @@
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigation } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo.jsx';
 import { signOut } from '../../features/notifications/browserPush';
@@ -7,6 +7,9 @@ import styles from './Navbar.module.css';
 
 export default function Navbar({ className = '', user }) {
     const { pathname, hash, search } = useLocation();
+    const navigation = useNavigation();
+    const dashboardLoading = navigation.state === 'loading' &&
+        navigation.location?.pathname.startsWith('/dashboard');
     const onHome = pathname === '/';
     const sectionBase = onHome ? '' : '/';
     const navRef = useRef(null);
@@ -31,6 +34,32 @@ export default function Navbar({ className = '', user }) {
         document.addEventListener('pointerdown', dismiss);
         return () => document.removeEventListener('pointerdown', dismiss);
     }, [accountOpen]);
+
+    useEffect(() => {
+        const navbar = navRef.current;
+        const root = document.documentElement;
+        let frame = 0;
+        function update() {
+            frame = 0;
+            const distance = root.scrollHeight - root.clientHeight;
+            const progress = distance > 0 ? Math.max(0, Math.min(1, window.scrollY / distance)) : 0;
+            navbar.style.setProperty('--page-progress', String(progress));
+        }
+        function schedule() {
+            if (!frame) frame = window.requestAnimationFrame(update);
+        }
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+        observer?.observe(document.body);
+        schedule();
+        return () => {
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            observer?.disconnect();
+            window.cancelAnimationFrame(frame);
+        };
+    }, [pathname]);
 
     function handlePointerMove(event) {
         if(event.pointerType !== "mouse") return;
@@ -119,8 +148,12 @@ export default function Navbar({ className = '', user }) {
     }
 
     return (
-        <nav className={`${styles.navbar} ${className}`} aria-label="Main navigation" ref={navRef} data-signed-in={Boolean(user)}
+        <nav className={`${styles.navbar} ${className}`} aria-label="Main navigation" ref={navRef} data-signed-in={Boolean(user)} data-loading={dashboardLoading}
             onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
+            <span className={styles.scrollTrack} aria-hidden="true"><span /></span>
+            {dashboardLoading && <svg className={styles.loadingBorder} role="progressbar" aria-label="Opening dashboard">
+                <rect x="1" y="1" rx="15" pathLength="100" />
+            </svg>}
             <Link className={styles.logo} to="/" aria-label="Compose home" onClick={goHome}>
                 <ComposeLogo
                     palette="theme"
