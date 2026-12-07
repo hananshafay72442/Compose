@@ -76,7 +76,7 @@ function DashboardShell() {
 
 function DashboardBrand() {
     return (
-        <Link className={styles.control} to="/dashboard" aria-label="Compose dashboard">
+        <Link className={styles.control} to="/" aria-label="Compose home">
             <ComposeIcon />
         </Link>
     );
@@ -84,7 +84,7 @@ function DashboardBrand() {
 
 function MobileHeader() {
     return <header className={styles.mobileHeader}>
-        <Link className={styles.mobileBrand} to="/dashboard" aria-label="Compose dashboard">
+        <Link className={styles.mobileBrand} to="/" aria-label="Compose home">
             <ComposeLogo palette="theme" width={140} label="" />
         </Link>
         <div className={styles.mobileActions}>
