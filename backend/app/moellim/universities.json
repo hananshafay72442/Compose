@@ -1347,7 +1347,9 @@
       "FEC",
       "FE&C",
       "Arts and Humanities",
-      "Engineering and Computing"
+      "Engineering and Computing",
+      "Faculty of Arts and Humanities",
+      "Faculty of Engineering and Computing"
     ],
     "logo": "/university/logos/numl.webp"
   },
@@ -1375,7 +1377,10 @@
       "FOL",
       "Management Sciences",
       "Social Sciences",
-      "Languages"
+      "Languages",
+      "Faculty of Management Sciences",
+      "Faculty of Social Sciences",
+      "Faculty of Languages"
     ],
     "logo": "/university/logos/numl.webp"
   },

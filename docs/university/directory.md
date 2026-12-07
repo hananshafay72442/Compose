@@ -43,7 +43,12 @@ Arid was researched but not added. Its March 2026 [student manual](https://www.u
 | FAST National University of Computer and Emerging Sciences | PK | Sakai | Calendar link | calendar-conditional | [Source 1](https://nu.edu.pk/public/downloads/Faculty.Handbook-2023.pdf) |
 | Ghulam Ishaq Khan Institute | PK | Campus portal | Unavailable | not-verified | [Source 1](https://ustp-lms.giki.edu.pk/) |
 | Institute of Business Administration Karachi | PK | Sakai | Calendar link | calendar-conditional | [Source 1](https://iba.edu.pk/News/student-handbook2025-26.pdf) |
+| Institute of Business Management | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://iobm.edu.pk), [Source 2](https://lms.iobm.edu.pk/moodle/login/index.php) |
+| Institute of Space Technology | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://lms.ist.edu.pk), [Source 2](https://www.ist.edu.pk/) |
 | Lahore University of Management Sciences | PK | Sakai | Calendar link | calendar-documented | [Source 1](https://sbasse.lums.edu.pk/sites/default/files/2025-10/Undergraduate%20Student%20Handbook%202025-2026.pdf), [Source 2](https://lms.lums.edu.pk/portal/help/TOCDisplay/content.hlp?docId=howdoicustomizemycalendardisplay) |
+| National University of Modern Languages (FAH and FEC) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms2.numl.edu.pk/login/index.php) |
+| National University of Modern Languages (FMS, FSS and FOL) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms1.numl.edu.pk/login/index.php) |
+| National University of Modern Languages (Regional campuses) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms3.numl.edu.pk/login/index.php) |
 | National University of Sciences and Technology | PK | Moodle | Unavailable | not-verified | [Source 1](https://www.lms.nust.edu.pk/lmsteam/Getting_started_with_LMS.pdf), [Source 2](https://nust.edu.pk/students/) |
 | Riphah International University | PK | Moellim (Moodle) | Sign-in, Calendar link, Existing token | existing-connector | [Source 1](https://moellim.riphah.edu.pk) |
 | Shaheed Zulfikar Ali Bhutto Institute of Science and Technology | PK | Campus portal | Unavailable | not-verified | [Source 1](https://zablis.szabist.edu.pk/) |
@@ -80,8 +85,3 @@ Arid was researched but not added. Its March 2026 [student manual](https://www.u
 | University of Wisconsin Madison | US | Canvas | Calendar link | platform-confirmed | [Source 1](https://kb.wisc.edu/101518) |
 | Yale University | US | Canvas | Calendar link | calendar-documented | [Source 1](https://help.canvas.yale.edu/a/916297-calendar-vendor-guides), [Source 2](https://canvas.yale.edu/canvas-administration) |
 | Other Canvas university | ZZ | Canvas | Calendar link | feed-validation-required | [Source 1](https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-import-and-subscribe-to-an-external-calendar) |
-| National University of Modern Languages (FAH and FEC) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms2.numl.edu.pk/login/index.php) |
-| National University of Modern Languages (FMS, FSS and FOL) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms1.numl.edu.pk/login/index.php) |
-| National University of Modern Languages (Regional campuses) | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://numl.edu.pk/lms), [Source 2](https://lms3.numl.edu.pk/login/index.php) |
-| Institute of Business Management | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://iobm.edu.pk), [Source 2](https://lms.iobm.edu.pk/moodle/login/index.php) |
-| Institute of Space Technology | PK | Moodle | Sign-in, Calendar link | mobile-app-confirmed | [Source 1](https://lms.ist.edu.pk), [Source 2](https://www.ist.edu.pk/) |

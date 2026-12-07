@@ -74,7 +74,10 @@ def workspace(token):
         RoomMember.role, RoomMember.can_message).join(
         RoomMember, RoomMember.user_id == User.id).where(
         RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
+    from .meetings import meeting_status
+
     return {"room": room_data(room, member.user_id, workspace=True),
+            "meeting": meeting_status(room, member, role),
             "groups": [{**group_data(group, is_general=index == 0), "lastMessage": previews.get(group.id)}
                        for index, group in enumerate(groups)],
             "members": [{"id": row.id, "name": row.name, "avatar": row.avatar,

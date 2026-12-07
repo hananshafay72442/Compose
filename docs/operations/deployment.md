@@ -27,6 +27,14 @@ New chat attachments and Resource Library file contents are stored in database c
 
 Background reminder and university jobs start with the combined service by default. Set `RUN_BACKGROUND_WORKERS=false` only when replacement workers are actually deployed. Keep stable encryption, session, VAPID and collaboration secrets.
 
+### Room meetings
+
+Room meetings use Socket.IO for signaling and peer-to-peer WebRTC for media. Calls support up to eight participants. Keep one Flask worker so active participants, chat and the meeting whiteboard share the same process. The Docker entrypoint defaults to 48 web threads to leave capacity for HTTP requests while WebSockets are open. Override this with `COMPOSE_WEB_THREADS` for the deployment's measured capacity.
+
+Meeting media requires HTTPS outside local development. Set `MEETING_TURN_URLS` to a space-separated list of TURN endpoints and `MEETING_TURN_SECRET` to the TURN server's shared REST authentication secret. Compose generates expiring credentials when a room member joins. TURN relays media when participants cannot connect directly. `MEETING_STUN_URL` overrides the default STUN endpoint.
+
+An active meeting expires after eight hours. Its chat and meeting whiteboard are kept in memory and cleared when the meeting ends or the Flask process restarts. Edits to the room whiteboard, Visual Board and Tasks use their usual room storage.
+
 ### Support email
 
 After verifying the sending domain in Resend, set `RESEND_API_KEY` (a sending-only secret) and `RESEND_FROM_EMAIL=support@createcompose.com` on the Railway application service. Feedback notifications use Resend when the key is configured, retaining the existing support recipient and the signed-in account as Reply-To. Failed sends remain queued for retry; no Gmail fallback is attempted after a Resend failure to avoid duplicate notifications. Removing the Resend key restores the previous Gmail support delivery path. Keep existing Gmail variables for account verification and password reset. No inbound mailbox is created by this configuration.

@@ -2,7 +2,7 @@
 
 ## Deployment
 
-Install `backend/requirements.txt`, then apply migrations with `flask --app wsgi db upgrade` from `backend`. Migration `e18b3c41f902` adds nullable connection metadata, a failure counter with default zero, and nullable date-only activity dates. Legacy connections remain readable and retain their encrypted tokens. The migration supports downgrade. Existing `UNIVERSITY_SITES` entries also appear in the directory as administrator-configured campuses.
+Install `backend/requirements.txt`, then apply migrations with `flask --app wsgi db upgrade` from `backend`. Migration `e18b3c41f902` adds nullable connection metadata, a failure counter with default zero, and nullable date-only activity dates. Legacy connections remain readable and retain their encrypted tokens. The migration supports downgrade. The current combined history ends at merge revision `4d18f1bc7aa9`, which joins the university and room-meetings branches. Upgrades from either deployed revision preserve existing records. Existing `UNIVERSITY_SITES` entries also appear in the directory as administrator-configured campuses.
 
 Keep the existing `MOODLE_TOKEN_KEY` stable and confidential. It is a Fernet key and now protects private calendar links and their cache validators as well as Moodle tokens and sessions. Preserve it in backups alongside the database. Rotating it requires a deliberate re-encryption process or student reconnection. No new service or provider OAuth configuration is required.
 

@@ -23,6 +23,8 @@ const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const DeadlinesPanel = lazy(() => import('../deadlines/DeadlinesPanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
+const Meeting = lazy(() => import('../meetings/Meeting'));
+const MeetingEntry = lazy(() => import('../meetings/Meeting').then(module => ({ default: module.MeetingEntry })));
 
 const tools = [
     ['pulse', 'Contributions', 'See participation and shared work across your room.'],
@@ -90,6 +92,8 @@ function RoomWorkspace({ token }) {
     const content = useRef(null);
     const [pinRevision, setPinRevision] = useState(0);
     const [error, setError] = useState(null);
+    const [meetingError, setMeetingError] = useState('');
+    const [startingMeeting, setStartingMeeting] = useState(false);
     const lifetime = useRef(null);
     const inFlight = useRef(null);
     const root = '/room/' + encodeURIComponent(token);
@@ -97,7 +101,6 @@ function RoomWorkspace({ token }) {
     useEffect(() => {
         const media = window.matchMedia('(max-width: 800px)');
         const updateViewport = event => setIsMobile(event.matches);
-        setIsMobile(media.matches);
         media.addEventListener('change', updateViewport);
         return () => media.removeEventListener('change', updateViewport);
     }, []);
@@ -148,6 +151,10 @@ function RoomWorkspace({ token }) {
             refresh().catch(() => {});
             setPinRevision(previous => previous + 1);
         }));
+        socket.on('room:meeting', async () => {
+            await inFlight.current?.catch(() => {});
+            refresh().catch(() => {});
+        });
         socket.on('events:changed', () => setPinRevision(previous => previous + 1));
         let activityTimer;
         socket.on('room:changed', event => {
@@ -179,7 +186,7 @@ function RoomWorkspace({ token }) {
     const legacySchedule = requested === 'events' || requested === 'schedule';
     const availableTools = tools.filter(([id]) => id !== 'board' || room?.settings.whiteboardEnabled);
     const toolIsOpen = availableTools.some(([id]) => id === requested);
-    const knownView = toolIsOpen || requested === 'settings' || navigation.some(([id]) => id === requested);
+    const knownView = toolIsOpen || requested === 'meeting' || requested === 'settings' || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
         : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : isMobile && legacyEntry && !legacyAnnouncement ? 'groups' : defaultConversation ? (group ? 'chat' : 'groups') : 'tools';
 
@@ -192,6 +199,7 @@ function RoomWorkspace({ token }) {
         navigate({ search: next.toString() }, { replace: true, preventScrollReset: true });
     }, [workspace, legacyEntry, params, view, group, navigate]);
 
+    const meetingId = view === 'meeting' && /^[0-9a-f]{32}$/.test(params.get('meeting') ?? '') ? params.get('meeting') : null;
     const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
     const sidebarView = documentOpen ? 'live-document' : view;
     const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
@@ -219,12 +227,13 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id) {
         const search = new URLSearchParams(params);
-        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document', 'whiteboard', 'library', 'newDocument']) {
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document', 'whiteboard', 'library', 'newDocument', 'meeting']) {
             search.delete(key);
         }
         search.set('view', next);
-        if (id) search.set('group', id);
-        else search.delete('group');
+        search.delete('group');
+        if (id && next === 'chat') search.set('group', id);
+        if (id && next === 'meeting') search.set('meeting', id);
         search.delete('create');
         return { search: search.toString() };
     }
@@ -249,13 +258,34 @@ function RoomWorkspace({ token }) {
         refresh().catch(() => {});
     }
 
+    async function startMeeting() {
+        if (startingMeeting) return;
+        setStartingMeeting(true);
+        setMeetingError('');
+        try {
+            const response = await roomRequest(root + '/meeting', { method: 'POST', body: {} });
+            const status = await response.json();
+            await inFlight.current?.catch(() => {});
+            setWorkspace(current => current && { ...current, meeting: status });
+            if (status.active) openView('meeting', status.active.id);
+        } catch (failure) {
+            setMeetingError(failure.message);
+        } finally {
+            setStartingMeeting(false);
+        }
+    }
+
     if (error && !workspace) throw error;
 
     return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}>
         {error && error.code !== 'network_error' && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
-        {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : <div className={styles.shell} data-info-open={infoOpen}>
+        {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : meetingId ? <LazyPanel resetKey={meetingId}>
+            <Meeting key={meetingId} token={token} meetingId={meetingId} room={room} members={workspace.members}
+                revision={pinRevision} canEnd={workspace.meeting?.active?.id === meetingId && workspace.meeting.active.canEnd}
+                backUrl={roomUrl('meeting')} onRefresh={refreshActivity} />
+        </LazyPanel> : <div className={styles.shell} data-info-open={infoOpen}>
             <header className={styles.workspaceHeader}>
                 <BackToRooms />
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
@@ -270,6 +300,12 @@ function RoomWorkspace({ token }) {
                     <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
                 </button>
                 <div className={styles.roomControls}>
+                    <Link to={roomUrl('meeting')} className={styles.meetingButton}
+                        aria-current={view === 'meeting' ? 'page' : undefined}
+                        aria-label={workspace.meeting?.active ? 'Meeting is live' : 'Meetings'}>
+                        <RoomIcon name="video" size={18} />
+                        <span>{workspace.meeting?.active ? 'Meeting live' : 'Meet'}</span>
+                    </Link>
                     <button type="button" className={styles.inviteButton} aria-label="Invite to room"
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>
@@ -290,7 +326,10 @@ function RoomWorkspace({ token }) {
                 <div className={styles.content} ref={content}>
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view}>
-                        {view === 'tools' ? <RoomTools tools={availableTools} roomUrl={roomUrl} />
+                        {view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting}
+                            meetingUrl={roomUrl('tools')} joinUrl={id => roomUrl('meeting', id)}
+                            onStart={startMeeting} starting={startingMeeting} error={meetingError} />
+                            : view === 'tools' ? <RoomTools tools={availableTools} roomUrl={roomUrl} />
                             : view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />

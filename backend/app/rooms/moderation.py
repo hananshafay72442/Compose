@@ -210,8 +210,12 @@ def archive_room(token):
     reason = reason_text(data)
     if archived != (room.archived_at is not None):
         room.archived_at = utc_now() if archived else None
+        from .meetings import close_call, end_room_call
+        meeting_code = end_room_call(room.id) if archived else None
         record_action(room.id, member.user_id, "room.archive" if archived else "room.restore", "room", room.id, reason)
         db.session.commit()
+        if meeting_code:
+            close_call(meeting_code, "This room was archived.")
         room_changed(room.id)
     return {"ok": True, "archived": archived}
 

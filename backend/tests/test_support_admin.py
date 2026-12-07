@@ -106,7 +106,12 @@ class SupportAdminTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(response.json['status'], 'resolved')
         self.assertEqual(response.json['activity'][0]['emailStatus'], 'queued')
-        self.assertEqual(len(self.write(self.admin_path+'/reply', body).json['activity']), 1)
+        # A reply records both the message and its automatic status transition.
+        # Retrying must retain exactly those events, without duplicating either.
+        original = response.json['activity']
+        self.assertEqual([row['kind'] for row in original], ['admin_reply', 'status'])
+        repeated = self.write(self.admin_path+'/reply', body).json['activity']
+        self.assertEqual([row['id'] for row in repeated], [row['id'] for row in original])
         self.assertEqual(self.write(self.admin_path+'/reply', {**body,'body':'changed'}).status_code, 409)
         with patch('app.support.mail.requests.post', return_value=SimpleNamespace(status_code=200)) as resend:
             dispatch_support_replies()

@@ -10,7 +10,7 @@ from sqlalchemy.exc import OperationalError
 
 from app import create_app
 from app.extensions import db
-from app.readiness import check_database, migrations_directory
+from app.readiness import check_database, expected_heads, migrations_directory
 
 
 class DatabaseReadinessTest(unittest.TestCase):
@@ -71,7 +71,11 @@ class DatabaseReadinessTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/moellim/notifications').json['unread'], 1)
 
     def test_stamping_without_ddl_does_not_pass_readiness(self):
-        db.session.execute(text("UPDATE alembic_version SET version_num = 'e18b3c41f902'"))
+        # Stamp the current graph without DDL, even after another feature adds a head.
+        db.session.execute(text('DELETE FROM alembic_version'))
+        for revision in expected_heads(migrations_directory()):
+            db.session.execute(text('INSERT INTO alembic_version (version_num) VALUES (:revision)'),
+                               {'revision': revision})
         db.session.commit()
         with self.assertRaises(OperationalError):
             check_database()

@@ -5,6 +5,7 @@ import { SkeletonBar } from '../../components/Skeleton';
 import Switch from '../../components/Switch';
 import UniversityIdentity, { PlatformLogo, UniversitySharing } from './UniversityIdentity';
 import UniversityLogo from './UniversityLogo';
+import UniversityLink from './UniversityLink';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import DeadlinesPanel from '../../features/deadlines/DeadlinesPanel';
 import { useAccount } from '../../features/account/AccountContext';
@@ -189,7 +190,7 @@ export default function MoellimPage() {
                     <p>{calendarConnection ? 'Calendar feeds are checked every fifteen minutes. Manual sync requests have a five-minute cooldown.' : 'Moodle updates are checked about every five minutes. Large accounts use rotating batches of submission checks.'} Failed connections retry with a longer delay. Existing work is imported silently on the first sync.</p>
                     {data.authMethod === 'web' && <p>Web connections import courses and pending work from Moodle’s dashboard timeline, including overdue items. Full announcements and course-content feeds require authorized API access. If your session expires, reconnect here.</p>}
                     <p>For alerts while Compose is closed, enable device notifications in <Link to="/dashboard/settings">Settings</Link>.</p>
-                    <a href={data.siteUrl} target="_blank" rel="noreferrer">Visit {brand}</a>
+                    <UniversityLink href={data.siteUrl}>University portal</UniversityLink>
                     <button className={styles.dangerOutline} disabled={busy} onClick={() => setConfirmDisconnect(true)}>Disconnect account</button>
                     {confirmDisconnect && <div className={local.confirm} role="group" aria-label="Confirm disconnection"><p>Disconnect {brand} and remove its personal imported activities? Shared room deadlines remain, but stop updating.</p><button className={styles.danger} disabled={busy} onClick={async () => { await change('/moellim/connection', { method: 'DELETE' }, 'University account disconnected.'); setConfirmDisconnect(false); }}>Disconnect</button><button className={styles.quiet} disabled={busy} onClick={() => setConfirmDisconnect(false)}>Cancel</button></div>}
                 </div>

@@ -35,7 +35,7 @@ test('search indexing does not mutate the directory or require per-query request
 
 test('Pakistani campus searches select the correct NUML portal and new institutions', () => {
     assert.equal(searchUniversities(index, 'NUML').length, 3);
-    for (const [query, id] of [['NUML Engineering', 'numl-fah-fec'], ['NUML FOL', 'numl-fms-fss-fol'],
+    for (const [query, id] of [['NUML Faculty Engineering', 'numl-fah-fec'], ['NUML FOL', 'numl-fms-fss-fol'],
         ['NUML Lahore', 'numl-regional'], ['IoBM', 'iobm'], ['IST Islamabad', 'ist']]) {
         assert.equal(searchUniversities(index, query)[0].id, id);
     }
