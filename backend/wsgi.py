@@ -20,19 +20,6 @@ from app.public_site import install_public_site
 install_public_site(app)
 
 
-@app.get("/api/health")
-def health():
-    from sqlalchemy import text
-    from app.extensions import db
-    try:
-        db.session.execute(text('SELECT 1'))
-    except Exception:
-        db.session.rollback()
-        app.logger.exception('Database readiness check failed')
-        return {'status': 'unavailable'}, 503
-    return {"status": "ok"}
-
-
 frontend_dist = Path(__file__).resolve().parent / "frontend_dist"
 FINGERPRINT = re.compile(r'-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$')
 route_manifest = frontend_dist / "route-paths.json"

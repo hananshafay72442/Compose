@@ -6,7 +6,22 @@ The current production origin is https://createcompose.com on Railway. Deploy th
 
 Set a stable `SECRET_KEY`, database credentials, TLS CA configuration as needed, and `PUBLIC_APP_URL=https://createcompose.com`. Keep OAuth redirect URLs aligned with the origin. Set `FLASK_SESSION_COOKIE_SECURE=true` on HTTPS deployments; HttpOnly and SameSite=Lax are retained. Local HTTP development should leave secure-only cookies disabled.
 
-The container runs `flask --app wsgi db upgrade` before serving requests. `/api/health` checks database readiness; it does not apply migrations. Configure the platform's health check to this path.
+The container runs `flask --app wsgi db upgrade` before serving requests. `/api/health` checks database connectivity, migration revision and required university columns; it returns 503 for an outdated database and does not apply migrations. Configure the platform's health check to this path.
+
+### Local startup after pulling changes
+
+From `backend`, with your virtual environment active and existing database configuration loaded:
+
+```sh
+python -m pip install -r requirements.txt
+flask --app wsgi db upgrade
+flask --app wsgi check-db
+flask --app wsgi run
+```
+
+Alternatively, `flask --app wsgi start-dev` applies pending migrations, checks readiness, and starts the local Socket.IO server in that order. It stops if migration or readiness fails. This is an explicit development command; production continues to use the container startup flow.
+
+Pulling a branch does not migrate an existing database. MySQL error 1054 for `moodle_activities.due_date` means the university migration `e18b3c41f902` has not been applied. That migration also adds `moodle_connections.details_json` and `sync_failures`. Stop the old server, run `flask --app wsgi db upgrade` against the same configured database, then restart it. The upgrade retains existing accounts, connections, encrypted tokens and imported activities. Do not delete the database or use `db stamp` as a substitute for applying migrations.
 
 New chat attachments and Resource Library file contents are stored in database chunks, so a Railway volume is not required for new uploads. Temporary download files may still use local disk. Migration `aa41c9e7d230` adds chat storage without deleting existing attachment metadata. Legacy filesystem files are read through a fallback if present; files already lost from old containers require restoration from an independent copy. Downgrading exports stored chat bytes to the legacy upload directory before dropping the chunk table and aborts if an export fails. Back up that directory first on an ephemeral host; database-backed durability ends after downgrade.
 
