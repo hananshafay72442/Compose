@@ -7,9 +7,15 @@ from ..extensions import db, socketio
 from ..models.messaging import utc_now
 from ..models.notifications import PushSubscription, UserSettings
 from ..notifications.room_push import push_configured
-from .models import MoodleConnection, MoodleActivity, MoodlePush
+from .models import MoodleConnection, MoodleActivity, MoodlePush, existing_activities
 from .client import Client, cipher, MoodleError
 from .web import WebClient, PREFIX
+from .calendar import CalendarClient, PREFIX as CALENDAR_PREFIX
+
+
+def sync_delay(user_id, calendar=False, failures=0):
+    minutes = min(60, 5 * 2 ** min(failures, 4)) if failures else (15 if calendar else 5)
+    return timedelta(minutes=minutes, seconds=user_id % 45)
 
 
 def synchronize_due(now=None, user_id=None):
@@ -31,14 +37,26 @@ def synchronize_due(now=None, user_id=None):
             continue
         encrypted, remote_id = row.token_ciphertext, row.remote_user_id
         provider,site_url,display_name=row.provider,row.site_url,row.display_name
-        from .submissions import candidates
-        previous = candidates(uid)
+
         db.session.rollback()  # Do not hold a connection while waiting for the university server.
         try:
             token = cipher().decrypt(encrypted.encode()).decode()
             from .providers import CanvasClient, approved_site
-            site = approved_site(provider, site_url)
-            client = CanvasClient(token, site) if provider == 'canvas' else WebClient(token) if token.startswith(PREFIX) else Client(token, site)
+            calendar = token.startswith(CALENDAR_PREFIX)
+            site = site_url if calendar else approved_site(provider, site_url)
+            if calendar:
+                client = CalendarClient(token)
+            elif provider == 'canvas':
+                client = CanvasClient(token, site)
+            elif token.startswith(PREFIX):
+                client = WebClient(token)
+            else:
+                client = Client(token, site)
+            previous = []
+            if isinstance(client, WebClient):
+                from .submissions import candidates
+                previous = candidates(uid)
+                db.session.rollback()
             try:
                 rows = client.activities(remote_id)
                 if isinstance(client, WebClient):
@@ -51,31 +69,40 @@ def synchronize_due(now=None, user_id=None):
                         identity['fullname'] = client.profile_name()
                 else:
                     identity = getattr(client, 'identity', {})
-                updated_token = client.secret() if isinstance(client, WebClient) else token
+                updated_token = client.secret() if isinstance(client, (WebClient, CalendarClient)) else token
             finally:
                 if isinstance(client, WebClient):
                     client.close()
             db.session.rollback()
             row = db.session.get(MoodleConnection, uid, with_for_update=True)
-            if not row or row.token_ciphertext != encrypted or not row.enabled:
-                if row:
-                    row.lease_until = None
-                    db.session.commit()
-                else:
-                    db.session.rollback()
+            if not row or row.token_ciphertext != encrypted:
+                # A reconnect may have already started a newer job with its own lease.
+                db.session.rollback()
+                continue
+            if not row.enabled:
+                row.lease_until = None
+                db.session.commit()
                 continue
             row.token_ciphertext = cipher().encrypt(updated_token.encode()).decode()
             if identity.get('username'):
                 row.remote_username = str(identity['username'])[:254]
             if identity.get('fullname'):
                 row.display_name = str(identity['fullname'])[:200]
+            details = json.loads(row.details_json or '{}')
+            if hasattr(client, 'capabilities'):
+                details['capabilities'] = client.capabilities
+            row.details_json = json.dumps(details)
+            if isinstance(client, CalendarClient) and client.not_modified:
+                row.last_sync_at = utc_now()
+                row.next_sync_at = utc_now() + sync_delay(uid, calendar=True)
+                row.lease_until, row.error, row.sync_failures = None, None, 0
+                db.session.commit()
+                continue
             first = row.last_sync_at is None
             preferences = db.session.get(UserSettings, uid)
             from .sharing import origin_key
             keys=list(dict.fromkeys(item['source_key'] for item in rows))
-            existing={}
-            for start in range(0,len(keys),500):
-                existing.update((a.source_key,a) for a in db.session.scalars(select(MoodleActivity).where(MoodleActivity.user_id==uid,MoodleActivity.source_key.in_(keys[start:start+500]))))
+            existing = existing_activities(uid, keys)
             subs=list(db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id==uid))) if preferences and preferences.push_enabled else []
             added=[]
             for item in rows:
@@ -113,6 +140,15 @@ def synchronize_due(now=None, user_id=None):
             removed = select(MoodleActivity.id).where(*removed_filter)
             db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(removed)))
             db.session.execute(db.delete(MoodleActivity).where(*removed_filter))
+            if isinstance(client, CalendarClient):
+                # A successful feed snapshot can remove cancelled/expired personal events.
+                # Disappearance never means an assignment was submitted.
+                active_keys = [item['source_key'] for item in rows if item['kind'] != 'course']
+                stale_filter = (MoodleActivity.user_id == uid,
+                    MoodleActivity.source_key.startswith('ical:'), MoodleActivity.source_key.not_in(active_keys))
+                stale_ids = select(MoodleActivity.id).where(*stale_filter)
+                db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(stale_ids)))
+                db.session.execute(db.delete(MoodleActivity).where(*stale_filter))
             if isinstance(client, WebClient):
                 # Only reconcile after a complete successful timeline fetch.
                 # An absent item may have been submitted, hidden or removed;
@@ -125,7 +161,8 @@ def synchronize_due(now=None, user_id=None):
                 db.session.execute(db.delete(MoodleActivity).where(*absent_filter))
             from .sharing import share_deadlines
             recipients = share_deadlines(uid, rows, row)
-            row.last_sync_at, row.next_sync_at, row.lease_until, row.error = utc_now(), utc_now() + timedelta(minutes=5), None, None
+            row.last_sync_at, row.next_sync_at = utc_now(), utc_now() + sync_delay(uid, calendar=calendar)
+            row.lease_until, row.error, row.sync_failures = None, None, 0
             db.session.commit()
             for recipient in recipients | {uid}:
                 socketio.emit('notifications:changed', {}, to=f'user:{recipient}')
@@ -134,7 +171,8 @@ def synchronize_due(now=None, user_id=None):
             row = db.session.get(MoodleConnection, uid, with_for_update=True)
             if row and row.token_ciphertext == encrypted:
                 row.error = str(error)[:500] if isinstance(error, MoodleError) else 'Synchronization failed. Check the token, encryption key and Moodle service permissions.'
-                row.next_sync_at, row.lease_until = utc_now() + timedelta(minutes=5), None
+                row.sync_failures = (row.sync_failures or 0) + 1
+                row.next_sync_at, row.lease_until = utc_now() + sync_delay(uid, failures=row.sync_failures), None
                 db.session.commit()
 
 

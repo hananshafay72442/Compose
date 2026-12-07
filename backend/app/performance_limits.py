@@ -38,6 +38,10 @@ def install(app):
             elif path.endswith('/pulse'): rule=('pulse',8,30)
             elif path.endswith('/activity'): rule=('activity',8,30)
             elif path.endswith('/resources'): rule=('library',15,60)
+        if path == '/api/moellim/connection' and request.method == 'POST':
+            rule=('university-connect',4,2)
+        if path == '/api/moellim/sync' and request.method == 'POST':
+            rule=('university-sync',4,4)
         if (path.startswith('/api/room/') and '/pulse/github/' in path) or path.startswith('/api/github-app/account'):
             rule=('github-app',12,20)
         upload=request.method=='POST' and request.mimetype=='multipart/form-data' and (path.startswith('/api/room/') or path.startswith('/api/rooms/'))

@@ -34,7 +34,7 @@ def reminder_loop(app):
 
 def university_loop(app):
     from .moellim.worker import synchronize_due,deliver_push
-    click.echo('Moellim worker started. Synchronization interval is five minutes.')
+    click.echo('University worker started. Moodle checks run about every five minutes and calendars every fifteen minutes.')
     while True:
         with app.app_context():
             try:

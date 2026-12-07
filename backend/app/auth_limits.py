@@ -40,7 +40,7 @@ RULES={
 def install_body_limits(app):
     @app.before_request
     def bound_auth_body():
-        if request.method == 'POST' and request.path == '/api/support':
+        if request.method == 'POST' and request.path in ('/api/support', '/api/moellim/connection'):
             request.max_content_length=16*1024
         if (request.method,request.path) in RULES and request.method != 'GET':
             request.max_content_length=16*1024

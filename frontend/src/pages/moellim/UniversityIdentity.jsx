@@ -1,9 +1,11 @@
+import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import styles from './MoellimPage.module.css';
 import account from '../../features/account/Account.module.css';
 
 export function PlatformLogo({ platform }) {
+    if (platform === 'calendar' || platform === 'sakai') return <RoomGlyph type="university" />;
     return <img className={styles.platformLogo} data-platform={platform} src={`/university/${platform === 'moellim' ? 'riphah' : platform === 'canvas' ? 'canvas' : 'moodle'}.svg`} alt={platform === 'moellim' ? 'Riphah International University' : ''} width={platform === 'moellim' ? 985 : 30} height={platform === 'moellim' ? 1280 : 30} />;
 }
 export default function UniversityIdentity({ connected }) {

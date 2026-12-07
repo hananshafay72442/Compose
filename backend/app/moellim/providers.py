@@ -29,6 +29,13 @@ def approved_site(provider, url=None):
     if not options:
         raise MoodleError('Choose a supported university platform.')
     url = url.rstrip('/') if isinstance(url, str) else options[0]['url']
+    from .directory import institution_for_site, safe_origin, canvas_tenant
+    reviewed = institution_for_site(provider, url)
+    if reviewed and reviewed['methods']:
+        return url
+    origin = safe_origin(url)
+    if provider == 'canvas' and origin and canvas_tenant(urlsplit(origin).hostname):
+        return origin
     if not any(site['url'] == url for site in options):
         raise MoodleError('This university server is not approved. Ask the Compose administrator to add its HTTPS address.')
     return url

@@ -179,3 +179,5 @@
     .updateCard summary { min-height:44px; }
 }
 @media(prefers-reduced-motion:reduce) { .courseCard { transition:none; } }
+
+.connectionCapability { margin: -8px 0 24px; color: var(--text-muted); font-size: 12px; line-height: 1.8; max-width: 80ch; }

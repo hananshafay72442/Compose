@@ -1,0 +1,1167 @@
+[
+  {
+    "id": "harvard",
+    "name": "Harvard University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.harvard.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://canvas.gse.harvard.edu/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "harvard.instructure.com"
+    ]
+  },
+  {
+    "id": "stanford",
+    "name": "Stanford University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.stanford.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://gocanvas.stanford.edu/first-steps-students",
+      "https://gocanvas.stanford.edu/news/instructure-canvas-nationwide-cybersecurity-incident"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "yale",
+    "name": "Yale University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.yale.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://help.canvas.yale.edu/a/916297-calendar-vendor-guides",
+      "https://canvas.yale.edu/canvas-administration"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "yale.instructure.com"
+    ]
+  },
+  {
+    "id": "princeton",
+    "name": "Princeton University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.princeton.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://canvas.princeton.edu/learning-canvas"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "princeton.instructure.com"
+    ]
+  },
+  {
+    "id": "mit",
+    "name": "Massachusetts Institute of Technology",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.mit.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://mitsloanedtech.mit.edu/tools/canvas/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "mit.instructure.com"
+    ]
+  },
+  {
+    "id": "columbia",
+    "name": "Columbia University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://courseworks2.columbia.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://courseworks2.columbia.edu/doc/api/account_calendars.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "cornell",
+    "name": "Cornell University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.cornell.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://learn.canvas.cornell.edu/canvas-login-issues/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "cornell.instructure.com"
+    ]
+  },
+  {
+    "id": "brown",
+    "name": "Brown University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.brown.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://medical.brown.edu/information-current-students"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "penn",
+    "name": "University of Pennsylvania",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.upenn.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://support.wharton.upenn.edu/help/calendar-and-appointments",
+      "https://support.wharton.upenn.edu/help/access-and-course-sites"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "oxford",
+    "name": "University of Oxford",
+    "country": "GB",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.ox.ac.uk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://canvas.ox.ac.uk/doc/api/account_calendars.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "washington",
+    "name": "University of Washington",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.uw.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://uwconnect.uw.edu/it?id=kb_article_view&sysparm_article=KB0034496"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "berkeley",
+    "name": "University of California Berkeley",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://bcourses.berkeley.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://teaching.berkeley.edu/news/notice-canvas-security-incident"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "ucla",
+    "name": "University of California Los Angeles",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://bruinlearn.ucla.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://espa.unex.ucla.edu/student-resources"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "ucdavis",
+    "name": "University of California Davis",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.ucdavis.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://security.ucdavis.edu/technews/uc-davis-canvas-login-changes-coming-12-1"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "uci",
+    "name": "University of California Irvine",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.eee.uci.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://canvas.eee.uci.edu/doc/api/account_calendars.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "ucsd",
+    "name": "University of California San Diego",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.ucsd.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://students.ucsd.edu/campus-services/technology/computers/index.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "michigan",
+    "name": "University of Michigan",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.umich.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://its.umich.edu/academics-research/teaching-learning/canvas/students",
+      "https://safecomputing.umich.edu/security-alerts/instructure-canvas-security-incident"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "umich.instructure.com"
+    ]
+  },
+  {
+    "id": "wisconsin",
+    "name": "University of Wisconsin Madison",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.wisc.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://kb.wisc.edu/101518"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "wisconsin.instructure.com"
+    ]
+  },
+  {
+    "id": "illinois",
+    "name": "University of Illinois Urbana-Champaign",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.illinois.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://online.illinois.edu/wp-content/uploads/2026/02/canvas-lms-information.pdf#page=1"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "pennstate",
+    "name": "Pennsylvania State University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://psu.instructure.com",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://courses.ems.psu.edu/library/node/735"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "rutgers",
+    "name": "Rutgers University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://rutgers.instructure.com",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://canvas.rutgers.edu/students/getting-started-in-canvas-students/",
+      "https://canvas.rutgers.edu/students/getting-started-in-canvas-students/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "texas",
+    "name": "University of Texas at Austin",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.utexas.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://tech.utexas.edu/services-tools/canvas"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "utexas.instructure.com"
+    ]
+  },
+  {
+    "id": "northwestern",
+    "name": "Northwestern University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.northwestern.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.it.northwestern.edu/departments/it-services-support/teaching/canvas-onboarding-for-students.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "northwestern.instructure.com"
+    ]
+  },
+  {
+    "id": "rice",
+    "name": "Rice University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.rice.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://library.rice.edu/sites/default/files/guides/Tutorial%20Leganto%20-%20Faculty%20.pdf#page=2"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "rice.instructure.com"
+    ]
+  },
+  {
+    "id": "georgetown",
+    "name": "Georgetown University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.georgetown.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://uis.georgetown.edu/system-status/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "georgetown.instructure.com"
+    ]
+  },
+  {
+    "id": "gatech",
+    "name": "Georgia Institute of Technology",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://gatech.instructure.com",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://omscs.gatech.edu/sites/default/files/documents/2024/Syllabi-CS%207470%202024-1.pdf#page=4"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "duke",
+    "name": "Duke University",
+    "country": "US",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.duke.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://sites.duke.edu/daytimembapolicies/files/2023/08/Accessible-Technology-%40-Fuqua-Guide-2023-1.pdf#page=2"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "ubc",
+    "name": "University of British Columbia",
+    "country": "CA",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.ubc.ca",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://canvas-faculty.sites.olt.ubc.ca/canvas-privacy/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "ubc.instructure.com"
+    ]
+  },
+  {
+    "id": "toronto",
+    "name": "University of Toronto",
+    "country": "CA",
+    "platform": "canvas",
+    "siteUrl": "https://q.utoronto.ca",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://teaching.utoronto.ca/student-support/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "q.utoronto.ca"
+    ]
+  },
+  {
+    "id": "melbourne",
+    "name": "University of Melbourne",
+    "country": "AU",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.lms.unimelb.edu.au",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://lms.unimelb.edu.au/staff/lms-faqs/subject-content/if-i-import-the-canvas-calendar-into-my-personal-calendar%2C-will-my-personal-events-sync-back-to-the-canvas-calendar",
+      "https://study.unimelb.edu.au/study-with-us/online-courses/current-students/online-systems-support/lms"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "unimelb.instructure.com"
+    ]
+  },
+  {
+    "id": "sydney",
+    "name": "University of Sydney",
+    "country": "AU",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.sydney.edu.au",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.sydney.edu.au/students/it-support/canvas.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "auckland",
+    "name": "University of Auckland",
+    "country": "NZ",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.auckland.ac.nz",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://teachwell.auckland.ac.nz/canvas/blended-learning-activities/",
+      "https://cdn.auckland.ac.nz/assets/auckland/on-campus/student-support/personal-support/international-students/international-orientation/International%20Orientation%20S2%202021%20online%20offshore%20final.pdf#page=7"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "nus",
+    "name": "National University of Singapore",
+    "country": "SG",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.nus.edu.sg",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-documented",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://nus.atlassian.net/wiki/spaces/canvasinstructor/pages/187367977/Subscribe+to+the+Calendar+feed+using+Google+Calendar",
+      "https://csi.nus.edu.sg/training-program/graduate-program/for-current-graduates/useful-links/"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "hkust",
+    "name": "Hong Kong University of Science and Technology",
+    "country": "HK",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.ust.hk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://ceidev.ust.hk/canvas/faqs-students"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "kth",
+    "name": "KTH Royal Institute of Technology",
+    "country": "SE",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.kth.se",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.kth.se/en/student/it/learning-platforms/canvas-faq-1.792821"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "lund",
+    "name": "Lund University",
+    "country": "SE",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.education.lu.se",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.graduateschool.sam.lu.se/sites/graduateschool.prodwebb8.lu.se/files/2020-08/SH2020.pdf#page=35"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "lu.instructure.com"
+    ]
+  },
+  {
+    "id": "uppsala",
+    "name": "Uppsala University",
+    "country": "SE",
+    "platform": "canvas",
+    "siteUrl": "https://studium.uu.se",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.uu.se/en/students/it-for-students/services-for-students/studium"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": [
+      "uppsala.instructure.com"
+    ]
+  },
+  {
+    "id": "oslo",
+    "name": "University of Oslo",
+    "country": "NO",
+    "platform": "canvas",
+    "siteUrl": "https://uio.instructure.com",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.uio.no/english/services/it/education/canvas/index.html"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "amsterdam",
+    "name": "University of Amsterdam",
+    "country": "NL",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.uva.nl",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://student.uva.nl/en/information/canvas"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "twente",
+    "name": "University of Twente",
+    "country": "NL",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.utwente.nl",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Canvas is confirmed. Compose validates your own calendar feed when you connect. Calendar feeds do not report submissions.",
+    "sources": [
+      "https://www.utwente.nl/.utwente_base/ws2016/download.shtml?f=8dr0I3b6VIAxzh5fJFYQ1_NitFNS_zs.qFw04sD48yQz2wfT.2fO_Mdc3Aefcogupz1Hb7g#page=1"
+    ],
+    "checkedAt": "2026-12-07",
+    "feedHosts": []
+  },
+  {
+    "id": "riphah",
+    "name": "Riphah International University",
+    "country": "PK",
+    "platform": "moellim",
+    "siteUrl": "https://moellim.riphah.edu.pk",
+    "methods": [
+      "credentials",
+      "calendar",
+      "token"
+    ],
+    "verification": "existing-connector",
+    "note": "Moellim supports the existing Compose web-session connector. API sign-in and submission reads depend on the permissions your campus enables.",
+    "sources": [
+      "https://moellim.riphah.edu.pk"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "nust",
+    "name": "National University of Sciences and Technology",
+    "country": "PK",
+    "platform": "moodle",
+    "siteUrl": "https://lms.nust.edu.pk/portal",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "NUST documents its Moodle portal. Compose checks current mobile-service availability before sending your credentials.",
+    "sources": [
+      "https://www.lms.nust.edu.pk/lmsteam/Getting_started_with_LMS.pdf"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "warwick",
+    "name": "University of Warwick",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.warwick.ac.uk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://warwick.ac.uk/services/digitallearning/support/student-guides/moodle/moodlemobileapp/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "bath",
+    "name": "University of Bath",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.bath.ac.uk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://www.bath.ac.uk/campaigns/mybath-app/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "nottingham",
+    "name": "University of Nottingham",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.nottingham.ac.uk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://www.nottingham.ac.uk/studentservices/welcome/school-and-department-welcome/economics/moodle/index.aspx"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "cambridge",
+    "name": "University of Cambridge",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://www.vle.cam.ac.uk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://help.uis.cam.ac.uk/system/files/documents/how-do-i-students.pdf#page=1"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "helsinki",
+    "name": "University of Helsinki",
+    "country": "FI",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.helsinki.fi",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://blogs.helsinki.fi/moodle-news/en/2014/10/20/moodle-mobile-use-to-note-for-teachers-and-students/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "hku",
+    "name": "University of Hong Kong",
+    "country": "HK",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.hku.hk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://its.hku.hk/kb/access-moodle-on-hku-app/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "portsmouth",
+    "name": "University of Portsmouth",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.port.ac.uk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://myport.port.ac.uk/my-course/student-digital-platforms/guide-to-moodle"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "kcl",
+    "name": "King’s College London",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://keats.kcl.ac.uk",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://blogs.kcl.ac.uk/digitaleducation/keats-upgrade-22-july-2025/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "concordia",
+    "name": "Concordia University",
+    "country": "CA",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.concordia.ca",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://www.concordia.ca/students/new/online-guide.html"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "epfl",
+    "name": "École Polytechnique Fédérale de Lausanne",
+    "country": "CH",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.epfl.ch",
+    "methods": [
+      "credentials",
+      "calendar"
+    ],
+    "verification": "platform-confirmed",
+    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "sources": [
+      "https://moodle.epfl.ch/calendar/view.php?lang=en&time=120260934000&view=month"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "ucl",
+    "name": "University College London",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.ucl.ac.uk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Campus guidance does not support the standard Moodle mobile app. Use your own Moodle calendar export if available. Direct credential sign-in is unavailable in Compose.",
+    "sources": [
+      "https://ucldata.atlassian.net/wiki/spaces/ELearningStudentSupport/pages/64520201/Moodle+Quick+Start+Guide+for+Students"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "edinburgh",
+    "name": "University of Edinburgh",
+    "country": "GB",
+    "platform": "moodle",
+    "siteUrl": "https://www.moodle.is.ed.ac.uk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Campus guidance does not support the standard Moodle mobile app. Use your own Moodle calendar export if available. Direct credential sign-in is unavailable in Compose.",
+    "sources": [
+      "https://www.moodle.is.ed.ac.uk/mod/page/view.php?id=39654"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "monash",
+    "name": "Monash University",
+    "country": "AU",
+    "platform": "moodle",
+    "siteUrl": "https://learning.monash.edu",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Campus guidance does not support the standard Moodle mobile app. Use your own Moodle calendar export if available. Direct credential sign-in is unavailable in Compose.",
+    "sources": [
+      "https://www.monash.edu/student-academic-success/enhance-digital-capabilities/master-online-learning-systems/moodle/faqs/accessing-content/will-moodle-work-on-my-mobile-or-tablet"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "unsw",
+    "name": "University of New South Wales",
+    "country": "AU",
+    "platform": "moodle",
+    "siteUrl": "https://moodle.telt.unsw.edu.au",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Campus guidance does not support the standard Moodle mobile app. Use your own Moodle calendar export if available. Direct credential sign-in is unavailable in Compose.",
+    "sources": [
+      "https://www.unsw.edu.au/student/managing-your-studies/academic-life/edtech/moodle"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "fast",
+    "name": "FAST National University of Computer and Emerging Sciences",
+    "country": "PK",
+    "platform": "sakai",
+    "siteUrl": "https://slate.nu.edu.pk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Sakai is confirmed. In Home → Calendar, use Publish (private) → Generate if your campus makes it available. Compose validates the resulting feed. No campus password is requested.",
+    "sources": [
+      "https://nu.edu.pk/public/downloads/Faculty.Handbook-2023.pdf"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "lums",
+    "name": "Lahore University of Management Sciences",
+    "country": "PK",
+    "platform": "sakai",
+    "siteUrl": "https://lms.lums.edu.pk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Sakai is confirmed. In Home → Calendar, use Publish (private) → Generate if your campus makes it available. Compose validates the resulting feed. No campus password is requested.",
+    "sources": [
+      "https://sbasse.lums.edu.pk/sites/default/files/2025-10/Undergraduate%20Student%20Handbook%202025-2026.pdf"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "iba",
+    "name": "Institute of Business Administration Karachi",
+    "country": "PK",
+    "platform": "sakai",
+    "siteUrl": "https://lms.iba.edu.pk",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "calendar-conditional",
+    "note": "Sakai is confirmed. In Home → Calendar, use Publish (private) → Generate if your campus makes it available. Compose validates the resulting feed. No campus password is requested.",
+    "sources": [
+      "https://iba.edu.pk/News/student-handbook2025-26.pdf"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "aiou",
+    "name": "Allama Iqbal Open University",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://aaghi.aiou.edu.pk",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://aaghi.aiou.edu.pk/resources/student_manual.pdf#page=39"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "comsats",
+    "name": "COMSATS University Islamabad",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://www.comsats.edu.pk",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://cmsdemo.vcomsats.edu.pk/Default.aspx"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "uet-lahore",
+    "name": "University of Engineering and Technology Lahore",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://lms.uet.edu.pk",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://lms.uet.edu.pk/__test.php"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "air",
+    "name": "Air University",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://au.edu.pk/FMC/au_lms.aspx",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://au.edu.pk/AU_Documents/Orientation_Booklet_Revised5.pdf#page=12"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "bahria",
+    "name": "Bahria University",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://www.bahria.edu.pk",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://www.bahria.edu.pk/page/PageTemplate4?pageContentId=4769&websiteId=11"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "giki",
+    "name": "Ghulam Ishaq Khan Institute",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://giki.edu.pk/it/",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://ustp-lms.giki.edu.pk/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "vu",
+    "name": "Virtual University of Pakistan",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://vulms.vu.edu.pk",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://www.vu.edu.pk/vss/Pages/LMS.aspx"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "szabist",
+    "name": "Shaheed Zulfikar Ali Bhutto Institute of Science and Technology",
+    "country": "PK",
+    "platform": "other",
+    "siteUrl": "https://fallzabdesk.szabist.edu.pk",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "A campus portal is documented, but a compatible student API or private calendar feed has not been verified. Open the official portal and keep using manual deadlines in Compose.",
+    "sources": [
+      "https://zablis.szabist.edu.pk/"
+    ],
+    "checkedAt": "2026-12-07"
+  },
+  {
+    "id": "other-canvas",
+    "name": "Other Canvas university",
+    "country": "ZZ",
+    "platform": "canvas",
+    "siteUrl": "https://canvas.instructure.com",
+    "methods": [
+      "calendar"
+    ],
+    "verification": "feed-validation-required",
+    "note": "For a campus hosted at *.instructure.com. Paste your own Canvas Calendar Feed URL. Custom domains require an approved directory entry.",
+    "sources": [
+      "https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-import-and-subscribe-to-an-external-calendar"
+    ],
+    "checkedAt": "2026-12-07"
+  }
+]
