@@ -15,11 +15,12 @@ export default function GitHubAppConnect({root,initialResult,repository,connecte
  const loading=busy||loadingAccounts||loadingRepos;
  const selected=repos.find(r=>r.id===choice);
  const filtered=repos.filter(r=>r.name.toLowerCase().includes(search.trim().toLowerCase()));
- useEffect(()=>{const c=new AbortController();api(root+'/github/info',{signal:c.signal}).then(r=>{
-   if(c.signal.aborted)return;setInfo(r);
-   if(r.authorized&&(!repository||initialResult==='select'))setStep('select');
-   else if(!r.authorized&&initialResult==='select')setStep('start');
- }).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[root,repository,initialResult]);
+ useEffect(()=>{let c;let first=true;function refreshInfo(){if(document.hidden)return;c?.abort();c=new AbortController();const signal=c.signal;api(root+'/github/info',{signal}).then(r=>{
+   if(signal.aborted)return;setInfo(r);
+   if(first&&r.authorized&&(!repository||initialResult==='select'))setStep('select');
+   else if(!r.authorized)setStep(current=>current==='select'?'start':current);
+   first=false;
+ }).catch(e=>{if(!signal.aborted)setError(e.message);});}refreshInfo();window.addEventListener('focus',refreshInfo);document.addEventListener('visibilitychange',refreshInfo);return()=>{c?.abort();window.removeEventListener('focus',refreshInfo);document.removeEventListener('visibilitychange',refreshInfo);};},[root,repository,initialResult]);
  useEffect(()=>{if(step!=='select'||!info?.authorized)return;const c=new AbortController();setLoadingAccounts(true);setError('');setInstallations([]);setNextInstall(null);
    api(root+'/github/installations',{signal:c.signal}).then(r=>{if(c.signal.aborted)return;setInstallations(r.items);setNextInstall(r.nextPage);setInstallation(old=>r.items.some(i=>i.id===old)?old:r.items[0]?.id||'');}).catch(e=>{if(!c.signal.aborted){setError(e.message);setInstallation('');}}).finally(()=>{if(!c.signal.aborted)setLoadingAccounts(false);});return()=>{c.abort();};
  },[root,step,refresh,info?.authorized]);
@@ -41,7 +42,7 @@ export default function GitHubAppConnect({root,initialResult,repository,connecte
  return <Modal title={repository?'Manage repository':'Connect repository'} busy={busy} focusField={false} onClose={onClose}><div className={styles.githubPanel}>
  {repository&&<div className={styles.githubCurrent}><div><small>{connected?'Connected repository':'Legacy webhook repository'}</small><strong>{repository}</strong></div><span>Connected</span></div>}
  {step!=='select'?<><p>{info?.login?'Connected as @'+info.login+'.':'Connect your GitHub identity to continue.'} Choose a repository you administer for this room. Other rooms are unaffected.</p>
- <button className={styles.githubConnect} disabled={busy||!info} onClick={info?.authorized?()=>setStep('select'):start}>{repository?'Change repository':info?.authorized?'Choose repository':'Continue with GitHub'}</button>
+ <button className={styles.githubConnect} disabled={busy||!info} onClick={info?.authorized?()=>setStep('select'):start}>{repository?'Change repository':info?.authorized?'Choose repository':info?.login?'Renew GitHub access':'Continue with GitHub'}</button>
  {repository&&<button type="button" className={styles.githubDisconnect} disabled={busy} onClick={disconnect}>Disconnect repository</button>}</>:<form className={styles.githubPanel} onSubmit={connect}>
  <p>Select a previously authorized repository, or authorize a new one without leaving this room.</p>
  <label>GitHub account or organization<select value={installation} disabled={loading} onChange={e=>setInstallation(e.target.value)}><option value="">Choose installation</option>{installations.map(item=><option key={item.id} value={item.id}>{item.account}</option>)}</select></label>

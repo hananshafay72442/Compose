@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from app.extensions import db
 from app.models import User, PulseSettings, Contribution, Room, RoomMember
-from app.github_account import seal, authorization
+from app.github_account import seal, authorization, can_authorize
 from sqlalchemy import select
 import test_messaging as fixtures
 
@@ -106,7 +106,7 @@ class GithubAppTest(unittest.TestCase):
         status=self.client.get(root)
         self.assertEqual(status.json['login'],'owner')
         self.assertNotIn('user-access-token',status.get_data(as_text=True))
-        self.assertNotIn('authorized',status.json)
+        self.assertTrue(status.json['repositoryAccess'])
         self.assertEqual(self.client.get(root+'/repositories?installation=8').status_code,404)
         second=Room(token='654321',room_name='Second project',owner_id=1)
         hidden=Room(token='654322',room_name='Private project',owner_id=3)
@@ -157,3 +157,63 @@ class GithubAppTest(unittest.TestCase):
         user.github_app_authorization='invalid'
         self.assertIsNone(authorization(user))
         db.session.rollback()
+
+
+    def test_account_authorization_shared_across_independent_browser_sessions(self):
+        self.configure()
+        self.selection()
+        mobile=self.app.test_client()
+        with mobile.session_transaction() as session:
+            session['user_id']=1
+        root=self.base+'/pulse/github'
+        self.assertEqual(mobile.get('/api/github-app/account').json['login'],'owner')
+        self.assertTrue(mobile.get(root+'/info').json['authorized'])
+        with patch('app.rooms.github_app.installations',return_value=[]) as provider:
+            self.assertEqual(mobile.get(root+'/installations').status_code,200)
+            provider.assert_called_once_with('user-access-token',1)
+        with mobile.session_transaction() as session:
+            session['user_id']=2
+        self.assertIsNone(mobile.get('/api/github-app/account').json['login'])
+        self.assertFalse(mobile.get('/api/github-app/account').json['repositoryAccess'])
+        self.assertEqual(mobile.get(root+'/installations').status_code,403)
+
+    def test_expired_access_is_rotated_once_for_all_devices(self):
+        self.configure()
+        user=db.session.get(User,1)
+        user.github_id,user.github_login=4321,'owner'
+        from time import time
+        with patch('app.github_account.time',return_value=time()-120):
+            user.github_app_authorization=seal(user,{'access_token':'expired-access','expires_in':60,
+                'refresh_token':'old-refresh','refresh_token_expires_in':3600})
+        db.session.commit()
+        self.assertIsNone(authorization(user))
+        self.assertTrue(can_authorize(user))
+        self.assertNotIn('old-refresh',user.github_app_authorization)
+        mobile=self.app.test_client()
+        with mobile.session_transaction() as session:
+            session['user_id']=1
+        root=self.base+'/pulse/github'
+        with patch('app.github_account.rotate',return_value={'access_token':'new-access','expires_in':3600,
+             'refresh_token':'new-refresh','refresh_token_expires_in':7200}) as rotate, patch('app.rooms.github_app.installations',return_value=[]) as provider:
+            self.assertEqual(mobile.get(root+'/installations').status_code,200)
+            self.assertEqual(self.client.get(root+'/installations').status_code,200)
+            rotate.assert_called_once_with('old-refresh')
+            self.assertEqual(provider.call_count,2)
+            self.assertTrue(all(call.args==('new-access',1) for call in provider.call_args_list))
+        self.assertEqual(authorization(db.session.get(User,1)),'new-access')
+        self.assertNotIn('new-refresh',db.session.get(User,1).github_app_authorization)
+
+    def test_revoked_refresh_preserves_identity_and_requires_renewal(self):
+        self.configure()
+        user=db.session.get(User,1)
+        user.github_id,user.github_login=4321,'owner'
+        from time import time
+        with patch('app.github_account.time',return_value=time()-120):
+            user.github_app_authorization=seal(user,{'access_token':'expired','expires_in':60,
+                'refresh_token':'revoked','refresh_token_expires_in':3600})
+        db.session.commit()
+        with patch('app.github_account.rotate',return_value=None):
+            self.assertEqual(self.client.get(self.base+'/pulse/github/installations').status_code,403)
+        result=self.client.get('/api/github-app/account').json
+        self.assertEqual(result['login'],'owner')
+        self.assertFalse(result['repositoryAccess'])

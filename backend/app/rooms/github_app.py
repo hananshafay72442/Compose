@@ -5,7 +5,7 @@ from . import rooms_bp
 from .permissions import require_room, require_admin, RoomAccessError
 from ..auth.google import oauth, private
 from ..auth.services import session_user
-from ..github_account import authorization, begin, identity
+from ..github_account import authorization, can_authorize, renew_authorization, begin, identity
 from ..extensions import db
 from ..models import User, PulseSettings
 from ..github_app_client import (enabled, github, installations, accessible_installation,
@@ -40,9 +40,12 @@ def start(token):
 
 def selection(token,member):
     user=session_user()
-    access=authorization(user)
-    if not access or user.id!=member.user_id:
-        raise RoomAccessError('Authorize GitHub in this room to choose a repository.',403)
+    if not user or user.id!=member.user_id:
+        raise RoomAccessError('Sign in again.',401)
+    try: access=renew_authorization(user)
+    except GitHubAppError as error: raise RoomAccessError(str(error),503) from None
+    if not access:
+        raise RoomAccessError('Renew GitHub repository access for your Compose account.',403)
     return access
 
 
@@ -135,4 +138,4 @@ def cancel(token):
 @rooms_bp.get('/<token>/pulse/github/info')
 def info(token):
     room_admin(token)
-    return result('available',authorized=bool(authorization(session_user())),login=session_user().github_login,installUrl='https://github.com/apps/'+current_app.config['GITHUB_APP_SLUG']+'/installations/new')
+    return result('available',authorized=can_authorize(session_user()),login=session_user().github_login,installUrl='https://github.com/apps/'+current_app.config['GITHUB_APP_SLUG']+'/installations/new')

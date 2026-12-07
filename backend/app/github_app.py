@@ -16,7 +16,7 @@ from .models import Room, RoomMember, User, PulseSettings, Contribution
 from .models.messaging import utc_now
 from .contributions import credit
 from .github_app_client import enabled, valid_id, installation_token, github, GitHubAppError
-from .github_account import authorization, begin, identity, seal, fingerprint, FLOW_TTL
+from .github_account import can_authorize, begin, identity, seal, fingerprint, FLOW_TTL
 from sqlalchemy.exc import IntegrityError
 
 github_app_bp=Blueprint('github_app',__name__,url_prefix='/api/github-app')
@@ -31,7 +31,8 @@ def account():
     user=session_user()
     if not user: return {'error':'Sign in to manage GitHub.'},401
     available=enabled()
-    return account_result(enabled=available,login=user.github_login)
+    return account_result(enabled=available,login=user.github_login,
+                          repositoryAccess=bool(available and can_authorize(user)))
 
 
 @github_app_bp.get('/account/rooms')

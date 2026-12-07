@@ -12,7 +12,13 @@ export function AccountProvider({ initialUser, children }) {
             if (!controller.signal.aborted) { setAccount(data); setError(''); }
         }).catch(err => { if (!controller.signal.aborted) setError(err.message); });
         return () => controller.abort();
-    }, [attempt]);
+    }, [attempt, initialUser.id]);
+    useEffect(() => {
+        const refresh = () => { if (!document.hidden) setAttempt(value => value + 1); };
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', refresh);
+        return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+    }, []);
     async function saveSettings(values) {
         const previous = account.settings;
         setAccount(current => ({ ...current, settings: { ...current.settings, ...values } }));
