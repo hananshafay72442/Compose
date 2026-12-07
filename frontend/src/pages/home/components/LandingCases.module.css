@@ -138,6 +138,8 @@
     .slimLine { display: block; }
     .stops { min-height: 990px; }
     .stops li:nth-child(n) { --station:7.8%; }
+    .stops li:nth-child(3) { --station:91.7%; }
+    .stops li:nth-child(3) .stopCopy { max-width: min(350px, calc(100% - max(48px, 14%) - 40px)); }
     .stops li { padding-block: 42px; }
     .station { width: 18px; height: 18px; }
     .station::after { width: 6px; height: 6px; }
