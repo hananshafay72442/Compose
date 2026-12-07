@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { SkeletonBar } from '../../components/Skeleton';
 import Switch from '../../components/Switch';
 import UniversityIdentity, { PlatformLogo, UniversitySharing } from './UniversityIdentity';
+import UniversityLogo from './UniversityLogo';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import DeadlinesPanel from '../../features/deadlines/DeadlinesPanel';
 import { useAccount } from '../../features/account/AccountContext';
@@ -138,7 +139,7 @@ export default function MoellimPage() {
             </Suspense>
         </> : <>
             <header className={local.identity}>
-                <span className={local.identityMark}><PlatformLogo platform={data.provider || 'moellim'} /></span><div className={local.identityText}><span className={local.connectedLabel}>{brand} · Connected</span><h1>University</h1><p>{accountName}</p></div>
+                {data.institution ? <UniversityLogo institution={data.institution} large /> : <span className={local.identityMark}><PlatformLogo platform={data.provider || 'moellim'} /></span>}<div className={local.identityText}><span className={local.connectedLabel}>Connected</span><h1>{brand}</h1><p>{accountName}</p></div>
                 <div className={local.syncAction}><button className={styles.primary} disabled={busy || checking || !data.enabled} onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>{checking ? 'Checking…' : busy ? 'Syncing…' : 'Sync'}</button><small>{data.lastSyncAt ? `Updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</small></div>
             </header>
             {data.error && <p role="alert" className={local.errorNotice}>{data.error}</p>}
@@ -182,7 +183,7 @@ export default function MoellimPage() {
             <UniversitySharing />
             <details className={local.syncSettings}><summary>Sync settings & connection details</summary>
                 <div className={local.settingsBody}>
-                    <p>{data.username && <>University username · {data.username}<br /></>}{data.lastSyncAt ? `Last updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</p>
+                    <p>{data.username && <>University username: {data.username}<br /></>}{data.lastSyncAt ? `Last updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</p>
                     <label className={styles.toggle}><span>Automatic synchronization</span><Switch checked={data.enabled} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
                     <label className={styles.toggle}><span>Notify me about new activities</span><Switch checked={data.notify} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
                     <p>{calendarConnection ? 'Calendar feeds are checked every fifteen minutes. Manual sync requests have a five-minute cooldown.' : 'Moodle updates are checked about every five minutes. Large accounts use rotating batches of submission checks.'} Failed connections retry with a longer delay. Existing work is imported silently on the first sync.</p>
@@ -196,3 +197,4 @@ export default function MoellimPage() {
         </>}
     </section>;
 }
+

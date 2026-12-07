@@ -16,7 +16,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "harvard.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/harvard.webp"
   },
   {
     "id": "stanford",
@@ -34,7 +35,8 @@
       "https://gocanvas.stanford.edu/news/instructure-canvas-nationwide-cybersecurity-incident"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/stanford.webp"
   },
   {
     "id": "yale",
@@ -54,7 +56,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "yale.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/yale.webp"
   },
   {
     "id": "princeton",
@@ -73,7 +76,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "princeton.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/princeton.webp"
   },
   {
     "id": "mit",
@@ -92,7 +96,11 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "mit.instructure.com"
-    ]
+    ],
+    "aliases": [
+      "MIT"
+    ],
+    "logo": "/university/logos/mit.webp"
   },
   {
     "id": "columbia",
@@ -109,7 +117,8 @@
       "https://courseworks2.columbia.edu/doc/api/account_calendars.html"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/columbia.webp"
   },
   {
     "id": "cornell",
@@ -128,7 +137,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "cornell.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/cornell.webp"
   },
   {
     "id": "brown",
@@ -145,7 +155,8 @@
       "https://medical.brown.edu/information-current-students"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/brown.webp"
   },
   {
     "id": "penn",
@@ -163,7 +174,12 @@
       "https://support.wharton.upenn.edu/help/access-and-course-sites"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "UPenn",
+      "Penn"
+    ],
+    "logo": "/university/logos/penn.svg"
   },
   {
     "id": "oxford",
@@ -180,7 +196,8 @@
       "https://canvas.ox.ac.uk/doc/api/account_calendars.html"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/oxford.webp"
   },
   {
     "id": "washington",
@@ -197,7 +214,8 @@
       "https://uwconnect.uw.edu/it?id=kb_article_view&sysparm_article=KB0034496"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/washington.webp"
   },
   {
     "id": "berkeley",
@@ -214,7 +232,11 @@
       "https://teaching.berkeley.edu/news/notice-canvas-security-incident"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "UC Berkeley"
+    ],
+    "logo": "/university/logos/berkeley.webp"
   },
   {
     "id": "ucla",
@@ -231,7 +253,8 @@
       "https://espa.unex.ucla.edu/student-resources"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/ucla.webp"
   },
   {
     "id": "ucdavis",
@@ -248,7 +271,11 @@
       "https://security.ucdavis.edu/technews/uc-davis-canvas-login-changes-coming-12-1"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "UC Davis"
+    ],
+    "logo": "/university/logos/ucdavis.webp"
   },
   {
     "id": "uci",
@@ -265,7 +292,11 @@
       "https://canvas.eee.uci.edu/doc/api/account_calendars.html"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "UC Irvine"
+    ],
+    "logo": "/university/logos/uci.webp"
   },
   {
     "id": "ucsd",
@@ -282,7 +313,11 @@
       "https://students.ucsd.edu/campus-services/technology/computers/index.html"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "UC San Diego"
+    ],
+    "logo": "/university/logos/ucsd.webp"
   },
   {
     "id": "michigan",
@@ -302,7 +337,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "umich.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/michigan.webp"
   },
   {
     "id": "wisconsin",
@@ -321,7 +357,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "wisconsin.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/wisconsin.webp"
   },
   {
     "id": "illinois",
@@ -338,7 +375,8 @@
       "https://online.illinois.edu/wp-content/uploads/2026/02/canvas-lms-information.pdf#page=1"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/illinois.webp"
   },
   {
     "id": "pennstate",
@@ -355,7 +393,12 @@
       "https://courses.ems.psu.edu/library/node/735"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "PSU",
+      "Penn State"
+    ],
+    "logo": "/university/logos/pennstate.webp"
   },
   {
     "id": "rutgers",
@@ -373,7 +416,8 @@
       "https://canvas.rutgers.edu/students/getting-started-in-canvas-students/"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/rutgers.webp"
   },
   {
     "id": "texas",
@@ -392,7 +436,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "utexas.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/texas.webp"
   },
   {
     "id": "northwestern",
@@ -411,7 +456,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "northwestern.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/northwestern.webp"
   },
   {
     "id": "rice",
@@ -430,7 +476,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "rice.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/rice.webp"
   },
   {
     "id": "georgetown",
@@ -449,7 +496,9 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "georgetown.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/georgetown.svg",
+    "logoBackground": "#041E42"
   },
   {
     "id": "gatech",
@@ -466,7 +515,11 @@
       "https://omscs.gatech.edu/sites/default/files/documents/2024/Syllabi-CS%207470%202024-1.pdf#page=4"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "Georgia Tech"
+    ],
+    "logo": "/university/logos/gatech.webp"
   },
   {
     "id": "duke",
@@ -483,7 +536,8 @@
       "https://sites.duke.edu/daytimembapolicies/files/2023/08/Accessible-Technology-%40-Fuqua-Guide-2023-1.pdf#page=2"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/duke.webp"
   },
   {
     "id": "ubc",
@@ -502,7 +556,11 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "ubc.instructure.com"
-    ]
+    ],
+    "aliases": [
+      "UBC"
+    ],
+    "logo": "/university/logos/ubc.webp"
   },
   {
     "id": "toronto",
@@ -521,7 +579,11 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "q.utoronto.ca"
-    ]
+    ],
+    "aliases": [
+      "U of T"
+    ],
+    "logo": "/university/logos/toronto.webp"
   },
   {
     "id": "melbourne",
@@ -541,7 +603,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "unimelb.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/melbourne.webp"
   },
   {
     "id": "sydney",
@@ -558,7 +621,8 @@
       "https://www.sydney.edu.au/students/it-support/canvas.html"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/sydney.webp"
   },
   {
     "id": "auckland",
@@ -576,7 +640,8 @@
       "https://cdn.auckland.ac.nz/assets/auckland/on-campus/student-support/personal-support/international-students/international-orientation/International%20Orientation%20S2%202021%20online%20offshore%20final.pdf#page=7"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/auckland.svg"
   },
   {
     "id": "nus",
@@ -594,7 +659,11 @@
       "https://csi.nus.edu.sg/training-program/graduate-program/for-current-graduates/useful-links/"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "NUS"
+    ],
+    "logo": "/university/logos/nus.webp"
   },
   {
     "id": "hkust",
@@ -611,7 +680,11 @@
       "https://ceidev.ust.hk/canvas/faqs-students"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "HKUST"
+    ],
+    "logo": "/university/logos/hkust.svg"
   },
   {
     "id": "kth",
@@ -628,7 +701,11 @@
       "https://www.kth.se/en/student/it/learning-platforms/canvas-faq-1.792821"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "aliases": [
+      "KTH"
+    ],
+    "logo": "/university/logos/kth.webp"
   },
   {
     "id": "lund",
@@ -647,7 +724,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "lu.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/lund.svg"
   },
   {
     "id": "uppsala",
@@ -666,7 +744,8 @@
     "checkedAt": "2026-12-07",
     "feedHosts": [
       "uppsala.instructure.com"
-    ]
+    ],
+    "logo": "/university/logos/uppsala.webp"
   },
   {
     "id": "oslo",
@@ -683,7 +762,8 @@
       "https://www.uio.no/english/services/it/education/canvas/index.html"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/oslo.webp"
   },
   {
     "id": "amsterdam",
@@ -700,7 +780,8 @@
       "https://student.uva.nl/en/information/canvas"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/amsterdam.webp"
   },
   {
     "id": "twente",
@@ -717,7 +798,8 @@
       "https://www.utwente.nl/.utwente_base/ws2016/download.shtml?f=8dr0I3b6VIAxzh5fJFYQ1_NitFNS_zs.qFw04sD48yQz2wfT.2fO_Mdc3Aefcogupz1Hb7g#page=1"
     ],
     "checkedAt": "2026-12-07",
-    "feedHosts": []
+    "feedHosts": [],
+    "logo": "/university/logos/twente.webp"
   },
   {
     "id": "riphah",
@@ -735,7 +817,13 @@
     "sources": [
       "https://moellim.riphah.edu.pk"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "Riphah",
+      "Moellim",
+      "RIU"
+    ],
+    "logo": "/university/riphah.svg"
   },
   {
     "id": "nust",
@@ -743,16 +831,19 @@
     "country": "PK",
     "platform": "moodle",
     "siteUrl": "https://lms.nust.edu.pk/portal",
-    "methods": [
-      "credentials",
-      "calendar"
-    ],
-    "verification": "platform-confirmed",
-    "note": "NUST documents its Moodle portal. Compose checks current mobile-service availability before sending your credentials.",
+    "methods": [],
+    "verification": "not-verified",
+    "note": "The previously documented Moodle /portal address returned 404 during review. The main LMS address now redirects to another system. A supported import route has not been verified, so Compose does not request your NUST password.",
     "sources": [
-      "https://www.lms.nust.edu.pk/lmsteam/Getting_started_with_LMS.pdf"
+      "https://www.lms.nust.edu.pk/lmsteam/Getting_started_with_LMS.pdf",
+      "https://nust.edu.pk/students/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "aliases": [
+      "NUST"
+    ],
+    "logo": "/university/logos/nust.webp",
+    "logoBackground": "#16395B"
   },
   {
     "id": "warwick",
@@ -761,15 +852,15 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.warwick.ac.uk",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://warwick.ac.uk/services/digitallearning/support/student-guides/moodle/moodlemobileapp/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/warwick.webp"
   },
   {
     "id": "bath",
@@ -778,15 +869,15 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.bath.ac.uk",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://www.bath.ac.uk/campaigns/mybath-app/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/bath.webp"
   },
   {
     "id": "nottingham",
@@ -795,15 +886,16 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.nottingham.ac.uk",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://www.nottingham.ac.uk/studentservices/welcome/school-and-department-welcome/economics/moodle/index.aspx"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/nottingham.svg",
+    "logoBackground": "#005597"
   },
   {
     "id": "cambridge",
@@ -816,11 +908,12 @@
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Public Moodle configuration enables mobile services and app sign-in. Compose checks this again before requesting access. Available courses, due dates and submission status depend on your account permissions. Calendar export is an alternative when available.",
     "sources": [
       "https://help.uis.cam.ac.uk/system/files/documents/how-do-i-students.pdf#page=1"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/cambridge.svg"
   },
   {
     "id": "helsinki",
@@ -829,15 +922,15 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.helsinki.fi",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://blogs.helsinki.fi/moodle-news/en/2014/10/20/moodle-mobile-use-to-note-for-teachers-and-students/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/helsinki.svg"
   },
   {
     "id": "hku",
@@ -846,15 +939,15 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.hku.hk",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://its.hku.hk/kb/access-moodle-on-hku-app/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/hku.webp"
   },
   {
     "id": "portsmouth",
@@ -863,15 +956,15 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.port.ac.uk",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://myport.port.ac.uk/my-course/student-digital-platforms/guide-to-moodle"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/portsmouth.webp"
   },
   {
     "id": "kcl",
@@ -880,15 +973,19 @@
     "platform": "moodle",
     "siteUrl": "https://keats.kcl.ac.uk",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://blogs.kcl.ac.uk/digitaleducation/keats-upgrade-22-july-2025/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "aliases": [
+      "KCL",
+      "Kings College London"
+    ],
+    "logo": "/university/logos/kcl.webp"
   },
   {
     "id": "concordia",
@@ -897,15 +994,15 @@
     "platform": "moodle",
     "siteUrl": "https://moodle.concordia.ca",
     "methods": [
-      "credentials",
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Connect with a private calendar export if your campus offers one. Direct sign-in is unavailable because the public mobile configuration requires browser authentication, disables mobile access, or could not be verified. Your feed is checked before saving.",
     "sources": [
       "https://www.concordia.ca/students/new/online-guide.html"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "logo": "/university/logos/concordia.webp"
   },
   {
     "id": "epfl",
@@ -918,11 +1015,15 @@
       "calendar"
     ],
     "verification": "platform-confirmed",
-    "note": "Moodle is confirmed. Direct credentials require an enabled mobile service and a compatible login. Use calendar export when your campus requires browser SSO.",
+    "note": "Public Moodle configuration enables mobile services and app sign-in. Compose checks this again before requesting access. Available courses, due dates and submission status depend on your account permissions. Calendar export is an alternative when available.",
     "sources": [
       "https://moodle.epfl.ch/calendar/view.php?lang=en&time=120260934000&view=month"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "aliases": [
+      "EPFL"
+    ],
+    "logo": "/university/logos/epfl.webp"
   },
   {
     "id": "ucl",
@@ -938,7 +1039,11 @@
     "sources": [
       "https://ucldata.atlassian.net/wiki/spaces/ELearningStudentSupport/pages/64520201/Moodle+Quick+Start+Guide+for+Students"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "UCL"
+    ],
+    "logo": "/university/logos/ucl.webp"
   },
   {
     "id": "edinburgh",
@@ -954,7 +1059,8 @@
     "sources": [
       "https://www.moodle.is.ed.ac.uk/mod/page/view.php?id=39654"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "logo": "/university/logos/edinburgh.webp"
   },
   {
     "id": "monash",
@@ -970,7 +1076,8 @@
     "sources": [
       "https://www.monash.edu/student-academic-success/enhance-digital-capabilities/master-online-learning-systems/moodle/faqs/accessing-content/will-moodle-work-on-my-mobile-or-tablet"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "logo": "/university/logos/monash.webp"
   },
   {
     "id": "unsw",
@@ -986,7 +1093,11 @@
     "sources": [
       "https://www.unsw.edu.au/student/managing-your-studies/academic-life/edtech/moodle"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "UNSW"
+    ],
+    "logo": "/university/logos/unsw.webp"
   },
   {
     "id": "fast",
@@ -1002,7 +1113,12 @@
     "sources": [
       "https://nu.edu.pk/public/downloads/Faculty.Handbook-2023.pdf"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "FAST",
+      "NUCES"
+    ],
+    "logo": "/university/logos/fast.webp"
   },
   {
     "id": "lums",
@@ -1013,12 +1129,17 @@
     "methods": [
       "calendar"
     ],
-    "verification": "calendar-conditional",
-    "note": "Sakai is confirmed. In Home → Calendar, use Publish (private) → Generate if your campus makes it available. Compose validates the resulting feed. No campus password is requested.",
+    "verification": "calendar-documented",
+    "note": "LUMS’s Sakai help documents Publish (private) for students. Open Home, then Calendar, then Publish (private) to generate your subscription URL. Imported dates depend on which course events your calendar includes.",
     "sources": [
-      "https://sbasse.lums.edu.pk/sites/default/files/2025-10/Undergraduate%20Student%20Handbook%202025-2026.pdf"
+      "https://sbasse.lums.edu.pk/sites/default/files/2025-10/Undergraduate%20Student%20Handbook%202025-2026.pdf",
+      "https://lms.lums.edu.pk/portal/help/TOCDisplay/content.hlp?docId=howdoicustomizemycalendardisplay"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-08",
+    "aliases": [
+      "LUMS"
+    ],
+    "logo": "/university/logos/lums.webp"
   },
   {
     "id": "iba",
@@ -1034,7 +1155,11 @@
     "sources": [
       "https://iba.edu.pk/News/student-handbook2025-26.pdf"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "IBA"
+    ],
+    "logo": "/university/logos/iba.webp"
   },
   {
     "id": "aiou",
@@ -1048,7 +1173,12 @@
     "sources": [
       "https://aaghi.aiou.edu.pk/resources/student_manual.pdf#page=39"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "AIOU",
+      "Aaghi"
+    ],
+    "logo": "/university/logos/aiou.webp"
   },
   {
     "id": "comsats",
@@ -1062,7 +1192,12 @@
     "sources": [
       "https://cmsdemo.vcomsats.edu.pk/Default.aspx"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "CUI",
+      "COMSATS"
+    ],
+    "logo": "/university/logos/comsats.webp"
   },
   {
     "id": "uet-lahore",
@@ -1076,7 +1211,11 @@
     "sources": [
       "https://lms.uet.edu.pk/__test.php"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "UET Lahore"
+    ],
+    "logo": "/university/logos/uet-lahore.webp"
   },
   {
     "id": "air",
@@ -1090,7 +1229,11 @@
     "sources": [
       "https://au.edu.pk/AU_Documents/Orientation_Booklet_Revised5.pdf#page=12"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "AU"
+    ],
+    "logo": "/university/logos/air.webp"
   },
   {
     "id": "bahria",
@@ -1104,7 +1247,11 @@
     "sources": [
       "https://www.bahria.edu.pk/page/PageTemplate4?pageContentId=4769&websiteId=11"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "BU"
+    ],
+    "logo": "/university/logos/bahria.webp"
   },
   {
     "id": "giki",
@@ -1118,7 +1265,11 @@
     "sources": [
       "https://ustp-lms.giki.edu.pk/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "GIKI"
+    ],
+    "logo": "/university/logos/giki.webp"
   },
   {
     "id": "vu",
@@ -1132,7 +1283,11 @@
     "sources": [
       "https://www.vu.edu.pk/vss/Pages/LMS.aspx"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "VU"
+    ],
+    "logo": "/university/logos/vu.webp"
   },
   {
     "id": "szabist",
@@ -1146,7 +1301,11 @@
     "sources": [
       "https://zablis.szabist.edu.pk/"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "aliases": [
+      "SZABIST"
+    ],
+    "logo": "/university/logos/szabist.webp"
   },
   {
     "id": "other-canvas",
@@ -1162,6 +1321,7 @@
     "sources": [
       "https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-import-and-subscribe-to-an-external-calendar"
     ],
-    "checkedAt": "2026-12-07"
+    "checkedAt": "2026-12-07",
+    "logo": "/university/canvas.svg"
   }
 ]

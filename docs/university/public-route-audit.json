@@ -1,0 +1,650 @@
+[
+  {
+    "id": "harvard",
+    "url": "https://canvas.harvard.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://login.harvard.edu/app/harvard_canvasresidentialp2_1/exk1ug9zj9tTlAir11d8/sso/saml",
+    "title": "HarvardKey - Sign In"
+  },
+  {
+    "id": "stanford",
+    "url": "https://canvas.stanford.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://canvas-gateway.stanford.edu/goCanvas.html",
+    "title": "Canvas Login Stanford University"
+  },
+  {
+    "id": "yale",
+    "url": "https://canvas.yale.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://canvas.yale.edu",
+    "title": "Home | Canvas @ Yale"
+  },
+  {
+    "id": "princeton",
+    "url": "https://canvas.princeton.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://canvas.princeton.edu"
+  },
+  {
+    "id": "mit",
+    "url": "https://canvas.mit.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://web.mit.edu/canvas/",
+    "title": "MIT Canvas - Login"
+  },
+  {
+    "id": "columbia",
+    "url": "https://courseworks2.columbia.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://cas.columbia.edu/cas/login",
+    "title": "Columbia University Authentication"
+  },
+  {
+    "id": "cornell",
+    "url": "https://canvas.cornell.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://login.canvas.cornell.edu/",
+    "title": "Canvas@Cornell"
+  },
+  {
+    "id": "brown",
+    "url": "https://canvas.brown.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://sso.brown.edu/idp/profile/SAML2/Redirect/SSO",
+    "title": "Brown University Authentication for Web-based Services"
+  },
+  {
+    "id": "penn",
+    "url": "https://canvas.upenn.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://weblogin.pennkey.upenn.edu/idp/profile/SAML2/Redirect/SSO",
+    "title": "Web Login Service - Stale Request"
+  },
+  {
+    "id": "oxford",
+    "url": "https://canvas.ox.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://login.canvas.ox.ac.uk/"
+  },
+  {
+    "id": "washington",
+    "url": "https://canvas.uw.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://idp.u.washington.edu/idp/profile/SAML2/Redirect/SSO",
+    "title": "UW NetID sign-in - Stale Request"
+  },
+  {
+    "id": "berkeley",
+    "url": "https://bcourses.berkeley.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://auth.berkeley.edu/cas/login",
+    "title": "CAS - CalNet Authentication Service Login"
+  },
+  {
+    "id": "ucla",
+    "url": "https://bruinlearn.ucla.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://shb.ais.ucla.edu/shibboleth-idp/profile/SAML2/Redirect/SSO",
+    "title": "UCLA Single Sign-On"
+  },
+  {
+    "id": "ucdavis",
+    "url": "https://canvas.ucdavis.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://login.canvas.ucdavis.edu/",
+    "title": "UC Davis Canvas Discovery"
+  },
+  {
+    "id": "uci",
+    "url": "https://canvas.eee.uci.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 500,
+    "finalUrl": "https://shib.service.uci.edu/idp/profile/SAML2/Redirect/SSO"
+  },
+  {
+    "id": "ucsd",
+    "url": "https://canvas.ucsd.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://a5.ucsd.edu/tritON/profile/SAML2/Redirect/SSO",
+    "title": "Web Login Service - Stale Request"
+  },
+  {
+    "id": "michigan",
+    "url": "https://canvas.umich.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://canvas.it.umich.edu/",
+    "title": "U-M Canvas Login"
+  },
+  {
+    "id": "wisconsin",
+    "url": "https://canvas.wisc.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://login.wisc.edu/idp/profile/SAML2/Redirect/SSO",
+    "title": "University of Wisconsin-Madison Login"
+  },
+  {
+    "id": "illinois",
+    "url": "https://canvas.illinois.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://shibboleth.illinois.edu/idp/profile/SAML2/Redirect/SSO",
+    "title": "Stale Request - University of Illinois at Urbana-Champaign"
+  },
+  {
+    "id": "pennstate",
+    "url": "https://psu.instructure.com",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://login.microsoftonline.com/7cf48d45-3ddb-4389-a9c1-c115526eb52e/saml2",
+    "title": "Sign in to your account"
+  },
+  {
+    "id": "rutgers",
+    "url": "https://rutgers.instructure.com",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://canvas.rutgers.edu/"
+  },
+  {
+    "id": "texas",
+    "url": "https://canvas.utexas.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://tech.utexas.edu/canvas"
+  },
+  {
+    "id": "northwestern",
+    "url": "https://canvas.northwestern.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://iad.login.instructure.com/discovery/a6ea0409-53b1-4ba0-a298-f2e70fc66d91",
+    "title": "Log in to Canvas"
+  },
+  {
+    "id": "rice",
+    "url": "https://canvas.rice.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 500,
+    "finalUrl": "https://idp.rice.edu/idp/profile/SAML2/Redirect/SSO"
+  },
+  {
+    "id": "georgetown",
+    "url": "https://canvas.georgetown.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://canvas.georgetown.edu",
+    "title": "\n              \n      Canvas at Georgetown | Georgetown University\n\n      "
+  },
+  {
+    "id": "gatech",
+    "url": "https://gatech.instructure.com",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://sso.gatech.edu/cas/login",
+    "title": "GT | GT Login"
+  },
+  {
+    "id": "duke",
+    "url": "https://canvas.duke.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://go.canvas.duke.edu/",
+    "title": "Homepage | Canvas Loading..."
+  },
+  {
+    "id": "ubc",
+    "url": "https://canvas.ubc.ca",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://7999a62a-2a64-4378-9376-026f28173a19.yul.login.instructure.com/",
+    "title": "Log in to Canvas"
+  },
+  {
+    "id": "toronto",
+    "url": "https://q.utoronto.ca",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 500,
+    "finalUrl": "https://idpz.utorauth.utoronto.ca/idp/profile/SAML2/Redirect/SSO"
+  },
+  {
+    "id": "melbourne",
+    "url": "https://canvas.lms.unimelb.edu.au",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://lms.unimelb.edu.au/canvas"
+  },
+  {
+    "id": "sydney",
+    "url": "https://canvas.sydney.edu.au",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://sso.sydney.edu.au/app/sydneyuni_canvas_1/exke3d1qvZ3CE2FQQ3l6/sso/saml",
+    "title": "The University of Sydney - Sign In"
+  },
+  {
+    "id": "auckland",
+    "url": "https://canvas.auckland.ac.nz",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://iam.auckland.ac.nz/profile/SAML2/Redirect/SSO",
+    "title": "The University of Auckland Login Service - Error University of Auckland Login Service Facebook Twitter YouTube LinkedIn Instagram"
+  },
+  {
+    "id": "nus",
+    "url": "https://canvas.nus.edu.sg",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://www.nus.edu.sg/canvas/login/",
+    "title": ""
+  },
+  {
+    "id": "hkust",
+    "url": "https://canvas.ust.hk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 500,
+    "finalUrl": "https://shib.ust.hk/idp/profile/cas/login"
+  },
+  {
+    "id": "kth",
+    "url": "https://canvas.kth.se",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 500,
+    "finalUrl": "https://saml-5.sys.kth.se/idp/profile/SAML2/Redirect/SSO"
+  },
+  {
+    "id": "lund",
+    "url": "https://canvas.education.lu.se",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://idpv4.lu.se/idp/profile/SAML2/Redirect/SSO",
+    "title": "Lunds universitet IdP Login (Test) - Inaktuellt anrop"
+  },
+  {
+    "id": "uppsala",
+    "url": "https://studium.uu.se",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://www.uu.se/system/logga-in-i-studium/",
+    "title": "Verifying..."
+  },
+  {
+    "id": "oslo",
+    "url": "https://uio.instructure.com",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://weblogin2.uio.no/realms/Weblogin/protocol/saml",
+    "title": "Logg inn p\u00e5 Weblogin"
+  },
+  {
+    "id": "amsterdam",
+    "url": "https://canvas.uva.nl",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://login.canvas.uva.nl/",
+    "title": "Canvas Login"
+  },
+  {
+    "id": "twente",
+    "url": "https://canvas.utwente.nl",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://bb292f82-c917-41e9-b739-d72892725c31.dub.login.instructure.com/",
+    "title": "Log in to Canvas"
+  },
+  {
+    "id": "riphah",
+    "url": "https://moellim.riphah.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://moellim.riphah.edu.pk/login/index.php",
+    "title": "Log in to the site | Moellim"
+  },
+  {
+    "id": "nust",
+    "url": "https://lms.nust.edu.pk/portal",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 404,
+    "publicMobileConfig": {},
+    "status": 404,
+    "finalUrl": "https://lms.nust.edu.pk/portal"
+  },
+  {
+    "id": "warwick",
+    "url": "https://moodle.warwick.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 3,
+      "launchurl": "https://moodle.warwick.ac.uk/admin/tool/mobile/launch.php"
+    },
+    "status": 503,
+    "finalUrl": "https://idp.warwick.ac.uk/idp/profile/SAML2/Redirect/SSO"
+  },
+  {
+    "id": "bath",
+    "url": "https://moodle.bath.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 0,
+      "typeoflogin": 3,
+      "launchurl": "https://moodle.bath.ac.uk/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://moodle.bath.ac.uk/login/index.php",
+    "title": "Log in to the site | Home"
+  },
+  {
+    "id": "nottingham",
+    "url": "https://moodle.nottingham.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 3,
+      "launchurl": "https://moodle.nottingham.ac.uk/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://moodle.nottingham.ac.uk/login/index.php",
+    "title": "Log in to the site | moodle.Nottingham"
+  },
+  {
+    "id": "cambridge",
+    "url": "https://www.vle.cam.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://www.vle.cam.ac.uk/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://www.vle.cam.ac.uk/login/index.php",
+    "title": "Log in to the site | Moodle"
+  },
+  {
+    "id": "helsinki",
+    "url": "https://moodle.helsinki.fi",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 2,
+      "launchurl": "https://moodle.helsinki.fi/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://moodle.helsinki.fi",
+    "title": "Etusivu | Helsingin yliopiston Moodle"
+  },
+  {
+    "id": "hku",
+    "url": "https://moodle.hku.hk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 2,
+      "launchurl": "https://moodle.hku.hk/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://moodle.hku.hk/login/index.php",
+    "title": "Log in to the site | hkumoodle"
+  },
+  {
+    "id": "portsmouth",
+    "url": "https://moodle.port.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 3,
+      "launchurl": "https://moodle.port.ac.uk/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://moodle.port.ac.uk/login/index.php",
+    "title": "Log in to the site | Moodle"
+  },
+  {
+    "id": "kcl",
+    "url": "https://keats.kcl.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 3,
+      "launchurl": "https://keats.kcl.ac.uk/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://login.microsoftonline.com/emckclac.onmicrosoft.com/oauth2/authorize",
+    "title": "Sign in to your account"
+  },
+  {
+    "id": "concordia",
+    "url": "https://moodle.concordia.ca",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 202,
+    "publicMobileConfig": {},
+    "status": 202,
+    "finalUrl": "https://moodle.concordia.ca",
+    "title": ""
+  },
+  {
+    "id": "epfl",
+    "url": "https://moodle.epfl.ch",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "mobileConfigStatus": 200,
+    "publicMobileConfig": {
+      "enablemobilewebservice": 1,
+      "typeoflogin": 1,
+      "launchurl": "https://moodle.epfl.ch/admin/tool/mobile/launch.php"
+    },
+    "status": 200,
+    "finalUrl": "https://moodle.epfl.ch",
+    "title": "Home | Moodle"
+  },
+  {
+    "id": "ucl",
+    "url": "https://moodle.ucl.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://moodle.ucl.ac.uk"
+  },
+  {
+    "id": "edinburgh",
+    "url": "https://www.moodle.is.ed.ac.uk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 503,
+    "finalUrl": "https://www.moodle.is.ed.ac.uk"
+  },
+  {
+    "id": "monash",
+    "url": "https://learning.monash.edu",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://monashuni.okta.com/app/monashuni_learningmanagementsystemsmoodle_1/exk2tj3winDJbq2jn3l7/sso/saml",
+    "title": "Monash University - Sign In"
+  },
+  {
+    "id": "unsw",
+    "url": "https://moodle.telt.unsw.edu.au",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 405,
+    "finalUrl": "https://moodle.telt.unsw.edu.au"
+  },
+  {
+    "id": "fast",
+    "url": "https://slate.nu.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 503,
+    "finalUrl": "https://slate.nu.edu.pk"
+  },
+  {
+    "id": "lums",
+    "url": "https://lms.lums.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms.lums.edu.pk",
+    "title": "Sakai : Gateway : Welcome"
+  },
+  {
+    "id": "iba",
+    "url": "https://lms.iba.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 503,
+    "finalUrl": "https://lms.iba.edu.pk"
+  },
+  {
+    "id": "aiou",
+    "url": "https://aaghi.aiou.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 503,
+    "finalUrl": "https://aaghi.aiou.edu.pk"
+  },
+  {
+    "id": "comsats",
+    "url": "https://www.comsats.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://www.comsats.edu.pk"
+  },
+  {
+    "id": "uet-lahore",
+    "url": "https://lms.uet.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://lms.uet.edu.pk",
+    "title": "Homepage | UETLMS"
+  },
+  {
+    "id": "air",
+    "url": "https://au.edu.pk/FMC/au_lms.aspx",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 403,
+    "finalUrl": "https://au.edu.pk/FMC/au_lms.aspx"
+  },
+  {
+    "id": "bahria",
+    "url": "https://www.bahria.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://www.bahria.edu.pk",
+    "title": "Bahria University"
+  },
+  {
+    "id": "giki",
+    "url": "https://giki.edu.pk/it/",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://giki.edu.pk/it/",
+    "title": "Information Technology (IT) Department - Ghulam Ishaq Khan Institute of Engineering Sciences and Technology"
+  },
+  {
+    "id": "vu",
+    "url": "https://vulms.vu.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 200,
+    "finalUrl": "https://vulms.vu.edu.pk",
+    "title": "Learning Management System - Virtual University of Pakistan\n        "
+  },
+  {
+    "id": "szabist",
+    "url": "https://fallzabdesk.szabist.edu.pk",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 503,
+    "finalUrl": "https://fallzabdesk.szabist.edu.pk"
+  },
+  {
+    "id": "other-canvas",
+    "url": "https://canvas.instructure.com",
+    "checkedAt": "2026-12-08",
+    "accountTested": false,
+    "status": 503,
+    "finalUrl": "https://canvas.instructure.com"
+  }
+]

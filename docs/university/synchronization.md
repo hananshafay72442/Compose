@@ -10,8 +10,8 @@ Run the existing `background-workers` or `moellim-worker` process. The Universit
 
 ## Load limits
 
-- University metadata is a versioned JSON file, parsed once per process. Search makes no database queries or university requests per keystroke. The directory endpoint has an ETag and a one-hour private browser cache. Only the University setup component requests it.
-- The directory setup code and styles load as a separate lazy chunk. Results are indexed once on the client, filtered locally and initially rendered 20 at a time. The disconnected page does not poll account state. The connected page retains visible-only 45-second status checks.
+- University metadata is a versioned JSON file, parsed once per process. Search makes no database queries or university requests per keystroke. The directory endpoint has an ETag and a one-hour private browser cache. Only the University setup component requests it, on first search focus.
+- The directory setup code and styles load as a separate lazy chunk. Results are indexed once on the client, filtered locally and rendered eight at a time after search is focused. The disconnected page does not poll account state. The connected page retains visible-only 45-second status checks.
 - Existing indexed due-time selection and conditional database leases prevent overlapping sync jobs. A worker claims at most 20 eligible accounts per pass and releases its database transaction before university network reads.
 - Moodle checks run about every five minutes. Calendar checks run about every fifteen minutes. Deterministic per-account jitter spreads retries. Manual sync cannot advance earlier than five minutes after the last successful check.
 - Failed connections back off through 10, 20, 40 and 60 minutes. Success resets the counter. A failed/partial network fetch preserves the previous imported data.
@@ -32,3 +32,4 @@ A complete successful calendar snapshot removes cancelled, missing or expired *p
 Run the existing Moodle and university suites plus `test_university_calendar.py` with Python unittest. They cover legacy accounts, room sharing, explicit submission completion/reopening, conditional requests, stale/cancelled feeds, timezone handling, feed identity, URL/DNS restrictions, secret redaction, cached directory reads, and migration round-trips. Tests use provider fixtures, so they do not establish authenticated access at a campus.
 
 The new University component has browser checks at 320, 360, 390, 768, 1024 and 1440 CSS pixels in both themes. Check live student sign-in, actual feed refreshes and Android/iOS behavior during campus acceptance. The implementation bounds work but has not been load-tested against a production-scale population or database.
+

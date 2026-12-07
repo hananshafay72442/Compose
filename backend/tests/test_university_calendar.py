@@ -140,7 +140,7 @@ class CalendarParserTest(unittest.TestCase):
         self.assertFalse(client.capabilities['submissionSync'])
 
     def test_browser_sso_and_disabled_services_do_not_receive_passwords(self):
-        for settings in [{'enablemobilewebservice': 1, 'typeoflogin': 1}, {'enablemobilewebservice': 0}]:
+        for settings in [{'enablemobilewebservice': 1, 'typeoflogin': value} for value in (2, 3, '2', '3')] + [{'enablemobilewebservice': 0}, {}]:
             with patch('app.moellim.client.post', return_value=[{'data': settings}]) as post:
                 with self.assertRaises(MoodleAPIUnavailable):
                     # Generic-campus auth works without requiring Flask server config.
@@ -148,6 +148,28 @@ class CalendarParserTest(unittest.TestCase):
                         token_from_credentials('student', 'private', site='https://moodle.warwick.ac.uk')
                 self.assertEqual(post.call_count, 1)
                 self.assertNotIn('private', str(post.call_args))
+
+    def test_app_login_type_one_can_request_token_after_public_preflight(self):
+        for value in (1, '1'):
+            with patch('app.moellim.client.post', side_effect=[
+                [{'data': {'enablemobilewebservice': 1, 'typeoflogin': value}}],
+                {'token': 'issued-token'},
+            ]) as post, Flask(__name__).app_context():
+                self.assertEqual(token_from_credentials('student', 'private', site='https://www.vle.cam.ac.uk'), 'issued-token')
+                self.assertEqual(post.call_count, 2)
+                self.assertNotIn('private', str(post.call_args_list[0]))
+
+    def test_failed_or_invalid_preflight_never_sends_generic_campus_password(self):
+        for config in (None, [], {'error': 'unavailable'}, [{'error': True}], [{'data': None}]):
+            with patch('app.moellim.client.post', return_value=config) as post, Flask(__name__).app_context():
+                with self.assertRaises(MoodleAPIUnavailable):
+                    token_from_credentials('student', 'private', site='https://www.vle.cam.ac.uk')
+                self.assertEqual(post.call_count, 1)
+                self.assertNotIn('private', str(post.call_args))
+        with patch('app.moellim.client.post', side_effect=MoodleError('Unavailable')) as post, Flask(__name__).app_context():
+            with self.assertRaises(MoodleAPIUnavailable):
+                token_from_credentials('student', 'private', site='https://www.vle.cam.ac.uk')
+            self.assertEqual(post.call_count, 1)
 
 
     def test_slow_submission_checks_do_not_discard_fetched_deadlines(self):
@@ -327,3 +349,4 @@ class CalendarConnectionTest(fixtures.MoellimTest):
         self.app.config['UNIVERSITY_SITES'] = '[]'
         self.assertEqual(self.client.get('/api/moellim').status_code, 200)
         self.assertEqual(self.write('/api/moellim/connection', {}, 'DELETE').status_code, 200)
+

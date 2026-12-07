@@ -2,9 +2,9 @@
 
 ## Moodle and Moellim
 
-Students select a reviewed campus and enter their Moodle username and password. Compose checks public mobile configuration where exposed and requests the student's token from `/login/token.php` using the `moodle_mobile_app` service. This uses the student's own access without requiring a university-issued integration key. A campus must enable the service and permit the account to use it.
+Students select a reviewed campus and enter their Moodle username and password. For generic campuses, Compose requires valid public mobile configuration before sending the password. It checks that mobile services are enabled and login type is direct app authentication, then requests the student's token from `/login/token.php` using the `moodle_mobile_app` service. This uses the student's own access without requiring a university-issued integration key. A campus must enable the service and permit the account to use it.
 
-A published browser SSO login type stops the direct credential flow before the password exchange. An explicitly disabled mobile service also stops it. Older sites may hide public configuration, in which case the authorized token endpoint provides the decisive check. SSO, MFA and CAPTCHA are handled on the university's own portal. Compose offers calendar export instead of attempting those sign-in steps.
+A published browser SSO login type stops the direct credential flow before the password exchange. An explicitly disabled mobile service also stops it. Moodle defines login type 1 as direct app sign-in, 2 as browser and 3 as embedded browser. Generic campuses with unavailable, malformed or inconclusive public configuration stop before the password exchange. Riphah retains its existing fixed-origin API/web-session fallback. SSO, MFA and CAPTCHA are handled on the university's own portal. Compose offers calendar export instead of attempting those sign-in steps.
 
 Riphah retains the existing Moellim web-session fallback. That adapter is limited to its configured campus, imports dashboard work, and reads assignment submission indicators. The fallback is not applied to other campuses. An existing authorized Moodle token remains available as an advanced Riphah option.
 
@@ -27,7 +27,7 @@ Canvas documents an export window of the past 30 days and next 366 days, up to 1
 
 Riphah and NUST have reviewed Moodle routes. Current API access is checked at connection time. FAST, LUMS and IBA document Sakai. When available, students can generate a subscription from Home → Calendar → Publish (private) → Generate. These calendar routes remain labelled conditional because campus policy may hide export or limit events. The students' campus passwords are never requested for Sakai.
 
-COMSATS, AIOU, UET Lahore, Air University, Bahria, GIKI, Virtual University and SZABIST remain unverified in this directory. Their published portals or documentation do not establish a current compatible private calendar/API endpoint for the whole institution. AIOU additionally uses semester-specific AAGHI entry points. Compose offers official guidance and manual deadlines for these entries. Campus URLs must be reviewed before adding credential support.
+NUST, COMSATS, AIOU, UET Lahore, Air University, Bahria, GIKI, Virtual University and SZABIST remain unverified in this directory. Their published portals or documentation do not establish a current compatible private calendar/API endpoint for the whole institution. AIOU additionally uses semester-specific AAGHI entry points. Compose offers official guidance and manual deadlines for these entries. Campus URLs must be reviewed before adding credential support.
 
 ## Sources
 
@@ -36,3 +36,4 @@ COMSATS, AIOU, UET Lahore, Air University, Bahria, GIKI, Virtual University and 
 - [Canvas iCal feed contents and limits](https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-import-and-subscribe-to-an-external-calendar)
 - [Sakai private calendar subscription](https://sakai.screenstepslive.com/s/sakai_help/m/114554/l/1629287-what-is-the-calendar-in-my-home-site)
 - Individual campus evidence is linked in the directory.
+

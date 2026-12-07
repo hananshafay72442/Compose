@@ -1,6 +1,6 @@
 # Security
 
-Credentials are sent only to reviewed/configured Moodle origins. Passwords are exchanged once and never stored. Riphah's existing adapter retains encrypted session cookies. Calendar links, access tokens and HTTP cache validators are encrypted with `MOODLE_TOKEN_KEY`. Responses expose the campus portal and connection capabilities, while keeping private subscription URLs and tokens server-side. Disconnection deletes the personal connection and imports.
+Credentials are sent only to reviewed/configured Moodle origins. Generic Moodle password exchange requires public confirmation of enabled mobile services and direct app login (type 1). Browser login types 2/3, disabled services and inconclusive configuration stop before credentials are sent. Passwords are exchanged once and never stored. Riphah's existing adapter retains encrypted session cookies. Calendar links, access tokens and HTTP cache validators are encrypted with `MOODLE_TOKEN_KEY`. Responses expose the campus portal and connection capabilities, while keeping private subscription URLs and tokens server-side. Disconnection deletes the personal connection and imports.
 
 Calendar connections accept HTTPS exports with explicit Canvas, Moodle or Sakai feed paths. They reject userinfo, fragments, nonstandard ports, control characters, traversal and arbitrary resource paths. Hosted Canvas URLs use a single `*.instructure.com` tenant label. New self-hosted campuses require a reviewed directory entry or existing approved configuration. Canvas can return its internal Instructure tenant hostname instead of its campus login alias, so a reviewed campus may accept that hosted feed hostname.
 
@@ -17,3 +17,4 @@ Students must use exports and account access permitted by their campus policies.
 - [OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
 - [Moodle mobile authentication](https://docs.moodle.org/502/en/Moodle_app_guide_for_admins)
 - [Canvas calendar feed](https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-import-and-subscribe-to-an-external-calendar)
+

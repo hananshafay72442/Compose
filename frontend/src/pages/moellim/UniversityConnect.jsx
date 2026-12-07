@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
+import UniversityLogo from './UniversityLogo';
+import { countryNames, platformNames, indexUniversities, searchUniversities } from './universitySearch';
 import styles from './UniversityConnect.module.css';
 
-const countryNames = {
-    PK: 'Pakistan', US: 'United States', GB: 'United Kingdom', CA: 'Canada', AU: 'Australia',
-    NZ: 'New Zealand', SG: 'Singapore', HK: 'Hong Kong', SE: 'Sweden', NO: 'Norway',
-    NL: 'Netherlands', FI: 'Finland', CH: 'Switzerland', ZZ: 'Other countries',
-};
-const platformNames = { moellim: 'Moellim · Moodle', moodle: 'Moodle', canvas: 'Canvas', sakai: 'Sakai', other: 'Campus portal' };
 const methodNames = { credentials: 'University sign-in', calendar: 'Calendar link', token: 'Existing API token' };
-const normalize = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function UniversityConnect({ configured, busy, onConnect }) {
     const [directory, setDirectory] = useState(null);
@@ -18,49 +13,58 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
     const [attempt, setAttempt] = useState(0);
     const [query, setQuery] = useState('');
     const [country, setCountry] = useState('');
-    const [platform, setPlatform] = useState('');
-    const [methodFilter, setMethodFilter] = useState('');
-    const [limit, setLimit] = useState(20);
-    const [selectedId, setSelectedId] = useState('riphah');
-    const [method, setMethod] = useState('credentials');
+    const [open, setOpen] = useState(false);
+    const [limit, setLimit] = useState(8);
+    const [active, setActive] = useState(-1);
+    const [selectedId, setSelectedId] = useState('');
+    const [method, setMethod] = useState('');
+    const picker = useRef(null);
+    const search = useRef(null);
     const formPanel = useRef(null);
-    const [timezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
 
+    // The directory is fetched on first use; typing and filtering stay in memory.
     useEffect(() => {
+        if (!open || directory) return;
         const controller = new AbortController();
         api('/moellim/directory', { signal: controller.signal, cache: 'default' }).then(data => {
-            setDirectory(data.universities);
-            setError('');
-        }).catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load the university directory.'); });
+            setDirectory(data.universities); setError('');
+        }).catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load universities.'); });
         return () => controller.abort();
-    }, [attempt]);
+    }, [open, directory, attempt]);
+    useEffect(() => {
+        if (!open) return;
+        const dismiss = event => { if (!picker.current?.contains(event.target)) setOpen(false); };
+        document.addEventListener('pointerdown', dismiss);
+        return () => document.removeEventListener('pointerdown', dismiss);
+    }, [open]);
 
-    const index = useMemo(() => (directory || []).map(item => ({ ...item,
-        search: normalize([item.name, item.id, item.siteUrl, countryNames[item.country], platformNames[item.platform]].join(' ')),
-    })).sort((a, b) => Number(b.id === 'riphah') - Number(a.id === 'riphah')
-        || Number(b.country === 'PK') - Number(a.country === 'PK')
-        || Number(Boolean(b.methods.length)) - Number(Boolean(a.methods.length)) || a.name.localeCompare(b.name)), [directory]);
+    const index = useMemo(() => indexUniversities(directory || []), [directory]);
     const countries = useMemo(() => [...new Set(index.map(item => item.country))]
         .sort((a, b) => countryNames[a].localeCompare(countryNames[b])), [index]);
-    const results = useMemo(() => {
-        const words = normalize(query.trim()).split(/\s+/).filter(Boolean);
-        return index.filter(item => (!country || item.country === country) && (!platform || item.platform === platform)
-            && (!methodFilter || (methodFilter === 'unverified' ? !item.methods.length : item.methods.includes(methodFilter)))
-            && words.every(word => item.search.includes(word)));
-    }, [index, query, country, platform, methodFilter]);
+    const results = useMemo(() => searchUniversities(index, query, country), [index, query, country]);
+    const visible = results.slice(0, limit);
     const selected = index.find(item => item.id === selectedId);
 
     function choose(item) {
-        setSelectedId(item.id);
+        setSelectedId(item.id); setQuery(item.name);
         setMethod(item.methods.includes('credentials') ? 'credentials' : item.methods[0] || '');
-        if (window.matchMedia('(max-width: 760px)').matches) {
-            window.requestAnimationFrame(() => {
-                formPanel.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-                formPanel.current?.querySelector('h2')?.focus({ preventScroll: true });
-            });
-        }
+        setOpen(false); setActive(-1);
+        window.requestAnimationFrame(() => formPanel.current?.querySelector('h2')?.focus({ preventScroll: true }));
     }
-
+    function editSearch(value) {
+        setQuery(value); setSelectedId(''); setMethod(''); setOpen(true); setLimit(8); setActive(-1);
+    }
+    function searchKey(event) {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1); return; }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault(); setOpen(true);
+            const next = !open ? 0 : Math.max(0, Math.min(visible.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1)));
+            setActive(next);
+            window.requestAnimationFrame(() => document.getElementById('university-option-' + next)?.scrollIntoView({ block: 'nearest' }));
+        }
+        if (event.key === 'Enter' && open && visible[active]) { event.preventDefault(); choose(visible[active]); }
+    }
     async function submit(event) {
         event.preventDefault();
         if (busy || !selected) return;
@@ -70,103 +74,108 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
         if (method === 'calendar') Object.assign(body, { calendarUrl: values.calendarUrl, timezone: values.timezone });
         if (method === 'credentials') Object.assign(body, { username: String(values.username || '').trim(), password: values.password });
         if (method === 'token') body.token = values.token;
-        try {
-            if (await onConnect(body)) form.reset();
-        } finally {
-            const password = form.elements.namedItem('password');
-            if (password) password.value = '';
+        try { if (await onConnect(body)) form.reset(); }
+        finally {
+            for (const name of ['password', 'token']) {
+                const field = form.elements.namedItem(name);
+                if (field) field.value = '';
+            }
         }
     }
 
     return <div className={styles.layout}>
-        <section className={styles.directory} aria-labelledby="university-directory-title">
-            <header className={styles.directoryHeading}>
-                <h2 id="university-directory-title">Find your university</h2>
-                <p>Choose your campus to see the connection options it permits.</p>
-            </header>
-            <label className={styles.searchLabel}>Search universities
-                <input type="search" placeholder="Name, abbreviation or country…" value={query}
-                    onChange={event => { setQuery(event.target.value); setLimit(20); }} aria-controls="university-results" />
-            </label>
-            <div className={styles.filters}>
-                <label>Country<select aria-label="Country" value={country} onChange={event => { setCountry(event.target.value); setLimit(20); }}>
-                    <option value="">All countries</option>{countries.map(code => <option key={code} value={code}>{countryNames[code]}</option>)}
-                </select></label>
-                <label>Platform<select aria-label="Platform" value={platform} onChange={event => { setPlatform(event.target.value); setLimit(20); }}>
-                    <option value="">All platforms</option>{Object.entries(platformNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-                </select></label>
-                <label>Connection<select aria-label="Connection type" value={methodFilter} onChange={event => { setMethodFilter(event.target.value); setLimit(20); }}>
-                    <option value="">All options</option><option value="credentials">University sign-in</option><option value="calendar">Calendar link</option><option value="unverified">Not yet verified</option>
-                </select></label>
+        <section className={styles.picker} ref={picker} aria-label="Find your university" onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setActive(-1); }
+        }}>
+            <label className={styles.searchLabel} htmlFor="university-search">Find your university</label>
+            <div className={styles.searchField} data-search-field>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" /></svg>
+                <input id="university-search" ref={search} type="search" role="combobox" autoComplete="off"
+                    placeholder="Search by name or abbreviation" value={query} disabled={busy}
+                    aria-expanded={open} aria-controls={open && directory ? 'university-results' : undefined}
+                    aria-autocomplete="list" aria-activedescendant={open && visible[active] ? 'university-option-' + active : undefined}
+                    onFocus={() => setOpen(true)} onChange={event => editSearch(event.target.value)} onKeyDown={searchKey} />
+                {open && <button type="button" className={styles.closeSearch} aria-label="Close university suggestions" onMouseDown={event => event.preventDefault()} onClick={() => setOpen(false)}>Esc</button>}
             </div>
-            {error ? <div role="alert" className={styles.notice}><p>{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button></div>
-                : !directory ? <p className={styles.resultCount} role="status">Loading university directory…</p> : <>
-                    <p className={styles.resultCount} role="status">{results.length} {results.length === 1 ? 'university' : 'universities'} found</p>
-                    <ul id="university-results" className={styles.results} aria-label="Universities">
-                        {results.slice(0, limit).map(item => <li key={item.id}>
-                            <button type="button" disabled={busy} className={styles.result} aria-pressed={item.id === selectedId} onClick={() => choose(item)}>
-                                <span className={styles.monogram} aria-hidden="true">{item.id === 'other-canvas' ? '+' : item.name.split(' ').filter(word => !['of', 'the'].includes(word)).slice(0, 2).map(word => word[0]).join('')}</span>
-                                <span className={styles.resultCopy}><strong>{item.name}</strong><small>{countryNames[item.country]} · {platformNames[item.platform]}</small>
-                                    <span>{item.methods.length ? item.methods.includes('credentials') ? 'Sign-in or calendar link' : 'Calendar link' : 'Connection not verified'}</span></span>
-                                <span className={styles.chevron} aria-hidden="true">→</span>
-                            </button>
-                        </li>)}
-                    </ul>
-                    {!results.length && <p className={styles.noResults}>No universities match these filters. Try an abbreviation or another country. For hosted Canvas, search “Other Canvas university”.</p>}
-                    {results.length > limit && <button className={styles.more} type="button" onClick={() => setLimit(value => value + 20)}>Show more universities</button>}
-                </>}
+            {open && <div className={styles.suggestions}>
+                <div className={styles.resultHeader}><span>{query.trim() || country ? 'Search results' : 'Suggested universities'}</span>
+                    <label><span className={styles.srOnly}>Filter by country</span><select value={country} disabled={busy} onChange={event => { setCountry(event.target.value); setLimit(8); setActive(-1); }}>
+                        <option value="">All countries</option>{countries.map(code => <option key={code} value={code}>{countryNames[code]}</option>)}
+                    </select></label>
+                </div>
+                {error ? <div role="alert" className={styles.empty}><p>{error}</p><button type="button" className={styles.textButton} onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button></div>
+                    : !directory ? <p className={styles.empty} role="status">Loading universities…</p> : <>
+                        <p className={styles.srOnly} role="status">{results.length} universities found. Use the arrow keys to browse and Enter to choose.</p>
+                        <ul id="university-results" className={styles.results} role="listbox" aria-label="Universities" aria-busy={busy}>
+                            {visible.map((item, position) => <li key={item.id} role="presentation">
+                                <button id={'university-option-' + position} type="button" role="option" tabIndex={-1}
+                                    disabled={busy} aria-selected={position === active} className={styles.result}
+                                    onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>
+                                    <UniversityLogo institution={item} />
+                                    <span className={styles.resultCopy}><strong>{item.name}</strong><small>{countryNames[item.country]}{!item.methods.length && ' (connection unavailable)'}</small></span>
+                                    <span className={styles.chevron} aria-hidden="true">↗</span>
+                                </button>
+                            </li>)}
+                        </ul>
+                        {!results.length && <div className={styles.empty}><p>No matching universities.</p><p>Try a shorter name or another country. For another Canvas campus, search “Other Canvas”.</p></div>}
+                        {results.length > limit && <button className={styles.more} type="button" onClick={() => setLimit(value => value + 8)}>Show more universities</button>}
+                    </>}
+            </div>}
         </section>
-        <section className={styles.connection} ref={formPanel} aria-labelledby="university-connect-title">
-            {selected && <>
-                <header className={styles.connectionHeading}>
-                    <p>{countryNames[selected.country]} · {platformNames[selected.platform]}</p>
-                    <h2 id="university-connect-title" tabIndex={-1}>{selected.name}</h2>
-                    <a href={selected.siteUrl} target="_blank" rel="noopener noreferrer">Open university portal <span aria-hidden="true">↗</span></a>
-                </header>
-                <p className={styles.compatibility}>{selected.note}</p>
-                {!selected.methods.length ? <div className={styles.notice}>
-                    <h3>Use Compose while access is verified</h3><p>You can add university deadlines yourself and share them with your room.</p>
-                    <Link to="/dashboard/deadlines">Open Deadlines →</Link>
-                </div> : <>
-                    {selected.methods.length > 1 && <div className={styles.methods} role="group" aria-label="Connection method">
-                        {selected.methods.map(value => <button disabled={busy} key={value} type="button" aria-pressed={method === value} onClick={() => setMethod(value)}>{methodNames[value]}</button>)}
-                    </div>}
-                    <form className={styles.form} key={`${selected.id}-${method}`} onSubmit={submit}>
-                        {method === 'calendar' ? <>
-                            <h3>Connect your private calendar</h3>
+        {selected && !open && <section className={styles.connection} ref={formPanel} aria-labelledby="university-connect-title">
+            <header className={styles.connectionHeading}>
+                <UniversityLogo institution={selected} large />
+                <div><h2 id="university-connect-title" tabIndex={-1}>{selected.name}</h2><p>{countryNames[selected.country]}</p></div>
+                <button className={styles.textButton} type="button" disabled={busy} onClick={() => { editSearch(''); search.current?.focus(); }}>Change</button>
+            </header>
+            {!selected.methods.length ? <div className={styles.unavailable}>
+                <h3>Connection isn’t available yet</h3><p>We haven’t verified a supported way to import from this university. You can still keep track of your deadlines in Compose.</p>
+                <Link to="/dashboard/deadlines">Add a deadline <span aria-hidden="true">↗</span></Link>
+            </div> : <>
+                <div className={styles.setupHeading}><h3>Connect your account</h3><a href={selected.siteUrl} target="_blank" rel="noopener noreferrer">Open {platformNames[selected.platform]} <span aria-hidden="true">↗</span></a></div>
+                {selected.methods.length > 1 && <div className={styles.methods} role="group" aria-label="Connection method">
+                    {selected.methods.map(value => <button disabled={busy} key={value} type="button" aria-pressed={method === value} onClick={() => setMethod(value)}>{methodNames[value]}</button>)}
+                </div>}
+                <form className={styles.form} key={selected.id + '-' + method} onSubmit={submit}>
+                    {method === 'calendar' ? <>
+                        <p className={styles.intro}>{selected.verification === 'calendar-conditional' ? 'If your campus offers a private calendar link, paste it below to sync your due dates.' : 'Bring your university’s due dates into Compose with a private calendar link.'}</p>
+                        <label>Private calendar URL<input name="calendarUrl" type="text" inputMode="url" required maxLength={2000} autoComplete="off" autoCapitalize="none" spellCheck={false}
+                            placeholder="Paste your calendar subscription link" disabled={busy} /></label>
+                        <details className={styles.help}><summary>Where do I find my calendar link?</summary>
                             <ol className={styles.instructions}>
-                                <li>Sign in on your university’s own portal.</li>
+                                <li><a href={selected.siteUrl} target="_blank" rel="noopener noreferrer">Sign in to your university portal.</a></li>
                                 {selected.platform === 'canvas' ? <li>Open Calendar, then Calendar Feed. Copy the subscription URL.</li>
                                     : selected.platform === 'sakai' ? <li>Open Home, then Calendar. Choose Publish (private), then Generate and copy the URL.</li>
                                         : <li>Open Calendar, then Export calendar. Choose your course events and date range, then Get calendar URL.</li>}
-                                <li>Paste that URL below. Compose will check the feed before saving it.</li>
+                                <li>Paste the link above. We’ll check it before connecting.</li>
                             </ol>
-                            <label>Private calendar URL<input name="calendarUrl" type="text" inputMode="url" required maxLength={2000} autoComplete="off" autoCapitalize="none" spellCheck={false}
-                                placeholder={selected.platform === 'canvas' ? 'https://…/feeds/calendars/user_….ics' : 'Paste your calendar subscription link'} disabled={busy} /></label>
-                            <label>Calendar timezone<input name="timezone" required maxLength={80} defaultValue={timezone} disabled={busy} autoComplete="off" />
-                                <small>Used for all-day dates and times without a timezone.</small></label>
-                            <p className={styles.safeNote}>Calendar links sync dates. Mark completed work in Compose yourself. Keep this private URL secret. Compose encrypts it and reads the events it permits.</p>
-                        </> : method === 'credentials' ? <>
-                            <h3>Use your university sign-in</h3>
-                            <label>{selected.id === 'riphah' ? 'SAP ID / Moodle username' : 'Moodle username'}<input name="username" required maxLength={254} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy} /></label>
-                            <label>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="current-password" disabled={busy} /></label>
-                            <p className={styles.safeNote}>Your password is used once to request university access and is never saved. Connection tokens and sessions are encrypted. Confirmed Moodle assignment submissions can be marked done automatically when your campus exposes their status.</p>
-                            <p className={styles.safeNote}>If your campus requires browser SSO, MFA or CAPTCHA, choose Calendar link.</p>
-                        </> : <>
-                            <h3>Use an existing access token</h3>
-                            <label>Moodle access token<input name="token" type="password" required maxLength={256} autoComplete="off" disabled={busy} /></label>
-                            <p className={styles.safeNote}>Use an authorized token you already have. University sign-in and calendar links are available above.</p>
-                        </>}
-                        <button className={styles.connectButton} type="submit" disabled={busy || !configured}>{busy ? 'Checking connection…' : method === 'calendar' ? 'Connect calendar' : 'Connect university'}</button>
-                        {!configured && <p className={styles.notice}>University connections need server encryption configuration before you can connect.</p>}
-                    </form>
-                </>}
-                <details className={styles.evidence}><summary>Access and compatibility</summary>
-                    <p>{selected.verification === 'administrator-configured' ? 'Added by your Compose administrator.' : `Reviewed ${selected.checkedAt}. Campus guidance confirms the platform or export route.`} Your personal access is checked when you connect and can vary by campus or account.</p>
-                    <p>Only use data you are permitted to export under your university’s policies.</p>
-                    {selected.sources.map((url, position) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{position === 0 ? 'University guidance' : 'Additional guidance'} ↗</a>)}
-                </details>
+                        </details>
+                        <details className={styles.help}><summary>Calendar timezone: {timezone}</summary>
+                            <label>Timezone<input name="timezone" required maxLength={80} value={timezone} onChange={event => setTimezone(event.target.value)} disabled={busy} autoComplete="off" /></label>
+                            <p>Used for all-day dates and times without a timezone. Enter an IANA timezone such as Asia/Karachi.</p>
+                        </details>
+                        <p className={styles.safeNote}>Dates update automatically. Mark completed work in Compose.</p>
+                    </> : method === 'credentials' ? <>
+                        <p className={styles.intro}>Use the same sign-in as your university’s Moodle portal.</p>
+                        <label>{selected.id === 'riphah' ? 'SAP ID or Moodle username' : 'Moodle username'}<input name="username" required maxLength={254} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy} /></label>
+                        <label>Moodle password<input name="password" type="password" required maxLength={1024} autoComplete="current-password" disabled={busy} /></label>
+                        <p className={styles.safeNote}>Your password is used to connect and is never saved.</p>
+                    </> : <>
+                        <p className={styles.intro}>Connect with a Moodle access token you already have permission to use.</p>
+                        <label>Moodle access token<input name="token" type="password" required maxLength={256} autoComplete="off" disabled={busy} /></label>
+                    </>}
+                    <button className={styles.connectButton} type="submit" disabled={busy || !configured}>{busy ? 'Checking connection…' : method === 'calendar' ? 'Connect calendar' : 'Connect university'}<span aria-hidden="true">→</span></button>
+                    {!configured && <p className={styles.notice}>Connections aren’t available right now. Please contact your Compose administrator.</p>}
+                </form>
             </>}
-        </section>
+            <details className={styles.evidence}><summary>About this connection</summary>
+                <p>{selected.note}</p>
+                <p>{selected.verification === 'administrator-configured' ? 'Added by your Compose administrator.' : 'Public guidance reviewed ' + selected.checkedAt + '.'} Your account’s access is checked when you connect.</p>
+                {selected.methods.length > 0 && <p>{method === 'calendar' ? 'Your private calendar URL is encrypted. Only dates available in the feed can be imported.' : 'Connection tokens and sessions are encrypted. Confirmed Moodle submissions can be marked done automatically when your university exposes their status. If your university requires browser SSO, MFA or CAPTCHA, use its calendar link.'}</p>}
+                <p>Only connect data your university permits you to export.</p>
+                {selected.sources.map((url, position) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{position === 0 ? 'University guidance' : 'Additional guidance'} <span aria-hidden="true">↗</span></a>)}
+            </details>
+        </section>}
     </div>;
 }
+

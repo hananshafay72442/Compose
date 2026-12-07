@@ -80,16 +80,22 @@ def token_from_credentials(username, password, site=None):
             config = post('/lib/ajax/service.php?info=tool_mobile_get_public_config',
                           [{'index': 0, 'methodname': 'tool_mobile_get_public_config', 'args': {}}], json_body=True, site=site)
         except MoodleError:
-            config = None  # Older sites may not expose public configuration. Try the token endpoint.
+            config = None
+        if site and not (isinstance(config, list) and config and isinstance(config[0], dict)
+                         and not config[0].get('error') and isinstance(config[0].get('data'), dict)):
+            raise MoodleAPIUnavailable('Your university could not confirm direct Moodle sign-in. Use its calendar export instead.')
         if isinstance(config, list) and config and not config[0].get('error'):
             public = config[0].get('data', {})
-            if site and public.get('typeoflogin') in (1, 2, '1', '2'):
+            # Moodle tool_mobile: 1 = app, 2 = browser, 3 = embedded browser.
+            if site and public.get('typeoflogin') in (2, 3, '2', '3'):
                 raise MoodleAPIUnavailable('This university requires browser single sign-on. Use its calendar export instead. Compose cannot use your SSO password directly.')
             enabled = public.get('enablemobilewebservice')
             if enabled in (0, False, '0'):
                 if site:
                     raise MoodleAPIUnavailable('This university has disabled its Moodle mobile service. Use an available calendar export instead.')
                 raise MoodleAPIUnavailable('Moellim has disabled its mobile API service. University credentials cannot issue a token for this service until the Riphah LMS administrator enables it. You can also use an authorized token for another enabled service.')
+            if site and (enabled not in (1, True, '1') or public.get('typeoflogin') not in (1, '1')):
+                raise MoodleAPIUnavailable('Your university could not confirm direct Moodle sign-in. Use its calendar export instead.')
     result = post('/login/token.php', {'username': username, 'password': password,
                                      'service': service}, site=site)
     token = result.get('token') if isinstance(result, dict) else None
@@ -218,3 +224,4 @@ class Client:
         if len(rows) > 10000:
             raise MoodleError('This account exceeds the synchronization activity limit.')
         return rows
+
