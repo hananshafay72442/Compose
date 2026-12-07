@@ -185,7 +185,7 @@ export default function Announcement({ roomId, readOnly = false }) {
             {error && !showForm && <p className={styles.error} role="alert">{error}</p>}
             {loading && <Skeleton kind="announcement-list" />}
             {!loading && !error && announcements.length === 0 && (
-                <p className={styles.empty}>No announcements yet. Share the first update with your room.</p>
+                <p className={styles.empty}>No announcements yet.</p>
             )}
 
             <div className={styles.list}>

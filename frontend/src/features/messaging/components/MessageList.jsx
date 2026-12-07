@@ -88,7 +88,6 @@ export default function MessageList({
                 <path d="M8 9h8M8 12.5h5" />
               </svg>
               <strong>No messages yet</strong>
-              <p>Start the conversation with a message.</p>
             </>
           )}
         </div>

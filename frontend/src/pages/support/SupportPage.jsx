@@ -27,7 +27,7 @@ export default function SupportPage() {
     return <section className={styles.page}>
         <AccountNavigation />
         <header className={styles.hero}>
-            <div className={styles.heroCopy}><p className={styles.eyebrow}>Compose support</p><h1>How can we help?</h1><p>Find an answer or tell us what went wrong.</p></div>
+            <div className={styles.heroCopy}><h1>How can we help?</h1></div>
                 <label data-search-field className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
                     <input type="search" aria-label="Search help" placeholder="Search rooms, messages, notifications…" value={query} onChange={event => setQuery(event.target.value)} />
                 </label>
@@ -61,7 +61,6 @@ function FeedbackPanel() {
     }, []);
     return <aside className={styles.report} aria-labelledby="feedback-title" data-startup-pending={loading}>
         <h2 id="feedback-title">Feedback</h2>
-        <p>Share your experience with Compose or suggest an improvement.</p>
         <Link className={styles.primary} to="/feedback">Leave feedback <span aria-hidden="true">→</span></Link>
         {error && <p role="alert" className={styles.formError}>{error}</p>}
         {tickets.length > 0 && <section className={styles.ticketList} aria-label="Your submissions"><h3>Your submissions</h3>

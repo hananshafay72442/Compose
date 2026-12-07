@@ -51,7 +51,6 @@ export function RoomPreview() {
         <section id="room-preview" className={styles.roomSection} aria-labelledby="room-preview-title">
             <div className={styles.roomLead}>
                 <h2 id="room-preview-title">See what goes<br /> into a room.</h2>
-                <p>Take a look inside an example project room. Switch views to see where the team plans, talks, and collects ideas.</p>
             </div>
             <div className={styles.preview}>
                 <div className={styles.previewBar}>
@@ -101,7 +100,6 @@ export function GettingStarted({ signedIn }) {
             <div className={styles.startInner}>
                 <div className={styles.startLead}>
                     <h2 id="start-title">Start with<br /> a room.</h2>
-                    <p>Set up a place for the next thing your team is working on.</p>
                     <LandingCta to={signedIn ? '/dashboard/rooms/new' : '/register'} className={styles.startLink}>
                         {signedIn ? 'Create a room' : 'Create an account'}
                     </LandingCta>

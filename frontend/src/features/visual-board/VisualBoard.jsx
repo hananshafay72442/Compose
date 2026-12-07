@@ -373,9 +373,8 @@ export default function VisualBoard({ room, members, revision }) {
             </div>
             {!result && !loadError && <p className={styles.boardStatus} data-startup-pending="true" role="status">Loading pins…</p>}
             {result && !visible.length && <div className={styles.boardStatus}>
-                <strong>{pins.length ? 'No matching pins' : 'Start your visual board'}</strong>
-                <p>{pins.length ? 'Clear your search and filters to see all pins.'
-                    : room.archived ? 'This board has no pins.' : 'Pin a note, link, or room update to give your group a place to start.'}</p>
+                <strong>{pins.length ? 'No matching pins' : 'No pins yet'}</strong>
+                {pins.length > 0 && <p>Clear your search and filters to see all pins.</p>}
                 {pins.length ? <button type="button" className={styles.primary} onClick={() => {
                     chooseFilter('all'); setSearch(''); setGroup('');
                 }}>Clear filters</button> : !room.archived && <button type="button" className={styles.primary} onClick={newPin}>

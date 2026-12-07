@@ -89,10 +89,9 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
       }}>Jump to linked note{linked.title ? ` · ${linked.title}` : ''}</button>}
       <header className="wb-header">
         <div className="wb-header-copy">
-          <p className="wb-eyebrow">Review together</p>
           <h2 className="wb-title">Video review</h2>
           <p className="wb-subtitle">
-            Review at your own pace. Notes stay attached to this recording version.
+            Notes stay attached to this recording version.
           </p>
         </div>
 

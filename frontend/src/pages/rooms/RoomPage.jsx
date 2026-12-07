@@ -52,7 +52,6 @@ export default function RoomPage() {
             <header className={styles.heading}>
                 <div>
                     <h1>Your rooms</h1>
-                    <p>Your conversations, classes and projects. Each with its own space.</p>
                 </div>
                 <RoomsHeaderArt />
                 <div className={styles.actions}>
@@ -80,7 +79,7 @@ export default function RoomPage() {
             : !rooms ? <Skeleton /> : rooms.length === 0 ? (
                 <div className={styles.emptyState}>
                     <RoomIllustration className={styles.emptyStateArt} />
-                    <h2>Your next idea needs a room</h2>
+                    <h2>No rooms yet</h2>
                     <p>Create a room or join your team using the buttons above.</p>
                 </div>
             ) : (
@@ -98,7 +97,7 @@ export default function RoomPage() {
                                     <h2 title={room.roomName}>{room.roomName}</h2>
                                     <RoomCardSketch type={room.preset} />
                                 </div>
-                                <p>{room.description || roomType(room.preset).description}</p>
+                                {room.description && <p>{room.description}</p>}
                                 <div className={styles.meta}>
                                     <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
                                     <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>

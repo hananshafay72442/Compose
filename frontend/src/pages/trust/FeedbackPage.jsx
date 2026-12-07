@@ -38,10 +38,10 @@ export default function FeedbackPage() {
             <section className={styles.intro} aria-labelledby="feedback-heading">
                 <div><h1 id="feedback-heading">Help shape Compose.</h1><p>Tell us what’s working for you and what we could do better.</p></div>
                 <div className={styles.art}><TrustAnimal feedback/></div>
-                <p className={styles.contact}>Need a hand? <Link to="/dashboard/support">Visit Support<Arrow/></Link></p>
+                <p className={styles.contact}><Link to="/dashboard/support">Visit Support<Arrow/></Link></p>
             </section>
             <section className={styles.card} aria-labelledby="review-heading">
-                <header className={styles.cardHeader}><h2 id="review-heading">{user ? 'Leave feedback' : 'Share your feedback'}</h2><p>{user ? 'An idea, a rough edge, or your experience so far.' : 'Sign in to send a review and follow its status.'}</p></header>
+                <header className={styles.cardHeader}><h2 id="review-heading">{user ? 'Leave feedback' : 'Share your feedback'}</h2>{!user && <p>Sign in to send a review and follow its status.</p>}</header>
                 {user ? <form className={styles.form} onSubmit={submit} aria-busy={busy}>
                     {sent && <div className={styles.success} role="status"><strong>Thanks for your feedback.</strong><p>Submission #{sent} is saved. <Link to="/dashboard/support">View its status</Link></p></div>}
                     <div className={styles.field}>

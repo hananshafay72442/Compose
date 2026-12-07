@@ -61,7 +61,6 @@ export default function StickyNotes({
     <section className="wb-card wb-composer" aria-labelledby="wb-composer-title">
       <div className="wb-card-head">
         <div>
-          <p className="wb-eyebrow">Add to the discussion</p>
           <h2 id="wb-composer-title">
             {values.kind === "question" ? "Ask at this moment" : "Leave a note"}
           </h2>
@@ -120,7 +119,6 @@ export default function StickyNotes({
         )}
 
         <div className="wb-composer-foot">
-          <span className="wb-hint">@mentions are highlighted in the thread.</span>
           <button
             className="wb-button wb-button-primary"
             type="submit"

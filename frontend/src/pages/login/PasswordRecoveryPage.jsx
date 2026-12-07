@@ -45,7 +45,7 @@ export default function PasswordRecoveryPage() {
         <header className={styles.header}><Link to="/" aria-label="Compose home"><ComposeLogo palette="theme" width={136} label=""/></Link><Link to="/login" className={styles.backLink}>← Back to sign in</Link></header>
         <main className={styles.card}><AuthCompanion showPassword={show}/>
             <section className={styles.formPanel} aria-labelledby="recovery-title">
-                <h1 id="recovery-title">{resetting ? 'A fresh start.' : 'Forgot your password?'}</h1>
+                <h1 id="recovery-title">{resetting ? 'Reset your password' : 'Forgot your password?'}</h1>
                 <p className={styles.description}>{resetting ? 'Choose a new password for your Compose account.' : 'Enter your account email. We’ll send a link to reset your password.'}</p>
                 {message && <p className={formStyles.success} role="status">{message}</p>}
                 {error && <p className={formStyles.error} role="alert">{error}</p>}
