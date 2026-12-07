@@ -6,7 +6,9 @@ import { signOut } from '../../features/notifications/browserPush';
 import styles from './Navbar.module.css';
 
 export default function Navbar({ className = '', user }) {
-    const sectionBase = useLocation().pathname === '/' ? '' : '/';
+    const { pathname, hash, search } = useLocation();
+    const onHome = pathname === '/';
+    const sectionBase = onHome ? '' : '/';
     const navRef = useRef(null);
     const menuButtonRef = useRef(null);
     const accountRef = useRef(null);
@@ -86,6 +88,14 @@ export default function Navbar({ className = '', user }) {
         setAccountOpen(false);
     }
 
+    function goHome(event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+        closeMenu();
+        if (!onHome) return;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        if (!hash && !search) event.preventDefault();
+    }
+
     function handleKeyDown(event) {
         if (event.key !== 'Escape') return;
         if (accountOpen) {
@@ -111,7 +121,7 @@ export default function Navbar({ className = '', user }) {
     return (
         <nav className={`${styles.navbar} ${className}`} aria-label="Main navigation" ref={navRef} data-signed-in={Boolean(user)}
             onPointerEnter={handlePointerMove} onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
-            <Link className={styles.logo} to="/" aria-label="Compose home" onClick={closeMenu}>
+            <Link className={styles.logo} to="/" aria-label="Compose home" onClick={goHome}>
                 <ComposeLogo
                     palette="theme"
                     motion="fold"
@@ -139,7 +149,7 @@ export default function Navbar({ className = '', user }) {
             <div className={styles.navigation} id="public-navigation" data-open={menuOpen}>
                 <ul>
                     <li>
-                        <Link to="/" {...magneticProps} onClick={closeMenu}>
+                        <Link to="/" {...magneticProps} onClick={goHome}>
                             <span>Home</span>
                         </Link>
                     </li>
