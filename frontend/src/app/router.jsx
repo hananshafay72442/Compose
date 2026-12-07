@@ -1,5 +1,6 @@
-import { useLayoutEffect } from 'react';
-import { createBrowserRouter, redirect, Outlet } from 'react-router';
+import { lazy, useLayoutEffect } from 'react';
+import { createBrowserRouter, redirect, Outlet, useNavigation } from 'react-router';
+import LazyPanel from '../components/LazyPanel';
 import ConnectionErrorGate from './ConnectionErrorGate';
 import { finishStartup, waitForStartup } from './finishStartup.js';
 import { routePaths } from './routePaths';
@@ -31,6 +32,17 @@ async function requireAdmin({ request }) {
     if (!user.isSupportAdmin) throw redirect('/dashboard');
     return user;
 }
+
+const DashboardPage = lazy(() => import('../pages/dashboard/DashboardPage.jsx'));
+
+function DashboardIndex() {
+    return <LazyPanel><DashboardPage /></LazyPanel>;
+}
+
+const navigationProgressStyle = {
+    position: 'fixed', inset: '0 0 auto', zIndex: 1000, width: '100%',
+    height: 4, margin: 0, border: 0, accentColor: 'var(--action)', pointerEvents: 'none',
+};
 
 const routes = [
     { path: routePaths.home, loader: publicWorkspace, lazy: async () => ({ Component: (await import('../pages/home/HomePage.jsx')).default }) },
@@ -67,7 +79,7 @@ const routes = [
         },
 
         children: [
-            { index: true, lazy: async () => ({ Component: (await import('../pages/dashboard/DashboardPage.jsx')).default }) },
+            { index: true, Component: DashboardIndex },
             {
                 path: routePaths.rooms,
                 children: [
@@ -93,7 +105,14 @@ const routes = [
 
 function StartupRoute() {
     useLayoutEffect(() => waitForStartup(), []);
-    return <><Outlet /><ConnectionErrorGate /></>;
+    const { location, state } = useNavigation();
+    const destination = location?.pathname;
+    const loading = state === 'loading' && (destination === routePaths.dashboard || destination === routePaths.home);
+    return <>
+        {loading && <progress style={navigationProgressStyle} aria-label={destination === routePaths.dashboard ? 'Opening dashboard' : 'Opening home'} />}
+        <Outlet />
+        <ConnectionErrorGate />
+    </>;
 }
 
 function StartupError() {
