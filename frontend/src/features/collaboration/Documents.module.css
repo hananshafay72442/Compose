@@ -55,7 +55,7 @@ button.primary:hover:not(:disabled){background:var(--action-hover)}
 .tableEditor th{background:var(--surface-soft)}
 .tableEditor th input,.tableEditor td input{display:block;width:100%;min-width:0;min-height:39px;padding:9px 10px;border:0;border-radius:0;background:transparent;color:var(--text);font:12px/1.5 var(--font-body);outline:0}
 .tableEditor th input{font-weight:650}
-.tableEditor td input:focus,.tableEditor th input:focus{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--focus-ring)}
+.tableEditor td input:focus,.tableEditor th input:focus{background:var(--accent-soft)}
 .tableEditor input::placeholder{color:var(--text-muted);opacity:.65}
 .tableSyncField{position:absolute!important;width:1px!important;height:1px!important;min-height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 
@@ -198,7 +198,6 @@ button.primary:hover:not(:disabled){background:var(--action-hover)}
   position:relative;
   z-index:1;
   background:var(--surface);
-  box-shadow:inset 0 0 0 2px var(--focus-ring);
 }
 .tableEditor input::placeholder{font-size:11px}
 @media(max-width:650px){
@@ -339,3 +338,7 @@ button.primary:hover:not(:disabled){background:var(--action-hover)}
  .formatRibbon :focus-visible,.ribbonDocumentControls :focus-visible{outline-offset:-2px}
 }
 @media(max-width:380px){.page[data-editor=true] .toolbar>.toolGroup>select{max-width:62px}.page[data-editor=true] .toolbar>.toolGroup{max-width:44%}.page[data-editor=true] .ribbonDocumentControls .headerActions{gap:3px}}
+
+:global(html[data-input-mode='keyboard']) .tableEditor :is(td, th) input:focus {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}

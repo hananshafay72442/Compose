@@ -47,17 +47,17 @@
     outline: none;
     background: var(--surface);
     border-color: var(--auth-field-focus);
-    box-shadow: 0 0 0 3px var(--auth-field-ring);
 }
+:global(html[data-input-mode='keyboard']) .field input:focus { box-shadow: 0 0 0 3px var(--auth-field-ring); }
 .field input[aria-invalid='true'] { border-color: var(--auth-field-invalid); }
-.field input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px var(--auth-field-invalid-ring); }
+:global(html[data-input-mode='keyboard']) .field input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px var(--auth-field-invalid-ring); }
 .field input:disabled { color: var(--auth-muted); background: var(--auth-page-surface); cursor: wait; }
 .field input:-webkit-autofill {
     -webkit-text-fill-color: var(--auth-ink);
     caret-color: var(--auth-accent);
     box-shadow: 0 0 0 1000px var(--auth-autofill-surface) inset;
 }
-.field input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--auth-autofill-surface) inset, 0 0 0 3px var(--auth-field-ring); }
+:global(html[data-input-mode='keyboard']) .field input:-webkit-autofill:focus { box-shadow: 0 0 0 1000px var(--auth-autofill-surface) inset, 0 0 0 3px var(--auth-field-ring); }
 
 .passwordField { position: relative; }
 .passwordField input { padding-right: 76px; }

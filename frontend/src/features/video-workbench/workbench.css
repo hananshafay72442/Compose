@@ -215,7 +215,8 @@
 .wb-field select,
 .wb-field textarea,
 .wb-inline-form input,
-.wb-inline-form textarea {
+.wb-inline-form textarea,
+.wb-source-picker select {
   width: 100%;
   border: 1px solid var(--border-field);
   border-radius: var(--radius-control);
@@ -235,10 +236,10 @@
 .wb-field select:focus,
 .wb-field textarea:focus,
 .wb-inline-form input:focus,
-.wb-inline-form textarea:focus {
+.wb-inline-form textarea:focus,
+.wb-source-picker select:focus {
   border-color: var(--accent);
   background: var(--surface);
-  box-shadow: 0 0 0 3px var(--workbench-focus-ring);
 }
 
 .wb-field-row,
@@ -1069,3 +1070,45 @@
  .wb-library .wb-notes-panel{max-height:none;position:static}
 }
 @media(pointer:coarse){.wb-library .wb-track{height:34px;margin-block:4px}.wb-library .wb-seek-range{height:34px}.wb-library .wb-marker::after{content:'';position:absolute;inset:-7px}.wb-library .wb-player-button,.wb-library .wb-skip,.wb-library .wb-rate,.wb-library .wb-time-button{min-height:44px;min-width:44px}}
+
+/* Inline source controls use the same field treatment as the note forms. */
+.wb-source-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.wb-source-picker > label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.wb-source-picker select { min-width: 0; min-height: 38px; color: var(--text); }
+.wb-source-picker > button {
+  justify-self: start;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--workbench-info);
+  font: inherit;
+  cursor: pointer;
+}
+.wb-source-picker > button:hover { text-decoration: underline; }
+.wb-source-picker > button:disabled { opacity: .5; cursor: not-allowed; }
+.wb-source-picker > :is(button, p) { grid-column: 1 / -1; }
+.wb-library > .wb-load-form + :is(.wb-empty, .compose-skeleton, .wb-inline-error) { margin-top: 14px; }
+.wb-library > .wb-inline-error { margin-bottom: 14px; }
+.wb-card-head > div, .wb-header-copy, .wb-reply > div { min-width: 0; }
+.wb-note-author-line strong, .wb-note-title, .wb-linked-doc, .wb-task-title { overflow-wrap: anywhere; }
+html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field select, .wb-field textarea, .wb-inline-form input, .wb-inline-form textarea, .wb-source-picker select):focus {
+  box-shadow: 0 0 0 3px var(--workbench-focus-ring);
+}
+@container (max-width: 600px) {
+  .wb-library .wb-source-picker { grid-template-columns: minmax(0, 1fr); }
+  .wb-library .wb-inline-row { flex-direction: column; align-items: stretch; }
+  .wb-library .wb-inline-row .wb-small-input { flex: none; min-width: 0; width: 100%; }
+  .wb-library .wb-source-picker > button { min-height: 44px; }
+  .wb-library .wb-source-picker select { min-height: 44px; font-size: 16px; }
+}

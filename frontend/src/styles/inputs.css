@@ -65,3 +65,9 @@ html:root[data-input-mode='keyboard'] body [data-search-field] input[type='searc
 @media (prefers-reduced-motion: reduce) {
   html:root body input[type='search'], html:root body [data-search-field] { transition: none; }
 }
+
+/* Pointer focus keeps each control's border and background feedback.
+   The shared modality tracker switches back to keyboard on Tab. */
+html:root[data-input-mode='pointer'] :is(:focus, :focus-within) {
+  outline: none !important;
+}

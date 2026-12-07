@@ -340,7 +340,9 @@ export default function NoteCard({
 
       {showLink && (
         <form className="wb-inline-form" onSubmit={handleLinkDocument}>
-          <WorkSourcePicker token={token} value={shared} onChange={setShared} kinds={["document", "file"]} disabled={busy} />
+          <div className="wb-source-picker">
+            <WorkSourcePicker token={token} value={shared} onChange={setShared} kinds={["document", "file"]} disabled={busy} />
+          </div>
           <div className="wb-inline-row">
             <input
               className="wb-small-input"
