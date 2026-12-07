@@ -4,6 +4,7 @@ import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import LoginForm from '../../features/auth/LoginForm';
 import { GoogleSignIn } from '../../features/auth/GoogleAuth';
+import { useTurnstile } from '../../features/auth/Turnstile';
 import { login } from '../../features/auth/authApi';
 import styles from '../../features/auth/AuthPage.module.css';
 
@@ -13,20 +14,22 @@ export default function LoginPage() {
     const [error, setError] = useState('');
     const navigate = useNavigate();
     const location = useLocation();
+    const challenge = useTurnstile('login');
 
     async function handleLogin(fields) {
-        if (isSubmitting) return;
+        if (isSubmitting || !challenge.ready) return;
         setError('');
         setIsSubmitting(true);
 
         try {
-            const result = await login(fields);
+            const result = await login({ ...fields, turnstile_token: challenge.token });
             const next = new URLSearchParams(location.search).get('next');
             navigate(result.user.isSupportAdmin ? '/admin' : next?.startsWith('/dashboard/') ? next : '/dashboard', { replace: true });
         } catch (error) {
             setError(error.message);
         } finally {
             setIsSubmitting(false);
+            challenge.reset();
         }
     }
 
@@ -52,6 +55,8 @@ export default function LoginPage() {
                     <p className={styles.description}>Sign in to your Compose workspace.</p>
 
                     <LoginForm
+                        challenge={challenge.widget}
+                        challengeReady={challenge.ready}
                         showPassword={showPassword}
                         onShowPasswordChange={setShowPassword}
                         onLogin={handleLogin}

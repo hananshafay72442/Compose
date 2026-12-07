@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from . import auth_bp
 from .email_verification import send_link, token_hash
 from .forms import VerificationEmailForm, ResetPasswordForm
+from .turnstile import check as check_turnstile
 from .services import hash_password
 from ..extensions import db
 from .mail import AUTH_MAIL_CONFIG, configured
@@ -38,6 +39,9 @@ def forgot_password():
     form = VerificationEmailForm(data={'email': data['email'].strip().lower()})
     if not form.validate():
         return {'errors': form.errors}, 400
+    challenge = check_turnstile(data, 'forgot_password')
+    if challenge:
+        return challenge
     now = utc_now()
     row = db.session.get(PasswordReset, form.email.data, with_for_update=True)
     if row and row.requested_at > now - timedelta(minutes=1):

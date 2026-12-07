@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import auth_bp
 from .forms import VerificationEmailForm
+from .turnstile import check as check_turnstile
 from .google import safe_destination
 from .load_test_mode import enabled as load_test_auth_enabled
 from ..extensions import db
@@ -94,6 +95,9 @@ def request_verification():
     form = VerificationEmailForm(data={"email": payload["email"].strip().lower()})
     if not form.validate():
         return {"errors": form.errors}, 400
+    challenge = check_turnstile(payload, 'verify_email')
+    if challenge:
+        return challenge
     email = form.email.data
 
     if db.session.scalar(select(User.id).where(User.email == email)) is not None:

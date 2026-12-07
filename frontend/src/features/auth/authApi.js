@@ -61,8 +61,12 @@ export function verificationStatus(signal) {
     return request('/registration/verification', { cache: 'no-store', signal });
 }
 
-export function requestVerification(email, next) {
-    return submit('/registration/verification', { email, next });
+export function turnstileStatus(signal) {
+    return request('/turnstile', { cache: 'no-store', signal });
+}
+
+export function requestVerification(email, next, turnstile_token) {
+    return submit('/registration/verification', { email, next, turnstile_token });
 }
 
 export function registrationContext(verificationToken) {
@@ -92,8 +96,8 @@ export async function getUser(signal) {
     return data.user;
 }
 
-export function requestPasswordReset(email) {
-    return submit('/password/forgot', { email });
+export function requestPasswordReset(email, turnstile_token) {
+    return submit('/password/forgot', { email, turnstile_token });
 }
 export function resetPassword(fields) {
     return submit('/password/reset', fields);

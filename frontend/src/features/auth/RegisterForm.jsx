@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import styles from './AuthForm.module.css';
 
 export default function RegisterForm({ showPassword, onShowPasswordChange, onRegister, isSubmitting, error,
-    verifiedEmail = false, initialName = '', googleSignup = false }) {
+    verifiedEmail = false, initialName = '', googleSignup = false, challenge, challengeReady = true }) {
     const [passwordsDiffer, setPasswordsDiffer] = useState(false);
     const [confirmTouched, setConfirmTouched] = useState(false);
     const errorRef = useRef(null);
@@ -21,7 +21,7 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
 
     function handleSubmit(event) {
         event.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting || !challengeReady) return;
         const fields = new FormData(event.currentTarget);
         const profile = {
             name: fields.get('name').trim(),
@@ -88,7 +88,8 @@ export default function RegisterForm({ showPassword, onShowPasswordChange, onReg
                     <p className={styles.hint}>You can change notifications in Settings. Device notifications need separate browser permission.</p>
                 </div>
             </fieldset>
-            <button className={styles.submitButton} type="submit" disabled={isSubmitting}>
+            {challenge}
+            <button className={styles.submitButton} type="submit" disabled={isSubmitting || !challengeReady}>
                 {isSubmitting ? 'Creating account…' : 'Create account'}
                 <span className={styles.buttonIcon} data-loading={isSubmitting} aria-hidden="true">→</span>
             </button>

@@ -4,6 +4,7 @@ import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import AuthCompanion from '../../features/auth/AuthCompanion';
 import RegisterForm from '../../features/auth/RegisterForm';
 import { GoogleSignIn } from '../../features/auth/GoogleAuth';
+import { useTurnstile } from '../../features/auth/Turnstile';
 import { register, requestVerification, verificationStatus, registrationContext } from '../../features/auth/authApi';
 import formStyles from '../../features/auth/AuthForm.module.css';
 import styles from '../../features/auth/AuthPage.module.css';
@@ -25,6 +26,7 @@ export default function RegisterPage() {
     const [verificationRequired, setVerificationRequired] = useState(null);
     const [loadTestMode, setLoadTestMode] = useState(false);
     const [mailSent, setMailSent] = useState(false);
+    const challenge = useTurnstile(finishing || verificationRequired === false ? 'register' : verificationRequired ? 'verify_email' : null);
 
     useEffect(() => {
         if (!finishing || (!completing && !verificationToken)) return;
@@ -51,28 +53,29 @@ export default function RegisterPage() {
     async function handleVerificationRequest(event) {
         event.preventDefault();
         const email = new FormData(event.currentTarget).get('email').trim();
-        if (isSubmitting) return;
+        if (isSubmitting || !challenge.ready) return;
         setError('');
         setIsSubmitting(true);
         try {
-            await requestVerification(email, next);
+            await requestVerification(email, next, challenge.token);
             setMailSent(true);
         } catch (err) {
             setMailSent(false);
             setError(err.message);
         } finally {
             setIsSubmitting(false);
+            challenge.reset();
         }
     }
 
     async function handleRegister(fields) {
-        if (isSubmitting) return;
+        if (isSubmitting || !challenge.ready) return;
         setError('');
         setIsSubmitting(true);
 
         try {
             const payload = verificationToken ? { ...fields, verification_token: verificationToken } : fields;
-            const result = await register(payload);
+            const result = await register({ ...payload, turnstile_token: challenge.token });
             if (result.signedIn) { navigate(result.user.isSupportAdmin ? '/admin' : next, { replace: true }); return; }
             navigate('/login' + nextQuery, {
                 replace: true,
@@ -85,6 +88,7 @@ export default function RegisterPage() {
             setError(error.message);
         } finally {
             setIsSubmitting(false);
+            challenge.reset();
         }
     }
 
@@ -119,6 +123,8 @@ export default function RegisterPage() {
                     ) : (finishing && identity) || verificationRequired === false ? (
                         <RegisterForm
                             key={identity?.email || 'register'}
+                            challenge={challenge.widget}
+                            challengeReady={challenge.ready}
                             verifiedEmail={finishing}
                             initialName={identity?.name || ''}
                             googleSignup={identity?.source === 'google'}
@@ -141,7 +147,8 @@ export default function RegisterPage() {
                                 <input id="verify-address" name="email" type="email" autoComplete="email"
                                     placeholder="you@example.com" maxLength={254} required disabled={isSubmitting} />
                             </div>
-                            <button className={formStyles.submitButton} type="submit" disabled={isSubmitting}>
+                            {challenge.widget}
+                            <button className={formStyles.submitButton} type="submit" disabled={isSubmitting || !challenge.ready}>
                                 {isSubmitting ? 'Sending…' : mailSent ? 'Resend verification link' : 'Send verification link'}
                                 <span className={formStyles.buttonIcon} data-loading={isSubmitting} aria-hidden="true">→</span>
                             </button>

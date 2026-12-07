@@ -3,6 +3,7 @@ from .load_test_mode import enabled as load_test_auth_enabled, is_test_email
 from flask_wtf.csrf import generate_csrf
 from .email_verification import pending_verification, verification_enabled
 from .forms import AccountDetailsForm, RegistrationForm, LoginForm
+from .turnstile import check as check_turnstile
 from .services import register_user, authenticate_user, start_user_session, is_support_admin, EmailAlreadyRegisteredError, InvalidCredentialsError
 
 from ..extensions import db
@@ -40,6 +41,9 @@ def register():
     invalid_consent = consent_error(payload)
     if invalid_consent:
         return invalid_consent
+    challenge = check_turnstile(payload, 'register')
+    if challenge:
+        return challenge
     google_proof = None
     verification = None
     if load_test_auth_enabled():
@@ -114,6 +118,10 @@ def login():
 
     if not form.validate():
         return {"error": form.errors}, 400
+
+    challenge = check_turnstile(payload, 'login')
+    if challenge:
+        return challenge
 
     try:
         user = authenticate_user(

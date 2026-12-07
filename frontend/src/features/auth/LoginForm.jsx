@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import styles from './AuthForm.module.css';
 
-export default function LoginForm({ showPassword, onShowPasswordChange, onLogin, isSubmitting, error, message, defaultEmail = '' }) {
+export default function LoginForm({ showPassword, onShowPasswordChange, onLogin, isSubmitting, error, message, defaultEmail = '', challenge, challengeReady = true }) {
     const errorRef = useRef(null);
     useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
 
     function handleSubmit(event) {
         event.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting || !challengeReady) return;
         const fields = new FormData(event.currentTarget);
         onLogin?.({ email: fields.get('email').trim(), password: fields.get('password') });
     }
@@ -39,7 +39,8 @@ export default function LoginForm({ showPassword, onShowPasswordChange, onLogin,
                 </div>
             </fieldset>
             <Link to="/forgot-password" className={styles.hint}>Forgot password?</Link>
-            <button className={styles.submitButton} type="submit" disabled={isSubmitting}>
+            {challenge}
+            <button className={styles.submitButton} type="submit" disabled={isSubmitting || !challengeReady}>
                 {isSubmitting ? 'Signing in…' : 'Sign in'}
                 <span className={styles.buttonIcon} data-loading={isSubmitting} aria-hidden="true">→</span>
             </button>
