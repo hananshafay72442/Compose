@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from ..extensions import db
@@ -11,6 +11,8 @@ class MoodleConnection(db.Model):
     token_ciphertext: Mapped[str] = mapped_column(Text)
     provider: Mapped[str] = mapped_column(String(20), default="moellim", server_default="moellim")
     site_url: Mapped[str | None] = mapped_column(String(500))
+    details_json: Mapped[str | None] = mapped_column(Text)
+    sync_failures: Mapped[int] = mapped_column(server_default='0')
     remote_user_id: Mapped[int] = mapped_column()
     remote_username: Mapped[str | None] = mapped_column(String(254))
     display_name: Mapped[str] = mapped_column(String(200))
@@ -35,6 +37,7 @@ class MoodleActivity(db.Model):
     description: Mapped[str] = mapped_column(Text)
     url: Mapped[str] = mapped_column(String(1000))
     due_at: Mapped[datetime | None] = mapped_column()
+    due_date: Mapped[date | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     notified: Mapped[bool] = mapped_column(default=False)
     read_at: Mapped[datetime | None] = mapped_column()
