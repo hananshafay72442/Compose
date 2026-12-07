@@ -2,11 +2,14 @@ import { lazy, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import LazyPanel from '../../components/LazyPanel';
+import Modal from '../../components/Modal';
+import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { RoomIcon } from '../rooms/RoomIdentity';
-import MeetingBoard from './MeetingBoard';
+import MeetingChat from './MeetingChat';
 import { useMeeting } from './useMeeting';
 import styles from './Meeting.module.css';
 
+const MeetingBoard = lazy(() => import('./MeetingBoard'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
@@ -17,10 +20,10 @@ const tabs = [
 ];
 
 const controls = [
-    ['microphone', 'Unmute', 'Mute'],
-    ['camera', 'Turn camera on', 'Turn camera off'],
-    ['sharing', 'Share screen', 'Stop sharing'],
-    ['hand', 'Raise hand', 'Lower hand'],
+    ['microphone', 'Unmute', 'Mute', 'Mic'],
+    ['camera', 'Turn camera on', 'Turn camera off', 'Camera'],
+    ['sharing', 'Share screen', 'Stop sharing', 'Share'],
+    ['hand', 'Raise hand', 'Lower hand', 'Hand'],
 ];
 
 const controlPaths = {
@@ -55,6 +58,7 @@ export function MeetingEntry({ room, meeting, meetingUrl, joinUrl, onStart, star
 
 const Stream = memo(function Stream({ stream, muted, visual, onPlaybackBlocked }) {
     const player = useRef(null);
+    const [hasFrames, setHasFrames] = useState(false);
     useEffect(() => {
         const element = player.current;
         element.srcObject = stream ?? null;
@@ -64,68 +68,19 @@ const Stream = memo(function Stream({ stream, muted, visual, onPlaybackBlocked }
         });
         return () => { element.srcObject = null; };
     }, [stream, muted, onPlaybackBlocked]);
-    return <video ref={player} autoPlay playsInline muted={muted} className={visual ? styles.video : styles.audioOnly} />;
+    return <video ref={player} autoPlay playsInline muted={muted} className={styles.video}
+        data-visible={visual && hasFrames} onResize={event => setHasFrames(event.currentTarget.videoWidth > 0)} />;
 });
-
-function initial(name) {
-    return Array.from(name.trim())[0]?.toUpperCase() ?? '?';
-}
-
-function Chat({ messages, ready, send }) {
-    const [draft, setDraft] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const log = useRef(null);
-    const stick = useRef(true);
-    useEffect(() => {
-        if (stick.current) log.current.scrollTop = log.current.scrollHeight;
-    }, [messages]);
-
-    async function submit(event) {
-        event.preventDefault();
-        if (!draft.trim() || busy || !ready) return;
-        setBusy(true);
-        setError('');
-        try {
-            await send('chat', { body: draft });
-            stick.current = true;
-            log.current?.scrollTo(0, log.current.scrollHeight);
-            setDraft('');
-        } catch (failure) {
-            setError(failure.message);
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    return <div className={styles.chat}>
-        <div className={styles.messages} ref={log} role="log" aria-label="Meeting messages" onScroll={event => {
-            const node = event.currentTarget;
-            stick.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48;
-        }}>
-            {!messages.length && <p className={styles.muted}>Messages sent here clear when the meeting ends.</p>}
-            {messages.map(message => <article key={message.id} className={styles.message}>
-                <header><strong>{message.name}</strong> <time dateTime={message.time}>
-                    {new Date(message.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time></header>
-                <p>{message.body}</p>
-            </article>)}
-        </div>
-        {!!error && <p className={styles.feedback} role="alert">{error}</p>}
-        <form onSubmit={submit} className={styles.chatForm}>
-            <input aria-label="Meeting message" placeholder="Message everyone" maxLength={1000} value={draft}
-                readOnly={busy} onChange={event => setDraft(event.target.value)} />
-            <button type="submit" disabled={!ready || !draft.trim() || busy}>Send</button>
-        </form>
-    </div>;
-}
 
 export default function Meeting({ token, meetingId, room, members, revision, canEnd, backUrl, onRefresh }) {
     const meeting = useMeeting(token, meetingId);
     const [tab, setTab] = useState('call');
+    const [boardOpened, setBoardOpened] = useState(false);
     const [panel, setPanel] = useState(null);
     const [endConfirm, setEndConfirm] = useState(false);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
+    const [copied, setCopied] = useState(false);
     const [link, setLink] = useState('');
     const [blocked, setBlocked] = useState(false);
     const blockedPlayers = useRef(new Set());
@@ -140,6 +95,12 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const lastMessage = meeting.messages.at(-1)?.id;
     const unread = lastMessage && lastMessage !== latestRead && panel !== 'chat';
     const sorted = [...people].sort((a, b) => Number(b.sharing) - Number(a.sharing) || Number(a.id === meeting.self) - Number(b.id === meeting.self));
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
 
     async function end() {
         setBusy(true);
@@ -161,7 +122,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         url.search = new URLSearchParams({ view: 'meeting', meeting: meetingId }).toString();
         try {
             await navigator.clipboard.writeText(url.href);
-            setNotice('Meeting link copied.');
+            setCopied(true);
         } catch {
             setLink(url.href);
         }
@@ -183,14 +144,19 @@ export default function Meeting({ token, meetingId, room, members, revision, can
 
     return <section className={styles.meeting} aria-label="Room meeting">
         <header className={styles.header}>
-            <div className={styles.heading}>
-                <h1>{room.roomName}</h1>
-                <span className={styles.connection} data-live={ready} role="status">
+            <div className={styles.identity}>
+                <span className={styles.meetingMark}><RoomIcon name="video" size={20} /></span>
+                <div className={styles.heading}>
+                    <h1>{room.roomName}</h1>
+                    <span className={styles.connection} data-live={ready} role="status">
                     {ready ? 'Live meeting' : ended ? 'Outside meeting' : meeting.connection === 'reconnecting' ? 'Reconnecting…' : 'Joining…'}
-                </span>
+                    </span>
+                </div>
             </div>
             <div className={styles.headerActions}>
-                {!ended && <button type="button" onClick={copyLink}><RoomIcon name="link" size={18} /> Copy link</button>}
+                {!ended && <button type="button" onClick={copyLink}>
+                    <RoomIcon name="link" size={18} /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
+                </button>}
                 <Link to={backUrl} className={styles.quiet}><RoomIcon name="back" size={18} /> Room</Link>
             </div>
         </header>
@@ -198,7 +164,6 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             <label>Meeting link <input value={link} readOnly onFocus={event => event.target.select()} /></label>
             <button type="button" onClick={() => setLink('')}>Close</button>
         </div>}
-        {notice && <p className={styles.feedback} role="status">{notice}</p>}
         {meeting.error && <p className={styles.feedback} role="status">{meeting.error}</p>}
         {ended ? <div className={styles.ended}>
             <Link className={styles.primary} to={backUrl}>Return to room</Link>
@@ -206,14 +171,17 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         </div> : <>
             <nav className={styles.tools} aria-label="Meeting view">
                 {tabs.map(([id, label, icon]) => <button key={id} type="button" aria-pressed={tab === id}
-                    disabled={!ready && id !== 'call'} onClick={() => setTab(id)}>
+                    disabled={!ready && id !== 'call' && id !== tab} onClick={() => {
+                        if (id === 'sketch') setBoardOpened(true);
+                        setTab(id);
+                    }}>
                     <RoomIcon name={icon} size={17} /> {label}
                 </button>)}
             </nav>
             {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
             <div className={styles.body} data-panel={!!panel}>
                 <div className={styles.stage}>
-                    <div className={styles.tiles} data-hidden={tab !== 'call'} aria-label="Call participants">
+                    <div className={styles.tiles} data-hidden={tab !== 'call'} data-count={people.length} aria-hidden={tab !== 'call'} aria-label="Call participants">
                         {!people.length && <p className={styles.waiting} role="status">Connecting to the call…</p>}
                         {sorted.map(person => {
                             const mine = person.id === meeting.self;
@@ -221,8 +189,8 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                             const state = meeting.peerStates[person.id];
                             const visible = Boolean(stream && (person.camera || person.sharing || mine && meeting.preview));
                             return <article className={styles.tile} key={person.id} data-sharing={person.sharing}>
+                                <ProfileAvatar avatar={person.avatar} name={person.name} className={styles.avatar} />
                                 {stream && <Stream stream={stream} muted={mine} visual={visible} onPlaybackBlocked={markPlaybackBlocked} />}
-                                {!visible && <span className={styles.avatar} aria-hidden="true">{initial(person.name)}</span>}
                                 <div className={styles.tileLabel}>
                                     <span>{person.name}{mine && ' (you)'}</span>
                                     {person.hand && <span title="Hand raised" aria-label="Hand raised"><ControlIcon kind="hand" /></span>}
@@ -234,10 +202,14 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                             </article>;
                         })}
                     </div>
-                    {tab !== 'call' && <div className={styles.toolContent}>
+                    {boardOpened && meeting.boardSocket && <div className={styles.toolContent} hidden={tab !== 'sketch'}>
+                        <LazyPanel resetKey={meetingId}>
+                            <MeetingBoard room={room} socket={meeting.boardSocket} active={tab === 'sketch'} />
+                        </LazyPanel>
+                    </div>}
+                    {tab !== 'call' && tab !== 'sketch' && <div className={styles.toolContent}>
                         <LazyPanel resetKey={tab}>
-                            {tab === 'sketch' ? <MeetingBoard strokes={meeting.strokes} send={meeting.send} ready={ready} /> :
-                                tab === 'saved' ? (room.settings.whiteboardEnabled ?
+                            {tab === 'saved' ? (room.settings.whiteboardEnabled ?
                                     <RoomWhiteboard room={room} revision={revision} /> :
                                     <p className={styles.toolNotice}>The room whiteboard is disabled in Room settings.</p>) :
                                     tab === 'tasks' ? <RoomTasks room={room} members={members} /> :
@@ -248,27 +220,40 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 <aside className={styles.sidePanel} hidden={!panel} aria-label={panel === 'chat' ? 'Meeting chat' : 'Participants'}>
                     <header>
                         <h2>{panel === 'chat' ? 'Meeting chat' : `Participants (${people.length})`}</h2>
-                        <button type="button" onClick={() => togglePanel(panel)} aria-label="Close meeting sidebar">Close</button>
+                        <button className={styles.iconButton} type="button" onClick={() => togglePanel(panel)} aria-label="Close meeting sidebar">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                                <path d="m6 6 12 12M18 6 6 18" />
+                            </svg>
+                        </button>
                     </header>
                     <div className={styles.panelContent} hidden={panel !== 'chat'}>
-                        <Chat messages={meeting.messages} ready={ready} send={meeting.send} />
+                        <MeetingChat messages={meeting.messages} userId={room.userId} ready={ready} send={meeting.send} open={panel === 'chat'} />
                     </div>
                     {panel === 'people' && <ul className={styles.people}>
                         {[...people].sort((a, b) => Number(b.hand) - Number(a.hand)).map(person =>
-                            <li key={person.id}><span>{person.name}{person.id === meeting.self && ' (you)'}</span>
-                                {person.hand && <span className={styles.raised}>Hand raised</span>}</li>)}
+                            <li key={person.id}>
+                                <ProfileAvatar avatar={person.avatar} name={person.name} />
+                                <div><strong>{person.name}</strong>{person.id === meeting.self && <small>You</small>}</div>
+                                {person.hand && <span className={styles.raised} title="Hand raised" aria-label="Hand raised">
+                                    <ControlIcon kind="hand" />
+                                </span>}
+                                {!person.microphone && <span className={styles.muted} title="Muted" aria-label="Muted">
+                                    <ControlIcon kind="microphone" off />
+                                </span>}
+                            </li>)}
                     </ul>}
                 </aside>
             </div>
             <footer className={styles.footer} aria-label="Call controls">
                 <div className={styles.mediaControls}>
-                    {controls.map(([kind, off, on]) => <button key={kind} type="button" aria-pressed={meeting.status[kind]}
+                    {controls.map(([kind, off, on, label]) => <button key={kind} type="button" aria-pressed={meeting.status[kind]}
+                        aria-label={meeting.status[kind] ? on : off}
                         disabled={(!ready && !meeting.status[kind]) || (kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia)}
                         onClick={() => meeting.toggle(kind)}
                         title={kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia
                             ? 'Screen sharing is unavailable on this device' : meeting.status[kind] ? on : off}>
                         <ControlIcon kind={kind} off={(kind === 'camera' || kind === 'microphone') && !meeting.status[kind]} />
-                        <span>{meeting.status[kind] ? on : off}</span>
+                        <span>{label}</span>
                     </button>)}
                 </div>
                 <div className={styles.callActions}>
@@ -279,14 +264,19 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                         <RoomIcon name="people" size={19} /> People <span>{people.length}</span>
                     </button>
                     <Link className={styles.leave} to={backUrl}>Leave</Link>
-                    {canEnd && <button type="button" onClick={() => setEndConfirm(!endConfirm)} aria-expanded={endConfirm}>End for all</button>}
+                    {canEnd && <button type="button" aria-haspopup="dialog"
+                        onClick={() => { setNotice(''); setEndConfirm(true); }}>End for all</button>}
                 </div>
-                {endConfirm && <div className={styles.endConfirm}>
-                    <p>End this meeting for everyone? Meeting chat and the meeting whiteboard will clear.</p>
-                    <button type="button" onClick={() => setEndConfirm(false)} disabled={busy}>Cancel</button>
-                    <button type="button" className={styles.leave} onClick={end} disabled={busy}>{busy ? 'Ending…' : 'End meeting'}</button>
-                </div>}
+
             </footer>
+            {endConfirm && <Modal title="End meeting for everyone?" onClose={() => setEndConfirm(false)} busy={busy}>
+                <p className={styles.dialogText}>Meeting chat and the meeting whiteboard will clear.</p>
+                {notice && <p role="alert" className={styles.feedback}>{notice}</p>}
+                <div className={styles.dialogActions}>
+                    <button type="button" className={styles.quiet} onClick={() => setEndConfirm(false)} disabled={busy}>Cancel</button>
+                    <button type="button" className={styles.leave} onClick={end} disabled={busy}>{busy ? 'Ending…' : 'End meeting'}</button>
+                </div>
+            </Modal>}
         </>}
     </section>;
 }

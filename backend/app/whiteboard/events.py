@@ -55,6 +55,8 @@ def normalize(element):
     if not isinstance(element, dict):
         raise RoomAccessError("Invalid drawing.")
     tool = element.get("tool", "pen")
+    if not isinstance(tool, str):
+        raise RoomAccessError("Unknown drawing tool.")
     if tool in {"stroke-erase", "move"}:
         targets = element.get("targets")
         if not isinstance(targets, list) or not 1 <= len(targets) <= 5000 or any(type(x) is not int or not 0 < x <= 2147483647 for x in targets):
@@ -63,7 +65,7 @@ def normalize(element):
         if tool == 'move':
             for key in ('dx', 'dy'):
                 value = element.get(key)
-                if type(value) not in (int, float) or not math.isfinite(value) or abs(value) > 1e9:
+                if type(value) not in (int, float) or abs(value) > 1e9 or not math.isfinite(value):
                     raise RoomAccessError('Choose a valid move distance.')
                 result[key] = round(value * 2) / 2
         return result
@@ -72,13 +74,13 @@ def normalize(element):
     color, width, points = element.get("color"), element.get("strokeWidth"), element.get("points")
     if not isinstance(color, str) or not (color == "transparent" or re.fullmatch(r"#(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})", color)):
         raise RoomAccessError("Choose a valid ink color.")
-    if type(width) not in (float, int) or not math.isfinite(width) or not 1 <= width <= 64:
+    if type(width) not in (float, int) or not 1 <= width <= 64:
         raise RoomAccessError("Choose a valid stroke width.")
     if not isinstance(points, list) or not 1 <= len(points) <= 5000 or (tool in {"rectangle", "ellipse", "line", "arrow"} and len(points) != 2):
         raise RoomAccessError("Invalid drawing points.")
     cleaned = []
     for point in points:
-        if not isinstance(point, dict) or any(type(point.get(k)) not in (float, int) or not math.isfinite(point[k]) or abs(point[k]) > 1e9 for k in ("x", "y")):
+        if not isinstance(point, dict) or any(type(point.get(k)) not in (float, int) or abs(point[k]) > 1e9 or not math.isfinite(point[k]) for k in ("x", "y")):
             raise RoomAccessError("Invalid drawing coordinates.")
         cleaned.append({k: round(point[k] * 2) / 2 for k in ("x", "y")})
     result = {"tool": tool, "color": color, "strokeWidth": width, "points": cleaned}

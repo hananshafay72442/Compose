@@ -22,7 +22,19 @@ function validShape(gesture) {
   return Math.abs(a.x - b.x) >= 1 && Math.abs(a.y - b.y) >= 1;
 }
 
-export default function WhiteboardV2() {
+function legibleDarkInk(ink) {
+  if (typeof ink !== 'string' || !ink.startsWith('#')) return ink;
+  const hex = ink.slice(1);
+  const expanded = hex.length < 5 ? [...hex].map(digit => digit + digit).join('') : hex;
+  const channels = expanded.slice(0, 6).match(/.{2}/g).map(pair => Number.parseInt(pair, 16));
+  const luminance = .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+  if (luminance >= 154) return ink;
+  const amount = (154 - luminance) / (255 - luminance);
+  return '#' + channels.map(value => Math.round(value + (255 - value) * amount).toString(16).padStart(2, '0')).join('')
+    + expanded.slice(6);
+}
+
+export default function WhiteboardV2({ adaptiveInk = false }) {
   const board = useBoard();
   const settings = useTool();
   const canvas = useRef(null);
@@ -56,7 +68,9 @@ export default function WhiteboardV2() {
       ...pending.map(({ element }) => element),
     ];
     if (gesture.current?.element) drafts.push(gesture.current.element);
-    drawBoard(ctx, elements, drafts);
+    // Preserve the shared color and export while keeping dark ink readable on a dark canvas.
+    const darkInk = adaptiveInk && document.documentElement.dataset.theme === 'dark' ? legibleDarkInk : undefined;
+    drawBoard(ctx, elements, drafts, darkInk);
     const ink = getComputedStyle(surface).getPropertyValue('--board-selection-ink').trim() || '#5579e2';
     ctx.save();
     ctx.strokeStyle = ink;
@@ -79,7 +93,7 @@ export default function WhiteboardV2() {
       ctx.strokeRect(left, top, right - left, bottom - top);
     }
     ctx.restore();
-  }, []);
+  }, [adaptiveInk]);
 
   const requestPaint = useCallback(() => {
     if (frame.current) return;

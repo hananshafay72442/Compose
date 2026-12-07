@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { io } from 'socket.io-client';
+import { roomSocket } from '../../rooms/roomSocket';
 const BoardContext = createContext(null);
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
@@ -17,6 +17,12 @@ function readCamera(board) {
   return board.viewport ?? { x: 0, y: 0, zoom: 1 };
 }
 
+function withElement(items, element) {
+  const index = items.findIndex((item) => item.id === element.id);
+  if (index === -1) return [...items, element].sort((a, b) => a.id - b.id);
+  return items.map((item, itemIndex) => itemIndex === index ? element : item);
+}
+
 function withoutPreview(previews, peer, key) {
   if (!peer || previews[peer]?.key !== key) return previews;
   const remaining = { ...previews };
@@ -24,7 +30,7 @@ function withoutPreview(previews, peer, key) {
   return remaining;
 }
 
-export function BoardProvider({ children, room, boardId, onRemoved }) {
+export function BoardProvider({ children, room, boardId, onRemoved, meetingSocket }) {
   const queueKey = `${room.userId}:${room.token}:${boardId}`;
   const surfaceSize = useRef({width:innerWidth,height:innerHeight});
   const [board, setBoard] = useState(null);
@@ -37,28 +43,33 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
   const [problem, setProblem] = useState(null);
   const [fatalError, setFatalError] = useState(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
-  const [history, setHistory] = useState(() => boardHistories.get(queueKey) || { undo: [], redo: [] });
-  useEffect(() => { boardHistories.set(queueKey, history); }, [queueKey, history]);
+  const [history, setHistory] = useState(() => (!meetingSocket && boardHistories.get(queueKey)) || { undo: [], redo: [] });
+  useEffect(() => {
+    if (!meetingSocket) boardHistories.set(queueKey, history);
+  }, [queueKey, history, meetingSocket]);
   const socketRef = useRef(null);
+  const boardGeneration = useRef(null);
   const controls = useRef(null);
 
   useEffect(() => {
-    const socket = io({ autoConnect: false, auth: async callback => {
-      try {
-        const response = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
-        const data = await response.json();
-        if (!disposed) callback({ csrfToken: data.csrf_token });
-      } catch { if (!disposed) callback({}); }
-    } });
+    const socket = meetingSocket ?? roomSocket();
     socketRef.current = socket;
-    const queue = queuedActions.get(queueKey) || [];
-    queuedActions.set(queueKey, queue);
+    const queue = (meetingSocket ? null : queuedActions.get(queueKey)) || [];
+    if (!meetingSocket) queuedActions.set(queueKey, queue);
+    const listeners = [];
+    const updatesDuringJoin = new Map();
+
+    function on(event, handler) {
+      socket.on(event, handler);
+      listeners.push([event, handler]);
+    }
     let joined = false;
     let opened = false;
     let disposed = false;
     let generation = 0;
     let sending = false;
     let retryTimer;
+    let clearedWhileJoining = false;
 
     function updatePending() {
       setBusy(queue.length > 0);
@@ -95,7 +106,7 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
         queue.shift();
         updatePending();
         if (result?.ok) {
-          if (result.element) setElements(items => [...items.filter(item => item.id !== result.element.id), result.element].sort((a,b) => a.id-b.id));
+          if (result.element) setElements(items => withElement(items, result.element));
           setProblem(null);
           if (job.event === 'board:commit') {
             setHistory((current) => ({ undo: [...current.undo, job.payload.key], redo: [] }));
@@ -109,7 +120,7 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
           }
         } else {
           if (job.event === 'board:commit' && socket.connected) {
-            socket.emit('board:preview', { key: job.payload.key, element: null });
+            socket.emit('board:preview', { key: job.payload.key, element: null, generation: job.payload.generation });
           }
           setProblem(result?.error ?? 'Edit could not be saved');
         }
@@ -119,13 +130,26 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
 
     controls.current = {
       enqueue(event, payload) {
-        queue.push({ event, payload });
+        if (meetingSocket && !opened) return;
+        queue.push({ event, payload: meetingSocket ? { ...payload, generation: boardGeneration.current } : payload });
         updatePending();
         sendNext();
       },
       history(key, active) {
         if (!joined || queue.length) return;
         controls.current.enqueue('board:history', { key, active });
+      },
+      clear() {
+        return new Promise((resolve, reject) => {
+          if (!meetingSocket || !joined || queue.length) {
+            reject(new Error('Wait for the board to finish syncing.'));
+            return;
+          }
+          socket.timeout(6000).emit('board:clear', { generation: boardGeneration.current }, (error, result) => {
+            if (error || !result?.ok) reject(new Error(result?.error ?? 'Could not clear the board. Please try again.'));
+            else resolve();
+          });
+        });
       },
     };
 
@@ -134,6 +158,7 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
     function disconnected() {
       generation += 1;
       joined = false;
+      updatesDuringJoin.clear();
       sending = false;
       resetRetry();
       if (disposed) return;
@@ -142,30 +167,42 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
       setPreviews({});
     }
 
-    socket.on('disconnect', disconnected);
-    socket.on('board:presence', ({ people }) => setPeople(people));
-    socket.on('board:renamed', data => setBoard(current => current && {...current,title:data.title}));
-    socket.on('board:removed', () => {queue.splice(0); updatePending(); joined=false; setConnection('offline'); setProblem('This board was deleted. Choose another board to continue.'); setFatalError('This board was deleted.'); onRemoved?.();});
-    socket.on('connect_error', () => setConnection('offline'));
-    socket.on('board:peer-left', ({ peer }) => setPreviews(current => {
+    on('disconnect', disconnected);
+    on('board:presence', ({ people }) => setPeople(people));
+    on('board:renamed', data => setBoard(current => current && {...current,title:data.title}));
+    on('board:removed', () => {queue.splice(0); updatePending(); joined=false; setConnection('offline'); setProblem('This board was deleted. Choose another board to continue.'); setFatalError('This board was deleted.'); onRemoved?.();});
+    on('connect_error', () => setConnection('offline'));
+    on('board:peer-left', ({ peer }) => setPreviews(current => {
       const next = { ...current }; delete next[peer]; return next;
     }));
-    socket.on('board:preview', ({ peer, key, element }) => {
+    on('board:preview', ({ peer, key, element }) => {
       setPreviews((current) => element
         ? { ...current, [peer]: { key, element } }
         : withoutPreview(current, peer, key));
     });
-    socket.on('board:change', ({ element, peer, key }) => {
-      setElements((current) => {
-        const index = current.findIndex((item) => item.id === element.id);
-        if (index === -1) return [...current, element];
-        return current.map((item, itemIndex) => itemIndex === index ? element : item);
-      });
+    on('board:change', ({ element, peer, key }) => {
+      if (meetingSocket && !joined) updatesDuringJoin.set(element.id, element);
+      else setElements((current) => withElement(current, element));
       if (peer === socket.id) setPending((current) => current.filter((item) => item.key !== key));
       setPreviews((current) => withoutPreview(current, peer, key));
     });
+    if (meetingSocket) on('board:cleared', (data) => {
+      boardGeneration.current = data.generation;
+      if (joined) generation += 1;
+      else clearedWhileJoining = true;
+      queue.splice(0);
+      updatesDuringJoin.clear();
+      sending = false;
+      resetRetry();
+      updatePending();
+      setElements([]);
+      setPreviews({});
+      setHistory({ undo: [], redo: [] });
+      setProblem(null);
+    });
 
     function join(id) {
+      clearedWhileJoining = false;
       const attempt = generation;
       socket.timeout(6000).emit('board:join', {token:id,boardId}, (error, result) => {
         if (disposed || attempt !== generation) return;
@@ -182,8 +219,23 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
           return;
         }
         const snapshot = result.board;
+        if (meetingSocket) {
+          if (clearedWhileJoining && snapshot.generation !== boardGeneration.current) {
+            join(id);
+            return;
+          }
+          if (boardGeneration.current !== null && snapshot.generation !== boardGeneration.current) {
+            queue.splice(0);
+            updatePending();
+            setHistory({ undo: [], redo: [] });
+          }
+          boardGeneration.current = snapshot.generation;
+        }
+        const synced = new Map(snapshot.elements.map(element => [element.id, element]));
+        updatesDuringJoin.forEach((element, key) => synced.set(key, element));
+        updatesDuringJoin.clear();
         setBoard(snapshot);
-        setElements(snapshot.elements);
+        setElements([...synced.values()].sort((a, b) => a.id - b.id));
         if (!opened) setCamera(readCamera(snapshot));
         opened = true;
         joined = true;
@@ -192,23 +244,27 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
       });
     }
 
-    Promise.resolve(room.token).then((id) => {
-      if (disposed) return;
-      socket.on('connect', () => {
-        setConnection('joining');
-        join(id);
-      });
+    const ready = () => {
+      setConnection('joining');
+      join(room.token);
+    };
+    if (meetingSocket) {
+      on('board:available', ready);
+      if (socket.connected) ready();
+    } else {
+      on('connect', ready);
       socket.connect();
-    }).catch((error) => { if (!disposed) setFatalError(error.message); });
+    }
 
     return () => {
       disposed = true;
       resetRetry();
       controls.current = null;
       socketRef.current = null;
-      socket.disconnect();
+      listeners.forEach(([event, handler]) => socket.off(event, handler));
+      if (!meetingSocket) socket.disconnect();
     };
-  }, [room.token, room.userId, boardId, queueKey, onRemoved]);
+  }, [room.token, room.userId, boardId, queueKey, onRemoved, meetingSocket]);
 
   useEffect(() => {
     if (!board?.publicId) return;
@@ -225,8 +281,9 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
   function preview(key, element) {
     const socket = socketRef.current;
     if (!socket?.connected || connection !== 'live') return;
-    if (element) socket.volatile.emit('board:preview', { key, element });
-    else socket.emit('board:preview', { key, element: null });
+    const payload = { key, element, generation: boardGeneration.current };
+    if (element) socket.volatile.emit('board:preview', payload);
+    else socket.emit('board:preview', payload);
   }
 
   function zoomAt(factor, anchor) {
@@ -238,12 +295,12 @@ export function BoardProvider({ children, room, boardId, onRemoved }) {
     });
   }
 
-  const readOnly = room.archived || room.settings.whiteboardMode === 'disabled' || (room.settings.whiteboardMode === 'admins' && !['owner', 'admin'].includes(room.role));
+  const readOnly = room.archived || (!meetingSocket && (room.settings.whiteboardMode === 'disabled' || (room.settings.whiteboardMode === 'admins' && !['owner', 'admin'].includes(room.role))));
   return (
     <BoardContext.Provider value={{
       board, elements, previews, pending, connection, people, problem, fatalError, camera,
       readOnly, saving:busy,
-      preview, zoomAt,
+      preview, zoomAt, clear: () => controls.current?.clear(),
       setCanvasSize: (width,height) => {surfaceSize.current={width,height};},
       pinchTo: (requested,world,screen) => {const zoom=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,requested));setCamera({zoom,x:screen.x-world.x*zoom,y:screen.y-world.y*zoom});},
       canUndo: !readOnly && connection === 'live' && !busy && history.undo.length > 0,
