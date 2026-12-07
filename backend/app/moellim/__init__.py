@@ -7,27 +7,50 @@ from ..extensions import db
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError
 from ..account import current_user, payload
-from .models import MoodleConnection, MoodleActivity, MoodlePush
-from .client import Client, cipher, base_url, token_from_credentials, MoodleAPIUnavailable
+from .models import MoodleConnection, MoodleActivity, MoodlePush, existing_activities
+from .client import Client, cipher, base_url, token_from_credentials, MoodleAPIUnavailable, MoodleError
 from .web import WebClient, PREFIX
 
 moellim_bp = Blueprint('moellim', __name__, url_prefix='/api/moellim')
 
 
 def connection_data(row):
+    from .providers import sites
+    from .calendar import PREFIX as CALENDAR_PREFIX
+    from .directory import university, institution_for_site
     secret = cipher().decrypt(row.token_ciphertext.encode()).decode() if row else ''
     web = secret.startswith(PREFIX)
-    username = (row.remote_username or (json.loads(secret[len(PREFIX):]).get('username') if web else None)) if row else None
-    from .providers import sites
-    return {'provider': row.provider if row else None, 'platforms': sites(), 'connected': row is not None, 'configured': bool(current_app.config.get('MOODLE_TOKEN_KEY')),
-            'siteUrl': (row.site_url or base_url()) if row else base_url(), 'displayName': row.display_name if row else None,
-            'authMethod': ('web' if web else 'api') if row else None,
-            'username': username,
-            'enabled': row.enabled if row else True, 'notify': row.notify if row else True,
-            'lastSyncAt': row.last_sync_at.isoformat() + 'Z' if row and row.last_sync_at else None,
-            'nextSyncAt': row.next_sync_at.isoformat() + 'Z' if row else None,
-            'error': row.error if row else None}
-
+    calendar = secret.startswith(CALENDAR_PREFIX)
+    details = json.loads(row.details_json or '{}') if row else {}
+    institution = None
+    if details.get('institutionId'):
+        try:
+            institution = university(details['institutionId'])
+        except MoodleError:
+            institution = None  # A removed campus must still allow viewing and disconnecting.
+    elif row:
+        institution = institution_for_site(row.provider, row.site_url or base_url())
+    username = row.remote_username if row else None
+    if web and not username:
+        username = json.loads(secret[len(PREFIX):]).get('username')
+    capabilities = details.get('capabilities') or {
+        'courseInfo': not calendar, 'deadlines': True,
+        'submissionSync': web or (bool(row) and row.provider != 'canvas' and not calendar),
+    }
+    return {
+        'provider': row.provider if row else None, 'platforms': sites(),
+        'connected': row is not None, 'configured': bool(current_app.config.get('MOODLE_TOKEN_KEY')),
+        'siteUrl': (row.site_url or base_url()) if row else base_url(),
+        'displayName': row.display_name if row else None,
+        'institution': institution, 'capabilities': capabilities,
+        'authMethod': ('calendar' if calendar else 'web' if web else 'api') if row else None,
+        'calendarTimezone': details.get('timezone'),
+        'username': username, 'enabled': row.enabled if row else True,
+        'notify': row.notify if row else True,
+        'lastSyncAt': row.last_sync_at.isoformat() + 'Z' if row and row.last_sync_at else None,
+        'nextSyncAt': row.next_sync_at.isoformat() + 'Z' if row else None,
+        'error': row.error if row else None,
+    }
 
 @moellim_bp.errorhandler(RoomAccessError)
 def error(err):
@@ -37,7 +60,11 @@ def error(err):
 
 @moellim_bp.after_request
 def private(response):
-    response.headers['Cache-Control'] = 'private, no-store'
+    from flask import request
+    if request.endpoint == 'moellim.directory':
+        response.headers['Cache-Control'] = 'private, max-age=3600'
+    else:
+        response.headers['Cache-Control'] = 'private, no-store'
     return response
 
 
@@ -60,82 +87,145 @@ def activity_data(row):
     return {'id': row.id, 'kind': row.kind, 'title': row.title, 'course': row.course,
             'description': row.description, 'url': row.url,
             'dueAt': row.due_at.isoformat() + 'Z' if row.due_at else None,
+            'dueDate': row.due_date.isoformat() if row.due_date else None,
             'createdAt': row.created_at.isoformat() + 'Z'}
 
 
 def deadline_data(row):
     connection = db.session.get(MoodleConnection, row.user_id)
-    brand = {'moellim': 'Moellim', 'moodle': 'Moodle', 'canvas': 'Canvas'}.get(connection.provider if connection else 'moellim', 'University')
+    brand = {'moellim': 'Moellim', 'moodle': 'Moodle', 'canvas': 'Canvas', 'calendar': 'University calendar'}.get(connection.provider if connection else 'moellim', 'University')
     return {'id': f'moodle-{row.id}', 'source': 'moellim', 'title': row.title,
             'roomName': brand + ' · ' + row.course, 'description': row.description,
-            'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None, 'canEdit': False, 'canComplete': row.submitted_at is None, 'submitted': row.submitted_at is not None,
+            'dueAt': row.due_at.isoformat() + 'Z', 'dueDate': row.due_date.isoformat() if row.due_date else None, 'completed': row.completed_at is not None, 'canEdit': False, 'canComplete': row.submitted_at is None, 'submitted': row.submitted_at is not None,
             'url': row.url, 'composeUrl': f'/dashboard/moellim?activity={row.id}',
             'overdue': row.due_at < utc_now()}
 
 
 @moellim_bp.post('/connection')
 def connect():
-    user, data = current_user(), payload()
+    user_id, data = current_user().id, payload()
     encryption = cipher()
     from .providers import approved_site, CanvasClient
+    from .directory import university
+    from .calendar import CalendarClient, PREFIX as CALENDAR_PREFIX, feed_url
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     provider = data.get('provider', 'moellim')
-    site = approved_site(provider, data.get('siteUrl'))
-    token = data.get('token')
-    if provider != 'moellim' and not token:
-        raise RoomAccessError('Use an authorized API token for this platform.')
-    courses = []
-    info = None
-    if not token:
-        username, password = data.get('username'), data.get('password')
-        # Mobile keyboards and paste can add surrounding whitespace. Never modify passwords.
-        if isinstance(username, str): username = username.strip()
-        if not isinstance(username, str) or not 1 <= len(username) <= 254 or not isinstance(password, str) or not 1 <= len(password) <= 1024:
-            raise RoomAccessError('Enter an API token or your Moodle username and password.')
+    institution = university(data['institutionId']) if data.get('institutionId') else None
+    method = data.get('method', 'credentials' if not data.get('token') else 'token')
+    if institution and method not in institution['methods']:
+        raise RoomAccessError('This connection method is unavailable for the selected university.')
+    if institution:
+        provider = institution['platform']
+    is_calendar = method == 'calendar'
+    if is_calendar and institution is None:
+        raise RoomAccessError('Choose your university before connecting a calendar.')
+    site = institution['siteUrl'] if institution else approved_site(provider, data.get('siteUrl'))
+    if institution and institution['id'] == 'riphah':
+        site = base_url()
+    if not is_calendar:
+        site = approved_site(provider, site)
+    # Release the database connection before contacting a remote university.
+    db.session.rollback()
+    courses, info, details = [], None, {}
+    if institution:
+        details['institutionId'] = institution['id']
+    if is_calendar:
+        zone = data.get('timezone', 'UTC')
         try:
-            token = token_from_credentials(username, password)
-        except MoodleAPIUnavailable:
-            web = WebClient()
+            if not isinstance(zone, str) or len(zone) > 80:
+                raise ValueError()
+            ZoneInfo(zone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise RoomAccessError('Choose a valid calendar timezone.') from None
+        private_url = feed_url(data.get('calendarUrl'), institution)
+        if institution['id'] == 'other-canvas':
+            from urllib.parse import urlsplit
+            site = 'https://' + urlsplit(private_url).hostname
+        client = CalendarClient(CALENDAR_PREFIX + json.dumps({
+            'url': private_url, 'institutionId': institution['id'], 'timezone': zone}))
+        courses = client.activities()
+        token = client.secret()
+        info = {'userid': 0, 'fullname': institution['name'] + ' calendar'}
+        details.update(timezone=zone, capabilities={'courseInfo': False, 'deadlines': True, 'submissionSync': False})
+        provider = 'calendar' if provider == 'sakai' else provider
+    else:
+        token = data.get('token')
+        if not token:
+            if provider not in ('moellim', 'moodle'):
+                raise RoomAccessError('Connect Canvas using its private calendar link.')
+            username, password = data.get('username'), data.get('password')
+            if isinstance(username, str):
+                username = username.strip()
+            if not isinstance(username, str) or not 1 <= len(username) <= 254 or not isinstance(password, str) or not 1 <= len(password) <= 1024:
+                raise RoomAccessError('Enter your university username and Moodle password.')
             try:
-                info, courses = web.login(username, password)
-                token = web.secret()
-            finally:
-                web.close()
-    if not isinstance(token, str) or not 10 <= len(token.strip()) <= (50000 if info else 256):
-        raise RoomAccessError('Enter a valid Moodle API token.')
-    token = token.strip()
-    info = info or (CanvasClient(token, site).profile() if provider == 'canvas' else (Client(token) if provider == 'moellim' else Client(token, site)).call('core_webservice_get_site_info'))
+                token = token_from_credentials(username, password) if provider == 'moellim' else token_from_credentials(username, password, site=site)
+            except MoodleAPIUnavailable:
+                if provider != 'moellim':
+                    raise
+                web = WebClient()
+                try:
+                    info, courses = web.login(username, password)
+                    token = web.secret()
+                finally:
+                    web.close()
+        if not isinstance(token, str) or not 10 <= len(token.strip()) <= (50000 if info else 256):
+            raise RoomAccessError('Enter a valid university access token.')
+        token = token.strip()
+        if info is None and token.startswith((PREFIX, CALENDAR_PREFIX)):
+            raise RoomAccessError('Use a university-issued access token.')
+        info = info or (CanvasClient(token, site).profile() if provider == 'canvas' else
+                       (Client(token) if provider == 'moellim' else Client(token, site)).call('core_webservice_get_site_info'))
+        if isinstance(info, dict) and info.get('functions') is not None:
+            functions = {entry['name'] for entry in info['functions']}
+            details['capabilities'] = {
+                'courseInfo': 'core_enrol_get_users_courses' in functions,
+                'deadlines': bool(functions & {'mod_assign_get_assignments', 'mod_quiz_get_quizzes_by_courses', 'core_calendar_get_calendar_events'}),
+                'submissionSync': {'mod_assign_get_assignments', 'mod_assign_get_submission_status'} <= functions,
+            }
     if not isinstance(info, dict) or type(info.get('userid')) is not int:
-        raise RoomAccessError('Moellim did not return a valid account.')
-    row = db.session.get(MoodleConnection, user.id, with_for_update=True)
+        raise RoomAccessError('The university did not return a valid account.')
+    db.session.rollback()
+    row = db.session.get(MoodleConnection, user_id, with_for_update=True)
     if row and (row.provider != provider or (row.site_url or base_url()) != site):
         raise RoomAccessError('Disconnect your current university account before switching platforms.', 409)
     old_secret = encryption.decrypt(row.token_ciphertext.encode()).decode() if row else ''
-    different_web_user = False
-    if row and old_secret.startswith(PREFIX):
-        import json
-        different_web_user = not token.startswith(PREFIX) or json.loads(old_secret[len(PREFIX):])['username'] != json.loads(token[len(PREFIX):])['username']
-    if row and (different_web_user or (not old_secret.startswith(PREFIX) and row.remote_user_id != info['userid'])):
-        raise RoomAccessError('Disconnect the current Moellim account before connecting a different account.', 409)
+    different_account = bool(row and row.remote_user_id != info['userid'])
+    if old_secret.startswith(PREFIX):
+        different_account = not token.startswith(PREFIX) or json.loads(old_secret[len(PREFIX):])['username'] != json.loads(token[len(PREFIX):])['username']
+    if old_secret.startswith(CALENDAR_PREFIX):
+        different_account = not is_calendar or json.loads(old_secret[len(CALENDAR_PREFIX):])['url'] != private_url
+    if row and different_account:
+        raise RoomAccessError('Disconnect your current university account before connecting a different account or calendar.', 409)
     if row is None:
-        row = MoodleConnection(user_id=user.id, remote_user_id=info['userid'])
+        row = MoodleConnection(user_id=user_id, remote_user_id=info['userid'])
         db.session.add(row)
     row.provider, row.site_url = provider, site
     row.token_ciphertext = encryption.encrypt(token.encode()).decode()
+    row.details_json = json.dumps(details)
+    row.sync_failures = 0
     row.remote_username = str(info['username'])[:254] if info.get('username') else (data['username'].strip() if isinstance(data.get('username'), str) else row.remote_username)
-    row.display_name = str(info.get('fullname') or 'Moellim account')[:200]
+    row.display_name = str(info.get('fullname') or 'University account')[:200]
     row.enabled, row.next_sync_at, row.error = True, utc_now(), None
-    # Show courses immediately, even while the independent worker is starting.
+    row.lease_until = None
+    from .sharing import origin_key
+    existing = existing_activities(user_id, [item['source_key'] for item in courses])
     for item in courses:
-        activity = db.session.scalar(select(MoodleActivity).where(MoodleActivity.user_id == user.id,
-            MoodleActivity.source_key == item['source_key']))
+        item = {**item, 'origin_key': origin_key(row, item['source_key'])}
+        activity = existing.get(item['source_key'])
         if activity:
             for key, value in item.items():
                 setattr(activity, key, value)
         else:
-            db.session.add(MoodleActivity(user_id=user.id, **item))
+            activity = MoodleActivity(user_id=user_id, **item)
+            db.session.add(activity)
+            existing[item['source_key']] = activity
+    if is_calendar:
+        row.last_sync_at = utc_now()
+        row.next_sync_at = utc_now() + timedelta(minutes=15)
     db.session.commit()
     return connection_data(row), 201
-
 
 @moellim_bp.post('/sync')
 def sync_on_open():
@@ -159,7 +249,9 @@ def settings():
                 raise RoomAccessError('Choose a valid synchronization setting.')
             setattr(row, key, data[key])
     if data.get('syncNow') is True or data.get('enabled') is True:
-        row.next_sync_at = utc_now()
+        from datetime import timedelta
+        earliest = row.last_sync_at + timedelta(minutes=5) if row.last_sync_at else utc_now()
+        row.next_sync_at = max(utc_now(), earliest)
     db.session.commit()
     return connection_data(row)
 
@@ -238,3 +330,14 @@ def complete_activity(activity_id):
         clear_linked_completions(row, user.id)
     db.session.commit()
     return deadline_data(row)
+
+
+@moellim_bp.get('/directory')
+def directory():
+    from flask import jsonify, request
+    from .directory import directory_entries
+    import hashlib
+    current_user()
+    response = jsonify(universities=directory_entries())
+    response.set_etag(hashlib.sha256(response.get_data()).hexdigest())
+    return response.make_conditional(request)

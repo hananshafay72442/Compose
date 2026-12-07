@@ -21,7 +21,7 @@ async function token() {
   return csrfRequest;
 }
 
-export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
+export async function apiRequest(path, { method = 'GET', body, signal, cache = 'no-store' } = {}) {
   const headers = {};
   if (body && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
@@ -30,7 +30,7 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (method !== 'GET') headers['X-CSRFToken'] = await token();
     const response = await connectionFetch('/api' + path, {
-      method, body, headers, signal, credentials: 'same-origin', cache: 'no-store',
+      method, body, headers, signal, credentials: 'same-origin', cache,
     }).catch(cause => {
       if (signal?.aborted || cause.name === 'AbortError') throw cause;
       throw Object.assign(new Error('Could not reach the server. Please try again.', { cause }), { code: 'network_error' });

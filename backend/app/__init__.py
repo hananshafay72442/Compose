@@ -102,5 +102,8 @@ def create_app(config_class=None):
     app.register_blueprint(support_bp)
     register_support_commands(app)
 
+    from .readiness import register as register_readiness
+    register_readiness(app)
+
     return app
 

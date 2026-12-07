@@ -34,3 +34,6 @@ tzdata==2026.6
 cryptography>=44
 
 python-docx==1.2.0
+
+icalendar==7.3.2
+recurring-ical-events==3.8.2
