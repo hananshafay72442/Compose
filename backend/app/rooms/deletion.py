@@ -39,8 +39,13 @@ def delete_room(token):
     # These room references predate the cascading foreign keys used by newer features.
     for model in (RoomMessage, RoomGroup, RoomEvent, Recording, BoardElement, Announcements, RoomMember):
         db.session.execute(delete(model).where(model.room_id == room_id))
+    from .meetings import close_call, end_room_call
+    meeting_code = end_room_call(room_id)
+    db.session.flush()
     db.session.delete(room)
     db.session.commit()
+    if meeting_code:
+        close_call(meeting_code, "This room was deleted.")
 
     for filename in filenames:
         discard_stored_file(filename)

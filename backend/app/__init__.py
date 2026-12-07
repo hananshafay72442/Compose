@@ -43,6 +43,7 @@ def create_app(config_class=None):
     install_performance_limits(app)
 
     from .rooms import rooms_bp
+    from .rooms.meetings import register_meeting_events
     app.register_blueprint(rooms_bp)
 
     from .messaging import messaging_bp
@@ -56,6 +57,8 @@ def create_app(config_class=None):
         app.config.setdefault(key, value)
     from .whiteboard.events import register_board_events
     register_board_events()
+
+    register_meeting_events()
 
     from .account import account_bp
     from .events import events_bp

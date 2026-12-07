@@ -42,6 +42,8 @@ def revoke_room_access(room_id, user_id):
             socketio.server.leave_room(sid, name, namespace="/")
     from ..whiteboard.events import revoke_access
     revoke_access(room_id, user_id)
+    from ..rooms.meetings import revoke_access as revoke_meeting_access
+    revoke_meeting_access(room_id, user_id)
 
 
 def connect(auth=None):

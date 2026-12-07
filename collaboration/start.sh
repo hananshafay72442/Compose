@@ -6,7 +6,7 @@ flask --app wsgi db upgrade
 pids=()
 cleanup(){ trap - TERM INT EXIT; for pid in "${pids[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done; wait || true; }
 trap cleanup TERM INT EXIT
-gunicorn --bind 127.0.0.1:5000 --workers 1 --threads 8 --access-logfile - wsgi:app & pids+=($!)
+gunicorn --bind 127.0.0.1:5000 --workers 1 --threads "${COMPOSE_WEB_THREADS:-48}" --access-logfile - wsgi:app & pids+=($!)
 node /app/collaboration/server.mjs & pids+=($!)
 if [[ "${RUN_BACKGROUND_WORKERS:-true}" != "false" ]]; then
     if [[ "${COMPOSE_COMBINED_WORKERS:-true}" == "true" ]]; then
