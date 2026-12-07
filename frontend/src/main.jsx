@@ -8,7 +8,14 @@ import { installInputModality } from './app/inputModality'
 import { syncMobileThemeColor } from './components/appearance'
 
 syncMobileThemeColor()
-loadAnalytics()
+// Keep optional third-party analytics off the startup animation's critical path.
+function startAnalytics() {
+  if ('requestIdleCallback' in window) window.requestIdleCallback(() => loadAnalytics(), { timeout: 2000 })
+  else window.setTimeout(() => loadAnalytics(), 0)
+}
+if (document.documentElement.hasAttribute('data-compose-starting')) {
+  window.addEventListener('compose:startup-finished', startAnalytics, { once: true })
+} else startAnalytics()
 window.addEventListener('storage', event => {
   if (event.key === preferenceKey || event.key === null) {
     if (!readPreferences()?.analytics && document.getElementById('compose-analytics')) location.reload()

@@ -5,9 +5,6 @@ import { finishStartup, waitForStartup } from './finishStartup.js';
 import { routePaths } from './routePaths';
 import { getUser } from '../features/auth/authApi';
 
-import HomePage from '../pages/home/HomePage.jsx';
-import LoginPage from '../pages/login/LoginPage.jsx';
-import RegisterPage from '../pages/register/RegisterPage.jsx';
 
 import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 import { ErrorPreviewPage, NotFoundPage, RouteErrorPage } from '../pages/errors/ErrorPage';
@@ -36,16 +33,16 @@ async function requireAdmin({ request }) {
 }
 
 const routes = [
-    { path: routePaths.home, Component: HomePage, loader: publicWorkspace },
+    { path: routePaths.home, loader: publicWorkspace, lazy: async () => ({ Component: (await import('../pages/home/HomePage.jsx')).default }) },
     ...[routePaths.privacyPolicy, routePaths.termsOfService, routePaths.cookies, routePaths.accessibility].map(path => ({ path, lazy: async () => ({ Component: (await import('../pages/trust/PolicyPage')).default }) })),
     { path: '/privacy', loader: ({ request }) => redirect(routePaths.privacyPolicy + new URL(request.url).search) },
     { path: '/terms', loader: ({ request }) => redirect(routePaths.termsOfService + new URL(request.url).search) },
     { path: '/feedback', loader: publicWorkspace, lazy: async () => ({ Component: (await import('../pages/trust/FeedbackPage')).default }) },
     ...['/forgot-password', '/reset-password'].map(path => ({ path, lazy: async () => ({ Component: (await import('../pages/login/PasswordRecoveryPage')).default }) })),
-    { path: routePaths.login, Component: LoginPage, loader: redirectSignedIn },
-    { path: routePaths.register, Component: RegisterPage, loader: redirectSignedIn },
-    { path: routePaths.verifyEmail, Component: RegisterPage },
-    { path: '/complete-account', Component: RegisterPage },
+    { path: routePaths.login, loader: redirectSignedIn, lazy: async () => ({ Component: (await import('../pages/login/LoginPage.jsx')).default }) },
+    { path: routePaths.register, loader: redirectSignedIn, lazy: async () => ({ Component: (await import('../pages/register/RegisterPage.jsx')).default }) },
+    { path: routePaths.verifyEmail, lazy: async () => ({ Component: (await import('../pages/register/RegisterPage.jsx')).default }) },
+    { path: '/complete-account', lazy: async () => ({ Component: (await import('../pages/register/RegisterPage.jsx')).default }) },
     { path: routePaths.errorPreview, Component: ErrorPreviewPage },
     { path: routePaths.admin, loader: requireAdmin, lazy: async () => ({ Component: (await import('../pages/admin/SupportAdminPage.jsx')).default }) },
     { path: routePaths.adminProfile, loader: requireAdmin, lazy: async () => ({ Component: (await import('../pages/admin/AdminProfilePage.jsx')).default }) },

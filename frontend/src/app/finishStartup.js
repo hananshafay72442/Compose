@@ -16,6 +16,7 @@ export function finishStartup(doc = document) {
     const remove = () => {
         splash.remove();
         html.removeAttribute('data-compose-starting');
+        doc.defaultView?.dispatchEvent?.(new Event('compose:startup-finished'));
     };
     if (doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         remove();
@@ -54,9 +55,15 @@ export function waitForStartup(doc = document) {
         const elapsed = now()-start;
         const failure = doc.querySelector('dialog[open][aria-label="Connection interrupted"]') || doc.querySelector('#root [data-error-code]');
         if (failure || elapsed >= STARTUP_TIMEOUT) { finishStartup(doc); return; }
+        // While the animation plays, avoid repeated full-document readiness
+        // scans. Route errors and the safety deadline still take precedence.
+        if (!reduce && elapsed < FOLD_DURATION) {
+            timer=win.setTimeout(check, Math.min(250, FOLD_DURATION-elapsed));
+            return;
+        }
         const busy = initialContentPending(doc.getElementById('root'));
         clearChecks = busy ? 0 : clearChecks+1;
-        if (clearChecks>=2 && (reduce || elapsed>=FOLD_DURATION)) { finishStartup(doc); return; }
+        if (clearChecks>=2) { finishStartup(doc); return; }
         timer=win.setTimeout(check, 80);
     }
     timer=win.setTimeout(check, 0);
