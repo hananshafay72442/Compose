@@ -30,10 +30,8 @@ export default function FeatureRail() {
         const rail = viewport.current;
         const bar = progress.current;
         const strip = rail.firstElementChild;
-        const desktop = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)');
-        const touch = matchMedia('(any-pointer: coarse)');
         const motion = matchMedia('(prefers-reduced-motion: reduce)');
-        const media = [desktop, touch, motion];
+        const media = [motion];
         let frame = 0;
         let pinned = false;
         let lastLeft = -1;
@@ -68,10 +66,10 @@ export default function FeatureRail() {
         function measure() {
             const range = Math.max(0, rail.scrollWidth - rail.clientWidth);
             const height = panel.offsetHeight;
-            const top = Math.max(78, Math.round((window.innerHeight - height) / 2));
+            const top = Math.max(98, Math.round((window.innerHeight - height) / 2));
             const start = window.scrollY + container.getBoundingClientRect().top - top;
             const step = strip.children[1].offsetLeft - strip.firstElementChild.offsetLeft;
-            const canPin = desktop.matches && !touch.matches && !motion.matches && range > 2
+            const canPin = !motion.matches && range > 2
                 && height + top + 18 < window.innerHeight;
             const travel = canPin ? Math.max(1, Math.round(range * .86)) : 0;
 
