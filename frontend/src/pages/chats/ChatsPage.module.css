@@ -18,10 +18,43 @@
     .page h2 { font: 800 1.05rem/1.3 var(--font-body); }
     .page button, .search input { background: var(--surface); border-color: var(--border-field); border-radius: 12px; }
     .page button { font-size: .8rem; font-weight: 750; }
-    .rows:not(:empty) { gap: 0; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); }
-    .row { min-height: 74px; border: 0; background: transparent; border-radius: 0; }
-    .row + .row { border-top: 1px solid var(--border); }
-    .row:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
-    .row:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
-    .row:active { background: var(--accent-soft); }
+    .roomList { display: grid; gap: 12px; }
+    .roomList:empty { display: none; }
+    .roomChats { min-width: 0; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); }
+    .roomChats .roomHeader {
+        justify-content: flex-start;
+        gap: 9px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        border-radius: 14px 14px 0 0;
+        background: var(--surface-soft);
+    }
+    .roomChats h2 { min-width: 0; font-size: .94rem; overflow-wrap: anywhere; }
+    .roomAvatar { width: 32px; height: 32px; border-radius: 9px; }
+    .roomRows { margin: 0; padding: 0; list-style: none; }
+    .roomRows li + li { border-top: 1px solid var(--border); }
+    .roomRows li:last-child .roomRow { border-radius: 0 0 14px 14px; }
+    .roomRow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 63px;
+        padding: 8px 12px;
+        text-decoration: none;
+        color: var(--text);
+    }
+    .chatIcon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+    }
+    .roomRow strong { font-size: .84rem; font-weight: 800; }
+    .roomRow time { flex: none; align-self: flex-start; margin-top: 5px; color: var(--text-muted); font-size: .7rem; }
+    .roomRow > svg { flex: none; color: var(--accent-strong); }
+    .roomRow:is(:hover, :active) { background: var(--accent-hover); }
 }

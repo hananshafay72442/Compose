@@ -11,7 +11,8 @@ import styles from './MobileTabPager.module.css';
 
 function MobileHome() { return <DashboardPage mobile />; }
 function MobileRooms() { return <RoomPage mobile />; }
-const pages = [MobileHome, MobileRooms, PersonalCalendar, ChatsPage, MoellimPage];
+function MobileChats() { return <ChatsPage mobile />; }
+const pages = [MobileHome, MobileRooms, PersonalCalendar, MobileChats, MoellimPage];
 
 export default function MobileTabPager() {
     const viewport = useRef(null);

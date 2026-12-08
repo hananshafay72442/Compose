@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { listRooms } from '../../features/rooms/roomApi';
+import RoomIllustration from '../../components/RoomIllustration';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import MobileRoomActions from '../../features/rooms/MobileRoomActions';
 import { RoomIcon } from '../../features/rooms/RoomIdentity';
@@ -16,8 +17,8 @@ function Priority({ item, zone }) {
     return <Link className={styles.priority} data-state={state}
         to={item.composeUrl || '/dashboard/rooms/' + encodeURIComponent(item.roomToken) + '?view=deadlines&deadline=' + encodeURIComponent(item.id)}>
         <div className={styles.dateTile} aria-hidden="true">
-            <small>{date.toLocaleString('en', { month: 'short', timeZone: 'UTC' })}</small>
             <strong>{date.getUTCDate()}</strong>
+            <small>{date.toLocaleString('en', { month: 'short', timeZone: 'UTC' })}</small>
         </div>
         <div className={styles.deadlineBody}>
             <span className={styles.status}>{deadlineLabels[state]}</span>
@@ -55,9 +56,14 @@ export default function MobileDashboard({ data, loading, error, zone, firstName,
 
     return <section className={styles.page} aria-label="Dashboard">
         <header className={styles.welcome}>
-            <p>{today}</p>
-            <h1>Welcome back, {firstName}.</h1>
-            <MobileRoomActions />
+            <div className={styles.welcomeMain}>
+                <div className={styles.welcomeCopy}>
+                    <p>{today}</p>
+                    <h1>Welcome back, <span>{firstName}.</span></h1>
+                </div>
+                <RoomIllustration className={styles.welcomeArt} />
+            </div>
+            <MobileRoomActions className={styles.welcomeActions} />
         </header>
 
         {error && <p className={styles.feedback} role="alert">{error} <button type="button" onClick={retry}>Retry</button></p>}
@@ -82,25 +88,24 @@ export default function MobileDashboard({ data, loading, error, zone, firstName,
                     <span className={styles.mark}><RoomIcon name="room" /></span>
                     <p>{rooms ? 'Create a room or join one with an invitation code.' : 'Loading rooms…'}</p>
                 </div>
-                : <div className={styles.rows}>{rooms.slice(0, 3).map(room => <Link key={room.token}
-                    className={styles.row} to={'/dashboard/rooms/' + encodeURIComponent(room.token)}>
-                    <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.roomPicture} />
-                    <span className={styles.rowCopy}><strong>{room.roomName}</strong>
-                        <small>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</small>
+                : <div className={styles.roomGrid}>{rooms.slice(0, 3).map(room => <Link key={room.token}
+                    className={styles.roomCard} to={'/dashboard/rooms/' + encodeURIComponent(room.token)}>
+                    <span className={styles.roomCardTop}>
+                        <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.roomPicture} />
+                        <RoomIcon name="forward" size={16} />
                     </span>
-                    <RoomIcon name="forward" size={17} />
+                    <strong>{room.roomName}</strong>
+                    <small>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</small>
                 </Link>)}</div>}
         </section>
 
         {announcement && <section aria-labelledby="mobile-latest-announcement">
             <div className={styles.sectionHead}><h2 id="mobile-latest-announcement">Latest announcement</h2></div>
-            <div className={styles.rows}>
-                <Link className={styles.row} to={'/dashboard/rooms/' + encodeURIComponent(announcement.roomToken) + '?view=announcements&announcement=' + encodeURIComponent(announcement.id)}>
-                    <span className={styles.mark}><RoomIcon name="announcement" /></span>
-                    <span className={styles.rowCopy}><strong>{announcement.title}</strong><small>{announcement.roomName}</small></span>
-                    <RoomIcon name="forward" size={17} />
-                </Link>
-            </div>
+            <Link className={styles.announcement} to={'/dashboard/rooms/' + encodeURIComponent(announcement.roomToken) + '?view=announcements&announcement=' + encodeURIComponent(announcement.id)}>
+                <span className={styles.mark}><RoomIcon name="announcement" /></span>
+                <span className={styles.rowCopy}><strong>{announcement.title}</strong><small>{announcement.roomName}</small></span>
+                <RoomIcon name="forward" size={17} />
+            </Link>
         </section>}
     </section>;
 }
