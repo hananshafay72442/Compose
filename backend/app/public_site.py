@@ -5,6 +5,12 @@ from xml.sax.saxutils import escape
 from flask import Response, redirect, request
 
 
+def allow_app_media(response):
+    # Client-side navigation inherits the policy of the initial app document.
+    response.headers['Permissions-Policy'] = 'camera=(self), microphone=(self), geolocation=(), payment=()'
+    return response
+
+
 def install_public_site(app):
     origin = 'https://createcompose.com'
     aliases = {'createcompose.com', 'www.createcompose.com',

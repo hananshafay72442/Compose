@@ -1,8 +1,8 @@
 import unittest
 from xml.etree import ElementTree
 
-from flask import Flask
-from app.public_site import install_public_site
+from flask import Flask, Response
+from app.public_site import allow_app_media, install_public_site
 
 
 class PublicSiteTest(unittest.TestCase):
@@ -68,6 +68,16 @@ class PublicSiteTest(unittest.TestCase):
         self.assertEqual(response.headers['X-XSS-Protection'], '0')
         self.assertIsNone(response.headers.get('Access-Control-Allow-Origin'))
         self.assertIsNone(self.client.get('/').headers.get('X-Robots-Tag'))
+
+    def test_app_document_allows_same_origin_device_prompts(self):
+        self.app.add_url_rule('/dashboard/rooms/test', 'app_document',
+                              view_func=lambda: allow_app_media(Response('<html></html>', mimetype='text/html')))
+        response = self.client.get('/dashboard/rooms/test', base_url='https://createcompose.com')
+        self.assertEqual(response.headers['Permissions-Policy'],
+                         'camera=(self), microphone=(self), geolocation=(), payment=()')
+        self.assertEqual(response.headers['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertEqual(self.client.get('/offline.html').headers['Permissions-Policy'],
+                         'camera=(), microphone=(), geolocation=(), payment=()')
 
     def test_unexpected_api_exception_never_returns_private_diagnostics(self):
         from app.errors import register_error_handlers

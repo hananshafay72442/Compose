@@ -169,7 +169,6 @@
 .waiting { margin: auto; color: var(--text-secondary); }
 .toolContent { grid-area: 1 / 1; min-width: 0; min-height: 0; overflow: auto; background: var(--surface); color: var(--text); }
 .toolContent[hidden] { display: none; }
-.toolNotice { padding: 24px; }
 .toolContent .meetingCanvas {
     --board-canvas: var(--meeting-stage);
     --board-grid: color-mix(in srgb, var(--accent) 38%, var(--board-canvas));
@@ -299,6 +298,10 @@
     .stage { overflow: hidden; }
     .footer { column-gap: 8px; }
     .mediaControls { border: none; padding-inline-end: 0; }
+}
+@media (max-width: 720px), (hover: none) and (pointer: coarse) {
+    .mediaLabel { display: none; }
+    .meeting .mediaControls button { min-width: 44px; min-height: 44px; padding: 0; }
 }
 @media (max-width: 480px) {
     .meetingMark { display: none; }

@@ -74,7 +74,9 @@ const Stream = memo(function Stream({ stream, muted, visual, onPlaybackBlocked }
 
 export default function Meeting({ token, meetingId, room, members, revision, canEnd, backUrl, onRefresh }) {
     const meeting = useMeeting(token, meetingId);
-    const [tab, setTab] = useState('call');
+    const [selectedTab, setTab] = useState('call');
+    const roomBoardEnabled = room.settings.whiteboardEnabled;
+    const tab = selectedTab === 'saved' && !roomBoardEnabled ? 'call' : selectedTab;
     const [boardOpened, setBoardOpened] = useState(false);
     const [panel, setPanel] = useState(null);
     const [endConfirm, setEndConfirm] = useState(false);
@@ -170,7 +172,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             {meeting.canRetry && <button type="button" onClick={meeting.reconnect}>Try joining again</button>}
         </div> : <>
             <nav className={styles.tools} aria-label="Meeting view">
-                {tabs.map(([id, label, icon]) => <button key={id} type="button" aria-pressed={tab === id}
+                {tabs.filter(([id]) => id !== 'saved' || roomBoardEnabled).map(([id, label, icon]) => <button key={id} type="button" aria-pressed={tab === id}
                     disabled={!ready && id !== 'call' && id !== tab} onClick={() => {
                         if (id === 'sketch') setBoardOpened(true);
                         setTab(id);
@@ -209,9 +211,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                     </div>}
                     {tab !== 'call' && tab !== 'sketch' && <div className={styles.toolContent}>
                         <LazyPanel resetKey={tab}>
-                            {tab === 'saved' ? (room.settings.whiteboardEnabled ?
-                                    <RoomWhiteboard room={room} revision={revision} /> :
-                                    <p className={styles.toolNotice}>The room whiteboard is disabled in Room settings.</p>) :
+                            {tab === 'saved' ? <RoomWhiteboard room={room} revision={revision} /> :
                                     tab === 'tasks' ? <RoomTasks room={room} members={members} /> :
                                         <VisualBoard room={room} members={members} revision={revision} />}
                         </LazyPanel>
@@ -253,7 +253,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                         title={kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia
                             ? 'Screen sharing is unavailable on this device' : meeting.status[kind] ? on : off}>
                         <ControlIcon kind={kind} off={(kind === 'camera' || kind === 'microphone') && !meeting.status[kind]} />
-                        <span>{label}</span>
+                        <span className={styles.mediaLabel}>{label}</span>
                     </button>)}
                 </div>
                 <div className={styles.callActions}>

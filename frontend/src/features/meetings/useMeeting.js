@@ -4,6 +4,20 @@ import { createPeerMedia } from './peerMedia';
 
 const OFF = { microphone: false, camera: false, sharing: false, hand: false };
 
+function mediaFailure(kind, error) {
+    const device = kind === 'camera' ? 'camera' : 'microphone';
+    if (error.name === 'NotAllowedError') {
+        if (kind === 'sharing') return 'Screen sharing was canceled or blocked.';
+        if (document.featurePolicy?.allowsFeature(device) === false) {
+            return `This page blocks ${device} access. Open Compose in its own tab or reload the page, then try again.`;
+        }
+        return `Allow ${device} access in your browser’s site settings, then try again.`;
+    }
+    if (kind !== 'sharing' && error.name === 'NotFoundError') return `No ${device} was found.`;
+    if (kind !== 'sharing' && error.name === 'NotReadableError') return `Your ${device} is busy or unavailable.`;
+    return error.message;
+}
+
 export function useMeeting(token, id) {
     const [connection, setConnection] = useState('connecting');
     const [self, setSelf] = useState(null);
@@ -92,9 +106,7 @@ export function useMeeting(token, id) {
                 syncMedia();
             } catch (failure) {
                 if (active && failure.name !== 'AbortError') {
-                    setError(failure.name === 'NotAllowedError' ? 'Permission was denied or the sharing picker was closed.' :
-                        failure.name === 'NotFoundError' ? 'No matching camera or microphone was found.' :
-                            failure.name === 'NotReadableError' ? 'Your device is busy or unavailable.' : failure.message);
+                    setError(mediaFailure(kind, failure));
                 }
             } finally {
                 pending.delete(kind);

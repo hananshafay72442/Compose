@@ -16,7 +16,7 @@ app = create_app()
 if os.environ.get("RENDER") == "true" or os.environ.get("RAILWAY_ENVIRONMENT_ID"):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
 
-from app.public_site import install_public_site
+from app.public_site import allow_app_media, install_public_site
 install_public_site(app)
 
 
@@ -80,6 +80,8 @@ if (frontend_dist / "index.html").is_file():
             response.set_data(html)
         if missing:
             response.status_code = 404
+        else:
+            allow_app_media(response)
         if prefix.lower() == "errors":
             response.headers["X-Robots-Tag"] = "noindex"
         response.headers['Cache-Control']='no-cache'
