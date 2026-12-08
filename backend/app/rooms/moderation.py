@@ -155,7 +155,7 @@ def remove_member(token, user_id):
 def leave_membership(token):
     from ..moellim.models import UniversityRoomLink
 
-    room, member, role = require_room(token=token, allow_archived=True)
+    room, member, role = require_room(token=token, allow_archived=True, allow_suspended=True)
     if role == "owner":
         raise RoomAccessError("Transfer ownership to another member before leaving, or delete the room.", 409)
     user_id = member.user_id
@@ -190,6 +190,9 @@ def transfer_room(token):
     if target is None:
         raise RoomAccessError("Member not found.", 404)
     reason = reason_text(data)
+    from .permission_policy import is_suspended
+    if is_suspended(room, target):
+        raise RoomAccessError("Restore this member before transferring ownership.", 409)
     room.owner_id = target.user_id
     member.role, target.role = "admin", "member"
     record_action(room.id, member.user_id, "room.transfer", "member", target.user_id, reason)

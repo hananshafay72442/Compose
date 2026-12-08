@@ -98,6 +98,7 @@ def deadlines():
         .where(RoomMember.user_id == user.id).order_by(Room.room_name, Room.id)
     ).all()
     rooms = {room.id: room for room, _ in memberships}
+    members = {room.id: member for room, member in memberships}
     roles = {room.id: 'owner' if room.owner_id == user.id else member.role
              for room, member in memberships}
     completed = request.args.get('completed', 'false')
@@ -140,7 +141,7 @@ def deadlines():
         return {'id': room.id, 'token': room.token, 'name': room.room_name,
                 'archived': room.archived_at is not None,
                 'canCreate': room.archived_at is None and
-                room_permission(room, roles[room.id], 'create_events')}
+                room_permission(room, roles[room.id], 'create_events', member=members[room.id])}
     choices = [room_info(room) for room in rooms.values()]
     def serialize(item):
         if item.source == 'moellim':

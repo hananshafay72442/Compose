@@ -101,7 +101,7 @@ def access(token=None, *, writing=False, lock=True):
     room, member, role = require_room(token=token, writing=writing, lock=lock)
     if not room.whiteboard_enabled:
         raise RoomAccessError("The whiteboard is disabled in this room.", 403)
-    if writing and not room_permission(room, role, "whiteboard"):
+    if writing and not room_permission(room, role, "whiteboard", member=member):
         raise RoomAccessError("Drawing is restricted by the room settings.", 403)
     return room, member, role
 

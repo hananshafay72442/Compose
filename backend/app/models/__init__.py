@@ -12,6 +12,7 @@ from .announcements import Announcements
 from .deadlines import RoomDeadline, DeadlineCompletion
 from .visual_board import VisualPin, VisualComment, VisualThread
 from .moderation import RoomAccessRequest, RoomAudit, RoomReport
+from .room_permissions import RoomPermissionProfiles, MemberAccess, PermissionRequest
 from .workspace import RoomAlert, RoomAlertSetting, RoomTask
 
 from .calendar import CalendarSubscription

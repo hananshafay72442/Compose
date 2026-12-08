@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import Room, RoomMember, RoomGroup
+from .permission_policy import CAPABILITIES, is_suspended, room_permission
 
 
 def room_data(room, user_id, *, workspace=False):
@@ -28,6 +29,8 @@ def room_data(room, user_id, *, workspace=False):
             "inviteCode": room.invite_code or room.token,
             "role": "owner" if room.owner_id == user_id else member.role,
             "canMessage": member.can_message,
+            "suspended": is_suspended(room, member),
+            "effectivePermissions": {cap: room_permission(room, "owner" if room.owner_id == user_id else member.role, cap, member=member) for cap in sorted(CAPABILITIES)},
             "settings": {
                 "messagingMode": room.messaging_mode,
                 "allowUploads": room.allow_uploads,

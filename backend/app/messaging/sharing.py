@@ -19,7 +19,7 @@ def create_item(room, member, role, values):
     kind = values.get('kind')
     if kind == 'deadline':
         from ..deadlines.routes import can_create, validate
-        if not can_create(room, role): raise RoomAccessError('Only room admins can create deadlines here.', 403)
+        if not can_create(room, role, member=member): raise RoomAccessError('Only room admins can create deadlines here.', 403)
         row = RoomDeadline(room_id=room.id, creator_id=member.user_id, **validate(values))
     elif kind == 'announcement':
         title, text = values.get('title'), values.get('announcement')

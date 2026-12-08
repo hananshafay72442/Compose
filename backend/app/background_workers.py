@@ -17,6 +17,8 @@ def reminder_loop(app):
                 dispatch_scheduled()
                 if time.monotonic()>=next_scan:
                     next_scan=time.monotonic()+30
+                    from .rooms.member_access import expire_suspensions
+                    expire_suspensions()
                     generate_offline_deadlines()
                     from .moellim.worker import generate_deadline_reminders, deliver_push
                     generate_deadline_reminders()

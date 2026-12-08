@@ -139,6 +139,8 @@ def alert_data(row, room):
         from ..models import Resource
         resource = db.session.get(Resource, source['id'])
         url = root + f"?view=library&resource={resource.id}" if resource and resource.room_id == room.id and (resource.author_id == row.user_id or resource.status == 'published') else root
+    elif source["kind"] == "permission":
+        url = root + "?view=settings&section=permissions"
     elif source["kind"] == "room":
         url = root
     else:

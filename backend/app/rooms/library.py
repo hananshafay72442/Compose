@@ -202,7 +202,7 @@ def create_resource(token):
         db.session.add(stored)
         db.session.flush()
         row.file_id = stored.id
-        if not room_permission(room, role, 'upload_files'): raise RoomAccessError('File sharing is disabled.',403)
+        if not room_permission(room, role, 'upload_files', member=member): raise RoomAccessError('File sharing is disabled.',403)
         upload=request.files.get('file')
         if not upload or not upload.filename: raise RoomAccessError('Choose a file.')
         stem,dot,ext=upload.filename.rpartition('.')
