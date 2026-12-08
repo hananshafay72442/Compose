@@ -14,6 +14,7 @@ import NotificationBell from '../../features/notifications/NotificationBell';
 import ComposeIcon from '../../components/icons/Compose';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import SidebarIcon from '../../components/icons/SidebarIcon';
+import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 
 const mobileSidebarQuery = '(max-width: 760px)';
 
@@ -83,19 +84,15 @@ function DashboardBrand() {
 }
 
 function MobileHeader() {
+    const { user } = useAccount();
     return <header className={styles.mobileHeader}>
         <Link className={styles.mobileBrand} to="/" aria-label="Compose home">
             <ComposeLogo palette="theme" width={140} label="" />
         </Link>
         <div className={styles.mobileActions}>
             <NotificationBell />
-            <Link className={styles.mobileNew} to="/dashboard/rooms/new" aria-label="Create room">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 7v10M7 12h10" /></svg>
-                <span>New</span>
-            </Link>
-            <Link className={styles.mobileJoin} to="/dashboard/rooms/join" aria-label="Join room">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" /></svg>
-                <span>Join</span>
+            <Link className={styles.mobileProfile} to="/dashboard/profile" aria-label="Profile and settings">
+                <ProfileAvatar name={user?.name || ''} avatar={user?.avatar} className={styles.mobileProfileAvatar} />
             </Link>
         </div>
     </header>;

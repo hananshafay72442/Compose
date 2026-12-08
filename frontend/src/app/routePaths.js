@@ -28,5 +28,6 @@ export const routePaths = {
     profile: '/dashboard/profile',
     deadlines: '/dashboard/deadlines',
     calendar: '/dashboard/calendar',
+    chats: '/dashboard/chats',
     events: '/dashboard/events',
 };

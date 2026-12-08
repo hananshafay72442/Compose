@@ -8,6 +8,7 @@ import Skeleton from '../../components/Skeleton';
 import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import Switch from '../../components/Switch';
+import AppearanceSettings from './AppearanceSettings';
 import GitHubIntegration from '../../features/account/GitHubIntegration';
 import { rememberNotificationChoice } from '../../features/notifications/notificationPromptChoice';
 
@@ -15,6 +16,7 @@ export default function SettingsPage() {
     const account = useAccount();
     return <section className={styles.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
         <AccountNavigation />
+        <AppearanceSettings />
         <section className={styles.card}><h2>Product tutorials</h2><p className={styles.hint}>Take a quick tour of your workspace or revisit room collaboration.</p><div className={styles.actions}><Link className={styles.quiet} to="/dashboard?tour=workspace">Replay workspace tour</Link><Link className={styles.quiet} to="/dashboard/rooms?tour=room">Replay room tour</Link></div></section>
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
         {account.settings && <GitHubIntegration reload={account.retry}/>}

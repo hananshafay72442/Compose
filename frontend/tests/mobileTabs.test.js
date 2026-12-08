@@ -40,3 +40,16 @@ test('calendar replaces deadlines in mobile tabs while the deadline list remains
     assert.deepEqual(mobileTabs[2], { to: '/dashboard/calendar', label: 'Calendar' });
     assert.equal(mobileSwipeTarget('/dashboard/deadlines', swipe(-140)), null);
 });
+
+test('approved tab order and profile outside the swipe sequence', () => {
+    assert.deepEqual(mobileTabs.map(tab => tab.to), ['/dashboard','/dashboard/rooms','/dashboard/calendar','/dashboard/chats','/dashboard/university']);
+    assert.equal(mobileSwipeTarget('/dashboard/profile', swipe(140)), null);
+});
+for (const width of [320,360,390,430]) {
+    test('mobile swipe sequence at ' + width + 'px', () => {
+        mobileTabs.forEach(({to}, index) => {
+            assert.equal(mobileSwipeTarget(to, swipe(-140,{width})), mobileTabs[index+1]?.to || null);
+            assert.equal(mobileSwipeTarget(to, swipe(140,{width})), mobileTabs[index-1]?.to || null);
+        });
+    });
+}

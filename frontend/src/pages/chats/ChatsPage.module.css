@@ -1,0 +1,13 @@
+.page { display:grid; gap:16px; padding:12px 0 24px; min-width:0; color:var(--text); }
+.page header { display:flex; align-items:center; justify-content:space-between; }
+.page h1 { margin:0; font:700 26px/1.3 var(--font-display); }.page h2 { margin:0; font:700 17px/1.4 var(--font-display); }
+.page p { color:var(--text-muted); font-size:13px; }
+.page button { min-height:44px; padding:6px 12px; border:1px solid var(--border); border-radius:10px; color:var(--accent-strong); background:var(--surface); font:inherit; cursor:pointer; }
+.search input { width:100%; min-height:48px; border:1px solid var(--border); background:var(--surface-tinted); color:var(--text); border-radius:12px; padding:10px 14px; font:16px var(--font-body); }
+.rows { display:grid; gap:8px; }
+.row { display:flex; gap:12px; align-items:center; min-height:76px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); text-decoration:none; }
+.avatar { width:44px;height:44px;flex:none; }.copy { flex:1; min-width:0; display:grid; gap:3px; }
+.copy strong,.copy small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.copy strong { font-size:14px; }.copy small,.row time { color:var(--text-muted); font-size:12px; }.row time { flex:none; align-self:flex-start; }
+.srOnly { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
+.page :is(a,button,input):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }

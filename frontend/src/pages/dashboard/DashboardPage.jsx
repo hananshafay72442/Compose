@@ -1,4 +1,5 @@
 import ThemeToggle from '../../components/ThemeToggle';
+import MobileDashboard from './MobileDashboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
@@ -218,7 +219,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     </section>;
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ mobile = false }) {
     const { settings, user } = useAccount();
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
@@ -253,6 +254,7 @@ export default function DashboardPage() {
 
     const zone = settings?.timezone || timeZone();
     const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
+    if (mobile) return <MobileDashboard data={data} loading={loading} error={error} zone={zone} firstName={firstName} retry={() => { setLoading(true); setAttempt(value => value + 1); }} />;
     return <section className={styles.dashboard} aria-label="Dashboard">
         <header className={styles.welcome}>
             <div><span className={styles.eyebrow}>Your workspace</span><h1>Welcome back, {firstName}.</h1></div>

@@ -2,8 +2,8 @@ export const mobileTabs = [
     { to: '/dashboard', label: 'Dashboard' },
     { to: '/dashboard/rooms', label: 'Rooms' },
     { to: '/dashboard/calendar', label: 'Calendar' },
+    { to: '/dashboard/chats', label: 'Chats' },
     { to: '/dashboard/university', label: 'University' },
-    { to: '/dashboard/profile', label: 'Profile' },
 ];
 
 export function mobileSwipeTarget(path, { dx, dy, duration, width, velocity }) {

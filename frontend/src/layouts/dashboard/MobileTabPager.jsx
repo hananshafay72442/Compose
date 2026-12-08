@@ -4,12 +4,13 @@ import DashboardPage from '../../pages/dashboard/DashboardPage';
 import RoomPage from '../../pages/rooms/RoomPage';
 import MoellimPage from '../../pages/moellim/MoellimPage';
 import PersonalCalendar from '../../features/calendar/PersonalCalendar';
-import { ProfilePage } from '../../pages/accountRoutes';
+import ChatsPage from '../../pages/chats/ChatsPage';
 import useMobileTabSwipe from './useMobileTabSwipe';
 import { mobileTabs } from './mobileTabs';
 import styles from './MobileTabPager.module.css';
 
-const pages = [DashboardPage, RoomPage, PersonalCalendar, MoellimPage, ProfilePage];
+function MobileHome() { return <DashboardPage mobile />; }
+const pages = [MobileHome, RoomPage, PersonalCalendar, ChatsPage, MoellimPage];
 
 export default function MobileTabPager() {
     const viewport = useRef(null);

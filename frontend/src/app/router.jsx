@@ -91,6 +91,7 @@ const routes = [
             { path: routePaths.settings, Component: SettingsPage },
             { path: routePaths.profile, Component: ProfilePage },
             { path: routePaths.deadlines, Component: DeadlinesPage },
+            { path: routePaths.chats, lazy: async () => ({ Component: (await import('../pages/chats/ChatsPage')).default }) },
             { path: routePaths.calendar, lazy: async () => ({ Component: (await import('../features/calendar/PersonalCalendar')).default }) },
             { path: routePaths.events, loader: ({ request }) => redirect('/dashboard/deadlines' + new URL(request.url).search) },
         ],
