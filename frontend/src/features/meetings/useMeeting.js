@@ -3,6 +3,30 @@ import { roomSocket } from '../rooms/roomSocket';
 import { createPeerMedia } from './peerMedia';
 
 const OFF = { microphone: false, camera: false, sharing: false, hand: false };
+const CAMERA = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } };
+
+async function cameras(devices) {
+    try {
+        return (await devices.enumerateDevices()).filter(device => device.kind === 'videoinput');
+    } catch {
+        return [];
+    }
+}
+
+async function cameraTrack(devices, selection) {
+    const stream = await devices.getUserMedia({ video: { ...CAMERA, ...selection } });
+    const [track] = stream.getVideoTracks();
+    if (track) return track;
+    stream.getTracks().forEach(item => item.stop());
+    throw new Error('Your device did not provide a camera track.');
+}
+
+async function nextCameraDevice(devices, id) {
+    const available = (await cameras(devices)).filter(device => device.deviceId);
+    if (available.length < 2) return null;
+    const index = available.findIndex(device => device.deviceId === id);
+    return { deviceId: { exact: available[(index + 1) % available.length].deviceId } };
+}
 
 function mediaFailure(kind, error) {
     const device = kind === 'camera' ? 'camera' : 'microphone';
@@ -28,6 +52,9 @@ export function useMeeting(token, id) {
     const [status, setStatus] = useState(OFF);
     const [messages, setMessages] = useState([]);
     const [boardSocket, setBoardSocket] = useState(null);
+    const [presentation, setPresentation] = useState(null);
+    const [canSwitchCamera, setCanSwitchCamera] = useState(false);
+    const [switchingCamera, setSwitchingCamera] = useState(false);
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
     const [canRetry, setCanRetry] = useState(false);
@@ -44,7 +71,9 @@ export function useMeeting(token, id) {
         let active = true;
         let admitted = false;
         let started = false;
+        let preferredCamera = { facingMode: { ideal: 'user' } };
         const beforeJoin = [];
+        const devices = navigator.mediaDevices;
 
         function tracks() {
             return { audio: local.microphone, video: local.sharing ?? local.camera };
@@ -69,7 +98,98 @@ export function useMeeting(token, id) {
             track.onended = null;
             track.stop();
             current = { ...current, [kind]: false };
-            if (active) syncMedia();
+            if (active) {
+                if (kind === 'camera') setCanSwitchCamera(false);
+                syncMedia();
+            }
+        }
+
+        async function updateCameraChoices() {
+            const track = local.camera;
+            if (!track) return;
+            const available = await cameras(devices);
+            if (!active || local.camera !== track) return;
+            const facing = track.getSettings().facingMode;
+            setCanSwitchCamera(available.length > 1 || (!available.length && Boolean(facing)));
+        }
+
+        function replaceCamera(track) {
+            const old = local.camera;
+            if (old) {
+                old.onended = null;
+                old.stop();
+            }
+            local.camera = track;
+            track.onended = () => stop('camera');
+            current = { ...current, camera: true };
+            syncMedia();
+            updateCameraChoices();
+        }
+
+        async function switchCamera() {
+            const old = local.camera;
+            if (!old || !admitted || pending.has('camera')) return;
+            pending.add('camera');
+            setSwitchingCamera(true);
+            setError('');
+            const { facingMode, deviceId } = old.getSettings();
+            const canReplace = () => active && admitted && local.camera === old;
+            let released = false;
+            try {
+                let selection;
+                if (facingMode === 'user' || facingMode === 'environment') {
+                    selection = { facingMode: { exact: facingMode === 'user' ? 'environment' : 'user' } };
+                } else {
+                    selection = await nextCameraDevice(devices, deviceId);
+                    if (!selection) throw new Error('No other camera is available.');
+                }
+                if (!canReplace()) return;
+
+                async function openCamera() {
+                    try {
+                        return await cameraTrack(devices, selection);
+                    } catch (failure) {
+                        if (!['OverconstrainedError', 'NotFoundError'].includes(failure.name)
+                            || !selection.facingMode || !canReplace()) throw failure;
+                        const alternate = await nextCameraDevice(devices, deviceId);
+                        if (!alternate || !canReplace()) throw failure;
+                        selection = alternate;
+                        return cameraTrack(devices, selection);
+                    }
+                }
+
+                let track;
+                try {
+                    track = await openCamera();
+                } catch (failure) {
+                    if (!['NotReadableError', 'AbortError'].includes(failure.name) || !canReplace()) throw failure;
+                    // Some phones can only open one camera at a time.
+                    old.onended = null;
+                    old.stop();
+                    released = true;
+                    track = await openCamera();
+                }
+                if (canReplace()) {
+                    preferredCamera = selection;
+                    replaceCamera(track);
+                } else track.stop();
+            } catch (failure) {
+                if (canReplace() && released) {
+                    try {
+                        const restored = await cameraTrack(devices, deviceId ? { deviceId: { exact: deviceId } } : preferredCamera);
+                        if (canReplace()) replaceCamera(restored);
+                        else restored.stop();
+                    } catch {
+                        if (local.camera === old) stop('camera');
+                    }
+                }
+                if (active) setError(failure.name === 'OverconstrainedError'
+                    ? 'The other camera is unavailable.' : mediaFailure('camera', failure));
+            } finally {
+                if (released && local.camera === old) stop('camera');
+                pending.delete('camera');
+                if (active) setSwitchingCamera(false);
+            }
         }
 
         async function toggle(kind) {
@@ -87,12 +207,24 @@ export function useMeeting(token, id) {
             pending.add(kind);
             setError('');
             try {
-                const devices = navigator.mediaDevices;
+                if (!devices) throw new Error('Media controls require a supported browser and a secure connection.');
+                if (kind === 'camera') {
+                    let track;
+                    try {
+                        track = await cameraTrack(devices, preferredCamera);
+                    } catch (failure) {
+                        if (!active || !admitted || failure.name !== 'OverconstrainedError') throw failure;
+                        preferredCamera = { facingMode: { ideal: 'user' } };
+                        track = await cameraTrack(devices, preferredCamera);
+                    }
+                    if (active && admitted) replaceCamera(track);
+                    else track.stop();
+                    return;
+                }
                 const screen = kind === 'sharing';
                 const stream = screen
                     ? await devices?.getDisplayMedia?.({ video: true })
-                    : await devices?.getUserMedia?.({ audio: kind === 'microphone', video: kind === 'camera'
-                        ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } } : false });
+                    : await devices?.getUserMedia?.({ audio: true });
                 if (!stream) throw new Error('Media controls require a supported browser and a secure connection.');
                 if (!active || !admitted) {
                     stream.getTracks().forEach(track => track.stop());
@@ -127,6 +259,7 @@ export function useMeeting(token, id) {
             for (const kind of Object.keys(local)) stop(kind);
             socket.disconnect();
             setBoardSocket(null);
+            setPresentation(null);
             setConnection('ended');
             setCanRetry(retryable);
             setError(message);
@@ -151,6 +284,7 @@ export function useMeeting(token, id) {
                 setSelf(result.self);
                 setPeople(Object.fromEntries(result.people.map(person => [person.id, person])));
                 setMessages(result.messages);
+                setPresentation(result.presentation ?? null);
                 setBoardSocket(socket);
                 media = createPeerMedia({
                     localId: result.self, iceServers: result.iceServers, tracks,
@@ -207,9 +341,12 @@ export function useMeeting(token, id) {
         }
 
         socket.on('meeting:chat', message => afterAdmission(() => setMessages(previous => [...previous.slice(-99), message])));
+        socket.on('meeting:presentation', ({ presentation }) => afterAdmission(() => setPresentation(presentation)));
+        devices?.addEventListener('devicechange', updateCameraChoices);
 
         controller.current = {
             toggle,
+            switchCamera,
             send(event, data) {
                 return new Promise((resolve, reject) => {
                     if (!admitted || !socket.connected) {
@@ -229,6 +366,7 @@ export function useMeeting(token, id) {
             controller.current = null;
             socket.removeAllListeners();
             socket.disconnect();
+            devices?.removeEventListener('devicechange', updateCameraChoices);
             media?.close();
             for (const kind of Object.keys(local)) stop(kind);
         };
@@ -236,7 +374,9 @@ export function useMeeting(token, id) {
 
     return {
         connection, self, people, streams, peerStates, preview, status, messages, boardSocket, error, canRetry,
+        presentation, canSwitchCamera, switchingCamera,
         toggle: kind => controller.current?.toggle(kind),
+        switchCamera: () => controller.current?.switchCamera(),
         send: (event, data) => controller.current?.send(event, data) ?? Promise.reject(new Error('Join the meeting first.')),
         reconnect: () => { setConnection('connecting'); setError(''); setRetry(value => value + 1); },
     };

@@ -114,6 +114,9 @@ def settings(token):
         value = updates[column]
         setattr(room, column, value)
     db.session.commit()
+    if "whiteboard_enabled" in changed_fields and not room.whiteboard_enabled:
+        from .meetings import stop_board_presentation
+        stop_board_presentation(room.id)
     room_changed(room.id)
     return room_data(room, member.user_id, workspace=True)
 

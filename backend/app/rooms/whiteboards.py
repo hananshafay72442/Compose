@@ -131,6 +131,8 @@ def delete_board(token, board_id):
     db.session.execute(delete(BoardElement).where(BoardElement.board_id == row.id))
     db.session.delete(row)
     db.session.commit()
+    from .meetings import stop_board_presentation
+    stop_board_presentation(room.id, board_id)
     socketio.emit('board:removed', {'id': board_id}, to=f'whiteboard:{room.id}:{board_id}')
     changed(room)
     return {'ok': True}

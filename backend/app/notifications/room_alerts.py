@@ -143,6 +143,8 @@ def alert_data(row, room):
         url = root + "?view=settings&section=permissions"
     elif source["kind"] == "room":
         url = root
+    elif source["kind"] == "meeting":
+        url = root + "?view=meeting"
     else:
         original = resolve_source(room, source)
         url = original["url"] if original else root
@@ -189,6 +191,16 @@ def publication_alerts(room_id, actor_id, source_kind, item_id, title):
         for user in _eligible_recipients(room_id, actor_id, key)
     }
     return _save_room_alerts(alerts)
+
+
+def meeting_alerts(room, actor_id, code):
+    key = f'meeting:{code}'
+    return _save_room_alerts({
+        user: RoomAlert(room_id=room.id, user_id=user, kind='meeting', event_key=key,
+                       group_key=key, title='A room meeting has started',
+                       source={'kind': 'meeting', 'id': code})
+        for user in _eligible_recipients(room.id, actor_id, key)
+    })
 
 
 def message_alerts(message):

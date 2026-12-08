@@ -9,7 +9,7 @@ import { ToolProvider } from '../whiteboard/context/ToolContext';
 import '../whiteboard/whiteboard.css';
 import styles from './Meeting.module.css';
 
-function MeetingCanvas() {
+function MeetingCanvas({ autoFit }) {
     const { board, connection, elements, clear, problem, fatalError, saving } = useBoard();
     const [confirm, setConfirm] = useState(false);
     const [clearing, setClearing] = useState(false);
@@ -42,7 +42,7 @@ function MeetingCanvas() {
         </header>
         {board && <>
             <Menu />
-            <BoardZoom />
+            <BoardZoom fitControl autoFit={autoFit} />
         </>}
         {(problem || (connection !== 'live' && board)) && <p className="board-notice" role="status">
             {problem || 'Reconnecting to the whiteboard…'}
@@ -63,10 +63,10 @@ function MeetingCanvas() {
     </div>;
 }
 
-export default function MeetingBoard({ room, socket, active }) {
+export default function MeetingBoard({ room, socket, active, autoFit }) {
     return <BoardProvider room={room} meetingSocket={socket}>
         <ToolProvider>
-            {active && <div className={`compose-whiteboard ${styles.meetingCanvas}`}><MeetingCanvas /></div>}
+            {active && <div className={`compose-whiteboard ${styles.meetingCanvas}`}><MeetingCanvas autoFit={autoFit} /></div>}
         </ToolProvider>
     </BoardProvider>;
 }

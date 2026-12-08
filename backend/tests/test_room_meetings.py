@@ -2,7 +2,11 @@ import unittest
 from uuid import uuid4
 
 import test_messaging as fixtures
-from app.extensions import socketio
+from app.extensions import db, socketio
+from app.models import PushSubscription, Room, RoomAlert, RoomAlertSetting, RoomPushDelivery, UserSettings
+from app.models.messaging import utc_now
+from app.models.meetings import RoomMeeting
+from app.notifications.room_push import delivery_window, push_content
 from app.rooms.meetings import NAMESPACE, close_call
 
 
@@ -69,6 +73,66 @@ class RoomMeetingsTest(unittest.TestCase):
         project_code = self.start()
         self.assertNotEqual(project_code, code)
         self.assertEqual(self.start(), project_code)
+
+    def test_start_notifies_other_members_once_and_only_pushes_while_active(self):
+        db.session.add_all([
+            RoomAlertSetting(room_id=self.room_id, user_id=4),
+            UserSettings(user_id=2, notifications_enabled=True, push_enabled=True),
+            PushSubscription(user_id=2, endpoint_hash='member', endpoint='https://push.example.test/member',
+                             p256dh='key', auth='auth'),
+        ])
+        db.session.commit()
+        self.sign_in(2)
+        watcher = socketio.test_client(self.app, flask_test_client=self.client,
+                                       auth={'csrfToken': self.headers()['X-CSRFToken']})
+        self.addCleanup(watcher.disconnect)
+        self.assertEqual(watcher.get_received(), [])
+        self.sign_in(1)
+        code = self.start()
+        self.assertEqual(self.start(), code)
+        self.assertEqual([event['name'] for event in watcher.get_received()], ['notifications:changed'])
+        alerts = db.session.scalars(db.select(RoomAlert).where(RoomAlert.kind == 'meeting')).all()
+        self.assertEqual([row.user_id for row in alerts], [2])
+        [delivery] = db.session.scalars(db.select(RoomPushDelivery)).all()
+        sub = db.session.get(PushSubscription, delivery.subscription_id)
+        meeting = db.session.get(RoomMeeting, self.room_id)
+        self.assertEqual(delivery_window(alerts[0], sub, utc_now())[1], meeting.expires_at)
+        self.assertEqual(push_content(alerts[0], db.session.get(Room, self.room_id))['title'], 'Meeting started')
+        self.sign_in(2)
+        inbox = self.client.get('/api/notifications/room-activity').json['notifications']
+        self.assertEqual(inbox[0]['url'], f'/dashboard/rooms/{self.token}?view=meeting')
+        self.sign_in(1)
+        self.assertEqual(self.write(self.base + '/meeting/' + code, method='DELETE').status_code, 200)
+        self.assertIsNone(delivery_window(alerts[0], sub, utc_now()))
+
+    def test_board_presentation_is_shared_with_current_and_later_participants(self):
+        self.settings(whiteboardEnabled=True)
+        board = self.write(self.base + '/whiteboards', {'title': 'Planning'}).json['id']
+        code = self.start()
+        owner = self.call_socket(1)
+        member = self.call_socket(2)
+        self.connect_to(owner, code)
+        self.connect_to(member, code)
+        self.assertEqual(self.emit(owner, 'present', {'view': 'saved', 'boardId': -1})['status'], 404)
+        for view in ('sketch', 'visual', 'saved'):
+            member.get_received(NAMESPACE)
+            result = self.emit(owner, 'present', {'view': view, 'boardId': board})
+            self.assertTrue(result['ok'], result)
+            [event] = member.get_received(NAMESPACE)
+            self.assertEqual(event['name'], 'meeting:presentation')
+            presentation = event['args'][0]['presentation']
+            self.assertEqual(presentation['view'], view)
+            self.assertEqual(presentation['boardId'], board if view == 'saved' else None)
+        late = self.call_socket(4)
+        self.assertEqual(self.connect_to(late, code)['presentation'], presentation)
+        self.assertEqual(self.emit(member, 'present', {'view': None})['status'], 409)
+        self.sign_in(1)
+        self.assertEqual(self.write(self.base + '/whiteboards/' + str(board), method='DELETE').status_code, 200)
+        self.assertIsNone(late.get_received(NAMESPACE)[-1]['args'][0]['presentation'])
+        self.assertTrue(self.emit(owner, 'present', {'view': 'sketch'})['ok'])
+        owner.disconnect(namespace=NAMESPACE)
+        events = [event for event in late.get_received(NAMESPACE) if event['name'] == 'meeting:presentation']
+        self.assertIsNone(events[-1]['args'][0]['presentation'])
 
     def test_meeting_data_stays_scoped_and_is_discarded_on_end(self):
         code = self.start()

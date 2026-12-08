@@ -1,5 +1,5 @@
 import { lazy, memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import LazyPanel from '../../components/LazyPanel';
 import Modal from '../../components/Modal';
@@ -24,22 +24,25 @@ const tools = [
     ['visual', 'Visual Board', 'Open the room’s shared pins.', 'pin'],
 ];
 
+const presentable = { sketch: 'Meeting whiteboard', saved: 'Room whiteboard', visual: 'Visual Board' };
 const controls = [
     ['microphone', 'Unmute', 'Mute', 'Mic'],
     ['camera', 'Turn camera on', 'Turn camera off', 'Camera'],
-    ['sharing', 'Share screen', 'Stop sharing', 'Share'],
+    ['swap', 'Switch camera', 'Switching camera…', 'Switch'],
     ['hand', 'Raise hand', 'Lower hand', 'Hand'],
+    ['sharing', 'Share screen', 'Stop screen sharing', 'Share'],
 ];
 
 const controlPaths = {
     microphone: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-3 0h6',
     camera: 'M3 6h12v12H3zM15 10l6-4v12l-6-4',
+    swap: 'M7 7h2l1.4-2h3.2L15 7h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM15 12a3 3 0 0 0-5.1-2.1L8.5 11m0-2v2h2m-1.5 1a3 3 0 0 0 5.1 2.1l1.4-1.1m0 2v-2h-2',
     sharing: 'M3 4h18v13H3zM8 21h8m-4-4v4m0-13v5m-3-2 3-3 3 3',
     hand: 'M7 12V7a1.5 1.5 0 0 1 3 0v3-6a1.5 1.5 0 0 1 3 0v6-5a1.5 1.5 0 0 1 3 0v5-3a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-13 3l-2-4a1.5 1.5 0 0 1 3-1z',
 };
 
 function ControlIcon({ kind, off }) {
-    return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.6"
+    return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={controlPaths[kind]} />{off && <path d="M3 3l18 18" />}
     </svg>;
@@ -48,9 +51,9 @@ function ControlIcon({ kind, off }) {
 function MeetingChoices({ title, choices, active, onChoose, onClose }) {
     return <Modal title={title} onClose={onClose} focusField={false}>
         <div className={styles.choices}>
-            {choices.map(([value, name, description, icon]) => <button key={value} type="button"
-                className={styles.choice} data-selected={active === value} onClick={() => onChoose(value)}>
-                <span className={styles.choiceIcon}><RoomIcon name={icon} size={19} /></span>
+            {choices.map(([value, name, description, icon, disabled]) => <button key={value} type="button"
+                className={styles.choice} data-selected={active === value} disabled={disabled} onClick={() => onChoose(value)}>
+                <span className={styles.choiceIcon}>{icon === 'sharing' ? <ControlIcon kind="sharing" /> : <RoomIcon name={icon} size={19} />}</span>
                 <span className={styles.choiceContent}><strong>{name}</strong><small>{description}</small></span>
                 {active === value && <span className={styles.choiceCurrent}>Open</span>}
             </button>)}
@@ -76,15 +79,25 @@ const Stream = memo(function Stream({ stream, muted, visual, onPlaybackBlocked }
 
 export default function Meeting({ token, meetingId, room, members, revision, canEnd, backUrl, onRefresh }) {
     const meeting = useMeeting(token, meetingId);
+    const [params] = useSearchParams();
     const [selectedTab, setTab] = useState('call');
+    const [dismissedPresentation, setDismissedPresentation] = useState(null);
     const roomBoardEnabled = room.settings.whiteboardEnabled;
-    const tab = selectedTab === 'saved' && !roomBoardEnabled ? 'call' : selectedTab;
+    const presentation = meeting.presentation?.view === 'saved' && !roomBoardEnabled ? null : meeting.presentation;
+    const following = !!presentation && presentation.id !== dismissedPresentation;
+    const activeTab = following ? presentation.view : selectedTab;
+    const tab = activeTab === 'saved' && !roomBoardEnabled ? 'call' : activeTab;
+    const presenting = !!presentation && presentation.presenter === meeting.self;
+    const savedBoardId = Number(params.get('whiteboard')) || null;
     const boardActive = tab === 'sketch' || tab === 'saved';
     const toolsActive = tab === 'tasks' || tab === 'visual';
     const [boardOpened, setBoardOpened] = useState(false);
+    if (tab === 'sketch' && !boardOpened) setBoardOpened(true);
     const [panel, setPanel] = useState(null);
     const [dialog, setDialog] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [presentationBusy, setPresentationBusy] = useState(false);
+    const [presentationError, setPresentationError] = useState('');
     const [notice, setNotice] = useState('');
     const [copied, setCopied] = useState(false);
     const [link, setLink] = useState('');
@@ -135,9 +148,21 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     }
 
     function openView(view) {
-        if (view === 'sketch') setBoardOpened(true);
+        setDismissedPresentation(view === presentation?.view ? null : presentation?.id);
         setTab(view);
         setDialog(null);
+    }
+
+    async function presentBoard(view) {
+        setPresentationError('');
+        setPresentationBusy(true);
+        try {
+            await meeting.send('present', { view, boardId: view === 'saved' ? savedBoardId : null });
+        } catch (failure) {
+            setPresentationError(failure.message);
+        } finally {
+            setPresentationBusy(false);
+        }
     }
 
     function togglePanel(name) {
@@ -160,15 +185,15 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 <span className={styles.meetingMark}><RoomIcon name="meeting" size={20} /></span>
                 <div className={styles.heading}>
                     <h1>{room.roomName}</h1>
-                    <span className={styles.connection} data-live={ready} role="status">
-                    {ready ? 'Live meeting' : ended ? 'Outside meeting' : meeting.connection === 'reconnecting' ? 'Reconnecting…' : 'Joining…'}
-                    </span>
+                    {!ready && !ended && <span className={styles.connection} role="status">
+                        {meeting.connection === 'reconnecting' ? 'Reconnecting…' : 'Joining…'}
+                    </span>}
                 </div>
             </div>
             <div className={styles.headerActions}>
                 {!ended && <button type="button" className={styles.copyButton} onClick={copyLink}
                     aria-label={copied ? 'Meeting link copied' : 'Copy meeting link'}>
-                    <RoomIcon name="link" size={19} />
+                    <RoomIcon name="link" size={21} />
                     <span className={styles.copyLabel} role="status">{copied ? 'Link copied' : 'Copy link'}</span>
                 </button>}
             </div>
@@ -199,6 +224,20 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 </button>
             </nav>
             {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
+            {presentation ? <div className={styles.presentation}>
+                <p role="status"><RoomIcon name="board" size={19} />
+                    <span>{presenting ? 'You’re presenting' : presentation.name + ' is presenting'} · {presentable[presentation.view]}</span>
+                </p>
+                {!following && <button type="button" onClick={() => { setDismissedPresentation(null); setPanel(null); }}>Open board</button>}
+                {presenting && <button type="button" disabled={!ready || presentationBusy} onClick={() => presentBoard(null)}>Stop presenting</button>}
+            </div> : presentable[tab] && <div className={styles.presentation}>
+                <button type="button" className={styles.presentButton}
+                    disabled={!ready || presentationBusy || (tab === 'saved' && !savedBoardId)}
+                    onClick={() => presentBoard(tab)}>
+                    <ControlIcon kind="sharing" /> Present board
+                </button>
+            </div>}
+            {presentationError && <p className={styles.feedback} role="alert">{presentationError}</p>}
             <div className={styles.body} data-panel={!!panel}>
                 <div className={styles.stage}>
                     <div className={styles.tiles} data-hidden={tab !== 'call'} data-count={people.length} aria-hidden={tab !== 'call'} aria-label="Call participants">
@@ -224,14 +263,16 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                     </div>
                     {boardOpened && meeting.boardSocket && <div className={styles.toolContent} hidden={tab !== 'sketch'}>
                         <LazyPanel resetKey={meetingId}>
-                            <MeetingBoard room={room} socket={meeting.boardSocket} active={tab === 'sketch'} />
+                            <MeetingBoard room={room} socket={meeting.boardSocket} active={tab === 'sketch'} autoFit={following && !presenting} />
                         </LazyPanel>
                     </div>}
                     {tab !== 'call' && tab !== 'sketch' && <div className={styles.toolContent}>
                         <LazyPanel resetKey={tab}>
-                            {tab === 'saved' ? <RoomWhiteboard room={room} revision={revision} /> :
+                            {tab === 'saved' ? <RoomWhiteboard room={room} revision={revision} inMeeting
+                                presentedBoardId={following ? presentation.boardId : null} autoFit={following && !presenting} /> :
                                     tab === 'tasks' ? <RoomTasks room={room} members={members} /> :
-                                        <VisualBoard room={room} members={members} revision={revision} />}
+                                        <VisualBoard key={following && !presenting ? presentation.id : 'visual'}
+                                            room={room} members={members} revision={revision} />}
                         </LazyPanel>
                     </div>}
                 </div>
@@ -264,36 +305,48 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             </div>
             <footer className={styles.footer} aria-label="Call controls">
                 <div className={styles.mediaControls}>
-                    {controls.map(([kind, off, on, label]) => <button key={kind} type="button" aria-pressed={meeting.status[kind]}
-                        aria-label={meeting.status[kind] ? on : off}
-                        disabled={(!ready && !meeting.status[kind]) || (kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia)}
-                        onClick={() => meeting.toggle(kind)}
-                        title={kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia
-                            ? 'Screen sharing is unavailable on this device' : meeting.status[kind] ? on : off}>
-                        <ControlIcon kind={kind} off={(kind === 'camera' || kind === 'microphone') && !meeting.status[kind]} />
-                        <span className={styles.mediaLabel}>{label}</span>
-                    </button>)}
+                    {controls.map(([kind, off, on, label]) => {
+                        if (kind === 'swap' && !meeting.canSwitchCamera) return null;
+                        if (kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia) return null;
+                        const swap = kind === 'swap';
+                        const enabled = swap ? meeting.switchingCamera : meeting.status[kind];
+                        const title = enabled ? on : off;
+                        return <button key={kind} type="button" className={kind === 'sharing' ? styles.screenControl : undefined}
+                            aria-pressed={swap ? undefined : enabled} aria-label={title} title={title}
+                            disabled={(!ready && !enabled) || ((swap || kind === 'camera') && meeting.switchingCamera)}
+                            onClick={swap ? meeting.switchCamera : () => meeting.toggle(kind)}>
+                            <ControlIcon kind={kind} off={(kind === 'camera' || kind === 'microphone') && !enabled} />
+                            <span className={styles.mediaLabel}>{label}</span>
+                        </button>;
+                    })}
                 </div>
                 <div className={styles.callActions}>
                     <button type="button" className={styles.panelButton} aria-label={unread ? 'Chat, unread messages' : 'Chat'}
                         aria-expanded={panel === 'chat'} onClick={() => togglePanel('chat')}>
-                        <RoomIcon name="chat" size={20} /><span className={styles.actionLabel}>Chat</span>
+                        <RoomIcon name="chat" size={23} /><span className={styles.actionLabel}>Chat</span>
                         {unread && <span className={styles.unread} aria-hidden="true" />}
                     </button>
                     <button type="button" className={styles.panelButton} aria-label={`People, ${people.length} in meeting`}
                         aria-expanded={panel === 'people'} onClick={() => togglePanel('people')}>
-                        <RoomIcon name="people" size={20} /><span className={styles.actionLabel}>People <span>{people.length}</span></span>
+                        <RoomIcon name="people" size={23} /><span className={styles.actionLabel}>People <span>{people.length}</span></span>
                     </button>
                     <button type="button" className={styles.leave} aria-haspopup="dialog" aria-label="Leave call"
                         title="Leave call" onClick={() => { setNotice(''); setDialog('leave'); }}>
-                        <RoomIcon name="hangup" size={21} /><span className={styles.actionLabel}>Leave</span>
+                        <RoomIcon name="hangup" size={24} /><span className={styles.actionLabel}>Leave</span>
                     </button>
                 </div>
             </footer>
             {dialog === 'whiteboard' && <MeetingChoices title="Open a whiteboard" choices={roomBoardEnabled ? boards : boards.slice(0, 1)}
                 active={tab} onChoose={openView} onClose={() => setDialog(null)} />}
-            {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={tools}
-                active={tab} onChoose={openView} onClose={() => setDialog(null)} />}
+            {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={navigator.mediaDevices?.getDisplayMedia
+                ? [...tools, ['sharing', meeting.status.sharing ? 'Stop screen sharing' : 'Share screen',
+                    'Share a screen, window, or tab with the call.', 'sharing', !ready && !meeting.status.sharing]]
+                : tools} active={tab} onChoose={view => {
+                    if (view === 'sharing') {
+                        meeting.toggle('sharing');
+                        setDialog(null);
+                    } else openView(view);
+                }} onClose={() => setDialog(null)} />}
             {dialog === 'leave' && <Modal title="Leave call?" onClose={() => setDialog(null)} busy={busy} focusField={false}>
                 <div className={styles.choices}>
                     {busy ? <span className={styles.choice} aria-disabled="true">

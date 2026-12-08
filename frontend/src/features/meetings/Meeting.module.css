@@ -32,7 +32,7 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-    min-height: 42px;
+    min-height: 46px;
     padding: 7px 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
@@ -56,23 +56,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: max(12px, env(safe-area-inset-top)) var(--meeting-inset) 12px;
+    padding: max(8px, env(safe-area-inset-top)) var(--meeting-inset) 8px;
     border-bottom: 1px solid var(--border-soft);
 }
 .identity { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .meetingMark { width: 42px; height: 42px; border-radius: var(--radius-md); }
 .heading { min-width: 0; }
 .heading h1 {
-    margin: 0 0 3px;
+    margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font: 740 clamp(1rem, 3vw, 1.37rem)/1.15 var(--font-display);
 }
-.connection { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-secondary); font-size: .72rem; }
-.connection::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
-.connection[data-live='true'] { color: var(--success); }
-.connection[data-live='true']::before { background: currentColor; }
+.connection { display: block; margin-top: 3px; color: var(--text-secondary); font-size: .72rem; }
 .headerActions, .mediaControls, .callActions { display: flex; align-items: center; gap: 6px; }
 .headerActions { flex: none; }
 
@@ -94,6 +91,32 @@
 .body { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0; background: var(--meeting-stage); }
 .body[data-panel='true'] { grid-template-columns: minmax(0, 1fr) clamp(260px, 28%, 370px); }
 .stage { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.presentation {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: end;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 4px var(--meeting-inset);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-soft);
+}
+.presentation p {
+    display: flex;
+    flex: 1 1 155px;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    margin: 0;
+    color: var(--accent-strong);
+    font-size: .8rem;
+    font-weight: 650;
+}
+.presentation p svg { flex: none; }
+.presentation p span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentation .presentButton { color: var(--accent-strong); border-color: var(--accent-border); }
+.presentation button svg { width: 20px; height: 20px; }
 
 .tiles {
     --tile-columns: 3;
@@ -162,6 +185,7 @@
 .waiting { margin: auto; color: var(--text-secondary); }
 .toolContent { grid-area: 1 / 1; min-width: 0; min-height: 0; overflow: auto; background: var(--surface); color: var(--text); }
 .toolContent[hidden] { display: none; }
+.toolContent > :global(.compose-whiteboard) { min-height: 0; }
 .toolContent .meetingCanvas {
     --board-canvas: var(--meeting-stage);
     --board-grid: color-mix(in srgb, var(--accent) 38%, var(--board-canvas));
@@ -265,12 +289,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 7px 18px;
-    padding: 9px var(--meeting-inset) max(9px, env(safe-area-inset-bottom));
+    padding: 8px var(--meeting-inset) max(8px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: var(--surface);
 }
 .mediaControls { padding-inline-end: 15px; border-inline-end: 1px solid var(--border); }
-.footer button { white-space: nowrap; }
+.footer button { min-height: 50px; min-width: 48px; white-space: nowrap; }
+.footer button svg { flex: none; }
 .panelButton { position: relative; }
 .unread { position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--action); box-shadow: 0 0 0 2px var(--surface); }
 .dialogActions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 12px; }
@@ -321,8 +346,18 @@
 }
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
     .mediaLabel, .actionLabel, .copyLabel { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
-    .meeting :is(.mediaControls, .callActions) button, .meeting .copyButton { min-width: 44px; min-height: 44px; padding: 0; }
-    .meeting .leave { min-width: 48px; }
+    .meeting .copyButton { min-width: 46px; padding: 0; }
+    .meeting :is(.mediaControls, .callActions) button { width: 52px; min-height: 48px; padding: 0; }
+}
+@media (max-width: 560px) {
+    .footer { padding-inline: 4px; column-gap: 4px; }
+    .mediaControls, .callActions { gap: 4px; }
+    .meeting :is(.mediaControls, .callActions) button {
+        width: clamp(44px, calc((100vw - 32px) / 7), 54px);
+        min-width: 44px;
+        min-height: 48px;
+    }
+    .meeting button.screenControl { display: none; }
 }
 @media (max-width: 480px) {
     .meetingMark { display: none; }
@@ -331,14 +366,15 @@
     .headerActions button, .headerActions .quiet { padding-inline: 7px; font-size: .77rem; }
     .tiles { align-content: safe center; }
     .tile { min-height: 98px; }
-    .footer { padding-inline: 5px; column-gap: 6px; }
-    .mediaControls, .callActions { gap: 4px; }
-    .tools { gap: 2px; }
-    .tools button { padding-inline: 8px; }
-    .footer button, .footer .leave { min-height: 44px; padding-inline: 8px; font-size: .77rem; }
-    .footer button svg { width: 19px; height: 19px; }
+    .tools { gap: 3px; }
+    .tools button { flex: 1 0 auto; padding-inline: 6px; }
     .chatForm textarea { font-size: 16px; }
-    .meetingCanvas :global(.tool-btn) { width: clamp(26px, 8vw, 38px); height: 42px; }
+    .toolContent :global(.tool-btn) { width: clamp(26px, 8vw, 42px); height: 44px; }
+    .toolContent :global(.zoom button) { min-height: 40px; }
+}
+@media (max-width: 339px) {
+    .footer { padding-inline: 0; column-gap: 2px; }
+    .mediaControls, .callActions { gap: 2px; }
 }
 @media (max-height: 435px) and (orientation: landscape) {
     .sidePanel { inset: 0 0 0 auto; width: min(315px, 54%); height: 100%; border-radius: 0; }

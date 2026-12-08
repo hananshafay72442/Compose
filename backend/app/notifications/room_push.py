@@ -8,10 +8,11 @@ from ..extensions import db
 from ..models import (Announcements,Room,RoomMember,RoomAlert,RoomAlertSetting,RoomDeadline,RoomTask,
                       RoomPushDelivery,PushDelivery,PushSubscription,UserSettings,Resource,Note)
 from ..models.messaging import RoomMessage, utc_now
+from ..models.meetings import RoomMeeting
 from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts, preview
 
 LABELS={'due15':'Due in 15 minutes', 'due_now':'Deadline reached', 'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
-        'announcement':'New announcement','deadline_created':'New deadline',
+        'announcement':'New announcement','deadline_created':'New deadline','meeting':'Meeting started',
         'assignment':'Task assignment','approval':'Review decision'}
 
 def push_configured():
@@ -49,6 +50,11 @@ def delivery_window(alert, sub, now):
             return None
     ready_at = now
     expires_at = None
+    if alert.kind == 'meeting':
+        meeting = db.session.get(RoomMeeting, alert.room_id)
+        if not meeting or meeting.code != alert.source.get('id') or meeting.expires_at <= now:
+            return None
+        expires_at = meeting.expires_at
     if alert.kind in ('due','due15','due_now'):
         source=alert.source
         model=RoomDeadline if source.get('kind')=='deadline' else RoomTask if source.get('kind')=='task' else None
@@ -168,6 +174,8 @@ def push_content(alert, room):
     elif kind == 'room' and alert.kind == 'approval':
         label = 'Room access approved'
         body = preview(alert.title,150)
+    elif kind == 'meeting':
+        body = 'Open Compose to join the call.'
     else:
         body = preview(alert.title,150) or 'Room activity'
     content = alert_data(alert, room)

@@ -130,7 +130,7 @@ function BoardHeader({ switcher }) {
   );
 }
 
-function Editor({ switcher }) {
+function Editor({ switcher, inMeeting, autoFit }) {
   const { board, connection, problem, fatalError, readOnly } = useBoard();
   return (
     <div className="app">
@@ -139,7 +139,7 @@ function Editor({ switcher }) {
       {board && (
         <>
           <Menu />
-          <BoardZoom />
+          <BoardZoom fitControl={inMeeting} autoFit={autoFit} />
         </>
       )}
       {(problem || readOnly) && (
@@ -171,7 +171,7 @@ function Editor({ switcher }) {
   );
 }
 
-export default function RoomWhiteboard({ room, revision }) {
+export default function RoomWhiteboard({ room, revision, inMeeting, presentedBoardId, autoFit }) {
   const [params, setParams] = useSearchParams();
   const [catalog, setCatalog] = useState(null),
     [error, setError] = useState(""),
@@ -210,10 +210,11 @@ export default function RoomWhiteboard({ room, revision }) {
     };
   }, [path, revision]);
   const requested = Number(params.get("whiteboard"));
-  const selected =
-    catalog?.boards.find((row) => row.id === requested) || catalog?.boards[0];
+  const selected = presentedBoardId
+    ? catalog?.boards.find((row) => row.id === presentedBoardId)
+    : catalog?.boards.find((row) => row.id === requested) || catalog?.boards[0];
   useEffect(() => {
-    if (selected && String(selected.id) !== params.get("whiteboard"))
+    if (!presentedBoardId && selected && String(selected.id) !== params.get("whiteboard"))
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
@@ -222,7 +223,7 @@ export default function RoomWhiteboard({ room, revision }) {
         },
         { replace: true, preventScrollReset: true },
       );
-  }, [selected, params, setParams]);
+  }, [selected, presentedBoardId, params, setParams]);
   function choose(id) {
     setParams(
       (current) => {
@@ -286,8 +287,10 @@ export default function RoomWhiteboard({ room, revision }) {
             onRemoved={load}
           >
             <Editor
+              inMeeting={inMeeting}
+              autoFit={autoFit}
               switcher={
-                <BoardSwitcher
+                presentedBoardId ? <div className="board-name"><h1>{selected.title}</h1></div> : <BoardSwitcher
                   catalog={catalog}
                   selected={selected}
                   onChoose={choose}
@@ -301,7 +304,7 @@ export default function RoomWhiteboard({ room, revision }) {
             className="board-catalog-loading"
             role={error ? "alert" : "status"}
           >
-            {error || "Opening whiteboards…"}
+            {error || (catalog && presentedBoardId ? "This room whiteboard is no longer available." : "Opening whiteboards…")}
             {error && (
               <button type="button" onClick={load}>
                 Try again

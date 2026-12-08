@@ -13,11 +13,13 @@ from flask_socketio import join_room
 
 from . import rooms_bp
 from .permissions import MODERATORS, RoomAccessError, require_room
+from .whiteboards import find_board
 from .permission_policy import is_suspended
 from ..auth.services import session_user
 from ..extensions import db, socketio
 from ..messaging.events import connect
 from ..models.meetings import RoomMeeting
+from ..notifications.room_alerts import invalidate, meeting_alerts
 from ..whiteboard.events import action_key, normalize
 
 NAMESPACE = "/meetings"
@@ -71,6 +73,7 @@ class Call:
     next_object: int = 1
     board_generation: str = field(default_factory=lambda: token_hex(8))
     point_count: int = 0
+    presentation: dict | None = None
 
     @property
     def channel(self):
@@ -100,7 +103,23 @@ def remove_connection(sid):
         socketio.server.leave_room(sid, call.channel, namespace=NAMESPACE)
         socketio.server.leave_room(sid, call.board_channel, namespace=NAMESPACE)
         board_event(call, "peer-left", {"peer": sid})
+        if call.presentation and call.presentation["presenter"] == sid:
+            set_presentation(call, None)
         emit(call, "left", sid)
+
+
+def set_presentation(call, presentation):
+    call.presentation = presentation
+    emit(call, "presentation", {"presentation": presentation})
+
+
+def stop_board_presentation(room_id, board_id=None):
+    with state_lock:
+        for call in sessions.values():
+            current = call.presentation
+            if (call.room_id == room_id and current and current["view"] == "saved"
+                    and (board_id is None or current["boardId"] == board_id)):
+                set_presentation(call, None)
 
 
 def close_call(code, message):
@@ -165,7 +184,7 @@ def start_meeting(token):
     room, member, role = require_room(token=token)
     if not can_start(room, role):
         raise RoomAccessError("Only room admins can start meetings in this room.", 403)
-    meeting = db.session.get(RoomMeeting, room.id)
+    meeting = db.session.get(RoomMeeting, room.id, with_for_update=True)
     previous = None
     if meeting is None:
         meeting = RoomMeeting(room_id=room.id)
@@ -179,7 +198,9 @@ def start_meeting(token):
     meeting.expires_at = now() + LIFETIME
     status = {"canStart": True, "active": {"id": meeting.code, "canEnd": True}}
     room_id = room.id
+    recipients = meeting_alerts(room, member.user_id, meeting.code)
     db.session.commit()
+    invalidate(recipients)
     if previous:
         close_call(previous, "This meeting has expired.")
     socketio.emit("room:meeting", {}, to=f"workspace:{room_id}")
@@ -189,7 +210,7 @@ def start_meeting(token):
 @rooms_bp.delete("/<token>/meeting/<code>")
 def end_meeting(token, code):
     room, member, role = require_room(token=token)
-    meeting = db.session.get(RoomMeeting, room.id)
+    meeting = db.session.get(RoomMeeting, room.id, with_for_update=True)
     if not meeting or meeting.code != code:
         raise RoomAccessError("This meeting has already ended.", 404)
     if meeting.host_id != member.user_id and role not in MODERATORS:
@@ -263,7 +284,8 @@ def join(payload):
                           to=call.channel, skip_sid=sid)
         socketio.emit("board:available", {}, namespace=NAMESPACE, to=sid)
         return {"self": sid, "people": [person.public(peer) for peer, person in call.people.items()],
-                "messages": list(call.messages), "iceServers": ice_servers(member.user_id)}
+                "messages": list(call.messages), "presentation": call.presentation,
+                "iceServers": ice_servers(member.user_id)}
 
 
 def in_call(cost):
@@ -323,6 +345,30 @@ def chat(call, person, payload):
     call.messages.append(message)
     del call.messages[:-100]
     emit(call, "chat", message)
+
+
+@in_call(10)
+def present(call, person, payload):
+    view = payload.get("view")
+    current = call.presentation
+    if current and current["presenter"] != request.sid:
+        raise RoomAccessError("Someone is already presenting a board.", 409)
+    if view is None:
+        if current:
+            set_presentation(call, None)
+        return
+    if view not in ("sketch", "saved", "visual"):
+        raise RoomAccessError("Choose a board to present.")
+    board_id = None
+    if view == "saved":
+        # Admission is locked separately. Validate without taking a room write
+        # lock while holding the call lock.
+        room, _, _ = require_room(room_id=call.room_id, writing=True, lock=False)
+        if not room.whiteboard_enabled:
+            raise RoomAccessError("Whiteboard is disabled in this room.", 403)
+        board_id = find_board(room, payload.get("boardId")).id
+    set_presentation(call, {"id": token_hex(8), "presenter": request.sid, "name": person.name,
+                            "view": view, "boardId": board_id})
 
 
 def board_input(call, payload):
@@ -420,6 +466,7 @@ def disconnect(*_args):
 def register_meeting_events():
     for name, handler in {"connect": connect, "disconnect": disconnect, "meeting:join": join,
                           "meeting:signal": signal, "meeting:status": status, "meeting:chat": chat,
+                          "meeting:present": present,
                           "board:join": open_board, "board:commit": commit_board, "board:history": board_history,
                           "board:preview": board_preview, "board:clear": clear_board}.items():
         socketio.on_event(name, handler, namespace=NAMESPACE)

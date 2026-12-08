@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { roomSocket } from '../../rooms/roomSocket';
+import { elementBounds, selectableElements } from '../canvas/drawing.js';
 const BoardContext = createContext(null);
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
@@ -286,6 +287,20 @@ export function BoardProvider({ children, room, boardId, onRemoved, meetingSocke
     else socket.emit('board:preview', payload);
   }
 
+  const fitDrawing = useCallback(() => {
+    const { width, height } = surfaceSize.current;
+    if (!width || !height) return;
+    const boxes = selectableElements(elements).map(elementBounds);
+    if (!boxes.length) return;
+    const left = Math.min(...boxes.map(box => box.left));
+    const right = Math.max(...boxes.map(box => box.right));
+    const top = Math.min(...boxes.map(box => box.top));
+    const bottom = Math.max(...boxes.map(box => box.bottom));
+    const zoom = Math.max(MIN_ZOOM, Math.min(1, width * 0.8 / Math.max(1, right - left),
+      height * 0.64 / Math.max(1, bottom - top)));
+    setCamera({ zoom, x: (width - (left + right) * zoom) / 2, y: (height - (top + bottom) * zoom) / 2 });
+  }, [elements]);
+
   function zoomAt(factor, anchor) {
     setCamera((current) => {
       const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom * factor));
@@ -300,7 +315,7 @@ export function BoardProvider({ children, room, boardId, onRemoved, meetingSocke
     <BoardContext.Provider value={{
       board, elements, previews, pending, connection, people, problem, fatalError, camera,
       readOnly, saving:busy,
-      preview, zoomAt, clear: () => controls.current?.clear(),
+      preview, zoomAt, fitDrawing, clear: () => controls.current?.clear(),
       setCanvasSize: (width,height) => {surfaceSize.current={width,height};},
       pinchTo: (requested,world,screen) => {const zoom=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,requested));setCamera({zoom,x:screen.x-world.x*zoom,y:screen.y-world.y*zoom});},
       canUndo: !readOnly && connection === 'live' && !busy && history.undo.length > 0,
