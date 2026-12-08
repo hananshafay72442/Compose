@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from . import rooms_bp
 from .permissions import (MODERATORS, RoomAccessError as MessagingError, general_group_id,
                           require_admin, require_room)
+from .permission_policy import room_permission
 from .services import room_data
 from .settings import mode, permission_updates
 from .moderation_services import reason_text, record_action
@@ -147,7 +148,7 @@ def member_settings(token, user_id):
 @rooms_bp.post("/<token>/groups")
 def create_group(token):
     room, member, role = require_room(token=token)
-    if role not in MODERATORS and not room.members_can_create_groups:
+    if not room_permission(room, role, "create_groups"):
         raise MessagingError("Only room admins can create groups.", 403)
     data = payload()
     group = RoomGroup(room_id=room.id, name=name(data.get("name")))

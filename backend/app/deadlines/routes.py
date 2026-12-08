@@ -12,6 +12,7 @@ from ..models.deadlines import RoomDeadline, DeadlineCompletion, completed_for
 from ..models.messaging import utc_now
 from ..notifications.room_alerts import invalidate, publication_alerts
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
+from ..rooms.permission_policy import room_permission
 from ..rooms.moderation_services import record_action
 
 
@@ -66,7 +67,7 @@ def deadline_data(row, user_id, role):
 
 
 def can_create(room, role):
-    return room.archived_at is None and (room.event_creation_mode != 'admins' or role in MODERATORS)
+    return room.archived_at is None and room_permission(room, role, 'create_events')
 
 
 def payload():

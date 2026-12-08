@@ -10,6 +10,7 @@ from ..models.events import RoomEvent, EventReminderPreference
 from ..models.deadlines import RoomDeadline
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS, require_room
+from ..rooms.permission_policy import room_permission
 
 
 def event_data(event, user_id, role, preference=None):
@@ -121,7 +122,7 @@ def create_event():
     if not isinstance(data.get('roomToken'), str):
         raise RoomAccessError('Choose a room for the event.')
     room, member, role = require_room(token=data['roomToken'])
-    if room.event_creation_mode == 'admins' and role not in MODERATORS:
+    if not room_permission(room, role, 'create_events')
         raise RoomAccessError('Only room admins can create events here.', 403)
     values = validate(data)
     minutes = reminder_minutes(data.get('reminderMinutes'), optional=True)

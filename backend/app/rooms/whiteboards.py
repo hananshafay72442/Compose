@@ -5,6 +5,7 @@ from threading import RLock
 from sqlalchemy import select, update
 from . import rooms_bp
 from .permissions import MODERATORS, RoomAccessError, require_room
+from .permission_policy import room_permission
 from .workspace_routes import payload
 from ..extensions import db, socketio
 from ..models import Room
@@ -25,7 +26,7 @@ def ordered(fn):
 
 
 def drawing_allowed(room, role):
-    return not room.archived_at and room.whiteboard_mode != 'disabled' and (room.whiteboard_mode != 'admins' or role in MODERATORS)
+    return not room.archived_at and room_permission(room, role, 'whiteboard')
 
 
 def require_boards(token, writing=False):

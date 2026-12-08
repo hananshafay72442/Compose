@@ -5,7 +5,7 @@ from ..extensions import db
 from ..models import Room, RoomGroup, RoomMember
 from ..auth.services import session_user
 
-MODERATORS = {"owner", "admin"}
+from .permission_policy import MODERATORS, mode_allows, room_permission
 MODES = {"all", "admins", "disabled"}
 
 
@@ -62,13 +62,13 @@ def general_group_id(room_id):
 def check_group_write(room, group, member, role, *, uploading=False):
     if room.archived_at is not None:
         raise RoomAccessError("This room is archived and read-only.", 403)
-    restricted_by_mode = any(mode == "disabled" or (mode == "admins" and role not in MODERATORS)
-                             for mode in (room.messaging_mode, group.messaging_mode))
-    if (restricted_by_mode or not member.can_message) and group.id != general_group_id(room.id):
+    restricted_by_mode = not all(mode_allows(mode, role) for mode in (room.messaging_mode, group.messaging_mode))
+    if (not room_permission(room, role, "restricted_messages", member=member,
+                            group_mode=group.messaging_mode) and group.id != general_group_id(room.id)):
         if restricted_by_mode:
             raise RoomAccessError("Messaging is restricted in this group.", 403)
         raise RoomAccessError("Your messaging access has been restricted.", 403)
-    if uploading and not room.allow_uploads:
+    if uploading and not room_permission(room, role, "upload_files"):
         raise RoomAccessError("File sharing is disabled in this room.", 403)
 
 

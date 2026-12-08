@@ -15,6 +15,7 @@ from ..moellim.sharing import without_personal_copies
 from ..moellim import deadline_data as moodle_deadline_data
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS
+from ..rooms.permission_policy import room_permission
 from ..deadlines.routes import deadline_data, load_completions
 
 dashboard_bp = Blueprint('dashboard', __name__, url_prefix='/api/dashboard')
@@ -139,7 +140,7 @@ def deadlines():
         return {'id': room.id, 'token': room.token, 'name': room.room_name,
                 'archived': room.archived_at is not None,
                 'canCreate': room.archived_at is None and
-                (room.event_creation_mode != 'admins' or roles[room.id] in MODERATORS)}
+                room_permission(room, roles[room.id], 'create_events')}
     choices = [room_info(room) for room in rooms.values()]
     def serialize(item):
         if item.source == 'moellim':

@@ -13,6 +13,7 @@ from ..extensions import db, socketio
 from ..contributions import credit
 from ..models.whiteboard import BoardElement
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
+from ..rooms.permission_policy import room_permission
 
 # The existing app uses one threaded Socket.IO worker. A room lock orders its
 # join snapshot, idempotent commits and undo events in that worker.
@@ -100,7 +101,7 @@ def access(token=None, *, writing=False, lock=True):
     room, member, role = require_room(token=token, writing=writing, lock=lock)
     if not room.whiteboard_enabled:
         raise RoomAccessError("The whiteboard is disabled in this room.", 403)
-    if writing and (room.whiteboard_mode == "disabled" or (room.whiteboard_mode == "admins" and role not in MODERATORS)):
+    if writing and not room_permission(room, role, "whiteboard"):
         raise RoomAccessError("Drawing is restricted by the room settings.", 403)
     return room, member, role
 
