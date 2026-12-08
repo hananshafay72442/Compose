@@ -54,7 +54,7 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
     </>;
 }
 
-function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zone }) {
+function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zone, mobile = false }) {
     const [selectedId, setSelectedId] = useState(null);
     const [dragOffset, setDragOffset] = useState(0);
     const [settleFrom, setSettleFrom] = useState(null);
@@ -172,10 +172,23 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     const target = item && (item.composeUrl || (kind === 'deadlines' ? `/dashboard/rooms/${encodeURIComponent(item.roomToken)}?view=deadlines&deadline=${item.id}` : `/dashboard/rooms/${encodeURIComponent(item.roomToken)}`));
     const moving = items.length > 1 && (dragOffset !== 0 || settleFrom !== null);
 
-    return <section className={styles.activitySection} data-kind={kind} aria-label={title}>
+    const footer = items.length > 1 && !loading && <div className={styles.previewFooter}
+        role={mobile ? 'group' : undefined} aria-label={mobile ? 'Deadline position' : undefined}>
+        <span className={styles.positionDots} aria-hidden="true">{items.map((row, i) => <i key={row.id} data-active={i === index} />)}</span>
+        <span className={styles.previewCount}>{index + 1} / {items.length}</span>
+    </div>;
+
+    const previous = items.length > 1 && <button type="button"
+        className={`${styles.browseButton} ${styles.previous} ${styles.rippleButton}`}
+        onPointerEnter={positionRipple} onPointerDown={positionRipple}
+        aria-label={mobile ? 'Previous deadline' : `Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
+    </button>;
+
+    return <section className={`${styles.activitySection} ${mobile ? styles.mobileActivity : ''}`} data-kind={kind} aria-label={title}>
         <header className={styles.sectionHeading}>
-            <div><h2><svg className={styles.sectionIcon} viewBox="0 0 24 24" aria-hidden="true">{kind === 'deadlines' ? <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16m-11 5h6" /></> : <path d="M4 10v6h4l10 4V6L8 10H4Zm4 6 2 5h3l-2-4m10-7v6" />}</svg>{title}</h2><p>{subtitle}</p></div>
-            {kind === 'deadlines' && <Link to="/dashboard/deadlines">View all</Link>}
+            <div><h2><svg className={styles.sectionIcon} viewBox="0 0 24 24" aria-hidden="true">{kind === 'deadlines' ? <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16m-11 5h6" /></> : <path d="M4 10v6h4l10 4V6L8 10H4Zm4 6 2 5h3l-2-4m10-7v6" />}</svg>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+            {kind === 'deadlines' && <Link to="/dashboard/deadlines">{mobile ? 'All deadlines' : 'View all'}</Link>}
         </header>
         {loading ? <div className={styles.loadingRow} role="status" aria-label={`Loading dashboard ${kind}`}>
             <SkeletonBar width="75%" height={15} />
@@ -189,9 +202,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             onPointerLeave={event => { if (event.pointerType === 'mouse' && pointer.current?.axis !== 'x') pointer.current = null; }}
             onPointerCancel={cancelDrag} onLostPointerCapture={event => { if (event.target === event.currentTarget) cancelDrag(event); }}
             onClickCapture={preventDragClick} onDragStart={event => { if (items.length > 1) event.preventDefault(); }}>
-            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
-            </button>}
+            {!mobile && previous}
             <div ref={viewport} className={styles.previewContent}>
                 {kind === 'deadlines' && <div className={styles.previewSizer} aria-hidden="true" inert>
                     {items.map(row => <div key={row.id} className={styles.activityLink}>
@@ -211,11 +222,13 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
                     </div>}
                 </div>
             </div>
-            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={`Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
+            {mobile && previous}
+            {mobile && footer}
+            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.next} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={mobile ? 'Next deadline' : `Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5" /></svg>
             </button>}
         </div>}
-        {items.length > 1 && !loading && <div className={styles.previewFooter}><span className={styles.positionDots} aria-hidden="true">{items.map((row, i) => <i key={row.id} data-active={i === index} />)}</span><span className={styles.previewCount}>{index + 1} / {items.length}</span></div>}
+        {!mobile && footer}
     </section>;
 }
 
@@ -254,7 +267,11 @@ export default function DashboardPage({ mobile = false }) {
 
     const zone = settings?.timezone || timeZone();
     const firstName = user?.name?.trim().split(/\s+/)[0] || 'there';
-    if (mobile) return <MobileDashboard data={data} loading={loading} error={error} zone={zone} firstName={firstName} retry={() => { setLoading(true); setAttempt(value => value + 1); }} />;
+    if (mobile) return <MobileDashboard data={data} error={error} zone={zone} firstName={firstName}
+        retry={() => { setLoading(true); setAttempt(value => value + 1); }}>
+        <ActivitySection title="Deadlines" kind="deadlines" items={data?.deadlines}
+            loading={!data && loading} empty={error ? 'Deadlines are unavailable.' : 'You have no open deadlines.'} zone={zone} mobile />
+    </MobileDashboard>;
     return <section className={styles.dashboard} aria-label="Dashboard">
         <header className={styles.welcome}>
             <div><span className={styles.eyebrow}>Your workspace</span><h1>Welcome back, {firstName}.</h1></div>

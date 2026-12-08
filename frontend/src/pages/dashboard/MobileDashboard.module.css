@@ -21,10 +21,10 @@
 
 .welcomeMain {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(70px, 36%);
+    grid-template-columns: minmax(0, 1fr) minmax(85px, 42%);
     align-items: center;
     gap: 5px;
-    min-height: 116px;
+    min-height: 112px;
 }
 .welcomeCopy { min-width: 0; }
 .welcome p { margin-bottom: 7px; color: var(--text-secondary); font-size: .78rem; font-weight: 750; }
@@ -45,24 +45,12 @@
     font-weight: 850;
     letter-spacing: -.06em;
 }
-.welcomeArt { min-width: 0; }
-.welcomeArt svg { display: block; width: 100%; height: auto; }
+.welcomeArt { display: block; width: 100%; height: auto; min-width: 0; }
 
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .sectionHead h2 { margin: 0; font: 800 1.12rem/1.25 var(--font-body); letter-spacing: -.03em; }
-.sectionHead a {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    min-height: 44px;
-    color: var(--accent-strong);
-    font-size: .78rem;
-    font-weight: 750;
-    white-space: nowrap;
-    text-decoration: none;
-}
 
-.priority, .empty, .announcement {
+.announcement {
     display: flex;
     align-items: center;
     gap: 13px;
@@ -74,76 +62,20 @@
     color: var(--text);
     text-decoration: none;
 }
-.priority {
-    border-color: var(--accent-border);
-    box-shadow: 0 7px 20px -16px var(--accent-strong);
-}
-.priority > svg, .announcement > svg, .roomCardTop > svg { flex: none; color: var(--accent-strong); }
-
-.dateTile {
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 3px;
-    flex: none;
-    width: 56px;
-    min-height: 70px;
-    border-radius: 11px;
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-}
-.dateTile small { font-size: .67rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-.dateTile strong { font-size: 1.6rem; line-height: 1; font-weight: 800; }
-.deadlineBody { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.deadlineBody h3 { margin: 4px 0 2px; font-size: .98rem; line-height: 1.3; font-weight: 800; }
-.status {
-    display: inline-block;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-    font-size: .67rem;
-    font-weight: 800;
-}
-.priority[data-state='overdue'] .status { background: var(--error-surface); color: var(--error-room); }
-.deadlineBody :is(p, time), .roomCard small, .rowCopy small, .empty p {
-    color: var(--text-muted);
-    font-size: .76rem;
-    line-height: 1.5;
-}
-
-.roomGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(29%, 1fr)); gap: clamp(6px, 2vw, 12px); }
-.roomCard {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-    gap: 6px;
-    min-width: 0;
-    padding: clamp(8px, 2.6vw, 14px);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--surface);
-    color: var(--text);
-    text-decoration: none;
-}
-.roomCardTop { display: flex; gap: 4px; align-items: center; justify-content: space-between; margin-bottom: 3px; }
-.roomPicture, .mark { flex: none; width: 36px; height: 36px; }
-.roomCard strong, .rowCopy strong { font-size: .86rem; line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
-.roomCard strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.roomCard small { font-size: .7rem; }
-.roomCard:only-child {
-    grid-template: auto auto / auto minmax(0, 1fr) auto;
-    column-gap: 10px;
-    row-gap: 3px;
-    align-items: center;
-    padding: 11px 13px;
-}
-.roomCard:only-child .roomCardTop { display: contents; }
-.roomCard:only-child .roomPicture { grid-area: 1 / 1 / span 2; }
-.roomCard:only-child strong { grid-area: 1 / 2; }
-.roomCard:only-child small { grid-area: 2 / 2; }
-.roomCard:only-child .roomCardTop > svg { grid-area: 1 / 3 / span 2; }
+.announcement > svg { flex: none; color: var(--accent-strong); }
 .rowCopy { display: grid; gap: 3px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mark { display: grid; place-items: center; border-radius: 10px; color: var(--accent-strong); background: var(--accent-soft); }
+.rowCopy strong { font-size: .86rem; line-height: 1.3; font-weight: 800; }
+.rowCopy small { color: var(--text-muted); font-size: .76rem; line-height: 1.5; }
+.mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+}
 
 .feedback { color: var(--text-muted); font-size: .85rem; }
 .feedback button {
@@ -156,7 +88,7 @@
     cursor: pointer;
 }
 
-:is(.announcement, .priority, .roomCard):is(:hover, :active) { background: var(--accent-hover); }
+.announcement:is(:hover, :active) { background: var(--accent-hover); }
 .page :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 @media (max-width: 360px) {

@@ -160,3 +160,79 @@
 .welcome > div { min-width:0; }
 .sectionHeading > a { display:inline-flex; align-items:center; flex:none; min-height:30px; padding:4px 0; color:var(--accent-strong); font-size:11px; line-height:1.5; text-decoration:none; }
 .sectionHeading > a:hover { text-decoration:underline; text-underline-offset:3px; }
+
+.activitySection.mobileActivity {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.mobileActivity .sectionHeading { align-items: center; margin: 0; }
+.mobileActivity .sectionHeading h2 { font: 800 1.12rem/1.25 var(--font-body); letter-spacing: -.03em; }
+.mobileActivity .sectionHeading > a { min-height: 44px; font-size: .78rem; font-weight: 750; }
+
+.mobileActivity .previewRow {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 5px 9px;
+}
+.mobileActivity .previewContent {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    border: 1px solid var(--accent-border);
+    border-radius: 15px;
+    background: var(--surface);
+}
+.mobileActivity .slideTrack { align-self: stretch; }
+.mobileActivity .activityLink {
+    position: relative;
+    min-height: 144px;
+    gap: 6px;
+    padding: 14px 35px 14px 15px;
+    border-radius: 13px;
+}
+.mobileActivity .activityLink::after {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(50% - 4px);
+    inset-inline-end: 17px;
+    width: 7px;
+    height: 7px;
+    color: var(--accent-strong);
+    border: solid currentColor;
+    border-width: 0 1.6px 1.6px 0;
+    transform: rotate(-45deg);
+}
+.mobileActivity .slideTrack .activityLink { height: 100%; }
+.mobileActivity .slideNeighbor { position: absolute; }
+.mobileActivity .activityLink:focus-visible { outline-offset: -3px; }
+.mobileActivity .sourceLabel { font-size: .73rem; }
+.mobileActivity .itemTitle { font: 800 1rem/1.35 var(--font-body); }
+.mobileActivity .deadlineSchedule { gap: 6px 10px; }
+.mobileActivity .deadlineDate { min-width: 0; }
+.mobileActivity .deadlineDate .when { display: block; line-height: 1.4; }
+.mobileActivity .browseButton {
+    grid-row: 2;
+    width: 44px;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+.mobileActivity .browseButton svg { width: 21px; height: 21px; stroke-width: 2; }
+.mobileActivity .previous { grid-column: 1; }
+.mobileActivity .next { grid-column: 3; }
+.mobileActivity .previewFooter {
+    grid-area: 2 / 2;
+    justify-content: center;
+    gap: 9px;
+    min-height: 44px;
+    margin: 0;
+}
+.mobileActivity .previewCount { align-self: center; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.mobileActivity :is(.empty, .loadingRow) {
+    min-height: 74px;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--surface);
+}
