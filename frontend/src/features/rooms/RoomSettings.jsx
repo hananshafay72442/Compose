@@ -185,6 +185,7 @@ function MemberRow({ room, member, onRefresh }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [decision, setDecision] = useState('');
+    const [pendingRole, setPendingRole] = useState('');
     const editable = !room.archived && room.role === 'owner' && member.role !== 'owner';
     const canRemove = !room.archived && !room.suspended && member.id !== room.userId && member.role !== 'owner'
         && (room.role === 'owner' || (room.role === 'admin' && member.role === 'member'));
@@ -211,7 +212,7 @@ function MemberRow({ room, member, onRefresh }) {
             <small>{member.role}{!member.canMessage ? ' · Messaging restricted in other groups' : ''}</small></div>
         {editable && <div className={styles.memberControls}>
             <select aria-label={`Role for ${member.name}`} value={member.role} disabled={busy}
-                onChange={event => update({ role: event.target.value })}>
+                onChange={event => setPendingRole(event.target.value)}>
                 <option value="member">Member</option><option value="admin">Admin</option></select>
             <label>Default messaging in other groups <Switch aria-label={`Allow ${member.name} to message in other groups`} checked={member.canMessage} disabled={busy}
                 onChange={event => update({ canMessage: event.target.checked })} /></label>
@@ -220,6 +221,12 @@ function MemberRow({ room, member, onRefresh }) {
             {editable && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('transfer')}>Transfer ownership</button>}
             {canRemove && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('remove')}>Remove</button>}
         </div>}
+        {pendingRole && <ReasonDialog title="Change member role"
+            detail={`${member.name} will become ${pendingRole === 'admin' ? 'an admin' : 'a member'}.`}
+            confirm="Change role" onSubmit={async reason => {
+                await roomRequest(`/room/${room.token}/members/${member.id}`, { method: 'PATCH', body: { role: pendingRole, reason } });
+                await onRefresh().catch(() => {});
+            }} onClose={() => setPendingRole('')} />}
         {decision && <ReasonDialog title={label}
             detail={decision === 'transfer' ? `${member.name} will become the owner. You will remain an admin.` : `${member.name} will lose room access until an admin allows a new request.`}
             confirm={label} onSubmit={applyDecision} onClose={() => setDecision('')} />}

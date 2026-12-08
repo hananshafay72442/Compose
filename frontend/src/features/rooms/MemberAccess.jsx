@@ -133,6 +133,7 @@ export default function MemberAccess({ room, onRefresh }) {
                 return <article className="access-member" key={member.userId}>
                     <div className={styles.heading}><strong>{member.name} · {member.role}</strong>{member.suspended && <span>Suspended until {displayTime(member.suspendedUntil)}</span>}</div>
                     <p>Profile: {member.profileName || 'Inherited'}</p>
+                    {!!requests.filter(row => row.userId === member.userId && row.status === 'pending').length && <p>Pending requests: {requests.filter(row => row.userId === member.userId && row.status === 'pending').map(row => labels[row.capability]).join(', ')}</p>}
                     {canAssign && <label>Assign profile<select disabled={disabled} value={member.profile || ''} onChange={e => save('/members/' + member.userId, 'PATCH', { profile: e.target.value || null })}>
                         <option value="">Inherited</option>{Object.entries(data.profiles).filter(([, profile]) => room.role === 'owner' || !sensitive.some(key => key in profile.capabilities)).map(([key, profile]) => <option key={key} value={key}>{profile.name}</option>)}
                     </select></label>}

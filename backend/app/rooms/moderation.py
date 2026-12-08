@@ -107,7 +107,7 @@ def audit_log(token):
         query = query.where(RoomAudit.id < int(before))
     rows = db.session.scalars(query.order_by(RoomAudit.id.desc()).limit(51)).all()
     return {"nextCursor": rows[49].id if len(rows) > 50 else None,
-            "entries": [{"id": row.id, "actor": row.actor.name if row.actor else "System or deleted account", "actorId": row.actor_id,
+            "entries": [{"id": row.id, "actor": row.actor.name if row.actor else ("System" if row.action == "moderation.expire" else "Deleted account"), "actorId": row.actor_id,
                          "action": row.action, "targetType": row.target_type, "targetId": row.target_id,
                          "reason": row.reason, "createdAt": timestamp(row.created_at)} for row in rows[:50]]}
 
