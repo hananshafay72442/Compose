@@ -1,0 +1,26 @@
+.page { display:grid; gap:22px; padding:12px 0 24px; color:var(--text); min-width:0; }
+.page header p,.page p,.page small,.page time { color:var(--text-muted); font-size:12px; line-height:1.5; }
+.page h1 { font:700 clamp(21px,6vw,26px)/1.3 var(--font-display); margin:4px 0 0; overflow-wrap:anywhere; }
+.page h2 { font:700 17px/1.4 var(--font-display); margin:0 0 10px; }
+.page h3 { font:650 15px/1.4 var(--font-body); margin:0; overflow-wrap:anywhere; }
+.priority { border:1px solid var(--border); background:var(--surface-tinted); border-radius:16px; padding:14px; display:grid; gap:12px; }
+.cardHead,.sectionHead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cardHead span { color:var(--text-muted); font-size:11px; font-weight:700; text-transform:uppercase; }
+.cardHead strong { font-size:11px; background:var(--accent-selection); color:var(--accent-strong); padding:5px 9px; border-radius:999px; }
+.priority[data-state=overdue] .cardHead strong { color:var(--text); }
+.deadlineBody { display:flex; align-items:center; gap:12px; min-width:0; }
+.deadlineBody>div:last-child { min-width:0; }
+.dateTile { flex:none; width:52px; height:62px; display:grid; align-content:center; justify-items:center; background:var(--accent-selection); border-radius:10px; color:var(--accent-strong); }
+.dateTile small { color:inherit; text-transform:uppercase; font-weight:700; }
+.dateTile strong { font-size:24px; line-height:1.1; }
+.primary { min-height:44px; padding:8px 12px; display:flex; align-items:center; justify-content:center; gap:8px; border-radius:10px; background:var(--action); color:var(--text-on-accent); font-size:13px; font-weight:700; text-decoration:none; }
+.sectionHead { margin-bottom:10px; }.sectionHead h2 { margin:0; }.sectionHead a { min-height:44px; display:flex; align-items:center; color:var(--accent-strong); font-size:12px; font-weight:700; }
+.rows { display:grid; gap:8px; }
+.row { min-height:64px; display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); text-decoration:none; }
+.row>span:nth-last-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.row strong,.row small { display:block; }.row strong { font-size:14px; }.row>span:last-child { color:var(--accent-strong); font-size:20px; }
+.roomPicture { width:42px;height:42px;flex:none; }
+.actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.actions a { display:flex; flex-direction:column; justify-content:center; gap:8px; min-height:72px; padding:12px; background:var(--surface-tinted); border:1px solid var(--border); border-radius:12px; text-decoration:none; color:var(--text); font-size:13px; font-weight:700; }
+.actions span { color:var(--accent-strong); font-size:20px; }
+.page :is(a,button):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }

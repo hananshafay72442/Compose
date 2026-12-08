@@ -14,6 +14,7 @@ import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomSkeleton from "./RoomSkeleton";
 import SidebarResizeHandle from './SidebarResizeHandle';
+import MobileRoomOverview from './MobileRoomOverview';
 
 const Announcement = lazy(() => import('../announcements/Announcement'));
 const ContributionPulse = lazy(() => import('../collaboration/ContributionPulse'));
@@ -192,7 +193,7 @@ function RoomWorkspace({ token }) {
         if (params.get('view') === 'calendar') navigate('/dashboard/calendar', { replace: true });
     }, [params, navigate]);
 
-    const legacyEntry = !requested || requested === 'overview';
+    const legacyEntry = !requested || (requested === 'overview' && !isMobile);
     const legacyAnnouncement = legacyEntry && params.has('announcement');
     const defaultConversation = legacyEntry && !legacyAnnouncement && room?.preset === 'general';
     const group = workspace?.groups.find(item => String(item.id) === params.get('group'))
@@ -200,9 +201,9 @@ function RoomWorkspace({ token }) {
     const legacySchedule = requested === 'events' || requested === 'schedule';
     const availableTools = tools.filter(([id]) => id !== 'board' || room?.settings.whiteboardEnabled);
     const toolIsOpen = availableTools.some(([id]) => id === requested);
-    const knownView = toolIsOpen || requested === 'settings' || navigation.some(([id]) => id === requested);
+    const knownView = toolIsOpen || requested === 'settings' || (isMobile && requested === 'overview') || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
-        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : isMobile && legacyEntry && !legacyAnnouncement ? 'groups' : defaultConversation ? (group ? 'chat' : 'groups') : 'tools';
+        : requested === 'documents' ? 'library' : requested === 'chat' ? (group ? 'chat' : 'groups') : knownView ? requested : isMobile && legacyEntry && !legacyAnnouncement ? 'overview' : defaultConversation ? (group ? 'chat' : 'groups') : 'tools';
 
     useEffect(() => {
         if (!workspace || !legacyEntry) return;
@@ -334,7 +335,8 @@ function RoomWorkspace({ token }) {
                 <div className={styles.content} ref={content}>
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view}>
-                        {view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting}
+                        {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} tools={availableTools} roomUrl={roomUrl} />
+                            : view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting}
                             meetingUrl={roomUrl('tools')} joinUrl={id => roomUrl('meeting', id)}
                             onStart={startMeeting} starting={startingMeeting} error={meetingError} />
                             : view === 'tools' ? <RoomTools tools={availableTools} roomUrl={roomUrl} />
@@ -348,7 +350,7 @@ function RoomWorkspace({ token }) {
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}
-                                backTo={roomUrl('groups')} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />
+                                backTo={isMobile && params.get('from') === 'chats' ? '/dashboard/chats' : roomUrl('groups')} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />
                             : <div className={styles.conversationEmpty}>
                                 <RoomMark name="Conversations" icon="chat" />
                                 <h2>Choose a conversation</h2><p>Open a group to catch up or share an update.</p>

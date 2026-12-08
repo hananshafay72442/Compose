@@ -169,3 +169,10 @@
     .connection,.chatTile,.planTile,.artCheck { animation:none; }
     .cardSurface,.cardSurface::after,.actions a { transition:none; }
 }
+
+@media(max-width:760px) {
+    .heading { grid-template-columns:minmax(0,1fr) 86px; min-height:0; }
+    .headerArt { width:86px; }
+    .actions { display:flex; grid-column:1/-1; gap:8px; }
+    .actions a { min-height:44px; flex:1; justify-content:center; }
+}
