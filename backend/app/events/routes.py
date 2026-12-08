@@ -122,7 +122,7 @@ def create_event():
     if not isinstance(data.get('roomToken'), str):
         raise RoomAccessError('Choose a room for the event.')
     room, member, role = require_room(token=data['roomToken'])
-    if not room_permission(room, role, 'create_events', member=member)
+    if not room_permission(room, role, 'create_events', member=member):
         raise RoomAccessError('Only room admins can create events here.', 403)
     values = validate(data)
     minutes = reminder_minutes(data.get('reminderMinutes'), optional=True)
