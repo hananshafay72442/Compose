@@ -4,7 +4,8 @@ import { useSearchParams } from "react-router";
 import { api } from "../../api";
 import Modal from "../../components/Modal";
 import BoardSwitcher from "./BoardSwitcher";
-import { LinkIcon, MinusIcon, PlusIcon } from "./components/Icons.jsx";
+import { LinkIcon } from "./components/Icons.jsx";
+import BoardZoom from "./BoardZoom.jsx";
 import { BoardProvider, useBoard } from "./context/BoardContext.jsx";
 import { ToolProvider } from "./context/ToolContext.jsx";
 import { useClickOutside } from "./hooks/useClickOutside.js";
@@ -129,41 +130,6 @@ function BoardHeader({ switcher }) {
   );
 }
 
-function Zoom() {
-  const { camera, zoomAt, resetView } = useBoard();
-  return (
-    <div className="zoom" aria-label="Canvas zoom">
-      <button
-        type="button"
-        aria-label="Zoom out"
-        title="Zoom out (−)"
-        onClick={() => zoomAt(1 / 1.2)}
-        disabled={camera.zoom <= 0.1}
-      >
-        <MinusIcon size={17} />
-      </button>
-      <button
-        type="button"
-        className="zoom-value"
-        aria-label="Reset view"
-        title="Reset view (0)"
-        onClick={resetView}
-      >
-        {Math.round(camera.zoom * 100)}%
-      </button>
-      <button
-        type="button"
-        aria-label="Zoom in"
-        title="Zoom in (+)"
-        onClick={() => zoomAt(1.2)}
-        disabled={camera.zoom >= 4}
-      >
-        <PlusIcon size={17} />
-      </button>
-    </div>
-  );
-}
-
 function Editor({ switcher }) {
   const { board, connection, problem, fatalError, readOnly } = useBoard();
   return (
@@ -173,7 +139,7 @@ function Editor({ switcher }) {
       {board && (
         <>
           <Menu />
-          <Zoom />
+          <BoardZoom />
         </>
       )}
       {(problem || readOnly) && (

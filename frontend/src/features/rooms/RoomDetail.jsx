@@ -144,13 +144,25 @@ function RoomWorkspace({ token }) {
     useEffect(() => {
         if (!roomId) return;
         const socket = roomSocket();
-        socket.on('disconnect', () => { socketOnline.current=false; });
-        socket.on('connect_error', () => { socketOnline.current=false; });
-        socket.on('connect', () => socket.emit('room:join', { token }, () => {
-            socketOnline.current=true;
-            refresh().catch(() => {});
-            setPinRevision(previous => previous + 1);
-        }));
+        let reconnectTimer;
+        let retriedSession = false;
+        socket.on('disconnect', () => { socketOnline.current = false; });
+        socket.on('connect_error', () => {
+            socketOnline.current = false;
+            // A concurrent request can refresh the session before the first socket is authorized.
+            if (!socket.active && !retriedSession) {
+                retriedSession = true;
+                reconnectTimer = setTimeout(() => socket.connect(), 750);
+            }
+        });
+        socket.on('connect', () => {
+            retriedSession = false;
+            socket.timeout(5000).emit('room:join', { token }, (error, result) => {
+                socketOnline.current = !error && !!result?.ok;
+                refresh().catch(() => {});
+                if (socketOnline.current) setPinRevision(previous => previous + 1);
+            });
+        });
         socket.on('room:meeting', async () => {
             await inFlight.current?.catch(() => {});
             refresh().catch(() => {});
@@ -170,7 +182,7 @@ function RoomWorkspace({ token }) {
             if (event.area !== 'video' && event.area !== 'visual-board') refresh().catch(() => {});
         });
         socket.connect();
-        return () => { socketOnline.current=false; clearTimeout(activityTimer); activityTimer = null; socket.removeAllListeners(); socket.disconnect(); };
+        return () => { socketOnline.current=false; clearTimeout(activityTimer); clearTimeout(reconnectTimer); activityTimer = null; socket.removeAllListeners(); socket.disconnect(); };
     }, [roomId, token, refresh]);
 
     const requested = params.get('view');

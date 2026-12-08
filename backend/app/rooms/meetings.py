@@ -17,10 +17,12 @@ from ..auth.services import session_user
 from ..extensions import db, socketio
 from ..messaging.events import connect
 from ..models.meetings import RoomMeeting
+from ..whiteboard.events import action_key, normalize
 
 NAMESPACE = "/meetings"
 PARTICIPANT_LIMIT = 8
-PALETTE = {"#293347", "#3456dd", "#147c66", "#b73453", "#a86814"}
+BOARD_ACTION_LIMIT = 800
+BOARD_POINT_LIMIT = 25_000
 LIFETIME = timedelta(hours=8)
 state_lock = RLock()
 sessions = {}
@@ -33,6 +35,8 @@ class Participant:
     user_id: int
     name: str
     client_key: str
+    avatar: str | None
+    preview_at: float = 0
     hand: bool = False
     camera: bool = False
     microphone: bool = False
@@ -49,7 +53,8 @@ class Participant:
         self.tokens -= cost
 
     def public(self, sid):
-        return {"id": sid, "name": self.name, "hand": self.hand, "camera": self.camera,
+        return {"id": sid, "userId": self.user_id, "name": self.name, "avatar": self.avatar,
+                "hand": self.hand, "camera": self.camera,
                 "microphone": self.microphone, "sharing": self.sharing}
 
 
@@ -60,11 +65,19 @@ class Call:
     expires_at: datetime
     people: dict = field(default_factory=dict)
     messages: list = field(default_factory=list)
-    strokes: list = field(default_factory=list)
+    actions: dict = field(default_factory=dict)
+    objects: dict = field(default_factory=dict)
+    next_object: int = 1
+    board_generation: str = field(default_factory=lambda: token_hex(8))
+    point_count: int = 0
 
     @property
     def channel(self):
         return f"meeting:{self.code}"
+
+    @property
+    def board_channel(self):
+        return f"{self.channel}:board"
 
 
 def now():
@@ -75,11 +88,17 @@ def emit(call, event, data, *, to=None):
     socketio.emit(f"meeting:{event}", data, namespace=NAMESPACE, to=to or call.channel)
 
 
+def board_event(call, event, data, *, skip_sid=None):
+    socketio.emit(f"board:{event}", data, namespace=NAMESPACE, to=call.board_channel, skip_sid=skip_sid)
+
+
 def remove_connection(sid):
     call = connections.pop(sid, None)
     if call:
         call.people.pop(sid, None)
         socketio.server.leave_room(sid, call.channel, namespace=NAMESPACE)
+        socketio.server.leave_room(sid, call.board_channel, namespace=NAMESPACE)
+        board_event(call, "peer-left", {"peer": sid})
         emit(call, "left", sid)
 
 
@@ -90,6 +109,7 @@ def close_call(code, message):
             emit(call, "ended", {"message": message})
             for sid in call.people:
                 connections.pop(sid, None)
+            socketio.close_room(call.board_channel, namespace=NAMESPACE)
             socketio.close_room(call.channel, namespace=NAMESPACE)
 
 
@@ -234,14 +254,15 @@ def join(payload):
             raise RoomAccessError(f"This meeting has reached its {PARTICIPANT_LIMIT}-person limit.", 409)
         if connections.get(sid) is not call:
             remove_connection(sid)
-            participant = Participant(member.user_id, user.name, client_key)
+            participant = Participant(member.user_id, user.name, client_key, user.avatar)
             call.people[sid] = participant
             connections[sid] = call
             join_room(call.channel)
             socketio.emit("meeting:person", participant.public(sid), namespace=NAMESPACE,
                           to=call.channel, skip_sid=sid)
+        socketio.emit("board:available", {}, namespace=NAMESPACE, to=sid)
         return {"self": sid, "people": [person.public(peer) for peer, person in call.people.items()],
-                "messages": list(call.messages), "strokes": list(call.strokes), "iceServers": ice_servers(member.user_id)}
+                "messages": list(call.messages), "iceServers": ice_servers(member.user_id)}
 
 
 def in_call(cost):
@@ -296,30 +317,98 @@ def chat(call, person, payload):
     body = payload.get("body")
     if not isinstance(body, str) or not 1 <= len(body.strip()) <= 1000:
         raise RoomAccessError("Enter a message between 1 and 1,000 characters.")
-    message = {"id": token_hex(8), "name": person.name, "body": body.strip(), "time": now().isoformat() + "Z"}
+    message = {"id": token_hex(8), "userId": person.user_id, "name": person.name, "avatar": person.avatar,
+               "body": body.strip(), "time": now().isoformat() + "Z"}
     call.messages.append(message)
     del call.messages[:-100]
     emit(call, "chat", message)
 
 
+def board_input(call, payload):
+    if payload.get("generation") != call.board_generation:
+        raise RoomAccessError("The meeting board was cleared. Try your edit again.", 409)
+
+
+def board_element(call, raw):
+    element = normalize(raw)
+    for target in element.get("targets", ()):
+        item = call.objects.get(target)
+        if item is None or (element["tool"] == "move" and
+                            (not item["active"] or item["tool"] in {"move", "eraser", "stroke-erase"})):
+            raise RoomAccessError("Some selected objects are no longer available.", 409)
+    return element
+
+
+@in_call(5)
+def open_board(call, _person, _payload):
+    join_room(call.board_channel)
+    return {"board": {"title": "Meeting whiteboard", "generation": call.board_generation,
+                      "elements": [dict(element) for element in call.objects.values()]}}
+
+
 @in_call(4)
-def stroke(call, _person, payload):
-    color, points = payload.get("color"), payload.get("points")
-    if (not isinstance(color, str) or color not in PALETTE or not isinstance(points, list) or
-            not 1 <= len(points) <= 240 or any(not isinstance(point, list) or len(point) != 2 or
-                any(type(value) is not int or not 0 <= value <= 1000 for value in point) for point in points)):
-        raise RoomAccessError("Invalid whiteboard stroke.")
-    if len(call.strokes) >= 400:
+def commit_board(call, person, payload):
+    board_input(call, payload)
+    key = action_key(payload.get("key"))
+    previous = call.actions.get(key)
+    if previous is not None:
+        author, object_id = previous
+        if author != person.user_id:
+            raise RoomAccessError("This action belongs to another participant.", 403)
+        return {"element": dict(call.objects[object_id])}
+
+    element = board_element(call, payload.get("element"))
+    size = len(element["points"]) + len(element.get("targets", ()))
+    if len(call.objects) >= BOARD_ACTION_LIMIT or call.point_count + size > BOARD_POINT_LIMIT:
         raise RoomAccessError("This board is full. Clear it to keep drawing.")
-    drawing = {"id": token_hex(8), "author": request.sid, "color": color, "points": points}
-    call.strokes.append(drawing)
-    emit(call, "stroke", drawing)
+    object_id = call.next_object
+    call.next_object += 1
+    call.point_count += size
+    element.update(id=object_id, active=True)
+    call.actions[key] = person.user_id, object_id
+    call.objects[object_id] = element
+    result = dict(element)
+    board_event(call, "change", {"element": result, "key": key, "peer": request.sid})
+    return {"element": result}
+
+
+@in_call(4)
+def board_history(call, person, payload):
+    board_input(call, payload)
+    if type(payload.get("active")) is not bool:
+        raise RoomAccessError("Invalid history action.")
+    previous = call.actions.get(action_key(payload.get("key")))
+    if previous is None or previous[0] != person.user_id:
+        raise RoomAccessError("Drawing action not found.", 404)
+    element = call.objects[previous[1]]
+    element["active"] = payload["active"]
+    result = dict(element)
+    board_event(call, "change", {"element": result})
+    return {"element": result}
+
+
+@in_call(0.4)
+def board_preview(call, person, payload):
+    if payload.get("generation") != call.board_generation:
+        return
+    key = action_key(payload.get("key"))
+    raw = payload.get("element")
+    moment = monotonic()
+    if moment - person.preview_at < .05 and raw is not None:
+        return
+    person.preview_at = moment
+    element = board_element(call, raw) if raw is not None else None
+    board_event(call, "preview", {"peer": request.sid, "key": key, "element": element}, skip_sid=request.sid)
 
 
 @in_call(10)
-def clear_board(call, _person, _payload):
-    call.strokes.clear()
-    emit(call, "cleared", {})
+def clear_board(call, _person, payload):
+    board_input(call, payload)
+    call.actions.clear()
+    call.objects.clear()
+    call.point_count = 0
+    call.board_generation = token_hex(8)
+    board_event(call, "cleared", {"generation": call.board_generation})
 
 
 def disconnect(*_args):
@@ -330,5 +419,6 @@ def disconnect(*_args):
 def register_meeting_events():
     for name, handler in {"connect": connect, "disconnect": disconnect, "meeting:join": join,
                           "meeting:signal": signal, "meeting:status": status, "meeting:chat": chat,
-                          "meeting:stroke": stroke, "meeting:clear": clear_board}.items():
+                          "board:join": open_board, "board:commit": commit_board, "board:history": board_history,
+                          "board:preview": board_preview, "board:clear": clear_board}.items():
         socketio.on_event(name, handler, namespace=NAMESPACE)

@@ -32,6 +32,9 @@ class RoomMeetingsTest(unittest.TestCase):
     def emit(self, connection, event, payload):
         return connection.emit('meeting:' + event, payload, callback=True, namespace=NAMESPACE)
 
+    def board(self, connection, event, **payload):
+        return connection.emit('board:' + event, payload, callback=True, namespace=NAMESPACE)
+
     def start(self):
         response = self.write(self.base + '/meeting')
         self.assertEqual(response.status_code, 200, response.json)
@@ -75,13 +78,18 @@ class RoomMeetingsTest(unittest.TestCase):
         outsider = self.call_socket(3)
         self.assertFalse(self.connect_to(outsider, code)['ok'])
         self.assertFalse(self.emit(outsider, 'chat', {'body': 'outside'})['ok'])
+        self.assertFalse(self.board(outsider, 'join')['ok'])
 
         self.assertTrue(self.emit(owner, 'chat', {'body': 'Decision made'})['ok'])
-        self.assertTrue(self.emit(owner, 'stroke', {'color': '#3456dd', 'points': [[0, 0], [50, 80]]})['ok'])
+        scope = self.board(owner, 'join')['board']['generation']
+        drawing = self.board(owner, 'commit', generation=scope, key=str(uuid4()),
+                             element={'tool': 'pen', 'color': '#3456dd', 'strokeWidth': 4,
+                                      'points': [{'x': 0, 'y': 0}, {'x': 50, 'y': 80}]})
+        self.assertTrue(drawing['ok'], drawing)
         member = self.call_socket(2)
         snapshot = self.connect_to(member, code)
         self.assertEqual(snapshot['messages'][0]['body'], 'Decision made')
-        self.assertEqual(snapshot['strokes'][0]['points'], [[0, 0], [50, 80]])
+        self.assertEqual(self.board(member, 'join')['board']['elements'], [drawing['element']])
         self.assertEqual(len(snapshot['people']), 2)
         owner.get_received(NAMESPACE)
         member.get_received(NAMESPACE)
@@ -94,19 +102,61 @@ class RoomMeetingsTest(unittest.TestCase):
         self.sign_in(1)
         self.assertEqual(self.write(self.base + '/meeting/' + code, method='DELETE').status_code, 200)
         replacement = self.connect_to(owner, self.start())
-        self.assertEqual(replacement['strokes'], [])
+        self.assertEqual(self.board(owner, 'join')['board']['elements'], [])
         self.assertEqual(replacement['messages'], [])
         self.assertFalse(self.connect_to(member, code)['ok'])
+
+    def test_meeting_board_shares_editor_actions_and_rejects_edits_from_before_clear(self):
+        code = self.start()
+        owner = self.call_socket(1)
+        member = self.call_socket(2)
+        self.assertTrue(self.connect_to(owner, code)['ok'])
+        self.assertTrue(self.connect_to(member, code)['ok'])
+        scope = self.board(owner, 'join')['board']['generation']
+        self.board(member, 'join')
+
+        key = str(uuid4())
+        shape = {'tool': 'rectangle', 'color': '#3456dd', 'strokeWidth': 4,
+                 'points': [{'x': 30, 'y': 30}, {'x': 130, 'y': 90}]}
+        created = self.board(owner, 'commit', generation=scope, key=key, element=shape)
+        self.assertTrue(created['ok'], created)
+        item = created['element']
+        self.assertEqual(self.board(owner, 'commit', generation=scope, key=key, element=shape)['element'], item)
+
+        move = self.board(member, 'commit', generation=scope, key=str(uuid4()),
+                          element={'tool': 'move', 'targets': [item['id']], 'dx': 20, 'dy': 30})
+        self.assertTrue(move['ok'], move)
+        eraser = self.board(member, 'commit', generation=scope, key=str(uuid4()),
+                            element={'tool': 'stroke-erase', 'targets': [item['id']]})
+        self.assertTrue(eraser['ok'], eraser)
+        self.assertFalse(self.board(member, 'history', generation=scope, key=key, active=False)['ok'])
+        self.assertFalse(self.board(owner, 'history', generation=scope, key=key, active=False)['element']['active'])
+        self.assertTrue(self.board(owner, 'history', generation=scope, key=key, active=True)['element']['active'])
+        self.assertEqual(len(self.board(member, 'join')['board']['elements']), 3)
+
+        self.assertTrue(self.board(owner, 'clear', generation=scope)['ok'])
+        self.assertFalse(self.board(member, 'commit', generation=scope, key=str(uuid4()), element=shape)['ok'])
+        snapshot = self.board(member, 'join')['board']
+        self.assertNotEqual(snapshot['generation'], scope)
+        self.assertEqual(snapshot['elements'], [])
 
     def test_reconnect_replaces_the_stale_connection_for_one_tab(self):
         code = self.start()
         old = self.call_socket(1)
         self.assertTrue(self.connect_to(old, code)['ok'])
+        scope = self.board(old, 'join')['board']['generation']
+        key = str(uuid4())
+        drawn = self.board(old, 'commit', generation=scope, key=key,
+                           element={'tool': 'pen', 'color': '#3456dd', 'strokeWidth': 4,
+                                    'points': [{'x': 0, 'y': 0}]})
+        self.assertTrue(drawn['ok'], drawn)
         new = self.call_socket(1)
         new.meeting_client_key = old.meeting_client_key
         snapshot = self.connect_to(new, code)
         self.assertEqual(len(snapshot['people']), 1)
         self.assertEqual(snapshot['people'][0]['id'], snapshot['self'])
+        self.assertEqual(self.board(new, 'join')['board']['elements'], [drawn['element']])
+        self.assertFalse(self.board(new, 'history', generation=scope, key=key, active=False)['element']['active'])
         self.assertFalse(self.emit(old, 'chat', {'body': 'stale socket'})['ok'])
 
     def test_removal_and_archive_disconnect_attendees(self):

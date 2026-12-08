@@ -13,7 +13,7 @@ export function useMeeting(token, id) {
     const [preview, setPreview] = useState(null);
     const [status, setStatus] = useState(OFF);
     const [messages, setMessages] = useState([]);
-    const [strokes, setStrokes] = useState([]);
+    const [boardSocket, setBoardSocket] = useState(null);
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
     const [canRetry, setCanRetry] = useState(false);
@@ -114,6 +114,7 @@ export function useMeeting(token, id) {
             closePeers();
             for (const kind of Object.keys(local)) stop(kind);
             socket.disconnect();
+            setBoardSocket(null);
             setConnection('ended');
             setCanRetry(retryable);
             setError(message);
@@ -138,7 +139,7 @@ export function useMeeting(token, id) {
                 setSelf(result.self);
                 setPeople(Object.fromEntries(result.people.map(person => [person.id, person])));
                 setMessages(result.messages);
-                setStrokes(result.strokes);
+                setBoardSocket(socket);
                 media = createPeerMedia({
                     localId: result.self, iceServers: result.iceServers, tracks,
                     signal: (to, data) => socket.connected && socket.emit('meeting:signal', { to, ...data }),
@@ -194,8 +195,6 @@ export function useMeeting(token, id) {
         }
 
         socket.on('meeting:chat', message => afterAdmission(() => setMessages(previous => [...previous.slice(-99), message])));
-        socket.on('meeting:stroke', stroke => afterAdmission(() => setStrokes(previous => [...previous, stroke])));
-        socket.on('meeting:cleared', () => afterAdmission(() => setStrokes([])));
 
         controller.current = {
             toggle,
@@ -224,7 +223,7 @@ export function useMeeting(token, id) {
     }, [token, id, retry]);
 
     return {
-        connection, self, people, streams, peerStates, preview, status, messages, strokes, error, canRetry,
+        connection, self, people, streams, peerStates, preview, status, messages, boardSocket, error, canRetry,
         toggle: kind => controller.current?.toggle(kind),
         send: (event, data) => controller.current?.send(event, data) ?? Promise.reject(new Error('Join the meeting first.')),
         reconnect: () => { setConnection('connecting'); setError(''); setRetry(value => value + 1); },

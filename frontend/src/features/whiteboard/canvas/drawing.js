@@ -57,11 +57,11 @@ function lineWidth(element) {
   return element.tool === 'eraser' ? element.strokeWidth * 4 : element.strokeWidth;
 }
 
-function drawRawElement(ctx, element, cache = true) {
+function drawRawElement(ctx, element, cache = true, inkColor) {
   const { points, tool, color } = element;
   if (!points?.length) return;
   ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
-  ctx.strokeStyle = tool === 'eraser' ? '#000000' : color;
+  ctx.strokeStyle = tool === 'eraser' ? '#000000' : inkColor ? inkColor(color) : color;
   ctx.fillStyle = ctx.strokeStyle;
   ctx.lineWidth = lineWidth(element);
 
@@ -130,10 +130,10 @@ export function materializeElements(elements, cache = true) {
   return visible;
 }
 
-function drawObject(ctx, object, cache = true) {
+function drawObject(ctx, object, cache, inkColor) {
   ctx.save();
   ctx.translate(object.offset.x, object.offset.y);
-  drawRawElement(ctx, object.base, cache);
+  drawRawElement(ctx, object.base, cache, inkColor);
   for (const mask of object.masks) {
     ctx.save();
     ctx.translate(mask.x, mask.y);
@@ -143,13 +143,13 @@ function drawObject(ctx, object, cache = true) {
   ctx.restore();
 }
 
-export function drawBoard(ctx, elements, drafts = []) {
+export function drawBoard(ctx, elements, drafts = [], inkColor) {
   const all = drafts.length ? [...elements, ...drafts] : elements;
   const objects = materializeElements(all, !drafts.length);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const object of objects) {
-    if (!object.masks.length) { drawObject(ctx, object, !drafts.length); continue; }
+    if (!object.masks.length) { drawObject(ctx, object, !drafts.length, inkColor); continue; }
     let layer = layerCache.get(ctx);
     if (!layer) {
       const surface = document.createElement('canvas');
@@ -164,7 +164,7 @@ export function drawBoard(ctx, elements, drafts = []) {
     context.setTransform(ctx.getTransform());
     context.lineCap = 'round';
     context.lineJoin = 'round';
-    drawObject(context, object, !drafts.length);
+    drawObject(context, object, !drafts.length, inkColor);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
