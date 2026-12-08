@@ -88,9 +88,9 @@ def permission_overview(token):
     can_review = delegated["review_permissions"]
     profiles = profiles_for(room)
     own = member_data(room, member, profiles=profiles)
-    query = select(PermissionRequest, User.name, RoomMember.role).join(User, User.id == PermissionRequest.user_id)
+    query = (select(PermissionRequest, User.name, RoomMember.role).join(User, User.id == PermissionRequest.user_id)
         .join(RoomMember, (RoomMember.room_id == PermissionRequest.room_id) & (RoomMember.user_id == PermissionRequest.user_id)).where(
-        PermissionRequest.room_id == room.id)
+        PermissionRequest.room_id == room.id))
     if not can_review:
         query = query.where(PermissionRequest.user_id == member.user_id)
     requests = db.session.execute(query.order_by((PermissionRequest.status == "pending").desc(),
