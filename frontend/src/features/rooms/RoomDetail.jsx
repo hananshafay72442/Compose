@@ -1,6 +1,6 @@
 import RoomPicture from './avatars/RoomPicture';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import RoomConversations, { NewGroup, RoomInvite } from './RoomConversations';
 import RoomInfoPanel from './RoomInfoPanel';
 import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
@@ -88,6 +88,7 @@ function RoomWorkspace({ token }) {
     const [workspace, setWorkspace] = useState(null);
     const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 800px)').matches);
     const [params] = useSearchParams();
+    const { state: locationState } = useLocation();
     const navigate = useNavigate();
     const [dialog, setDialog] = useState(null);
     const [sidebar, setSidebar] = useState(null);
@@ -217,6 +218,12 @@ function RoomWorkspace({ token }) {
     const meetingId = view === 'meeting' && /^[0-9a-f]{32}$/.test(params.get('meeting') ?? '') ? params.get('meeting') : null;
     const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
     const sidebarView = documentOpen ? 'live-document' : view;
+    const viewLabel = [...navigation, ...availableTools].find(([id]) => id === view)?.[1]
+        || (view === 'settings' ? 'Room settings' : '');
+    const fromRoomOverview = isMobile && locationState?.fromRoomOverview;
+    const fromChats = isMobile && params.get('from') === 'chats';
+    const chatBackView = fromRoomOverview ? 'overview' : 'groups';
+    const roomFocus = Boolean(workspace && (view === 'chat' || documentOpen || meetingId));
     const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (room.effectivePermissions?.create_groups ?? (admin || room.settings.membersCanCreateGroups));
@@ -292,7 +299,8 @@ function RoomWorkspace({ token }) {
 
     if (error && !workspace) throw error;
 
-    return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}>
+    return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}
+        data-mobile-room-focus={roomFocus ? '' : undefined}>
         {error && error.code !== 'network_error' && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
@@ -302,7 +310,12 @@ function RoomWorkspace({ token }) {
                 backUrl={roomUrl('meeting')} onRefresh={refreshActivity} />
         </LazyPanel> : <div className={styles.shell} data-info-open={infoOpen}>
             <header className={styles.workspaceHeader}>
-                <BackToRooms />
+                <div className={styles.workspaceBack}><BackToRooms /></div>
+                <Link to={view === 'overview' ? '/dashboard/rooms' : roomUrl('overview')}
+                    className={`${styles.iconButton} ${styles.mobileBack}`} preventScrollReset
+                    aria-label={view === 'overview' ? 'Back to rooms' : 'Back to room overview'}>
+                    <RoomIcon name="back" />
+                </Link>
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
                     aria-controls="room-sidebar" aria-expanded={sidebarOpen}
                     onClick={() => setSidebar({ view: sidebarView, open: !sidebarOpen })}>
@@ -312,7 +325,11 @@ function RoomWorkspace({ token }) {
                 <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" aria-controls="room-info-panel"
                     aria-expanded={infoOpen && dialog !== 'group'} aria-label={`Room info for ${room.roomName}`} onClick={() => setDialog('members')}>
                     <RoomPicture avatar={room.avatar} preset={room.preset} />
-                    <span><strong>{room.roomName}</strong><small>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small></span>
+                    <span>
+                        <strong>{room.roomName}</strong>
+                        <small className={viewLabel ? styles.roomMemberCount : undefined}>{room.archived && 'Archived · '}<MemberCount count={workspace.members.length} /></small>
+                        {viewLabel && <small className={styles.mobileViewLabel}>{viewLabel}</small>}
+                    </span>
                 </button>
                 <div className={styles.roomControls}>
                     <button type="button" className={styles.inviteButton} aria-label="Invite to room"
@@ -335,9 +352,10 @@ function RoomWorkspace({ token }) {
                 <div className={styles.content} ref={content}>
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view}>
-                        {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} tools={availableTools} roomUrl={roomUrl} />
+                        {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} roomUrl={roomUrl} />
                             : view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting}
-                            meetingUrl={roomUrl('tools')} joinUrl={id => roomUrl('meeting', id)}
+                            meetingUrl={roomUrl(isMobile ? 'overview' : 'tools')}
+                            backLabel={isMobile ? 'Back to room overview' : undefined} joinUrl={id => roomUrl('meeting', id)}
                             onStart={startMeeting} starting={startingMeeting} error={meetingError} />
                             : view === 'tools' ? <RoomTools tools={availableTools} roomUrl={roomUrl} />
                             : view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
@@ -350,7 +368,8 @@ function RoomWorkspace({ token }) {
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}
-                                backTo={isMobile && params.get('from') === 'chats' ? '/dashboard/chats' : roomUrl('groups')} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />
+                                backTo={fromChats ? '/dashboard/chats' : roomUrl(chatBackView)}
+                                backLabel={fromRoomOverview && !fromChats ? 'Back to room overview' : undefined} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />
                             : <div className={styles.conversationEmpty}>
                                 <RoomMark name="Conversations" icon="chat" />
                                 <h2>Choose a conversation</h2><p>Open a group to catch up or share an update.</p>

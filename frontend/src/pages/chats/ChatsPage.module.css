@@ -11,3 +11,17 @@
 .copy strong { font-size:14px; }.copy small,.row time { color:var(--text-muted); font-size:12px; }.row time { flex:none; align-self:flex-start; }
 .srOnly { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
 .page :is(a,button,input):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+
+@media (max-width: 760px) {
+    .page { width: min(100%, 620px); margin-inline: auto; padding: 0; gap: 14px; font-family: var(--font-body); }
+    .page h1 { font: var(--mobile-title); letter-spacing: -.035em; }
+    .page h2 { font: 800 1.05rem/1.3 var(--font-body); }
+    .page button, .search input { background: var(--surface); border-color: var(--border-field); border-radius: 12px; }
+    .page button { font-size: .8rem; font-weight: 750; }
+    .rows:not(:empty) { gap: 0; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); }
+    .row { min-height: 74px; border: 0; background: transparent; border-radius: 0; }
+    .row + .row { border-top: 1px solid var(--border); }
+    .row:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+    .row:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+    .row:active { background: var(--accent-soft); }
+}

@@ -1,22 +1,18 @@
 .bar {
-    --tab-icon-width: 54px;
-    --tab-icon-height: 30px;
+    --tab-icon-width: 44px;
+    --tab-icon-height: 28px;
     --tab-gap: 4px;
-    --tab-label-size: clamp(10px, 2.8vw, 12px);
+    --tab-label-size: clamp(10px, 2.8vw, 11px);
     --tab-label-height: calc(var(--tab-label-size) * 1.2);
     --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 40;
+    position: relative;
+    z-index: 4;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     min-height: calc(var(--mobile-nav-height, 68px) + var(--nav-safe-bottom));
     padding: 7px max(4px, env(safe-area-inset-right, 0px))
         calc(7px + var(--nav-safe-bottom)) max(4px, env(safe-area-inset-left, 0px));
     background: var(--surface);
-    background: linear-gradient(to bottom,
-        var(--surface) 0 calc(100% - var(--nav-safe-bottom)),
-        transparent calc(100% - var(--nav-safe-bottom)));
     border-top: 1px solid var(--border);
     font-family: var(--font-body);
 }
@@ -45,8 +41,8 @@
     transition: background-color 160ms ease, transform 160ms ease;
 }
 .icon svg {
-    width: 23px;
-    height: 23px;
+    width: 21px;
+    height: 21px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.75;
@@ -60,7 +56,7 @@
     font-weight: 650;
     white-space: nowrap;
 }
-.tab[aria-current='page'] { color: var(--accent-strong); }
+.tab[aria-current] { color: var(--accent-strong); }
 .indicator {
     position: absolute;
     grid-area: 1 / 1 / 2 / 2;
@@ -82,7 +78,7 @@
 }
 .indicator[hidden] { display:none; }
 .bar[data-swiping] .indicator { transition:none; }
-.tab[aria-current='page'] .label { font-weight: 800; }
+.tab[aria-current] .label { font-weight: 800; }
 .tab:active .icon { transform: scale(.93); }
 .tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-sm); }
 @media (min-width: 761px) { .bar { display: none; } }
@@ -90,7 +86,3 @@
     .tab, .icon, .indicator { transition: none; }
     .tab:active .icon { transform: none; }
 }
-
-.bar:has([data-bottom-notifications] button[aria-expanded='true']) { z-index: 95; }
-
-.profileAvatar { width: 24px; height: 24px; font-size: .65rem; }

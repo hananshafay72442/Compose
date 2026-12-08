@@ -10,7 +10,8 @@ import { mobileTabs } from './mobileTabs';
 import styles from './MobileTabPager.module.css';
 
 function MobileHome() { return <DashboardPage mobile />; }
-const pages = [MobileHome, RoomPage, PersonalCalendar, ChatsPage, MoellimPage];
+function MobileRooms() { return <RoomPage mobile />; }
+const pages = [MobileHome, MobileRooms, PersonalCalendar, ChatsPage, MoellimPage];
 
 export default function MobileTabPager() {
     const viewport = useRef(null);

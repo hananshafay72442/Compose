@@ -37,7 +37,7 @@ function LobbyCat() {
     </svg>;
 }
 
-export default function MeetingLobby({ room, meeting, meetingUrl, joinUrl, onStart, starting, error }) {
+export default function MeetingLobby({ room, meeting, meetingUrl, backLabel = 'Back to room tools', joinUrl, onStart, starting, error }) {
     const active = meeting?.active;
     return <section className={styles.lobby} aria-labelledby="meeting-title">
         <div className={styles.panel}>
@@ -57,7 +57,7 @@ export default function MeetingLobby({ room, meeting, meetingUrl, joinUrl, onSta
                         meeting?.canStart && <button className={styles.primary} type="button" disabled={starting} onClick={onStart}>
                             {starting ? 'Starting…' : 'Start meeting'}
                         </button>}
-                    <Link className={styles.back} to={meetingUrl}>Back to room tools</Link>
+                    <Link className={styles.back} to={meetingUrl}>{backLabel}</Link>
                 </div>
             </div>
         </div>

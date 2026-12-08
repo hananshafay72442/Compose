@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, Outlet, useLoaderData, useLocation, useMatch } from 'react-router';
 import styles from './DashboardLayout.module.css';
 import Sidebar from './Sidebar';
@@ -41,14 +41,19 @@ function DashboardShell() {
     const roomMatch = useMatch('/dashboard/rooms/:token');
     const dashboardHome = Boolean(useMatch({ path: '/dashboard', end: true }));
     const inbox = useMatch('/dashboard/notifications');
-    const focused = Boolean(inbox || (roomMatch && !['new', 'join'].includes(roomMatch.params.token)));
+    const roomOpen = Boolean(roomMatch && !['new', 'join'].includes(roomMatch.params.token));
+    const focused = Boolean(inbox || roomOpen);
     const sidebarExpanded = desktopExpanded && !mobile && !focused;
     const { pathname } = useLocation();
     const tabPager = mobile && mobileTabs.some(tab => tab.to === pathname);
+    const main = useRef(null);
+    useEffect(() => {
+        if (mobile) main.current?.scrollTo(0, 0);
+    }, [pathname, mobile]);
 
     return (
-        <div className={`${styles.layout} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''} ${tabPager ? styles.tabViewport : ''}`}
-            data-sidebar-expanded={sidebarExpanded}>
+        <div className={`${styles.layout} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''}`}
+            data-sidebar-expanded={sidebarExpanded} data-mobile-room={mobile && roomOpen ? '' : undefined}>
             {!focused && (mobile ? <MobileHeader /> : <>
                 <div className={styles.sidebarControls}>
                     <DashboardBrand />
@@ -65,12 +70,13 @@ function DashboardShell() {
 
             {!focused && !mobile && !dashboardHome && <div className={styles.notifications}><NotificationBell /></div>}
             <a href="#dashboard-main" className={styles.skipLink}>Skip to content</a>
-            <main id="dashboard-main" tabIndex={-1} className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
-                {!focused && !dashboardHome && <Topbar />}
-                {tabPager ? <MobileTabPager /> : <Outlet />}
+            <main id="dashboard-main" tabIndex={-1} ref={main} className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
+                {!focused && !mobile && !dashboardHome && <Topbar />}
+                {tabPager ? <MobileTabPager /> : mobile && !focused
+                    ? <div className={styles.mobilePage}><Outlet /></div> : <Outlet />}
             </main>
-            {!focused && mobile && <MobileBottomNav />}
-            <Onboarding key={pathname} />
+            {mobile && !inbox && <MobileBottomNav />}
+            <Onboarding key={pathname} mobile={mobile} />
         </div>
     );
 }
@@ -86,8 +92,8 @@ function DashboardBrand() {
 function MobileHeader() {
     const { user } = useAccount();
     return <header className={styles.mobileHeader}>
-        <Link className={styles.mobileBrand} to="/" aria-label="Compose home">
-            <ComposeLogo palette="theme" width={140} label="" />
+        <Link className={styles.mobileBrand} to="/dashboard" aria-label="Compose dashboard">
+            <ComposeLogo palette="theme" width={116} label="" />
         </Link>
         <div className={styles.mobileActions}>
             <NotificationBell />

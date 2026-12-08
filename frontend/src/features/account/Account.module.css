@@ -104,3 +104,12 @@
 .integrationHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.integrationState{font-size:11px;color:var(--accent-strong);background:var(--accent-soft);border-radius:20px;padding:5px 10px;white-space:nowrap}.integrationRepos{display:grid;gap:10px;min-width:0}.integrationRepos h3{font-size:14px}.integrationList{list-style:none;padding:0;margin:0;border-top:1px solid var(--border)}.integrationList li{padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}.integrationList small{display:block;font-size:11px;color:var(--text-muted);margin-top:4px}.integrationList a{color:var(--accent-strong)}#github-integration{scroll-margin-top:16px}
 
 .integrationList .integrationRoom{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);min-height:44px}.integrationRoom>div{flex:1;min-width:0}.integrationRoom>span{color:var(--text-muted);font-size:11px}.integrationRoom:hover strong{text-decoration:underline}.integrationRoom>span:last-child{font-size:19px;line-height:1}.integrationRoom small{overflow-wrap:anywhere}
+
+@media (max-width: 760px) {
+    .heading { margin-bottom: 22px; }
+    .heading h1 { font: var(--mobile-title, 750 1.75rem/1.16 var(--font-body)); letter-spacing: -.035em; }
+    .card { gap: 17px; padding: 16px; border-radius: 15px; box-shadow: none; }
+    .page :is(.primary, .quiet, .danger, .dangerOutline, .settingsSelect) { min-height: 44px; }
+    .accountNavigation { margin-bottom: 16px; background: var(--surface); }
+    .accountNavigation a { font-weight: 750; }
+}

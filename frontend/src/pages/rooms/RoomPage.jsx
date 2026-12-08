@@ -10,6 +10,8 @@ import RoomIllustration from '../../components/RoomIllustration';
 import styles from './RoomPage.module.css';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import RoomsHeaderArt from './RoomsHeaderArt';
+import MobileRoomActions from '../../features/rooms/MobileRoomActions';
+import { RoomIcon } from '../../features/rooms/RoomIdentity';
 
 const PRESENCE_REFRESH_MS = 30_000;
 
@@ -36,7 +38,7 @@ function setRoomRippleOrigin(event) {
     card.style.setProperty('--room-ripple-size', `${radius * 2}px`);
 }
 
-export default function RoomPage() {
+export default function RoomPage({ mobile = false }) {
     const [rooms, setRooms] = useState(null);
     const [error, setError] = useState(null);
     const [query, setQuery] = useState('');
@@ -74,14 +76,14 @@ export default function RoomPage() {
     const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
 
     return (
-        <section className={styles.page}>
+        <section className={styles.page} data-mobile={mobile || undefined}>
             <header className={styles.heading}>
                 <div>
-                    <h1>Your rooms</h1>
-                    <p>Your conversations, classes and projects. Each with its own space.</p>
+                    <h1>{mobile ? 'Rooms' : 'Your rooms'}</h1>
+                    {!mobile && <p>Your conversations, classes and projects. Each with its own space.</p>}
                 </div>
-                <RoomsHeaderArt />
-                <div className={styles.actions}>
+                {!mobile && <RoomsHeaderArt />}
+                {mobile ? <MobileRoomActions /> : <div className={styles.actions}>
                     <Link to="/dashboard/rooms/new" className={styles.newButton}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <rect x="3" y="3" width="18" height="18" rx="4" />
@@ -95,7 +97,7 @@ export default function RoomPage() {
                         </svg>
                         Join
                     </Link>
-                </div>
+                </div>}
             </header>
 
             {rooms && rooms.length > 0 && <div className={styles.toolbar}>
@@ -127,7 +129,7 @@ export default function RoomPage() {
                                 <p>{room.description || roomType(room.preset).description}</p>
                                 <div className={styles.meta}>
                                     <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
-                                    <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
+                                    {mobile ? <span className={styles.mobileArrow}><RoomIcon name="forward" size={17} /></span> : <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>}
                                 </div>
                             </div>
                         </Link>

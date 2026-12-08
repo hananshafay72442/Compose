@@ -144,7 +144,7 @@ export default function useMobileTabSwipe(viewport) {
             const link = event.target.closest('a');
             if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
             const next = mobileTabs.findIndex(tab => tab.to === new URL(link.href).pathname);
-            if (next < 0 || next === index) return;
+            if (next < 0 || next === index || Math.abs(next - index) !== 1) return;
             event.preventDefault();
             if (busy) return;
             showNeighbor(next);

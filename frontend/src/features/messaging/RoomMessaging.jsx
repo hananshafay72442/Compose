@@ -14,11 +14,11 @@ import { useAccount } from '../account/AccountContext';
 import ReasonDialog from '../rooms/ReasonDialog';
 import './messaging.css';
 
-export default function RoomMessaging({ room, group, members = [], groups = [], onWorkspaceChange, onGroupInfo, groupInfoOpen = false, backTo }) {
-  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} groups={groups} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} groupInfoOpen={groupInfoOpen} backTo={backTo} />;
+export default function RoomMessaging({ room, group, members = [], groups = [], onWorkspaceChange, onGroupInfo, groupInfoOpen = false, backTo, backLabel = 'Back to conversations' }) {
+  return <RoomChat key={`${room.id}:${group.id}:${room.userId}`} room={room} group={group} members={members} groups={groups} onWorkspaceChange={onWorkspaceChange} onGroupInfo={onGroupInfo} groupInfoOpen={groupInfoOpen} backTo={backTo} backLabel={backLabel} />;
 }
 
-function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, groupInfoOpen, backTo }) {
+function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, groupInfoOpen, backTo, backLabel }) {
   const memberCountId = useId();
   const account = useAccount();
   const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange);
@@ -148,7 +148,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   return (
     <section className="room-messaging" aria-label={`${group.name} messages`}>
       <header className="rm-header">
-        <Link to={backTo} className="rm-back" aria-label="Back to conversations" preventScrollReset><RoomIcon name="back" /></Link>
+        <Link to={backTo} className="rm-back" aria-label={backLabel} preventScrollReset><RoomIcon name="back" /></Link>
         <h2 className="rm-chat-heading"><button type="button" className="rm-group-info" onClick={onGroupInfo}
           aria-haspopup="dialog" aria-controls="room-info-panel" aria-expanded={groupInfoOpen} aria-label={`Group info for ${group.name}`} aria-describedby={memberCountId}>
           <RoomMark name={group.name} id={group.id} />

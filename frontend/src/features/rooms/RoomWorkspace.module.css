@@ -331,3 +331,46 @@
     background: var(--success);
     box-shadow: 0 0 0 2px var(--surface);
 }
+
+/* Regular room views share the app navigation. Chat and live tools fill the screen. */
+.workspaceBack { display: contents; }
+.mobileBack.iconButton, .mobileViewLabel { display: none; }
+
+@media (max-width: 760px) {
+    .workspace {
+        --room-space: var(--mobile-gutter, 16px);
+        background: var(--mobile-canvas, var(--surface));
+    }
+    .shell { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+    .workspaceHeader {
+        min-height: 61px;
+        padding: calc(8px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+            8px max(10px, env(safe-area-inset-left));
+        gap: 4px;
+    }
+
+    .workspaceBack, .mobileNav, .roomMemberCount { display: none; }
+    .mobileBack.iconButton { display: inline-flex; }
+    .mobileViewLabel { display: block; }
+    .workspaceHeader .iconButton, .workspaceHeader .inviteButton { width: 44px; min-width: 44px; }
+    .workspaceHeader .iconButton { background: transparent; border-color: transparent; }
+    .workspaceHeader .iconButton:active { background: var(--accent-soft); }
+    .roomIdentity { gap: 8px; padding-inline: 3px; }
+    .roomIdentity strong { font: 800 clamp(.94rem, 4vw, 1.075rem)/1.25 var(--font-body); }
+    .roomIdentity small { font-size: .72rem; }
+    .roomControls { gap: 3px; }
+    .inviteButton > span { display: none; }
+    .inviteButton { padding-inline: 0; }
+    .roomMain, .groups { grid-area: 2 / 1; }
+    .workspace[data-view='chat'] .roomMain { grid-area: 1 / 1; }
+
+    .groups { gap: 12px; padding-top: 13px; background: var(--mobile-canvas); }
+    .groupHeading h2, .toolsPage h1 { font: 800 1.1rem/1.25 var(--font-body); }
+    .groupLink { padding: 12px; border-color: var(--border); background: var(--surface); }
+    .conversationList { gap: 8px; }
+    .conversationEmpty h2 { font-family: var(--font-body); }
+}
+
+@media (max-width: 360px) {
+    .roomIdentity > :first-child { display: none; }
+}

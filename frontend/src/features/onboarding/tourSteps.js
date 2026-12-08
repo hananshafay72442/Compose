@@ -13,11 +13,11 @@ export const workspaceSteps = [
 
 export const roomSteps = [
     { title: 'Welcome to your room.', description: 'This is where your team works together. Take a quick look at your collaboration tools.' },
-    { title: 'Conversations', description: 'Open a group to chat, share updates and coordinate with your teammates.', targets: [room('Conversations'), '#room-sidebar [aria-label="Choose a group"]', '#room-sidebar'] },
-    { title: 'Announcements', description: 'Keep track of important room updates.', targets: [room('Announcements')] },
-    { title: 'Room deadlines', description: 'See what is due and track shared deadlines.', targets: [room('Deadlines')] },
-    { title: 'Resource Library', description: 'Access shared files and collaborative documents from the room library.', targets: [room('Resource Library')] },
-    { title: 'Room tools', description: 'Explore Contributions, Visual Board, Whiteboard, Video Workbench and Tasks, where available.', targets: [room('Tools')] },
+    { title: 'Conversations', description: 'Open a group to chat, share updates and coordinate with your teammates.', targets: ['[data-tour="room-conversations"]', room('Conversations'), '#room-sidebar [aria-label="Choose a group"]', '#room-sidebar'] },
+    { title: 'Announcements', description: 'Keep track of important room updates.', targets: ['[data-tour="room-announcements"]', room('Announcements')] },
+    { title: 'Room deadlines', description: 'See what is due and track shared deadlines.', targets: ['[data-tour="room-deadlines"]', room('Deadlines')] },
+    { title: 'Resource Library', description: 'Access shared files and collaborative documents from the room library.', targets: ['[data-tour="room-library"]', room('Resource Library')] },
+    { title: 'Room tools', description: 'Explore Contributions, Visual Board, Whiteboard, Video Workbench and Tasks, where available.', targets: ['[data-tour="room-tools"]', room('Tools')] },
 ];
 
 export function dismissalSettings(kind, skipped, replay = false) {

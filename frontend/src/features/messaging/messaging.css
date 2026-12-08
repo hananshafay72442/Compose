@@ -289,3 +289,13 @@ html[data-input-mode='keyboard'] .room-messaging .rm-compose-shell:has(textarea:
 .rm-format-guide dd { margin:0; min-width:0; }
 .rm-format-guide code { display:block; padding:5px 8px; font-size:12px; }
 @media(max-width:420px) { .rm-format-guide dl > div { grid-template-columns:90px minmax(0,1fr); gap:8px; } }
+
+@media (max-width: 760px) {
+  .rm-header {
+    gap: 5px;
+    min-height: 61px;
+    padding: calc(8px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+        8px max(10px, env(safe-area-inset-left));
+  }
+  .rm-group-info strong { font: 800 1rem/1.25 var(--font-body); }
+}

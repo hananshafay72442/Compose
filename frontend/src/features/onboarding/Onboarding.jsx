@@ -35,7 +35,7 @@ function visibleTarget(selectors = []) {
     return null;
 }
 
-export default function Onboarding() {
+export default function Onboarding({ mobile = false }) {
     const { user, settings, saveSettings } = useAccount();
     const { pathname, search } = useLocation();
     const navigate = useNavigate();
@@ -65,7 +65,8 @@ export default function Onboarding() {
         function check() {
             if (document.documentElement.hasAttribute('data-compose-starting') || document.querySelector('dialog[open]')) return;
             if (workspace && !document.querySelector('[data-tour="room-actions"]')) return;
-            if (room && !document.querySelector('nav[aria-label="Room navigation"]')) return;
+            if (room && !document.querySelector(mobile
+                ? '[data-tour="room-overview"]' : 'nav[aria-label="Room navigation"]')) return;
             setActive(workspace ? 'workspace' : 'room');
         }
         function schedule() { cancelAnimationFrame(frame); frame = requestAnimationFrame(check); }
@@ -73,7 +74,7 @@ export default function Onboarding() {
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-compose-starting', 'open'], childList: true, subtree: true });
         schedule();
         return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-    }, [settings, user?.id, dismissed, active, replayRoom, pathname, requested]);
+    }, [settings, user?.id, dismissed, active, mobile, replayRoom, pathname, requested]);
 
     async function dismiss(skipped) {
         if (!active || dismissed) return;

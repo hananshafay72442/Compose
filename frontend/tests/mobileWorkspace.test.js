@@ -18,3 +18,15 @@ test('dashboard skip link and touch-friendly dialog sizing are retained',()=>{
  assert.match(modal,/pointer: coarse/);
  assert.match(css,/\.closeButton\{width:44px;height:44px\}/);
 });
+
+test('mobile rooms use dashboard navigation with a clear exit from focused views', () => {
+ const shell=read('layouts/dashboard/DashboardLayout.jsx'),layout=read('layouts/dashboard/DashboardLayout.module.css');
+ const room=read('features/rooms/RoomDetail.jsx'),css=read('features/rooms/RoomWorkspace.module.css');
+ const overview=read('features/rooms/MobileRoomOverview.jsx');
+ assert.match(shell,/mobile && !inbox && <MobileBottomNav/);
+ assert.match(layout,/:has\(\[data-mobile-room-focus\]\) > nav \{ display: none; \}/);
+ assert.match(room,/view === 'chat' \|\| documentOpen \|\| meetingId/);
+ assert.match(room,/Back to room overview/);
+ assert.match(css,/\.workspaceBack, \.mobileNav, \.roomMemberCount \{ display: none; \}/);
+ for(const view of ['announcements','deadlines','library','meeting','tools'])assert.ok(overview.includes("['"+view+"',"),view);
+});
