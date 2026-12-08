@@ -59,7 +59,7 @@
 .page { width:min(100%,1120px); margin-inline:auto; }
 .headerActions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
 .headerActions a { color:var(--accent-strong); font-weight:650; font-size:.85rem; padding:10px; border-radius:8px; }
-.filters { border:0; padding:0; }
+.filters { border:0; padding:0; min-inline-size:0; max-inline-size:100%; }
 .filters legend { color:var(--text-secondary); margin-bottom:10px; font-size:.8rem; }
 .lines>span[data-kind=university] { background:var(--brand-base); }
 .lines>span[data-kind=event] { background:var(--text); opacity:.65; }
@@ -90,7 +90,7 @@
 .zone { font-size:.75rem; line-height:1.6; color:var(--text-secondary); margin:0 0 14px; }
 .optionsBody .filters { gap:14px; margin-block:18px; }
 .optionsBody .filters label { min-height:32px; min-width:0; max-width:100%; flex-wrap:wrap; }
-.optionsBody .filters select { min-width:0; max-width:100%; }
+.optionsBody .filters select { min-width:0; width:min(100%,250px); max-width:100%; }
 .optionsBody .headerActions { border-top:1px solid var(--border); padding-top:12px; }
 .optionsBody .closeOptions { display:block; margin:12px 0 0 auto; }
 .navigation { flex-wrap:wrap; flex:0 1 auto; max-width:100%; }

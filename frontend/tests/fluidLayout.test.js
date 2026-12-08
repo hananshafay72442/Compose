@@ -27,5 +27,7 @@ test('calendar preserves seven day columns and constrains the options popover to
     assert.match(calendar, /\.optionsBody\s*\{[^}]*width:min\(390px,100%\)/);
     assert.match(calendar, /\.page \.day,\.blank\s*\{[^}]*min-height:clamp\(44px,min\(10cqi,12dvh\),100px\)/);
     assert.match(calendar, /\.toolbar\s*\{[^}]*flex-wrap:wrap/);
+    assert.match(calendar, /\.filters\s*\{[^}]*min-inline-size:0/);
+    assert.match(calendar, /\.optionsBody \.filters select\s*\{[^}]*width:min\(100%,250px\)/);
     assert.doesNotMatch(calendar, /@media\s*\(max-width:700px\)/);
 });
