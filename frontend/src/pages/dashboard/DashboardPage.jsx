@@ -179,7 +179,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     </div>;
 
     const previous = items.length > 1 && <button type="button"
-        className={`${styles.browseButton} ${styles.previous} ${styles.rippleButton}`}
+        className={`${styles.browseButton} ${styles.rippleButton}`}
         onPointerEnter={positionRipple} onPointerDown={positionRipple}
         aria-label={mobile ? 'Previous deadline' : `Previous ${title.toLowerCase()}`} onClick={() => browse(-1)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5" /></svg>
@@ -188,7 +188,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
     return <section className={`${styles.activitySection} ${mobile ? styles.mobileActivity : ''}`} data-kind={kind} aria-label={title}>
         <header className={styles.sectionHeading}>
             <div><h2><svg className={styles.sectionIcon} viewBox="0 0 24 24" aria-hidden="true">{kind === 'deadlines' ? <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16m-11 5h6" /></> : <path d="M4 10v6h4l10 4V6L8 10H4Zm4 6 2 5h3l-2-4m10-7v6" />}</svg>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
-            {kind === 'deadlines' && <Link to="/dashboard/deadlines">{mobile ? 'All deadlines' : 'View all'}</Link>}
+            {kind === 'deadlines' && <Link to="/dashboard/deadlines">View all</Link>}
         </header>
         {loading ? <div className={styles.loadingRow} role="status" aria-label={`Loading dashboard ${kind}`}>
             <SkeletonBar width="75%" height={15} />
@@ -202,7 +202,7 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             onPointerLeave={event => { if (event.pointerType === 'mouse' && pointer.current?.axis !== 'x') pointer.current = null; }}
             onPointerCancel={cancelDrag} onLostPointerCapture={event => { if (event.target === event.currentTarget) cancelDrag(event); }}
             onClickCapture={preventDragClick} onDragStart={event => { if (items.length > 1) event.preventDefault(); }}>
-            {!mobile && previous}
+            {previous}
             <div ref={viewport} className={styles.previewContent}>
                 {kind === 'deadlines' && <div className={styles.previewSizer} aria-hidden="true" inert>
                     {items.map(row => <div key={row.id} className={styles.activityLink}>
@@ -222,13 +222,11 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
                     </div>}
                 </div>
             </div>
-            {mobile && previous}
-            {mobile && footer}
-            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.next} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={mobile ? 'Next deadline' : `Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
+            {items.length > 1 && <button type="button" className={`${styles.browseButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple} aria-label={mobile ? 'Next deadline' : `Next ${title.toLowerCase()}`} onClick={() => browse(1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5" /></svg>
             </button>}
         </div>}
-        {!mobile && footer}
+        {footer}
     </section>;
 }
 

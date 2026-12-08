@@ -56,6 +56,13 @@
     }
 }
 
+/* Use the full content width on touch screens, including nested scrollers. */
+@media (forced-colors: none) and (max-width: 800px),
+       (forced-colors: none) and (hover: none) and (pointer: coarse) {
+    * { scrollbar-width: none !important; }
+    *::-webkit-scrollbar { display: none; }
+}
+
 *{
     margin: 0;
     padding: 0;

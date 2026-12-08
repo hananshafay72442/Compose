@@ -1,11 +1,11 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
 import { listRooms } from '../../features/rooms/roomApi';
 import { roomRequest } from '../../features/rooms/workspaceApi';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import { RoomIcon } from '../../features/rooms/RoomIdentity';
-import { chatRows, filterChats, groupChats } from './chatInbox';
+import { chatRows, filterChats, recentChats } from './chatInbox';
 import styles from './ChatsPage.module.css';
 
 async function fetchChats(signal) {
@@ -38,27 +38,21 @@ function ChatDate({ lastMessage }) {
     </time>;
 }
 
-function RoomChatList({ room, chats, userId }) {
-    const heading = useId();
-    return <section className={styles.roomChats} aria-labelledby={heading}>
-        <header className={styles.roomHeader}>
-            <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.roomAvatar} />
-            <h2 id={heading}>{room.roomName}</h2>
-        </header>
-        <ul className={styles.roomRows}>
-            {chats.map(({ key, group, lastMessage, url }) => <li key={key}>
-                <Link className={styles.roomRow} to={url}>
-                    <span className={styles.chatIcon}><RoomIcon name="chat" size={17} /></span>
-                    <span className={styles.copy}>
-                        <strong>{group.name}<span className={styles.srOnly}> in {room.roomName}</span></strong>
-                        <ChatPreview lastMessage={lastMessage} userId={userId} />
-                    </span>
-                    <ChatDate lastMessage={lastMessage} />
-                    <RoomIcon name="forward" size={15} />
-                </Link>
-            </li>)}
-        </ul>
-    </section>;
+function MobileChatList({ chats, userId }) {
+    return <ul className={styles.mobileChats} aria-label="Recent conversations">
+        {chats.map(({ key, room, group, lastMessage, url }) => <li key={key}>
+            <Link className={styles.mobileChat} to={url}>
+                <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.chatAvatar} />
+                <span className={styles.copy}>
+                    <strong>{group.name}</strong>
+                    <small className={styles.chatRoom}>{room.roomName}</small>
+                    <ChatPreview lastMessage={lastMessage} userId={userId} />
+                </span>
+                <ChatDate lastMessage={lastMessage} />
+                <RoomIcon name="forward" size={16} />
+            </Link>
+        </li>)}
+    </ul>;
 }
 
 export default function ChatsPage({ mobile = false }) {
@@ -73,16 +67,14 @@ export default function ChatsPage({ mobile = false }) {
             .catch(err => {if (!controller.signal.aborted) {setState(null);setError(err.message || 'Could not load conversations.');}});
         return () => controller.abort();
     }, [attempt]);
-    const results = mobile ? groupChats(state?.rows || [], query) : filterChats(state?.rows || [], query);
+    const results = mobile ? recentChats(state?.rows || [], query) : filterChats(state?.rows || [], query);
     function retry() {setState(null);setError('');setAttempt(n=>n+1);}
     return <section className={styles.page}>
         <header><h1>Chats</h1><button type="button" onClick={retry}>Refresh</button></header>
         <label className={styles.search} data-search-field><span className={styles.srOnly}>Search conversations</span><input type="search" placeholder="Search conversations" value={query} onChange={event=>setQuery(event.target.value)}/></label>
         {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <p role="status">Loading conversations…</p> : <>
             {state.failures > 0 && <p role="alert">Some rooms could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
-            {mobile ? <div className={styles.roomList}>
-                {results.map(entry => <RoomChatList key={entry.room.token} room={entry.room} chats={entry.chats} userId={user?.id} />)}
-            </div> : <>
+            {mobile ? <MobileChatList chats={results} userId={user?.id} /> : <>
                 <h2>Recent conversations</h2>
                 <div className={styles.rows}>{results.map(({ key, room, group, lastMessage, url }) => <Link className={styles.row} to={url} key={key}>
                     <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.avatar} />

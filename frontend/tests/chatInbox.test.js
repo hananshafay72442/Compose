@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chatRows,filterChats,groupChats} from '../src/pages/chats/chatInbox.js';
+import {chatRows,filterChats,recentChats} from '../src/pages/chats/chatInbox.js';
 const a={token:'room A',roomName:'Engineering'},b={token:'room B',roomName:'Project'};
 test('chat links preserve room/group identity and use existing room chat route',()=>{
     const [row]=chatRows(a,[{id:2,name:'General',lastMessage:null}]);
@@ -15,7 +15,7 @@ test('inbox sorts actual message previews, supports search and empty conversatio
     assert.equal(filterChats(rows,'missing').length,0);
 });
 
-test('mobile inbox orders room sections and their chats by latest message time', () => {
+test('mobile inbox interleaves individual chats from different rooms by message time', () => {
     const sameName = { token: 'other', roomName: a.roomName };
     const lastMessage = (id, createdAt, text) => ({ id, createdAt, text });
     const rows = [
@@ -27,10 +27,10 @@ test('mobile inbox orders room sections and their chats by latest message time',
         ...chatRows(b, [{ id: 4, name: 'General', lastMessage: lastMessage(40, '2026-12-08T12:00:00Z', 'Another review') }]),
         ...chatRows(sameName, [{ id: 5, name: 'General' }]),
     ];
-    const summarize = groups => groups.map(({ room, chats }) => [room.token, chats.map(chat => chat.group.id)]);
+    const ids = query => recentChats(rows, query).map(({ group }) => group.id);
 
-    assert.deepEqual(summarize(groupChats(rows, '')), [[a.token, [2, 1, 3]], [b.token, [4]], [sameName.token, [5]]]);
-    assert.deepEqual(summarize(groupChats(rows, 'review')), [[a.token, [2, 1]], [b.token, [4]]]);
-    assert.deepEqual(summarize(groupChats(rows, 'yesterday')), [[a.token, [1]]]);
-    assert.deepEqual(groupChats(rows, 'no match'), []);
+    assert.deepEqual(ids(''), [2, 4, 1, 5, 3]);
+    assert.deepEqual(ids('review'), [2, 4, 1]);
+    assert.deepEqual(ids('yesterday'), [1]);
+    assert.deepEqual(recentChats(rows, 'no match'), []);
 });
