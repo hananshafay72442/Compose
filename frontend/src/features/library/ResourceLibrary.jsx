@@ -39,7 +39,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const [adding, setAdding] = useState(false);
     const filePicker = useRef(null);
     const searchField = useRef(null);
-    const uploadsAllowed = !room.archived && room.settings?.allowUploads !== false;
+    const uploadsAllowed = !room.archived && (room.effectivePermissions?.upload_files ?? room.settings?.allowUploads !== false);
     const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing));
     const folderHintId = useId();
     const root = `/room/${encodeURIComponent(room.token)}`;

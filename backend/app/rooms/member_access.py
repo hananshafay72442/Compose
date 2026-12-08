@@ -2,7 +2,6 @@
 from datetime import timedelta
 from uuid import uuid4
 
-from flask import request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -203,7 +202,7 @@ def submit_permission(token):
 
 @rooms_bp.patch(ROOT + "/requests/<int:request_id>")
 def decide_permission(token, request_id):
-    room, actor, role = require_room(token=token)
+    room, actor, role = require_room(token=token, allow_suspended=True)
     row = db.session.get(PermissionRequest, request_id) if 0 < request_id <= 2147483647 else None
     if not row or row.room_id != room.id:
         raise RoomAccessError("Permission request not found.", 404)
@@ -261,6 +260,9 @@ def moderate(token, user_id):
             minutes = data.get("minutes")
             if type(minutes) is not int or not 1 <= minutes <= 43200:
                 raise RoomAccessError("Suspension must be between 1 minute and 30 days.")
+            if state.suspended_until and state.suspended_until <= now:
+                record_action(room.id, None, "moderation.expire", "member", user_id,
+                              f"Suspension expired at {state.suspended_until.isoformat()}Z.")
             state.suspended_until = now + timedelta(minutes=minutes)
             state.suspension_reason = reason
             event = "moderation.suspend"

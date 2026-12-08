@@ -1,4 +1,5 @@
 from flask import request
+from datetime import date, datetime, timedelta
 from secrets import token_hex
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -12,6 +13,7 @@ from ..messaging.events import changed, revoke_room_access, room_changed
 from ..messaging.file_rules import discard_file, download_attachment
 from ..models import CalendarSubscription, RoomAccessRequest, RoomAudit, RoomGroup, RoomMember, RoomMessage, RoomReport, RoomTask
 from ..models.messaging import ScheduledMessage, utc_now
+from ..models.room_permissions import MemberAccess, PermissionRequest
 from ..notifications.room_alerts import enqueue, invalidate, message_alerts
 
 
@@ -77,6 +79,27 @@ def administration(token):
 def audit_log(token):
     room, _, _ = admin_room(token)
     query = select(RoomAudit).options(joinedload(RoomAudit.actor)).where(RoomAudit.room_id == room.id)
+    for key, column in (("member", RoomAudit.target_id), ("moderator", RoomAudit.actor_id)):
+        value = request.args.get(key, "")
+        if value:
+            if not value.isascii() or not value.isdigit() or len(value) > 10 or not 0 < int(value) <= 2147483647:
+                raise RoomAccessError("Invalid audit filter.")
+            query = query.where(column == int(value))
+            if key == "member":
+                query = query.where(RoomAudit.target_type == "member")
+    action = request.args.get("action", "")
+    if action:
+        if len(action) > 40:
+            raise RoomAccessError("Invalid audit action.")
+        query = query.where(RoomAudit.action == action)
+    for key in ("from", "to"):
+        value = request.args.get(key, "")
+        if value:
+            try:
+                day = datetime.combine(date.fromisoformat(value), datetime.min.time())
+                query = query.where(RoomAudit.created_at >= day if key == "from" else RoomAudit.created_at < day + timedelta(days=1))
+            except (ValueError, OverflowError):
+                raise RoomAccessError("Invalid audit date.") from None
     before = request.args.get("before", "")
     if before:
         if not before.isascii() or not before.isdigit() or len(before) > 10 or not 0 < int(before) <= 2147483647:
@@ -84,7 +107,7 @@ def audit_log(token):
         query = query.where(RoomAudit.id < int(before))
     rows = db.session.scalars(query.order_by(RoomAudit.id.desc()).limit(51)).all()
     return {"nextCursor": rows[49].id if len(rows) > 50 else None,
-            "entries": [{"id": row.id, "actor": row.actor.name if row.actor else "Deleted account",
+            "entries": [{"id": row.id, "actor": row.actor.name if row.actor else "System or deleted account", "actorId": row.actor_id,
                          "action": row.action, "targetType": row.target_type, "targetId": row.target_id,
                          "reason": row.reason, "createdAt": timestamp(row.created_at)} for row in rows[:50]]}
 
@@ -141,6 +164,8 @@ def remove_member(token, user_id):
         row = RoomAccessRequest(room_id=room.id, user_id=user_id)
         db.session.add(row)
     row.status, row.reason = "removed", reason
+    for model in (PermissionRequest, MemberAccess):
+        db.session.execute(db.delete(model).where(model.room_id == room.id, model.user_id == user_id))
     db.session.delete(target)
     db.session.execute(db.update(RoomTask).where(
         RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
@@ -169,6 +194,8 @@ def leave_membership(token):
     db.session.execute(db.update(RoomTask).where(
         RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
     record_action(room.id, user_id, "member.leave", "member", user_id, "Left the room.")
+    for model in (PermissionRequest, MemberAccess):
+        db.session.execute(db.delete(model).where(model.room_id == room.id, model.user_id == user_id))
     db.session.delete(member)
     db.session.commit()
     revoke_room_access(room.id, user_id)

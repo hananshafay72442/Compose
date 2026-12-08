@@ -7,6 +7,7 @@ import { api } from '../../api';
 import { roomRequest } from './workspaceApi';
 import RoomPermissionFields, { MessagingOptions } from './RoomPermissionFields';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
+import MemberAccess from './MemberAccess';
 import ReasonDialog from './ReasonDialog';
 import DeleteRoomDialog from './DeleteRoomDialog';
 import LeaveRoomDialog from './LeaveRoomDialog';
@@ -20,7 +21,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
     const [selected, setSelected] = useState(null);
     const sectionParam = params.get('section');
     const selectedTab = selected?.sectionParam === sectionParam ? selected.tab
-        : sectionParam === 'submissions' ? 'submissions' : 'general';
+        : ['submissions', 'permissions'].includes(sectionParam) ? sectionParam : 'general';
     const setTab = tab => setSelected({ tab, sectionParam });
     const [archive, setArchive] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -40,6 +41,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         <div className={adminStyles.tabs} role="group" aria-label="Room settings sections">
             <button type="button" aria-pressed={section === 'general'} onClick={() => setTab('general')}>General</button>
             {admin && <button type="button" aria-pressed={section === 'moderation'} onClick={() => setTab('moderation')}>Moderation</button>}
+            <button type="button" aria-pressed={section === 'permissions'} onClick={() => setTab('permissions')}>Member access</button>
             <button type="button" aria-pressed={section === 'submissions'} onClick={() => setTab('submissions')}>My submissions</button>
         </div>
         {section === 'general' && <>
@@ -81,6 +83,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         </>}
         {section === 'moderation' && <RoomAdministration room={room} onRefresh={onRefresh} />}
         {section === 'submissions' && <MySubmissions room={room} />}
+        {section === 'permissions' && <MemberAccess room={room} onRefresh={onRefresh} />}
         {deleting && <DeleteRoomDialog room={room} onClose={() => setDeleting(false)} />}
         {leaving && <LeaveRoomDialog room={room} onClose={() => setLeaving(false)} />}
         {archive && <ReasonDialog title={archiveLabel} detail={room.roomName} confirm={archiveLabel}

@@ -26,9 +26,9 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
     const isAdmin = room.role === 'owner' || room.role === 'admin';
     const canSendTo = item => {
         const modes = [room.settings?.messagingMode, item.messagingMode];
-        return !room.archived && room.canMessage !== false && !modes.includes('disabled') && (isAdmin || !modes.includes('admins'));
+        return item.canSend ?? (!room.archived && room.canMessage !== false && !modes.includes('disabled') && (isAdmin || !modes.includes('admins')));
     };
-    const canCreate = initialKind !== 'deadline' || room.settings?.eventCreationMode !== 'admins' || isAdmin;
+    const canCreate = initialKind !== 'deadline' || (room.effectivePermissions?.create_events ?? (room.settings?.eventCreationMode !== 'admins' || isAdmin));
     useEffect(() => { const timer = setTimeout(() => setSearch(query), 200); return () => clearTimeout(timer); }, [query]);
     useEffect(() => {
         if (mode !== 'browse') return;

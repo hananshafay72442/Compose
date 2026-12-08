@@ -22,7 +22,7 @@ function VideoLibrary({ room, currentUser }) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const canShare = !room.archived && (room.settings.videoSharingMode === 'all' || (admin && room.settings.videoSharingMode === 'admins'));
+  const canShare = !room.archived && (room.effectivePermissions?.share_videos ?? (room.settings.videoSharingMode === 'all' || (admin && room.settings.videoSharingMode === 'admins')));
   useEffect(() => {
     let stopped = false;
     let timer;
@@ -70,7 +70,7 @@ function VideoLibrary({ room, currentUser }) {
       <label className="wb-field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Sprint review" maxLength={255} disabled={busy} /></label>
       <label className="wb-field wb-version-field"><span>Version</span><input type="number" required min="1" max="2147483647" step="1" value={version} onChange={event => setVersion(event.target.value)} disabled={busy} /></label>
       <button type="submit" className="wb-button wb-button-primary" disabled={busy}>{busy ? 'Sharing…' : 'Share video'}</button>
-    </form> : <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Room admins can share videos here.'} You can watch shared recordings below.</p>}
+    </form> : <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Your permissions do not allow sharing videos.'} You can watch shared recordings below.</p>}
     {error && <p className="wb-inline-error" role="alert">{error}</p>}
     {!recordings ? <Skeleton kind="workspace" /> : !recordings.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
       <label className="wb-field wb-library-select"><span>Shared recording</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} · Version {item.version}</option>)}</select></label>
