@@ -1,4 +1,7 @@
 .sidebar {
+    /* Reserve room for navigation first; distribute decorative space continuously. */
+    --sidebar-extra: clamp(0px, calc(100dvh - 480px), 160px);
+    --support-art-space: clamp(0px, calc(100dvh - 510px), 100px);
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
@@ -14,14 +17,15 @@
 .bottomNavigation {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    padding: 10px 14px 16px;
+    flex-shrink: 0;
+    gap: calc(2px + var(--sidebar-extra) * .01875);
+    padding: calc(4px + var(--sidebar-extra) * .0375) 14px calc(6px + var(--sidebar-extra) * .0625);
 }
 
 .bottomNavigation {
     margin-top: auto;
     gap: 0;
-    padding-top: 12px;
+    padding-top: calc(4px + var(--sidebar-extra) * .05);
 }
 
 .link {
@@ -77,17 +81,16 @@
     .link { transition: none; }
 }
 
-.supportCard { position: relative; display: grid; margin: 0; padding: 100px 0 0; color: var(--text-on-accent); text-decoration: none; border-radius: 14px; }
-.supportArt { position: absolute; right: 28px; bottom: 36px; display: block; width: 124px; height: auto; object-fit: contain; pointer-events: none; }
+.supportCard { position: relative; display: grid; margin: 0; padding: var(--support-art-space) 0 0; color: var(--text-on-accent); text-decoration: none; border-radius: 14px; }
+.supportArt { position: absolute; right: 28px; bottom: 36px; display: block; width: calc(var(--support-art-space) * 1.24); height: auto; object-fit: contain; pointer-events: none; }
 .supportButton { overflow: hidden; isolation: isolate; position: relative; z-index: 1; display: grid; grid-template-columns: 32px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; background: var(--action); border: 0; border-radius: 13px; font-weight: 600; box-shadow: 0 2px 6px var(--shadow-soft); transition: background 150ms ease; }
 .supportButton > svg { width: 20px; height: 20px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .supportButton > span[aria-hidden="true"]:not(.supportRipple) { justify-self: end; }
 .supportCard:hover .supportButton,.supportCard[aria-current='page'] .supportButton { background: var(--action-hover); }
 .supportCard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-@media(max-height:650px) { .supportCard { padding-top: 78px; } .supportArt { width: 100px; } }
 @media(prefers-reduced-motion:reduce) { .supportButton { transition: none; } }
 
-.accountLinks { display: grid; gap: 4px; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--sidebar-divider); }
+.accountLinks { display: grid; gap: calc(2px + var(--sidebar-extra) * .0125); margin-top: calc(4px + var(--sidebar-extra) * .0625); padding-top: calc(4px + var(--sidebar-extra) * .025); border-top: 1px solid var(--sidebar-divider); }
 .bottomNavigation .link { display: grid; grid-template-columns: 32px minmax(0,1fr); gap: 10px; min-height: 48px; padding: 8px 12px; font-size: 13px; }
 .bottomNavigation .link > svg { justify-self: center; }
 .accountLinks .link:last-child > span:first-child { width: 32px; height: 32px; justify-self: center; }

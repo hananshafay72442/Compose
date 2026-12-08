@@ -1,15 +1,16 @@
-.page { width:100%; max-width:1240px; margin:0 auto; min-width:0; color:var(--text); font-family:var(--font-body); }
-.heading { display:grid; grid-template-columns:minmax(0,1fr) 220px auto; align-items:center; gap:24px; min-height:148px; padding:4px 0 22px; border-bottom:1px solid var(--border); }
+.page { container:rooms / inline-size; width:100%; max-width:1240px; margin:0 auto; min-width:0; color:var(--text); font-family:var(--font-body); }
+.heading { display:grid; grid-template-columns:minmax(0,1fr) clamp(86px,22cqi,220px) auto; align-items:center; gap:clamp(8px,2cqi,24px); min-height:clamp(116px,12cqi,148px); padding:4px 0 clamp(18px,2cqi,22px); border-bottom:1px solid var(--border); }
+.heading > div:first-child { min-width:0; overflow-wrap:anywhere; }
 .heading h1 { margin:0; font:600 clamp(27px,3vw,34px)/1.2 var(--font-display); letter-spacing:-1px; }
 .heading p { margin-top:10px; max-width:340px; color:var(--text-muted); font-size:13px; line-height:1.8; }
-.actions { display:flex; gap:8px; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
 .actions a { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 16px; border-radius:10px; font-size:12px; font-weight:600; text-decoration:none; transition:background 150ms ease; }
 .newButton { color:var(--text-on-accent); background:var(--action); }
 .joinButton { color:var(--accent-strong); background:var(--surface); border:1px solid var(--accent-border); }
 .newButton:hover { background:var(--action-hover); }
 .joinButton:hover { background:var(--accent-soft); }
 .actions svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.headerArt { width:220px; height:auto; color:var(--text-label); pointer-events:none; }
+.headerArt { width:100%; max-width:220px; height:auto; color:var(--text-label); pointer-events:none; }
 .connection { animation:rooms-connect 12s linear infinite; }
 .chatTile { animation:rooms-float 7s ease-in-out infinite; }
 .planTile { animation:rooms-float 7s ease-in-out -3.5s infinite; }
@@ -17,12 +18,12 @@
 @keyframes rooms-connect { to { stroke-dashoffset:-64; } }
 @keyframes rooms-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
 @keyframes rooms-check { 0%,10% { stroke-dashoffset:24; } 32%,90% { stroke-dashoffset:0; } 100% { stroke-dashoffset:24; } }
-.toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin:24px 0 18px; }
-.search { display:flex; align-items:center; gap:9px; flex:0 1 260px; min-width:0; padding:0 12px; border:1px solid var(--border-field); border-radius:10px; background:var(--surface); }
+.toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:clamp(10px,1.5cqi,16px); margin:clamp(18px,2cqi,24px) 0 clamp(12px,1.5cqi,18px); }
+.search { display:flex; align-items:center; gap:9px; flex:0 1 260px; min-width:min(100%,260px); max-width:100%; padding:0 12px; border:1px solid var(--border-field); border-radius:10px; background:var(--surface); }
 .search svg { width:17px; height:17px; fill:none; stroke:var(--text-muted); stroke-width:1.6; flex:none; }
 .search input { width:100%; min-width:0; min-height:42px; background:none; border:0; color:var(--text); font:inherit; font-size:12px; outline:none; }
 .search:has(:focus-visible) { outline:2px solid var(--focus-ring); outline-offset:3px; }
-.filters { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.filters { display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0; max-width:100%; }
 .filters button { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:8px 10px; border:1px solid transparent; border-radius:8px; color:var(--text-muted); background:none; cursor:pointer; font:500 11px/1.5 var(--font-body); }
 .filters button[aria-pressed='true'] { background:var(--accent-soft); color:var(--accent-strong); border-color:var(--accent-border); }
 .filters button svg { width:15px; height:15px; }
@@ -30,8 +31,8 @@
 .grid {
     display:grid;
     grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));
-    gap:16px;
-    margin-top:20px;
+    gap:clamp(12px,1.5cqi,16px);
+    margin-top:clamp(12px,2cqi,20px);
 }
 @media (width > 760px) {
     .grid {
@@ -58,8 +59,8 @@
     flex:1;
     flex-direction:column;
     min-width:0;
-    min-height:204px;
-    padding:20px;
+    min-height:clamp(190px,18cqi,204px);
+    padding:clamp(16px,1.8cqi,20px);
     overflow:hidden;
     border:1px solid color-mix(in srgb,var(--border) 86%,var(--text) 14%);
     border-radius:inherit;
@@ -179,7 +180,13 @@
 .noResults h2 { font-size:19px; font-weight:600; }
 .noResults button { margin-top:14px; padding:10px 14px; min-height:42px; border:1px solid var(--border); border-radius:9px; color:var(--accent-strong); background:var(--surface); font:inherit; font-size:12px; cursor:pointer; }
 .page a:focus-visible,.page button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
-@media(max-width:1100px) { .heading { grid-template-columns:minmax(0,1fr) 160px auto; gap:16px; } .headerArt { width:160px; } .toolbar { align-items:flex-start; flex-direction:column; } .search { flex:none; width:min(100%,320px); } }
+/* Move actions to their own row based on the rooms panel, not device width. */
+@container rooms (max-width:570px) {
+    .heading { grid-template-columns:minmax(0,1fr) clamp(86px,22cqi,130px); min-height:0; }
+    .actions { grid-column:1/-1; }
+    .actions a { flex:1; }
+    .search { flex-basis:100%; }
+}
 @media(max-width:760px) { .actions { display:none; } .heading { grid-template-columns:minmax(0,1fr) 110px; min-height:116px; gap:6px; padding-bottom:18px; } .headerArt { width:110px; } .heading h1 { font-size:28px; } .heading p { font-size:12px; margin-top:8px; } .toolbar { margin:18px 0 12px; gap:10px; } .search { width:100%; } .search input { font-size:16px; } .filters { gap:4px; } .filters button { font-size:10px; padding:8px; } .grid { margin-top:12px; gap:12px; } .cardSurface { min-height:190px; padding:18px; } .meta { margin-top:14px; padding-top:10px; } }
 @media(prefers-reduced-motion:reduce) {
     .connection,.chatTile,.planTile,.artCheck { animation:none; }
