@@ -203,7 +203,7 @@
     .groups { display: none; border: 0; padding-inline: var(--room-space); }
     .workspaceNav { display: none; }
     .mobileNav {
-        display: grid; grid-area: 4 / 1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+        display: grid; grid-area: 4 / 1; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px;
         padding: 4px max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
         background: var(--surface);
     }
@@ -318,27 +318,16 @@
 }
 @media(max-width:360px){.roomControls .inviteButton,.roomControls>.iconButton,.workspaceHeader>.iconButton{min-width:40px;width:40px}.roomIdentity strong{font-size:.95rem}.roomIdentity small{font-size:.68rem}.roomControls{gap:2px}}
 
-.meetingButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-width: 44px;
-    min-height: 44px;
-    padding-inline: 9px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    color: var(--text-secondary);
-    text-decoration: none;
-    font: 650 .82rem/1 var(--font-body);
-    white-space: nowrap;
-}
-.meetingButton:hover, .meetingButton[aria-current], .meetingButton[aria-label='Meeting is live'] {
-    color: var(--accent-strong);
-    background: var(--accent-soft);
-    border-color: var(--accent-border);
-}
-@media (max-width: 620px) {
-    .meetingButton span { display: none; }
+.navIcon { display: grid; position: relative; place-items: center; flex: none; }
+:is(.workspaceNav, .mobileNav) a[data-meeting-live='true'] { color: var(--success); }
+[data-meeting-live='true'] .navIcon::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    inset-inline-end: -5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 0 2px var(--surface);
 }

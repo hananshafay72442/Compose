@@ -14,9 +14,14 @@ const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 
-const tabs = [
-    ['call', 'Call', 'video'], ['sketch', 'Meeting whiteboard', 'board'], ['saved', 'Room whiteboard', 'board'],
-    ['tasks', 'Tasks', 'tasks'], ['visual', 'Visual Board', 'pin'],
+const boards = [
+    ['sketch', 'Meeting whiteboard', 'Clears when this meeting ends.', 'board'],
+    ['saved', 'Room whiteboard', 'Edits are saved to this room.', 'board'],
+];
+
+const tools = [
+    ['tasks', 'Tasks', 'Manage work for this room.', 'tasks'],
+    ['visual', 'Visual Board', 'Open the room’s shared pins.', 'pin'],
 ];
 
 const controls = [
@@ -40,20 +45,17 @@ function ControlIcon({ kind, off }) {
     </svg>;
 }
 
-export function MeetingEntry({ room, meeting, meetingUrl, joinUrl, onStart, starting, error }) {
-    return <section className={styles.entry} aria-labelledby="meeting-title">
-        <div className={styles.entryIcon}><RoomIcon name="video" size={31} /></div>
-        <h1 id="meeting-title">{room.roomName} meeting</h1>
-        <p>{meeting?.active ? 'A meeting is in progress. Join with your camera and microphone off.' :
-            meeting?.canStart ? 'Start a call with room members. Your camera and microphone are off when you join.' :
-                'Room members can join as soon as an admin starts a meeting.'}</p>
-        {error && <p className={styles.feedback} role="alert">{error}</p>}
-        {meeting?.active ? <Link className={styles.primary} to={joinUrl(meeting.active.id)}>Join meeting</Link> :
-            meeting?.canStart && <button className={styles.primary} type="button" disabled={starting} onClick={onStart}>
-                {starting ? 'Starting…' : 'Start meeting'}
-            </button>}
-        <Link className={styles.textLink} to={meetingUrl}>Back to room tools</Link>
-    </section>;
+function MeetingChoices({ title, choices, active, onChoose, onClose }) {
+    return <Modal title={title} onClose={onClose} focusField={false}>
+        <div className={styles.choices}>
+            {choices.map(([value, name, description, icon]) => <button key={value} type="button"
+                className={styles.choice} data-selected={active === value} onClick={() => onChoose(value)}>
+                <span className={styles.choiceIcon}><RoomIcon name={icon} size={19} /></span>
+                <span className={styles.choiceContent}><strong>{name}</strong><small>{description}</small></span>
+                {active === value && <span className={styles.choiceCurrent}>Open</span>}
+            </button>)}
+        </div>
+    </Modal>;
 }
 
 const Stream = memo(function Stream({ stream, muted, visual, onPlaybackBlocked }) {
@@ -77,9 +79,11 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const [selectedTab, setTab] = useState('call');
     const roomBoardEnabled = room.settings.whiteboardEnabled;
     const tab = selectedTab === 'saved' && !roomBoardEnabled ? 'call' : selectedTab;
+    const boardActive = tab === 'sketch' || tab === 'saved';
+    const toolsActive = tab === 'tasks' || tab === 'visual';
     const [boardOpened, setBoardOpened] = useState(false);
     const [panel, setPanel] = useState(null);
-    const [endConfirm, setEndConfirm] = useState(false);
+    const [dialog, setDialog] = useState(null);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [copied, setCopied] = useState(false);
@@ -109,7 +113,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         setNotice('');
         try {
             await api(`/room/${encodeURIComponent(token)}/meeting/${meetingId}`, { method: 'DELETE' });
-            setEndConfirm(false);
+            setDialog(null);
             onRefresh();
         } catch (failure) {
             setNotice(failure.message);
@@ -130,6 +134,12 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         }
     }
 
+    function openView(view) {
+        if (view === 'sketch') setBoardOpened(true);
+        setTab(view);
+        setDialog(null);
+    }
+
     function togglePanel(name) {
         if (panel === 'chat') setLatestRead(lastMessage);
         setPanel(panel === name ? null : name);
@@ -147,7 +157,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     return <section className={styles.meeting} aria-label="Room meeting">
         <header className={styles.header}>
             <div className={styles.identity}>
-                <span className={styles.meetingMark}><RoomIcon name="video" size={20} /></span>
+                <span className={styles.meetingMark}><RoomIcon name="meeting" size={20} /></span>
                 <div className={styles.heading}>
                     <h1>{room.roomName}</h1>
                     <span className={styles.connection} data-live={ready} role="status">
@@ -156,10 +166,11 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 </div>
             </div>
             <div className={styles.headerActions}>
-                {!ended && <button type="button" onClick={copyLink}>
-                    <RoomIcon name="link" size={18} /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy link'}</span>
+                {!ended && <button type="button" className={styles.copyButton} onClick={copyLink}
+                    aria-label={copied ? 'Meeting link copied' : 'Copy meeting link'}>
+                    <RoomIcon name="link" size={19} />
+                    <span className={styles.copyLabel} role="status">{copied ? 'Link copied' : 'Copy link'}</span>
                 </button>}
-                <Link to={backUrl} className={styles.quiet}><RoomIcon name="back" size={18} /> Room</Link>
             </div>
         </header>
         {link && <div className={styles.copyFallback}>
@@ -172,13 +183,20 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             {meeting.canRetry && <button type="button" onClick={meeting.reconnect}>Try joining again</button>}
         </div> : <>
             <nav className={styles.tools} aria-label="Meeting view">
-                {tabs.filter(([id]) => id !== 'saved' || roomBoardEnabled).map(([id, label, icon]) => <button key={id} type="button" aria-pressed={tab === id}
-                    disabled={!ready && id !== 'call' && id !== tab} onClick={() => {
-                        if (id === 'sketch') setBoardOpened(true);
-                        setTab(id);
-                    }}>
-                    <RoomIcon name={icon} size={17} /> {label}
-                </button>)}
+                <button type="button" aria-pressed={tab === 'call'} onClick={() => openView('call')}>
+                    <RoomIcon name="meeting" size={18} /> <span>Call</span>
+                </button>
+                <button type="button" data-selected={boardActive} aria-haspopup={roomBoardEnabled ? 'dialog' : undefined}
+                    aria-pressed={roomBoardEnabled ? undefined : boardActive}
+                    disabled={!ready && !boardActive}
+                    onClick={() => roomBoardEnabled ? setDialog('whiteboard') : openView('sketch')}>
+                    <RoomIcon name="board" size={18} /> <span>Whiteboard</span>
+                    {roomBoardEnabled && <RoomIcon name="down" size={13} />}
+                </button>
+                <button type="button" data-selected={toolsActive} aria-haspopup="dialog"
+                    disabled={!ready && !toolsActive} onClick={() => setDialog('tools')}>
+                    <RoomIcon name="tools" size={17} /> <span>Tools</span><RoomIcon name="down" size={13} />
+                </button>
             </nav>
             {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
             <div className={styles.body} data-panel={!!panel}>
@@ -194,7 +212,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                                 <ProfileAvatar avatar={person.avatar} name={person.name} className={styles.avatar} />
                                 {stream && <Stream stream={stream} muted={mine} visual={visible} onPlaybackBlocked={markPlaybackBlocked} />}
                                 <div className={styles.tileLabel}>
-                                    <span>{person.name}{mine && ' (you)'}</span>
+                                    <span>{person.name}</span>{mine && <span className={styles.selfTag}>You</span>}
                                     {person.hand && <span title="Hand raised" aria-label="Hand raised"><ControlIcon kind="hand" /></span>}
                                     {!person.microphone && <span title="Muted" aria-label="Muted"><ControlIcon kind="microphone" off /></span>}
                                     {person.sharing && <span className={styles.tileStatus}>Sharing</span>}
@@ -257,24 +275,43 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                     </button>)}
                 </div>
                 <div className={styles.callActions}>
-                    <button type="button" aria-expanded={panel === 'chat'} onClick={() => togglePanel('chat')}>
-                        <RoomIcon name="chat" size={19} /> Chat{unread && <span className={styles.unread} aria-label="New messages" />}
+                    <button type="button" className={styles.panelButton} aria-label={unread ? 'Chat, unread messages' : 'Chat'}
+                        aria-expanded={panel === 'chat'} onClick={() => togglePanel('chat')}>
+                        <RoomIcon name="chat" size={20} /><span className={styles.actionLabel}>Chat</span>
+                        {unread && <span className={styles.unread} aria-hidden="true" />}
                     </button>
-                    <button type="button" aria-expanded={panel === 'people'} onClick={() => togglePanel('people')}>
-                        <RoomIcon name="people" size={19} /> People <span>{people.length}</span>
+                    <button type="button" className={styles.panelButton} aria-label={`People, ${people.length} in meeting`}
+                        aria-expanded={panel === 'people'} onClick={() => togglePanel('people')}>
+                        <RoomIcon name="people" size={20} /><span className={styles.actionLabel}>People <span>{people.length}</span></span>
                     </button>
-                    <Link className={styles.leave} to={backUrl}>Leave</Link>
-                    {canEnd && <button type="button" aria-haspopup="dialog"
-                        onClick={() => { setNotice(''); setEndConfirm(true); }}>End for all</button>}
+                    <button type="button" className={styles.leave} aria-haspopup="dialog" aria-label="Leave call"
+                        title="Leave call" onClick={() => { setNotice(''); setDialog('leave'); }}>
+                        <RoomIcon name="hangup" size={21} /><span className={styles.actionLabel}>Leave</span>
+                    </button>
                 </div>
-
             </footer>
-            {endConfirm && <Modal title="End meeting for everyone?" onClose={() => setEndConfirm(false)} busy={busy}>
-                <p className={styles.dialogText}>Meeting chat and the meeting whiteboard will clear.</p>
+            {dialog === 'whiteboard' && <MeetingChoices title="Open a whiteboard" choices={roomBoardEnabled ? boards : boards.slice(0, 1)}
+                active={tab} onChoose={openView} onClose={() => setDialog(null)} />}
+            {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={tools}
+                active={tab} onChoose={openView} onClose={() => setDialog(null)} />}
+            {dialog === 'leave' && <Modal title="Leave call?" onClose={() => setDialog(null)} busy={busy} focusField={false}>
+                <div className={styles.choices}>
+                    {busy ? <span className={styles.choice} aria-disabled="true">
+                        <span className={styles.choiceContent}><strong>Leave meeting</strong></span>
+                    </span> : <Link className={styles.choice} to={backUrl}>
+                        <span className={styles.choiceIcon}><RoomIcon name="back" size={19} /></span>
+                        <span className={styles.choiceContent}><strong>Leave meeting</strong><small>Return to the room. The call stays open.</small></span>
+                    </Link>}
+                    {canEnd && <button type="button" className={`${styles.choice} ${styles.dangerChoice}`}
+                        onClick={end} disabled={busy}>
+                        <span className={styles.choiceIcon}><RoomIcon name="hangup" size={20} /></span>
+                        <span className={styles.choiceContent}><strong>{busy ? 'Ending…' : 'End for everyone'}</strong>
+                            <small>Ends the call and clears its chat and meeting whiteboard.</small></span>
+                    </button>}
+                </div>
                 {notice && <p role="alert" className={styles.feedback}>{notice}</p>}
                 <div className={styles.dialogActions}>
-                    <button type="button" className={styles.quiet} onClick={() => setEndConfirm(false)} disabled={busy}>Cancel</button>
-                    <button type="button" className={styles.leave} onClick={end} disabled={busy}>{busy ? 'Ending…' : 'End meeting'}</button>
+                    <button type="button" className={styles.quiet} onClick={() => setDialog(null)} disabled={busy}>Cancel</button>
                 </div>
             </Modal>}
         </>}
