@@ -1,4 +1,5 @@
 from flask import request
+from datetime import date, datetime, timedelta
 from secrets import token_hex
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -12,6 +13,7 @@ from ..messaging.events import changed, revoke_room_access, room_changed
 from ..messaging.file_rules import discard_file, download_attachment
 from ..models import CalendarSubscription, RoomAccessRequest, RoomAudit, RoomGroup, RoomMember, RoomMessage, RoomReport, RoomTask
 from ..models.messaging import ScheduledMessage, utc_now
+from ..models.room_permissions import MemberAccess, PermissionRequest
 from ..notifications.room_alerts import enqueue, invalidate, message_alerts
 
 
@@ -77,6 +79,27 @@ def administration(token):
 def audit_log(token):
     room, _, _ = admin_room(token)
     query = select(RoomAudit).options(joinedload(RoomAudit.actor)).where(RoomAudit.room_id == room.id)
+    for key, column in (("member", RoomAudit.target_id), ("moderator", RoomAudit.actor_id)):
+        value = request.args.get(key, "")
+        if value:
+            if not value.isascii() or not value.isdigit() or len(value) > 10 or not 0 < int(value) <= 2147483647:
+                raise RoomAccessError("Invalid audit filter.")
+            query = query.where(column == int(value))
+            if key == "member":
+                query = query.where(RoomAudit.target_type == "member")
+    action = request.args.get("action", "")
+    if action:
+        if len(action) > 40:
+            raise RoomAccessError("Invalid audit action.")
+        query = query.where(RoomAudit.action == action)
+    for key in ("from", "to"):
+        value = request.args.get(key, "")
+        if value:
+            try:
+                day = datetime.combine(date.fromisoformat(value), datetime.min.time())
+                query = query.where(RoomAudit.created_at >= day if key == "from" else RoomAudit.created_at < day + timedelta(days=1))
+            except (ValueError, OverflowError):
+                raise RoomAccessError("Invalid audit date.") from None
     before = request.args.get("before", "")
     if before:
         if not before.isascii() or not before.isdigit() or len(before) > 10 or not 0 < int(before) <= 2147483647:
@@ -84,7 +107,7 @@ def audit_log(token):
         query = query.where(RoomAudit.id < int(before))
     rows = db.session.scalars(query.order_by(RoomAudit.id.desc()).limit(51)).all()
     return {"nextCursor": rows[49].id if len(rows) > 50 else None,
-            "entries": [{"id": row.id, "actor": row.actor.name if row.actor else "Deleted account",
+            "entries": [{"id": row.id, "actor": row.actor.name if row.actor else ("System" if row.action == "moderation.expire" else "Deleted account"), "actorId": row.actor_id,
                          "action": row.action, "targetType": row.target_type, "targetId": row.target_id,
                          "reason": row.reason, "createdAt": timestamp(row.created_at)} for row in rows[:50]]}
 
@@ -141,6 +164,8 @@ def remove_member(token, user_id):
         row = RoomAccessRequest(room_id=room.id, user_id=user_id)
         db.session.add(row)
     row.status, row.reason = "removed", reason
+    for model in (PermissionRequest, MemberAccess):
+        db.session.execute(db.delete(model).where(model.room_id == room.id, model.user_id == user_id))
     db.session.delete(target)
     db.session.execute(db.update(RoomTask).where(
         RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
@@ -155,7 +180,7 @@ def remove_member(token, user_id):
 def leave_membership(token):
     from ..moellim.models import UniversityRoomLink
 
-    room, member, role = require_room(token=token, allow_archived=True)
+    room, member, role = require_room(token=token, allow_archived=True, allow_suspended=True)
     if role == "owner":
         raise RoomAccessError("Transfer ownership to another member before leaving, or delete the room.", 409)
     user_id = member.user_id
@@ -169,6 +194,14 @@ def leave_membership(token):
     db.session.execute(db.update(RoomTask).where(
         RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
     record_action(room.id, user_id, "member.leave", "member", user_id, "Left the room.")
+    db.session.execute(db.delete(PermissionRequest).where(PermissionRequest.room_id == room.id, PermissionRequest.user_id == user_id))
+    # Leaving must not allow a member to evade an unexpired suspension by rejoining.
+    access = db.session.get(MemberAccess, (room.id, user_id))
+    if access is not None:
+        access.profile = None
+        access.overrides = {}
+        if access.suspended_until is None:
+            db.session.delete(access)
     db.session.delete(member)
     db.session.commit()
     revoke_room_access(room.id, user_id)
@@ -190,6 +223,9 @@ def transfer_room(token):
     if target is None:
         raise RoomAccessError("Member not found.", 404)
     reason = reason_text(data)
+    from .permission_policy import is_suspended
+    if is_suspended(room, target):
+        raise RoomAccessError("Restore this member before transferring ownership.", 409)
     room.owner_id = target.user_id
     member.role, target.role = "admin", "member"
     record_action(room.id, member.user_id, "room.transfer", "member", target.user_id, reason)

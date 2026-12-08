@@ -7,6 +7,7 @@ import { api } from '../../api';
 import { roomRequest } from './workspaceApi';
 import RoomPermissionFields, { MessagingOptions } from './RoomPermissionFields';
 import RoomAdministration, { MySubmissions } from './RoomAdministration';
+import MemberAccess from './MemberAccess';
 import ReasonDialog from './ReasonDialog';
 import DeleteRoomDialog from './DeleteRoomDialog';
 import LeaveRoomDialog from './LeaveRoomDialog';
@@ -15,12 +16,12 @@ import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
 
 export default function RoomSettings({ room, group, members, onRefresh }) {
-    const admin = room.role === 'owner' || room.role === 'admin';
+    const admin = !room.suspended && (room.role === 'owner' || room.role === 'admin');
     const [params] = useSearchParams();
     const [selected, setSelected] = useState(null);
     const sectionParam = params.get('section');
     const selectedTab = selected?.sectionParam === sectionParam ? selected.tab
-        : sectionParam === 'submissions' ? 'submissions' : 'general';
+        : ['submissions', 'permissions'].includes(sectionParam) ? sectionParam : 'general';
     const setTab = tab => setSelected({ tab, sectionParam });
     const [archive, setArchive] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -40,6 +41,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         <div className={adminStyles.tabs} role="group" aria-label="Room settings sections">
             <button type="button" aria-pressed={section === 'general'} onClick={() => setTab('general')}>General</button>
             {admin && <button type="button" aria-pressed={section === 'moderation'} onClick={() => setTab('moderation')}>Moderation</button>}
+            <button type="button" aria-pressed={section === 'permissions'} onClick={() => setTab('permissions')}>Member access</button>
             <button type="button" aria-pressed={section === 'submissions'} onClick={() => setTab('submissions')}>My submissions</button>
         </div>
         {section === 'general' && <>
@@ -81,6 +83,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         </>}
         {section === 'moderation' && <RoomAdministration room={room} onRefresh={onRefresh} />}
         {section === 'submissions' && <MySubmissions room={room} />}
+        {section === 'permissions' && <MemberAccess room={room} onRefresh={onRefresh} />}
         {deleting && <DeleteRoomDialog room={room} onClose={() => setDeleting(false)} />}
         {leaving && <LeaveRoomDialog room={room} onClose={() => setLeaving(false)} />}
         {archive && <ReasonDialog title={archiveLabel} detail={room.roomName} confirm={archiveLabel}
@@ -182,8 +185,9 @@ function MemberRow({ room, member, onRefresh }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [decision, setDecision] = useState('');
+    const [pendingRole, setPendingRole] = useState('');
     const editable = !room.archived && room.role === 'owner' && member.role !== 'owner';
-    const canRemove = !room.archived && member.id !== room.userId && member.role !== 'owner'
+    const canRemove = !room.archived && !room.suspended && member.id !== room.userId && member.role !== 'owner'
         && (room.role === 'owner' || (room.role === 'admin' && member.role === 'member'));
     async function update(body) {
         setBusy(true); setError('');
@@ -208,15 +212,21 @@ function MemberRow({ room, member, onRefresh }) {
             <small>{member.role}{!member.canMessage ? ' · Messaging restricted in other groups' : ''}</small></div>
         {editable && <div className={styles.memberControls}>
             <select aria-label={`Role for ${member.name}`} value={member.role} disabled={busy}
-                onChange={event => update({ role: event.target.value })}>
+                onChange={event => setPendingRole(event.target.value)}>
                 <option value="member">Member</option><option value="admin">Admin</option></select>
-            <label>Can message in other groups <Switch aria-label={`Allow ${member.name} to message in other groups`} checked={member.canMessage} disabled={busy}
+            <label>Default messaging in other groups <Switch aria-label={`Allow ${member.name} to message in other groups`} checked={member.canMessage} disabled={busy}
                 onChange={event => update({ canMessage: event.target.checked })} /></label>
         </div>}
         {(editable || canRemove) && <div className={adminStyles.actions}>
             {editable && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('transfer')}>Transfer ownership</button>}
             {canRemove && <button type="button" className={adminStyles.secondary} onClick={() => setDecision('remove')}>Remove</button>}
         </div>}
+        {pendingRole && <ReasonDialog title="Change member role"
+            detail={`${member.name} will become ${pendingRole === 'admin' ? 'an admin' : 'a member'}.`}
+            confirm="Change role" onSubmit={async reason => {
+                await roomRequest(`/room/${room.token}/members/${member.id}`, { method: 'PATCH', body: { role: pendingRole, reason } });
+                await onRefresh().catch(() => {});
+            }} onClose={() => setPendingRole('')} />}
         {decision && <ReasonDialog title={label}
             detail={decision === 'transfer' ? `${member.name} will become the owner. You will remain an admin.` : `${member.name} will lose room access until an admin allows a new request.`}
             confirm={label} onSubmit={applyDecision} onClose={() => setDecision('')} />}

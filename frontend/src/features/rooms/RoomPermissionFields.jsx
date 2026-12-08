@@ -31,7 +31,7 @@ export default function RoomPermissionFields({ settings, disabled, onChange }) {
             </select></label>
         {[
             ['whiteboardEnabled', 'Enable Whiteboard', 'Enabled by default for project rooms.'],
-            ['allowUploads', 'Allow file sharing', 'Members who can message may attach documents and images.'],
+            ['allowUploads', 'Allow file sharing by default', 'Individual permissions can grant or deny uploads. File approval and storage limits still apply.'],
             ['requireUploadApproval', 'Review file uploads', 'Files appear in the conversation after a room admin approves them.'],
             ['membersCanCreateGroups', 'Allow members to create groups', 'Admins can always create groups.'],
             ['allowJoining', 'Allow new members to join', 'People with your room token or invite link can join.'],

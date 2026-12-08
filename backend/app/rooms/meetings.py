@@ -13,6 +13,7 @@ from flask_socketio import join_room
 
 from . import rooms_bp
 from .permissions import MODERATORS, RoomAccessError, require_room
+from .permission_policy import is_suspended
 from ..auth.services import session_user
 from ..extensions import db, socketio
 from ..messaging.events import connect
@@ -153,8 +154,8 @@ def meeting_status(room, member, role):
     if room.archived_at or (meeting and meeting.expires_at <= now()):
         meeting = None
     return {
-        "canStart": can_start(room, role),
-        "active": {"id": meeting.code, "canEnd": role in MODERATORS or member.user_id == meeting.host_id}
+        "canStart": can_start(room, role) and not is_suspended(room, member, role),
+        "active": {"id": meeting.code, "canEnd": not is_suspended(room, member, role) and (role in MODERATORS or member.user_id == meeting.host_id)}
         if meeting else None,
     }
 

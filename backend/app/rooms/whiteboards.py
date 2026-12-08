@@ -5,6 +5,7 @@ from threading import RLock
 from sqlalchemy import select, update
 from . import rooms_bp
 from .permissions import MODERATORS, RoomAccessError, require_room
+from .permission_policy import room_permission
 from .workspace_routes import payload
 from ..extensions import db, socketio
 from ..models import Room
@@ -24,15 +25,15 @@ def ordered(fn):
     return run
 
 
-def drawing_allowed(room, role):
-    return not room.archived_at and room.whiteboard_mode != 'disabled' and (room.whiteboard_mode != 'admins' or role in MODERATORS)
+def drawing_allowed(room, role, member):
+    return not room.archived_at and room_permission(room, role, 'whiteboard', member=member)
 
 
 def require_boards(token, writing=False):
     room, member, role = require_room(token=token, writing=writing)
     if not room.whiteboard_enabled:
         raise RoomAccessError('Whiteboard is disabled in this room.', 403)
-    if writing and not drawing_allowed(room, role):
+    if writing and not drawing_allowed(room, role, member):
         raise RoomAccessError('Drawing is restricted by the room settings.', 403)
     return room, member, role
 
@@ -68,7 +69,7 @@ def title(data):
 
 
 def board_data(board, room, member, role):
-    editable = drawing_allowed(room, role)
+    editable = drawing_allowed(room, role, member)
     return {'id': board.id, 'title': board.title, 'canRename': editable,
             'canDelete': editable and (role in MODERATORS or board.creator_id == member.user_id)}
 
@@ -83,7 +84,7 @@ def boards(token):
     default_board(room)
     rows = db.session.scalars(select(RoomWhiteboard).where(RoomWhiteboard.room_id == room.id).order_by(RoomWhiteboard.id)).all()
     return {'boards': [board_data(row, room, member, role) for row in rows], 'maxBoards': MAX_BOARDS,
-            'canCreate': drawing_allowed(room, role) and len(rows) < MAX_BOARDS}
+            'canCreate': drawing_allowed(room, role, member) and len(rows) < MAX_BOARDS}
 
 
 @rooms_bp.post('/<token>/whiteboards')

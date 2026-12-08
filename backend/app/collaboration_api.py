@@ -7,6 +7,7 @@ from .extensions import db,csrf
 from .models import Room,RoomMember,RoomDocument,User
 from .models.messaging import utc_now
 from .rooms.moderation_services import record_action
+from .models.room_permissions import MemberAccess
 from .contributions import credit
 
 collaboration_bp=Blueprint('collaboration_bridge',__name__,url_prefix='/internal/collaboration')
@@ -45,7 +46,8 @@ def identity(room,uid,version):
     if not valid_identity(uid,version): abort(403)
     user=db.session.get(User,uid)
     if not user or user.session_version!=version or not db.session.get(RoomMember,(room.id,uid)): abort(403)
-    return {'uid':uid,'version':version,'name':user.name,'readOnly':bool(room.archived_at)}
+    access=db.session.get(MemberAccess,(room.id,uid))
+    return {'uid':uid,'version':version,'name':user.name,'readOnly':bool(room.archived_at or (uid!=room.owner_id and access and access.suspended_until and access.suspended_until>utc_now()))}
 
 @collaboration_bp.post('/authenticate')
 @csrf.exempt
@@ -68,13 +70,14 @@ def authorize():
     did=int(name[4:])
     if did>2147483647 or not valid_identity(uid,version): abort(403)
     # Hot path: a single narrow authorization query; never fetch Yjs state or document text.
-    row=db.session.execute(select(User.name,Room.archived_at).select_from(RoomDocument)
+    row=db.session.execute(select(User.name,Room.archived_at,MemberAccess.suspended_until,Room.owner_id).select_from(RoomDocument)
         .join(Room,Room.id==RoomDocument.room_id)
         .join(RoomMember,(RoomMember.room_id==Room.id)&(RoomMember.user_id==uid))
-        .join(User,User.id==RoomMember.user_id)
+         .join(User,User.id==RoomMember.user_id)
+        .outerjoin(MemberAccess,(MemberAccess.room_id==Room.id)&(MemberAccess.user_id==uid))
         .where(RoomDocument.id==did,User.session_version==version)).first()
     if not row: abort(403)
-    return {'uid':uid,'version':version,'name':row[0],'readOnly':bool(row[1])}
+    return {'uid':uid,'version':version,'name':row[0],'readOnly':bool(row[1] or (uid!=row[3] and row[2] and row[2]>utc_now()))}
 
 @collaboration_bp.post('/load')
 @csrf.exempt

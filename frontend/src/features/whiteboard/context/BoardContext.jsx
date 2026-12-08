@@ -295,7 +295,7 @@ export function BoardProvider({ children, room, boardId, onRemoved, meetingSocke
     });
   }
 
-  const readOnly = room.archived || (!meetingSocket && (room.settings.whiteboardMode === 'disabled' || (room.settings.whiteboardMode === 'admins' && !['owner', 'admin'].includes(room.role))));
+  const readOnly = room.archived || room.suspended || (!meetingSocket && !(room.effectivePermissions?.whiteboard ?? (room.settings.whiteboardMode !== 'disabled' && (room.settings.whiteboardMode !== 'admins' || ['owner', 'admin'].includes(room.role)))));
   return (
     <BoardContext.Provider value={{
       board, elements, previews, pending, connection, people, problem, fatalError, camera,

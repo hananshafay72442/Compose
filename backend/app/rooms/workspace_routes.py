@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from . import rooms_bp
 from .permissions import (MODERATORS, RoomAccessError as MessagingError, general_group_id,
                           require_admin, require_room)
+from .permission_policy import access_state, room_permission, is_suspended, profile_capabilities
 from .services import room_data
 from .settings import mode, permission_updates
 from .moderation_services import reason_text, record_action
@@ -70,6 +71,9 @@ def workspace(token):
     groups = db.session.scalars(select(RoomGroup).where(
         RoomGroup.room_id == room.id).order_by(RoomGroup.id)).all()
     previews = conversation_previews(room.id)
+    access = access_state(room, member)
+    profile = profile_capabilities(room, access)
+    suspended = is_suspended(room, member, role, state=access)
     members = db.session.execute(select(User.id, User.name, User.avatar,
         RoomMember.role, RoomMember.can_message).join(
         RoomMember, RoomMember.user_id == User.id).where(
@@ -78,7 +82,9 @@ def workspace(token):
 
     return {"room": room_data(room, member.user_id, workspace=True),
             "meeting": meeting_status(room, member, role),
-            "groups": [{**group_data(group, is_general=index == 0), "lastMessage": previews.get(group.id)}
+            "groups": [{**group_data(group, is_general=index == 0), "lastMessage": previews.get(group.id),
+                        "canSend": not room.archived_at and not suspended and
+                            (index == 0 or room_permission(room, role, "restricted_messages", member=member, group_mode=group.messaging_mode, state=access, profile=profile))}
                        for index, group in enumerate(groups)],
             "members": [{"id": row.id, "name": row.name, "avatar": row.avatar,
                          "role": "owner" if room.owner_id == row.id else row.role,
@@ -147,7 +153,7 @@ def member_settings(token, user_id):
 @rooms_bp.post("/<token>/groups")
 def create_group(token):
     room, member, role = require_room(token=token)
-    if role not in MODERATORS and not room.members_can_create_groups:
+    if not room_permission(room, role, "create_groups", member=member):
         raise MessagingError("Only room admins can create groups.", 403)
     data = payload()
     group = RoomGroup(room_id=room.id, name=name(data.get("name")))

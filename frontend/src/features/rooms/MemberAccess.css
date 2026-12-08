@@ -1,0 +1,11 @@
+.access-form,.access-member{display:grid;gap:12px;min-width:0}
+.access-form label,.access-member label,.access-choice{display:grid;gap:5px;min-width:0}
+.access-form input,.access-form select,.access-form textarea,.access-member select,.access-search{max-width:100%;min-width:0;padding:8px;border:1px solid var(--border-field);border-radius:var(--radius-control);background:var(--surface-field,transparent);color:inherit;font:inherit}
+.access-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.access-grid>div{display:grid;gap:5px}
+.access-member{border:1px solid var(--border-divider);border-radius:var(--radius-control);padding:12px}
+.access-status,.access-history{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.access-status li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.access-history li{border-top:1px solid var(--border-divider);padding:8px 0;overflow-wrap:anywhere}
+.access-form button{justify-self:start}
+.access-member summary{cursor:pointer}

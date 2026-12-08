@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from . import rooms_bp
 from .permissions import require_room, require_admin, MODERATORS, RoomAccessError
+from .permission_policy import room_permission
 from .moderation_services import record_action, reason_text, storage_used
 from .work_sources import validate_source, resolve_source
 from ..extensions import db
@@ -201,7 +202,7 @@ def create_resource(token):
         db.session.add(stored)
         db.session.flush()
         row.file_id = stored.id
-        if not room.allow_uploads: raise RoomAccessError('File sharing is disabled.',403)
+        if not room_permission(room, role, 'upload_files', member=member): raise RoomAccessError('File sharing is disabled.',403)
         upload=request.files.get('file')
         if not upload or not upload.filename: raise RoomAccessError('Choose a file.')
         stem,dot,ext=upload.filename.rpartition('.')

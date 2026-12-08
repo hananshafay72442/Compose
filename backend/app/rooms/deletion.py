@@ -37,7 +37,8 @@ def delete_room(token):
     db.session.execute(delete(EventNotification).where(EventNotification.event_id.in_(events)))
     db.session.execute(delete(EventReminderPreference).where(EventReminderPreference.event_id.in_(events)))
     # These room references predate the cascading foreign keys used by newer features.
-    for model in (RoomMessage, RoomGroup, RoomEvent, Recording, BoardElement, Announcements, RoomMember):
+    from ..models.room_permissions import MemberAccess, PermissionRequest, RoomPermissionProfiles
+    for model in (PermissionRequest, MemberAccess, RoomPermissionProfiles, RoomMessage, RoomGroup, RoomEvent, Recording, BoardElement, Announcements, RoomMember):
         db.session.execute(delete(model).where(model.room_id == room_id))
     from .meetings import close_call, end_room_call
     meeting_code = end_room_call(room_id)

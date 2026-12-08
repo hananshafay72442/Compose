@@ -46,7 +46,7 @@ class UniversityMeetingsMigrationTest(unittest.TestCase):
 
                     upgrade(directory=self.migrations)
                     self.assertEqual(db.session.scalars(text('SELECT version_num FROM alembic_version')).all(),
-                                     ['4d18f1bc7aa9'])
+                                     ['54a90c12fe31'])
                     self.assertIn('room_meetings', inspect(db.engine).get_table_names())
                     if original == 'e18b3c41f902':
                         connection = db.session.get(MoodleConnection, user.id)

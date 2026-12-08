@@ -218,7 +218,7 @@ function RoomWorkspace({ token }) {
     const sidebarView = documentOpen ? 'live-document' : view;
     const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
     const admin = room?.role === 'owner' || room?.role === 'admin';
-    const canCreate = room && !room.archived && (admin || room.settings.membersCanCreateGroups);
+    const canCreate = room && !room.archived && (room.effectivePermissions?.create_groups ?? (admin || room.settings.membersCanCreateGroups));
     const createDeadline = params.get('create') === '1';
     const infoOpen = dialog === 'members' || dialog === 'settings' || (dialog === 'group' && view === 'chat' && Boolean(group));
 

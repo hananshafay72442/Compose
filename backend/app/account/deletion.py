@@ -72,6 +72,10 @@ def delete_account(user):
         PushDelivery.subscription_id.in_(subscriptions),
         PushDelivery.notification_id.in_(notifications),
     )))
+    from ..models.room_permissions import MemberAccess, PermissionRequest
+    db.session.execute(delete(PermissionRequest).where(PermissionRequest.user_id == user_id))
+    db.session.execute(update(PermissionRequest).where(PermissionRequest.reviewer_id == user_id).values(reviewer_id=None))
+    db.session.execute(delete(MemberAccess).where(MemberAccess.user_id == user_id))
     from ..models import PersonalCalendarSubscription
     for model in (PersonalCalendarSubscription, EventReminderPreference, EventNotification, PushSubscription, DeadlineCompletion, RoomMember, UserSettings):
         db.session.execute(delete(model).where(model.user_id == user_id))
