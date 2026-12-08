@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 
 MODERATORS = {"owner", "admin"}
+_UNLOADED = object()
 CAPABILITIES = frozenset({
     "upload_files", "share_videos", "whiteboard", "create_groups",
     "create_events", "restricted_messages",
@@ -48,25 +49,25 @@ def profiles_for(room):
     return row.profiles if row else DEFAULT_PROFILES
 
 
-def profile_capabilities(room, state):
+def profile_capabilities(room, state, profiles=None):
     if state is None or state.profile is None:
         return {}
-    return profiles_for(room).get(state.profile, {}).get("capabilities", {})
+    return (profiles if profiles is not None else profiles_for(room)).get(state.profile, {}).get("capabilities", {})
 
 
 def utc_now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def is_suspended(room, member, role=None, *, state=None, now=None):
+def is_suspended(room, member, role=None, *, state=_UNLOADED, now=None):
     if role == "owner" or getattr(member, "user_id", None) == getattr(room, "owner_id", -1):
         return False
-    state = state if state is not None else access_state(room, member)
+    state = access_state(room, member) if state is _UNLOADED else state
     return bool(state and state.suspended_until and state.suspended_until > (now or utc_now()))
 
 
 def room_permission(room, role, capability, *, member=None, group_mode="inherit",
-                    state=None, profile=None):
+                    state=_UNLOADED, profile=None):
     """A room default may be overridden; disabled modes and unavailable boards may not.
 
     Uploads are intentionally an exception: allow_uploads is a default, so a
@@ -95,7 +96,7 @@ def room_permission(room, role, capability, *, member=None, group_mode="inherit"
         hard |= room.messaging_mode == "disabled" or group_mode == "disabled"
     if role == "owner":
         return resolve_permission(inherited, hard_block=hard)
-    state = state if state is not None else access_state(room, member)
+    state = access_state(room, member) if state is _UNLOADED else state
     profile = profile if profile is not None else profile_capabilities(room, state)
     return resolve_permission(inherited, profile=profile.get(capability),
                               override=(state.overrides or {}).get(capability) if state else None,

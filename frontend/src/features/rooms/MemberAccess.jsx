@@ -132,7 +132,7 @@ export default function MemberAccess({ room, onRefresh }) {
                 const canAssign = member.canManage && (room.role === 'owner' || !sensitive.some(key => key in (data.profiles[member.profile]?.capabilities || {})));
                 return <article className="access-member" key={member.userId}>
                     <div className={styles.heading}><strong>{member.name} · {member.role}</strong>{member.suspended && <span>Suspended until {displayTime(member.suspendedUntil)}</span>}</div>
-                    <p>Profile: {data.profiles[member.profile]?.name || member.profile || 'Inherited'}</p>
+                    <p>Profile: {member.profileName || 'Inherited'}</p>
                     {canAssign && <label>Assign profile<select disabled={disabled} value={member.profile || ''} onChange={e => save('/members/' + member.userId, 'PATCH', { profile: e.target.value || null })}>
                         <option value="">Inherited</option>{Object.entries(data.profiles).filter(([, profile]) => room.role === 'owner' || !sensitive.some(key => key in profile.capabilities)).map(([key, profile]) => <option key={key} value={key}>{profile.name}</option>)}
                     </select></label>}
@@ -158,12 +158,13 @@ export default function MemberAccess({ room, onRefresh }) {
                 {row.userId === room.userId && <button type="button" disabled={busy || room.archived} className={styles.secondary} onClick={() => save('/requests/' + row.id, 'PATCH', { decision: 'cancel' })}>Cancel</button>}
             </div>}
         </li>)}</ul> : <p>No permission requests.</p>)}
-        {dialog?.action === 'suspend' && <label>Suspension duration (minutes)<input type="number" min={1} max={43200} value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label>}
-        {dialog && <ReasonDialog title={dialog.title} detail={dialog.member ? dialog.member.name + (dialog.action === 'suspend' ? ' · ' + minutes + ' minutes' : '') : labels[dialog.row.capability]}
+        {dialog && <ReasonDialog title={dialog.title} detail={dialog.member ? dialog.member.name : labels[dialog.row.capability]}
             confirm={dialog.title} onClose={() => setDialog(null)} onSubmit={async text => {
                 const ok = dialog.member ? await save('/members/' + dialog.member.userId + '/moderate', 'POST', { action: dialog.action, reason: text, minutes })
                     : await save('/requests/' + dialog.row.id, 'PATCH', { decision: dialog.decision, reason: text });
                 if (!ok) throw new Error('The action could not be completed. Check room access and try again.');
-            }} />}
+            }}>
+            {dialog.action === 'suspend' && <label>Suspension duration (minutes)<input required type="number" min={1} max={43200} step={1} value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label>}
+        </ReasonDialog>}
     </section>;
 }

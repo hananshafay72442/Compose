@@ -16,7 +16,7 @@ import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
 
 export default function RoomSettings({ room, group, members, onRefresh }) {
-    const admin = room.role === 'owner' || room.role === 'admin';
+    const admin = !room.suspended && (room.role === 'owner' || room.role === 'admin');
     const [params] = useSearchParams();
     const [selected, setSelected] = useState(null);
     const sectionParam = params.get('section');
@@ -186,7 +186,7 @@ function MemberRow({ room, member, onRefresh }) {
     const [error, setError] = useState('');
     const [decision, setDecision] = useState('');
     const editable = !room.archived && room.role === 'owner' && member.role !== 'owner';
-    const canRemove = !room.archived && member.id !== room.userId && member.role !== 'owner'
+    const canRemove = !room.archived && !room.suspended && member.id !== room.userId && member.role !== 'owner'
         && (room.role === 'owner' || (room.role === 'admin' && member.role === 'member'));
     async function update(body) {
         setBusy(true); setError('');
@@ -213,7 +213,7 @@ function MemberRow({ room, member, onRefresh }) {
             <select aria-label={`Role for ${member.name}`} value={member.role} disabled={busy}
                 onChange={event => update({ role: event.target.value })}>
                 <option value="member">Member</option><option value="admin">Admin</option></select>
-            <label>Can message in other groups <Switch aria-label={`Allow ${member.name} to message in other groups`} checked={member.canMessage} disabled={busy}
+            <label>Default messaging in other groups <Switch aria-label={`Allow ${member.name} to message in other groups`} checked={member.canMessage} disabled={busy}
                 onChange={event => update({ canMessage: event.target.checked })} /></label>
         </div>}
         {(editable || canRemove) && <div className={adminStyles.actions}>

@@ -1,23 +1,24 @@
 from datetime import timedelta
+from uuid import uuid4
 from unittest import TestCase
 
-from app.extensions import db
+from app.extensions import db, socketio
 from app.models import MemberAccess, RoomAlert, RoomAudit
 from app.rooms.member_access import expire_suspensions
 from app.rooms.permission_policy import utc_now
 from sqlalchemy import select
-from test_messaging import MessagingTest as Fixtures
+import test_messaging as fixtures
 
 
 class MemberAccessTest(TestCase):
-    setUp = Fixtures.setUp
-    tearDown = Fixtures.tearDown
-    sign_in = Fixtures.sign_in
-    headers = Fixtures.headers
-    write = Fixtures.write
-    settings = Fixtures.settings
-    send = Fixtures.send
-    upload = Fixtures.upload
+    setUp = fixtures.MessagingTest.setUp
+    tearDown = fixtures.MessagingTest.tearDown
+    sign_in = fixtures.MessagingTest.sign_in
+    headers = fixtures.MessagingTest.headers
+    write = fixtures.MessagingTest.write
+    settings = fixtures.MessagingTest.settings
+    send = fixtures.MessagingTest.send
+    upload = fixtures.MessagingTest.upload
 
     @property
     def path(self):
@@ -86,6 +87,38 @@ class MemberAccessTest(TestCase):
         self.assertEqual(self.change(1, overrides={'upload_files': False}).status_code, 403)
         self.assertEqual(self.change(2, overrides={'restricted_messages': True}).status_code, 403)
         self.assertEqual(self.change(2, profile='moderator').status_code, 403)
+
+    def test_suspension_survives_leave_and_rejoin(self):
+        self.assertEqual(self.write(self.path + '/members/2/moderate', {'action':'suspend','reason':'Test','minutes':10}).status_code, 200)
+        self.sign_in(2)
+        self.assertEqual(self.write(self.base + '/membership', method='DELETE').status_code, 200)
+        self.assertEqual(self.write('/api/room/join', {'token': self.token}).status_code, 200)
+        self.assertEqual(self.send().status_code, 403)
+        self.sign_in(1)
+        self.assertEqual(self.write(self.path + '/members/2/moderate', {'action':'restore','reason':'Test'}).status_code, 200)
+        self.sign_in(2)
+        self.assertEqual(self.send().status_code, 201)
+
+    def test_event_and_socket_permissions(self):
+        self.settings(eventCreationMode='admins', whiteboardEnabled=True, whiteboardMode='admins')
+        self.assertEqual(self.change(2, overrides={'create_events':True, 'whiteboard':True}).status_code, 200)
+        self.sign_in(2)
+        due = (utc_now()+timedelta(days=1)).isoformat()+'Z'
+        self.assertEqual(self.write('/api/events', {'roomToken':self.token,'title':'Member event','startsAt':due,'durationMinutes':30}).status_code, 201)
+        self.assertEqual(self.write(f'/api/rooms/{self.room_id}/deadlines', {'title':'Member deadline','dueAt':due}).status_code, 201)
+        sock = socketio.test_client(self.app, flask_test_client=self.client, auth={'csrfToken':self.headers()['X-CSRFToken']})
+        try:
+            self.assertTrue(sock.emit('board:join', self.token, callback=True)['ok'])
+            def draw():
+                return sock.emit('board:commit', {'key':str(uuid4()), 'element':{'tool':'pen','color':'#000000','strokeWidth':2,'points':[{'x':10,'y':10},{'x':20,'y':20}]}}, callback=True)
+            self.assertTrue(draw()['ok'])
+            self.sign_in(1)
+            self.assertEqual(self.change(2, overrides={'whiteboard':False,'create_events':False}).status_code, 200)
+            self.assertFalse(draw()['ok'])
+            self.sign_in(2)
+            self.assertEqual(self.write('/api/events', {'roomToken':self.token,'title':'Denied event','startsAt':due,'durationMinutes':30}).status_code, 403)
+        finally:
+            if sock.is_connected(): sock.disconnect()
 
     def test_group_and_event_permissions_and_hard_disabled_mode(self):
         self.settings(whiteboardEnabled=True, whiteboardMode='disabled', messagingMode='admins')

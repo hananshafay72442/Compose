@@ -10,6 +10,9 @@ const decisions = {
     remove: 'Remove message', dismiss: 'Dismiss report',
 };
 const activity = {
+    'profile.create': 'Created permission profile', 'profile.edit': 'Edited permission profile', 'profile.assign': 'Assigned profile', 'profile.remove': 'Removed profile',
+    'permission.override': 'Changed individual permission', 'permission.request': 'Requested permission', 'permission.approved': 'Approved permission', 'permission.rejected': 'Rejected permission', 'permission.cancelled': 'Cancelled permission request',
+    'moderation.warning': 'Issued warning', 'moderation.suspend': 'Suspended member', 'moderation.restore': 'Restored member access', 'moderation.expire': 'Suspension expired',
     'access.approve': 'Approved join request', 'access.reject': 'Rejected join request',
     'access.allow': 'Allowed a new join request',
     'member.remove': 'Removed member', 'member.permissions': 'Updated member permissions',
@@ -79,6 +82,8 @@ export default function RoomAdministration({ room, onRefresh }) {
     const [tab, setTab] = useState('requests');
     const [data, setData] = useState(null);
     const [audit, setAudit] = useState(null);
+    const [auditFilters, setAuditFilters] = useState({ member: '', moderator: '', action: '', from: '', to: '' });
+    const [appliedFilters, setAppliedFilters] = useState({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [dialog, setDialog] = useState(null);
@@ -89,7 +94,9 @@ export default function RoomAdministration({ room, onRefresh }) {
         setError('');
         try {
             if (activeTab === 'audit') {
-                const result = await api(root + '/audit' + (cursor ? `?before=${cursor}` : ''), { signal });
+                const query = new URLSearchParams(Object.entries(appliedFilters).filter(([, value]) => value));
+                if (cursor) query.set('before', cursor);
+                const result = await api(root + '/audit?' + query, { signal });
                 if (!signal?.aborted) setAudit(previous => ({ ...result,
                     entries: cursor ? [...previous.entries, ...result.entries] : result.entries }));
             } else {
@@ -101,7 +108,7 @@ export default function RoomAdministration({ room, onRefresh }) {
         } finally {
             if (!signal?.aborted) setBusy(false);
         }
-    }, [root]);
+    }, [root, appliedFilters]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -163,6 +170,16 @@ export default function RoomAdministration({ room, onRefresh }) {
             </div>
             <div className={styles.actions}>{['dismiss', 'remove'].map(decision => action(tab, item, decision, `Message #${item.messageId}`))}</div>
         </li>}</Queue>}
+        {tab === 'audit' && <form className={styles.reasonForm} onSubmit={event => { event.preventDefault(); setAudit(null); setAppliedFilters({ ...auditFilters }); }}>
+            <div className={styles.actions}>
+                <label>Member ID<input type="number" min="1" max="2147483647" value={auditFilters.member} onChange={e => setAuditFilters(p => ({ ...p, member: e.target.value }))} /></label>
+                <label>Moderator ID<input type="number" min="1" max="2147483647" value={auditFilters.moderator} onChange={e => setAuditFilters(p => ({ ...p, moderator: e.target.value }))} /></label>
+                <label>Action<select value={auditFilters.action} onChange={e => setAuditFilters(p => ({ ...p, action: e.target.value }))}><option value="">All actions</option>{Object.entries(activity).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+                <label>From (UTC)<input type="date" value={auditFilters.from} onChange={e => setAuditFilters(p => ({ ...p, from: e.target.value }))} /></label>
+                <label>To (UTC)<input type="date" value={auditFilters.to} onChange={e => setAuditFilters(p => ({ ...p, to: e.target.value }))} /></label>
+            </div>
+            <div className={styles.actions}><button className={styles.secondary} disabled={busy}>Apply filters</button><button className={styles.secondary} type="button" disabled={busy} onClick={() => { setAuditFilters({ member: '', moderator: '', action: '', from: '', to: '' }); setAppliedFilters({}); setAudit(null); }}>Clear filters</button></div>
+        </form>}
         {tab === 'audit' && audit && <>
             <Queue items={audit.entries} empty="No moderation actions recorded.">{item => <li key={item.id}>
                 <div><strong>{activity[item.action] || item.action}</strong>

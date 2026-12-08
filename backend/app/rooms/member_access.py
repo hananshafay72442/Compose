@@ -51,13 +51,14 @@ def capability_value(data):
     return cap
 
 
-def member_data(room, member, name=None):
+def member_data(room, member, name=None, *, states=None, profiles=None):
     role = "owner" if room.owner_id == member.user_id else member.role
-    state = access_state(room, member)
-    capabilities = profile_capabilities(room, state)
+    state = states.get(member.user_id) if states is not None else access_state(room, member)
+    capabilities = profile_capabilities(room, state, profiles)
     active = is_suspended(room, member, role, state=state)
     return {"userId": member.user_id, "name": name, "role": role,
             "profile": state.profile if state else None,
+            "profileName": (profiles if profiles is not None else profiles_for(room)).get(state.profile, {}).get('name') if state and state.profile else None,
             "overrides": (state.overrides or {}) if state else {},
             "effective": {cap: room_permission(room, role, cap, member=member, state=state, profile=capabilities)
                           for cap in sorted(CAPABILITIES)},
@@ -85,8 +86,10 @@ def permission_overview(token):
     delegated = {cap: moderation_allowed(room, member, role, cap) for cap in DELEGATED}
     can_manage = role in MODERATORS and not is_suspended(room, member, role)
     can_review = delegated["review_permissions"]
-    own = member_data(room, member)
-    query = select(PermissionRequest, User.name).join(User, User.id == PermissionRequest.user_id).where(
+    profiles = profiles_for(room)
+    own = member_data(room, member, profiles=profiles)
+    query = select(PermissionRequest, User.name, RoomMember.role).join(User, User.id == PermissionRequest.user_id)
+        .join(RoomMember, (RoomMember.room_id == PermissionRequest.room_id) & (RoomMember.user_id == PermissionRequest.user_id)).where(
         PermissionRequest.room_id == room.id)
     if not can_review:
         query = query.where(PermissionRequest.user_id == member.user_id)
@@ -94,18 +97,18 @@ def permission_overview(token):
                                                   PermissionRequest.id.desc()).limit(200)).all()
     members = []
     if can_manage or any(delegated.values()):
+        states = {row.user_id: row for row in db.session.scalars(select(MemberAccess).where(MemberAccess.room_id == room.id))}
         for target, name in db.session.execute(select(RoomMember, User.name).join(User, User.id == RoomMember.user_id)
                 .where(RoomMember.room_id == room.id).order_by(User.name, User.id)):
-            info = member_data(room, target, name)
+            info = member_data(room, target, name, states=states, profiles=profiles)
             info["canManage"] = can_manage and target.user_id not in {member.user_id, room.owner_id} and (role == "owner" or target.role != "admin")
             info["canWarn"] = delegated["warn_members"] and target.user_id not in {member.user_id, room.owner_id} and (role == "owner" or target.role != "admin")
             info["canSuspend"] = delegated["suspend_members"] and target.user_id not in {member.user_id, room.owner_id} and (role == "owner" or target.role != "admin")
             members.append(info)
-    return {"self": own, "members": members, "profiles": profiles_for(room) if can_manage else {},
+    return {"self": own, "members": members, "profiles": profiles if can_manage else {},
             "requests": [dict(request_data(row, name), canReview=can_review and row.user_id != member.user_id
                               and row.user_id != room.owner_id
-                              and (role == "owner" or (db.session.get(RoomMember, (room.id, row.user_id)).role != "admin"
-                                   and row.capability != "restricted_messages"))) for row, name in requests],
+                              and (role == "owner" or (target_role != "admin" and row.capability != "restricted_messages"))) for row, name, target_role in requests],
             "canEditProfiles": role == "owner", "canManage": can_manage, "canReview": can_review}
 
 
@@ -221,6 +224,13 @@ def decide_permission(token, request_id):
         if role != "owner" and row.capability == "restricted_messages":
             raise RoomAccessError("Only the owner can review individual messaging permissions.", 403)
         if decision == "approve":
+            # Disabled features require an owner/admin to change the room setting first.
+            if (row.capability == 'whiteboard' and (not room.whiteboard_enabled or room.whiteboard_mode == 'disabled')
+                    or row.capability == 'share_videos' and room.video_sharing_mode == 'disabled'
+                    or row.capability == 'restricted_messages' and room.messaging_mode == 'disabled'):
+                raise RoomAccessError('Enable this feature in room settings before granting access.', 409)
+            if is_suspended(room, target):
+                raise RoomAccessError('Restore this member before approving access.', 409)
             state = state_for(room, target)
             state.overrides = {**(state.overrides or {}), row.capability: True}
         row.status = "approved" if decision == "approve" else "rejected"

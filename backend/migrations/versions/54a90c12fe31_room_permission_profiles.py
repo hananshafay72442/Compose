@@ -13,13 +13,12 @@ def upgrade():
         sa.Column("room_id", sa.Integer(), sa.ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True),
         sa.Column("profiles", sa.JSON(), nullable=False))
     op.create_table("room_member_access",
-        sa.Column("room_id", sa.Integer(), primary_key=True),
-        sa.Column("user_id", sa.Integer(), primary_key=True),
+        sa.Column("room_id", sa.Integer(), sa.ForeignKey('rooms.id', ondelete='CASCADE'), primary_key=True),
+        sa.Column("user_id", sa.Integer(), sa.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
         sa.Column("profile", sa.String(40)),
         sa.Column("overrides", sa.JSON(), nullable=False),
         sa.Column("suspended_until", sa.DateTime()),
-        sa.Column("suspension_reason", sa.String(500)),
-        sa.ForeignKeyConstraint(["room_id", "user_id"], ["room_members.room_id", "room_members.user_id"], ondelete="CASCADE"))
+        sa.Column("suspension_reason", sa.String(500)))
     op.create_index("ix_member_access_expiry", "room_member_access", ["suspended_until"])
     op.create_table("room_permission_requests",
         sa.Column("id", sa.Integer(), primary_key=True),

@@ -194,8 +194,14 @@ def leave_membership(token):
     db.session.execute(db.update(RoomTask).where(
         RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
     record_action(room.id, user_id, "member.leave", "member", user_id, "Left the room.")
-    for model in (PermissionRequest, MemberAccess):
-        db.session.execute(db.delete(model).where(model.room_id == room.id, model.user_id == user_id))
+    db.session.execute(db.delete(PermissionRequest).where(PermissionRequest.room_id == room.id, PermissionRequest.user_id == user_id))
+    # Leaving must not allow a member to evade an unexpired suspension by rejoining.
+    access = db.session.get(MemberAccess, (room.id, user_id))
+    if access is not None:
+        access.profile = None
+        access.overrides = {}
+        if access.suspended_until is None:
+            db.session.delete(access)
     db.session.delete(member)
     db.session.commit()
     revoke_room_access(room.id, user_id)

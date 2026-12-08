@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Modal from '../../components/Modal';
 import styles from './RoomAdministration.module.css';
 
-export default function ReasonDialog({ title, detail, confirm, onSubmit, onClose }) {
+export default function ReasonDialog({ title, detail, confirm, onSubmit, onClose, children }) {
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -25,6 +25,7 @@ export default function ReasonDialog({ title, detail, confirm, onSubmit, onClose
     return <Modal title={title} busy={busy} onClose={onClose}>
         <form className={styles.reasonForm} onSubmit={submit}>
             {detail && <p>{detail}</p>}
+            {children}
             <label>Reason<textarea autoFocus required rows={3} maxLength={500}
                 value={reason} onChange={event => setReason(event.target.value)} disabled={busy} /></label>
             {error && <p role="alert" className={styles.error}>{error}</p>}

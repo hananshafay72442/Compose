@@ -16,11 +16,10 @@ class RoomPermissionProfiles(db.Model):
 class MemberAccess(db.Model):
     __tablename__ = "room_member_access"
     __table_args__ = (
-        ForeignKeyConstraint(["room_id", "user_id"], ["room_members.room_id", "room_members.user_id"], ondelete="CASCADE"),
         Index("ix_member_access_expiry", "suspended_until"),
     )
-    room_id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     profile: Mapped[str | None] = mapped_column(String(40))
     overrides: Mapped[dict] = mapped_column(JSON, default=dict)
     suspended_until: Mapped[datetime | None] = mapped_column(DateTime)
