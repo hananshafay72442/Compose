@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { listRooms } from '../../features/rooms/roomApi';
 import Skeleton from '../../components/Skeleton';
 import RoomDataError from '../../features/rooms/RoomDataError';
+import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import { roomType, roomTypes } from '../../features/rooms/avatars/roomPictures';
 import RoomIllustration from '../../components/RoomIllustration';
@@ -10,14 +11,18 @@ import styles from './RoomPage.module.css';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import RoomsHeaderArt from './RoomsHeaderArt';
 
-function RoomCardSketch({ type }) {
-    return <svg className={styles.cardSketch} viewBox="0 0 72 56" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {type === 'study' ? <><path d="M15 12h25l8 8v28H15V12Z" /><path d="M40 12v8h8M21 26h20m-20 7h15" /><g><path d="M23 6h25l8 8v26" /><path d="m43 34 4 4 9-10" /></g></>
-        : type === 'community' ? <><circle cx="36" cy="27" r="8" /><path d="m29 24-12-7m26 7 12-7M36 35v10" /><g><circle cx="13" cy="14" r="5" /><circle cx="59" cy="14" r="5" /><circle cx="36" cy="49" r="4" /></g></>
-        : type === 'university' ? <><path d="m9 19 27-12 27 12-27 12L9 19Z" /><g><path d="M19 25v14c11 7 23 7 34 0V25M63 19v21" /><circle cx="63" cy="44" r="2" /></g></>
-        : type === 'project' || type === 'work' ? <><rect x="12" y="9" width="48" height="37" rx="4" /><path d="M12 19h48M36 19v27" /><g><rect x="19" y="25" width="10" height="6" rx="1.5" /><rect x="43" y="25" width="10" height="12" rx="1.5" /><path d="M19 36h10" /></g></>
-        : <><path d="M13 10h31a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H25l-10 8v-8h-2a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z" /><g><path d="M53 21h6a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4h-2v6l-8-6H36" /><path d="M19 20h19m-19 7h12" /></g></>}
-    </svg>;
+const PRESENCE_REFRESH_MS = 30_000;
+
+function ActiveRoomMembers({ presence }) {
+    if (!presence?.members.length) return null;
+    const { count, members } = presence;
+    const extra = count - members.length;
+    const names = members.map(member => member.name).join(', ');
+    const label = `${count} active ${count === 1 ? 'member' : 'members'}: ${names}${extra > 0 ? ` and ${extra} more` : ''}`;
+    return <span className={styles.activeMembers} role="img" aria-label={label}>
+        {members.map(member => <ProfileAvatar key={member.id} avatar={member.avatar} name={member.name} className={styles.memberAvatar} />)}
+        {extra > 0 && <span className={styles.extraMembers} aria-hidden="true">+{extra}</span>}
+    </span>;
 }
 
 function setRoomRippleOrigin(event) {
@@ -39,10 +44,31 @@ export default function RoomPage() {
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
-        listRooms({ signal: controller.signal }).then(setRooms).catch(err => {
-            if (!controller.signal.aborted) setError(err);
-        });
-        return () => controller.abort();
+        let pending = false;
+        async function refresh(initial = false) {
+            if (pending || (!initial && document.hidden)) return;
+            pending = true;
+            try {
+                const nextRooms = await listRooms({ signal: controller.signal });
+                if (!controller.signal.aborted) {
+                    setRooms(nextRooms);
+                    setError(null);
+                }
+            } catch (err) {
+                if (initial && !controller.signal.aborted) setError(err);
+            } finally {
+                pending = false;
+            }
+        }
+        const refreshVisible = () => refresh();
+        refresh(true);
+        const timer = window.setInterval(refreshVisible, PRESENCE_REFRESH_MS);
+        document.addEventListener('visibilitychange', refreshVisible);
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', refreshVisible);
+        };
     }, [attempt]);
 
     const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -96,7 +122,7 @@ export default function RoomPage() {
                                 </div>
                                 <div className={styles.roomIdentity}>
                                     <h2 title={room.roomName}>{room.roomName}</h2>
-                                    <RoomCardSketch type={room.preset} />
+                                    <ActiveRoomMembers presence={room.activeMembers} />
                                 </div>
                                 <p>{room.description || roomType(room.preset).description}</p>
                                 <div className={styles.meta}>

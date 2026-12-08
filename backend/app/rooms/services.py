@@ -1,10 +1,11 @@
 import secrets
+from functools import cache
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from ..extensions import db
-from ..models import Room, RoomMember, RoomGroup
+from ..extensions import db, socketio
+from ..models import Room, RoomMember, RoomGroup, User
 from .permission_policy import CAPABILITIES, access_state, is_suspended, profile_capabilities, room_permission
 
 
@@ -50,6 +51,37 @@ def room_data(room, user_id, *, workspace=False):
     return data
 
 
+def active_room_members(room_ids):
+    manager = socketio.server.manager
+    workspace_sockets = {}
+    for room_id in room_ids:
+        sockets = {sid for sid, _ in manager.get_participants("/", f"workspace:{room_id}")}
+        if sockets:
+            workspace_sockets[room_id] = sockets
+    if not workspace_sockets:
+        return {}
+
+    @cache
+    def user_sockets(user_id):
+        return {sid for sid, _ in manager.get_participants("/", f"user:{user_id}")}
+
+    active = {}
+    members = db.session.execute(
+        select(RoomMember.room_id, User.id, User.name, User.avatar)
+        .join(User, User.id == RoomMember.user_id)
+        .where(RoomMember.room_id.in_(workspace_sockets))
+        .order_by(RoomMember.room_id, RoomMember.joined_at, User.id)
+    )
+    for room_id, user_id, name, avatar in members:
+        if workspace_sockets[room_id].isdisjoint(user_sockets(user_id)):
+            continue
+        preview = active.setdefault(room_id, {"count": 0, "members": []})
+        preview["count"] += 1
+        if len(preview["members"]) < 2:
+            preview["members"].append({"id": user_id, "name": name, "avatar": avatar})
+    return active
+
+
 def list_rooms(user_id):
     # Scope the aggregation before counting; unrelated rooms need no work.
     visible_rooms = select(RoomMember.room_id).where(
@@ -67,6 +99,7 @@ def list_rooms(user_id):
         .where(RoomMember.user_id == user_id)
         .order_by(Room.created_at.desc(), Room.id.desc())
     ).all()
+    active = active_room_members(room.id for room, _ in rows)
     return [{
         "token": room.token,
         "roomName": room.room_name,
@@ -74,6 +107,7 @@ def list_rooms(user_id):
         "preset": room.preset,
         "avatar": room.avatar,
         "memberCount": count,
+        "activeMembers": active.get(room.id, {"count": 0, "members": []}),
         "isOwner": room.owner_id == user_id,
         "archived": room.archived_at is not None,
     } for room, count in rows]

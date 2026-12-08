@@ -8,7 +8,7 @@ from flask_migrate import downgrade, upgrade
 from sqlalchemy import inspect, select
 
 from app import create_app
-from app.extensions import db
+from app.extensions import db, socketio
 from app.models import Room, RoomMember, User
 
 
@@ -61,7 +61,9 @@ class RoomsTest(unittest.TestCase):
         self.assertRegex(room["token"], r"^[1-9][0-9]{5}$")
         self.assertEqual(room["memberCount"], 1)
         self.assertTrue(room["isOwner"])
-        self.assertEqual(self.client.get("/api/room").json["rooms"], [room])
+        self.assertEqual(self.client.get("/api/room").json["rooms"], [
+            {**room, "activeMembers": {"count": 0, "members": []}},
+        ])
         self.sign_in(2)
         self.assertEqual(self.client.get("/api/room").json["rooms"], [])
         self.assertEqual(self.client.get("/api/room/" + room["token"]).status_code, 404)
@@ -79,6 +81,55 @@ class RoomsTest(unittest.TestCase):
         with other.session_transaction() as session:
             session["user_id"] = 1
         self.assertEqual(other.get("/api/room/" + room["token"]).json["memberCount"], 2)
+
+    def test_room_preview_counts_connected_members_once_and_caps_avatars(self):
+        token = self.create().json["token"]
+        db.session.get(User, 1).avatar = "portrait-1"
+        db.session.add_all([
+            User(name="Guest", email="guest@example.com", password_hash="unused"),
+            User(name="Visitor", email="visitor@example.com", password_hash="unused"),
+        ])
+        db.session.commit()
+
+        def connect(user_id):
+            self.sign_in(user_id)
+            g.pop("csrf_token", None)
+            csrf = self.client.get("/api/auth/csrf").json["csrf_token"]
+            sock = socketio.test_client(
+                self.app, flask_test_client=self.client, auth={"csrfToken": csrf},
+            )
+            self.addCleanup(lambda: sock.disconnect() if sock.is_connected() else None)
+            self.assertTrue(sock.is_connected())
+            return sock
+
+        for user_id in (2, 3):
+            self.sign_in(user_id)
+            self.assertEqual(self.post("/api/room/join", {"token": token}).status_code, 200)
+
+        owner, owner_tab, member, guest, visitor = (
+            connect(user_id) for user_id in (1, 1, 2, 3, 4)
+        )
+        self.assertFalse(visitor.emit("room:join", {"token": token}, callback=True)["ok"])
+        self.assertEqual(self.client.get("/api/room").json["rooms"], [])
+        self.sign_in(1)
+
+        def preview():
+            return self.client.get("/api/room").json["rooms"][0]["activeMembers"]
+
+        self.assertEqual(preview(), {"count": 0, "members": []})
+        for sock in (owner, owner_tab, member, guest):
+            self.assertTrue(sock.emit("room:join", {"token": token}, callback=True)["ok"])
+        members = [
+            {"id": 1, "name": "Owner", "avatar": "portrait-1"},
+            {"id": 2, "name": "Member", "avatar": None},
+        ]
+        self.assertEqual(preview(), {"count": 3, "members": members})
+        owner.disconnect()
+        self.assertEqual(preview(), {"count": 3, "members": members})
+        owner_tab.disconnect()
+        self.assertEqual(preview(), {"count": 2, "members": [
+            members[1], {"id": 3, "name": "Guest", "avatar": None},
+        ]})
 
     def test_authentication_and_csrf(self):
         self.assertEqual(self.client.post("/api/room", json={"roomName": "test"}).status_code, 400)
