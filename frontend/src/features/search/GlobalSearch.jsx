@@ -46,7 +46,7 @@ export function GlobalSearchButton({className='',showShortcut=false}) {
     const shortcut = shortcutLabel();
     return <button type="button" className={styles.trigger + ' ' + className + (showShortcut ? ' ' + styles.withShortcut : '')}
         aria-label="Search Compose" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
-        title={'Search Compose (' + shortcut + ')'} onClick={openSearch}>
+        title={'Search Compose (' + shortcut + ')'} onClick={()=>openSearch(false)}>
         <Glyph/>{showShortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
     </button>;
 }
@@ -54,17 +54,17 @@ export function GlobalSearchButton({className='',showShortcut=false}) {
 export function GlobalSearchProvider({children}) {
     const [open,setOpen] = useState(false);
     const location = useLocation();
-    const openSearch = useCallback(() => {
+    const openSearch = useCallback((focusInput = false) => {
         // Native modal dialogs retain their own keyboard and focus behavior.
         if (document.querySelector('dialog[open]')) return false;
-        setOpen(true);
+        setOpen({focusInput});
         return true;
     },[]);
     useEffect(() => {
         function onKeyDown(event) {
             if (!isPaletteShortcut(event) ||
                 event.target?.closest?.('textarea,[contenteditable]:not([contenteditable="false"])')) return;
-            if (openSearch()) {
+            if (openSearch(true)) {
                 event.preventDefault();
                 document.documentElement.dataset.inputMode = 'keyboard';
             }
@@ -75,11 +75,11 @@ export function GlobalSearchProvider({children}) {
     useEffect(()=>{ setOpen(false); },[location.key]);
     return <SearchContext.Provider value={openSearch}>
         {children}
-        {open && <GlobalSearchDialog onClose={()=>setOpen(false)}/>}
+        {open && <GlobalSearchDialog focusInput={open.focusInput} onClose={()=>setOpen(false)}/>}
     </SearchContext.Provider>;
 }
 
-function GlobalSearchDialog({onClose}) {
+function GlobalSearchDialog({onClose,focusInput}) {
     const navigate = useNavigate();
     const [query,setQuery] = useState('');
     const [kind,setKind] = useState('all');
@@ -91,7 +91,9 @@ function GlobalSearchDialog({onClose}) {
     const keyboard = useRef(false);
     const listId = useId();
     const key = queryKey(query,kind);
-    const term = query.trim();
+    useEffect(() => {
+        if (focusInput) input.current?.focus({preventScroll:true});
+    },[focusInput]);
 
     useEffect(() => {
         if (!key) return;
@@ -119,11 +121,13 @@ function GlobalSearchDialog({onClose}) {
 
     function changeQuery(value) {
         keyboard.current=false;
+        if(queryKey(value,kind)!==key) setRemote(null);
         setQuery(value);setActive(0);
         if(list.current) list.current.scrollTop=0;
     }
     function changeKind(value) {
         keyboard.current=false;
+        if(queryKey(query,value)!==key) setRemote(null);
         setKind(value);setActive(0);
         if(list.current) list.current.scrollTop=0;
     }
@@ -164,7 +168,7 @@ function GlobalSearchDialog({onClose}) {
         {!key && kind === 'command' && !results.length && <p className={styles.status}>No matching pages or actions.</p>}
         <ul ref={list} id={listId} role="listbox" aria-label="Search results" className={styles.results}
             hidden={!results.length}>
-            {results.map((row,index)=><SearchOption key={resultKey(row)} row={row} index={index}
+            {results.map((row,index)=><SearchOption key={resultKey(row)} row={row}
                 group={index===0 || results[index-1].kind!==row.kind} id={listId+'-'+index}
                 selected={index===current} onSelect={()=>openResult(row)}
                 onHover={()=>{keyboard.current=false;setActive(index);}}/>)}
@@ -179,7 +183,7 @@ function GlobalSearchDialog({onClose}) {
     </Modal>;
 }
 
-function SearchOption({row,index,group,id,selected,onSelect,onHover}) {
+function SearchOption({row,group,id,selected,onSelect,onHover}) {
     return <>
         {group && <li className={styles.group} role="presentation" aria-hidden="true">{row.kind==='command' ? 'Pages & quick actions' : searchLabels[row.kind]}</li>}
         <li id={id} role="option" aria-selected={selected} className={styles.result}

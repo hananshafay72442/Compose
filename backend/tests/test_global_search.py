@@ -1,6 +1,7 @@
 import unittest
 from datetime import timedelta
 from uuid import uuid4
+from unittest.mock import patch
 
 from sqlalchemy import event
 from app.extensions import db
@@ -67,7 +68,9 @@ class GlobalSearchTest(unittest.TestCase):
         db.session.commit()
         self.assertFalse(any('/111111' in row['url'] for row in self.search()['items']))
         self.sign_in(3)
-        self.assertTrue(all('/222222' in row['url'] for row in self.search()['items']))
+        outsider_results = self.search()['items']
+        self.assertTrue(outsider_results)
+        self.assertTrue(all('/222222' in row['url'] for row in outsider_results))
 
     def test_searches_supported_content_and_hides_unpublished_deleted_items(self):
         db.session.add_all([
@@ -140,3 +143,14 @@ class GlobalSearchTest(unittest.TestCase):
             self.assertEqual(len(statements), before)
         finally:
             event.remove(db.engine, 'before_cursor_execute', capture)
+
+    def test_global_search_budget_is_per_account_and_separate_from_room_search(self):
+        with patch('app.performance_limits.monotonic', return_value=100.0):
+            for _ in range(6):
+                self.search('x')
+            blocked = self.client.get('/api/room/search?q=x')
+            self.assertEqual(blocked.status_code, 429)
+            self.assertIn('no-store', blocked.headers['Cache-Control'])
+            self.assertEqual(self.client.get(self.base + '/search?q=Needle').status_code, 200)
+            self.sign_in(2)
+            self.search('x')
