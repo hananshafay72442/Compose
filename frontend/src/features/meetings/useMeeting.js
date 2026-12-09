@@ -5,24 +5,33 @@ import { createPeerMedia } from './peerMedia';
 const OFF = { microphone: false, camera: false, sharing: false, hand: false };
 const CAMERA = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } };
 
-async function cameras(devices) {
+const DEFAULT_INPUTS = { microphone: {}, camera: { facingMode: { ideal: 'user' } } };
+const INITIAL_SELECTION = { microphone: { id: '', label: '' }, camera: { id: '', label: '' } };
+
+async function listInputs(devices) {
     try {
-        return (await devices.enumerateDevices()).filter(device => device.kind === 'videoinput');
+        const available = await devices?.enumerateDevices?.();
+        return available?.filter(device => device.kind === 'audioinput' || device.kind === 'videoinput') ?? [];
     } catch {
         return [];
     }
 }
 
-async function cameraTrack(devices, selection) {
-    const stream = await devices.getUserMedia({ video: { ...CAMERA, ...selection } });
-    const [track] = stream.getVideoTracks();
-    if (track) return track;
-    stream.getTracks().forEach(item => item.stop());
-    throw new Error('Your device did not provide a camera track.');
+async function inputTrack(devices, kind, selection) {
+    const video = kind === 'camera';
+    const stream = await devices.getUserMedia(video
+        ? { video: { ...CAMERA, ...selection } }
+        : { audio: selection });
+    const track = video ? stream.getVideoTracks()[0] : stream.getAudioTracks()[0];
+    stream.getTracks().filter(item => item !== track).forEach(item => item.stop());
+    if (!track) throw new Error('Your device did not provide a ' + kind + ' track.');
+    return track;
 }
 
 async function nextCameraDevice(devices, id) {
-    const available = (await cameras(devices)).filter(device => device.deviceId);
+    const available = (await listInputs(devices)).filter(device => (
+        device.kind === 'videoinput' && device.deviceId && device.deviceId !== 'default'
+    ));
     if (available.length < 2) return null;
     const index = available.findIndex(device => device.deviceId === id);
     return { deviceId: { exact: available[(index + 1) % available.length].deviceId } };
@@ -37,6 +46,7 @@ function mediaFailure(kind, error) {
         }
         return `Allow ${device} access in your browser’s site settings, then try again.`;
     }
+    if (error.name === 'OverconstrainedError' && kind !== 'sharing') return `The selected ${device} is unavailable.`;
     if (kind !== 'sharing' && error.name === 'NotFoundError') return `No ${device} was found.`;
     if (kind !== 'sharing' && error.name === 'NotReadableError') return `Your ${device} is busy or unavailable.`;
     return error.message;
@@ -54,11 +64,14 @@ export function useMeeting(token, id) {
     const [boardSocket, setBoardSocket] = useState(null);
     const [presentation, setPresentation] = useState(null);
     const [canSwitchCamera, setCanSwitchCamera] = useState(false);
-    const [switchingCamera, setSwitchingCamera] = useState(false);
+    const [inputDevices, setInputDevices] = useState([]);
+    const [inputSelection, setInputSelection] = useState(INITIAL_SELECTION);
+    const [inputBusy, setInputBusy] = useState({});
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
     const [canRetry, setCanRetry] = useState(false);
     const controller = useRef(null);
+    const preferredInputs = useRef({ ...DEFAULT_INPUTS });
 
     useEffect(() => {
         const socket = roomSocket('/meetings');
@@ -71,7 +84,8 @@ export function useMeeting(token, id) {
         let active = true;
         let admitted = false;
         let started = false;
-        let preferredCamera = { facingMode: { ideal: 'user' } };
+        let deviceRead = 0;
+        const preferences = preferredInputs.current;
         const beforeJoin = [];
         const devices = navigator.mediaDevices;
 
@@ -104,92 +118,123 @@ export function useMeeting(token, id) {
             }
         }
 
-        async function updateCameraChoices() {
-            const track = local.camera;
-            if (!track) return;
-            const available = await cameras(devices);
-            if (!active || local.camera !== track) return;
-            const facing = track.getSettings().facingMode;
-            setCanSwitchCamera(available.length > 1 || (!available.length && Boolean(facing)));
+        async function refreshDevices() {
+            const request = ++deviceRead;
+            const available = await listInputs(devices);
+            if (!active || request !== deviceRead) return;
+            setInputDevices(available);
+            const camera = local.camera;
+            const videoInputs = available.filter(device => (
+                device.kind === 'videoinput' && device.deviceId && device.deviceId !== 'default'
+            ));
+            setCanSwitchCamera(Boolean(camera && (videoInputs.length > 1 ||
+                (!videoInputs.length && camera.getSettings().facingMode))));
         }
 
-        function replaceCamera(track) {
-            const old = local.camera;
+        function rememberInput(kind, selection, track) {
+            preferences[kind] = selection;
+            const facingDeviceId = selection.facingMode?.exact ? track?.getSettings().deviceId : null;
+            setInputSelection(previous => ({
+                ...previous,
+                [kind]: { id: selection.deviceId?.exact ?? facingDeviceId ?? '', label: track?.label ?? '' },
+            }));
+        }
+
+        function replaceTrack(kind, track) {
+            const old = local[kind];
             if (old) {
                 old.onended = null;
                 old.stop();
             }
-            local.camera = track;
-            track.onended = () => stop('camera');
-            current = { ...current, camera: true };
+            local[kind] = track;
+            track.onended = () => stop(kind);
+            current = { ...current, [kind]: true };
             syncMedia();
-            updateCameraChoices();
         }
 
-        async function switchCamera() {
-            const old = local.camera;
-            if (!old || !admitted || pending.has('camera')) return;
-            pending.add('camera');
-            setSwitchingCamera(true);
+        function setPending(kind, busy) {
+            if (busy) pending.add(kind);
+            else pending.delete(kind);
+            if (active && kind !== 'sharing') setInputBusy(previous => ({ ...previous, [kind]: busy }));
+        }
+
+        async function switchInput(kind, selection) {
+            const old = local[kind];
+            if (!old || !admitted || pending.has(kind)) return;
+            setPending(kind, true);
             setError('');
             const { facingMode, deviceId } = old.getSettings();
-            const canReplace = () => active && admitted && local.camera === old;
+            const cycling = !selection;
+            const canReplace = () => active && admitted && local[kind] === old;
             let released = false;
             try {
-                let selection;
-                if (facingMode === 'user' || facingMode === 'environment') {
-                    selection = { facingMode: { exact: facingMode === 'user' ? 'environment' : 'user' } };
-                } else {
-                    selection = await nextCameraDevice(devices, deviceId);
+                if (cycling) {
+                    selection = facingMode === 'user' || facingMode === 'environment'
+                        ? { facingMode: { exact: facingMode === 'user' ? 'environment' : 'user' } }
+                        : await nextCameraDevice(devices, deviceId);
                     if (!selection) throw new Error('No other camera is available.');
                 }
                 if (!canReplace()) return;
 
-                async function openCamera() {
+                async function acquire() {
                     try {
-                        return await cameraTrack(devices, selection);
+                        return await inputTrack(devices, kind, selection);
                     } catch (failure) {
-                        if (!['OverconstrainedError', 'NotFoundError'].includes(failure.name)
-                            || !selection.facingMode || !canReplace()) throw failure;
+                        if (!cycling || !selection.facingMode || !canReplace()
+                            || !['OverconstrainedError', 'NotFoundError'].includes(failure.name)) throw failure;
                         const alternate = await nextCameraDevice(devices, deviceId);
                         if (!alternate || !canReplace()) throw failure;
                         selection = alternate;
-                        return cameraTrack(devices, selection);
+                        return inputTrack(devices, kind, selection);
                     }
                 }
 
                 let track;
                 try {
-                    track = await openCamera();
+                    track = await acquire();
                 } catch (failure) {
-                    if (!['NotReadableError', 'AbortError'].includes(failure.name) || !canReplace()) throw failure;
+                    if (kind !== 'camera' || !['NotReadableError', 'AbortError'].includes(failure.name) || !canReplace()) throw failure;
                     // Some phones can only open one camera at a time.
                     old.onended = null;
                     old.stop();
                     released = true;
-                    track = await openCamera();
+                    track = await acquire();
                 }
-                if (canReplace()) {
-                    preferredCamera = selection;
-                    replaceCamera(track);
-                } else track.stop();
+                if (!canReplace()) {
+                    track.stop();
+                    return;
+                }
+                replaceTrack(kind, track);
+                rememberInput(kind, selection, track);
+                refreshDevices();
             } catch (failure) {
                 if (canReplace() && released) {
                     try {
-                        const restored = await cameraTrack(devices, deviceId ? { deviceId: { exact: deviceId } } : preferredCamera);
-                        if (canReplace()) replaceCamera(restored);
-                        else restored.stop();
+                        const previousSelection = deviceId ? { deviceId: { exact: deviceId } } : preferences[kind];
+                        const restored = await inputTrack(devices, kind, previousSelection);
+                        if (canReplace()) {
+                            replaceTrack(kind, restored);
+                            rememberInput(kind, preferences[kind], restored);
+                            refreshDevices();
+                        } else restored.stop();
                     } catch {
-                        if (local.camera === old) stop('camera');
+                        if (local[kind] === old) stop(kind);
                     }
                 }
-                if (active) setError(failure.name === 'OverconstrainedError'
-                    ? 'The other camera is unavailable.' : mediaFailure('camera', failure));
+                if (active) setError(mediaFailure(kind, failure));
             } finally {
-                if (released && local.camera === old) stop('camera');
-                pending.delete('camera');
-                if (active) setSwitchingCamera(false);
+                if (released && local[kind] === old) stop(kind);
+                setPending(kind, false);
             }
+        }
+
+        function selectInput(kind, deviceId) {
+            if (!admitted || pending.has(kind)) return;
+            const selection = deviceId ? { deviceId: { exact: deviceId } } : DEFAULT_INPUTS[kind];
+            const track = local[kind];
+            if (track && track.getSettings().deviceId !== deviceId) return switchInput(kind, selection);
+            setError('');
+            rememberInput(kind, selection, track);
         }
 
         async function toggle(kind) {
@@ -204,44 +249,40 @@ export function useMeeting(token, id) {
                 syncStatus();
                 return;
             }
-            pending.add(kind);
+            setPending(kind, true);
             setError('');
             try {
                 if (!devices) throw new Error('Media controls require a supported browser and a secure connection.');
-                if (kind === 'camera') {
-                    let track;
-                    try {
-                        track = await cameraTrack(devices, preferredCamera);
-                    } catch (failure) {
-                        if (!active || !admitted || failure.name !== 'OverconstrainedError') throw failure;
-                        preferredCamera = { facingMode: { ideal: 'user' } };
-                        track = await cameraTrack(devices, preferredCamera);
-                    }
-                    if (active && admitted) replaceCamera(track);
+                if (kind === 'sharing') {
+                    const stream = await devices.getDisplayMedia?.({ video: true });
+                    if (!stream) throw new Error('Screen sharing requires a supported browser.');
+                    const [track] = stream.getVideoTracks();
+                    stream.getTracks().filter(item => item !== track).forEach(item => item.stop());
+                    if (!track) throw new Error('Your device did not provide a screen track.');
+                    if (active && admitted) replaceTrack(kind, track);
                     else track.stop();
                     return;
                 }
-                const screen = kind === 'sharing';
-                const stream = screen
-                    ? await devices?.getDisplayMedia?.({ video: true })
-                    : await devices?.getUserMedia?.({ audio: true });
-                if (!stream) throw new Error('Media controls require a supported browser and a secure connection.');
+                let selection = preferences[kind];
+                let track;
+                try {
+                    track = await inputTrack(devices, kind, selection);
+                } catch (failure) {
+                    if (!active || !admitted || !selection.facingMode || failure.name !== 'OverconstrainedError') throw failure;
+                    selection = DEFAULT_INPUTS[kind];
+                    track = await inputTrack(devices, kind, selection);
+                }
                 if (!active || !admitted) {
-                    stream.getTracks().forEach(track => track.stop());
+                    track.stop();
                     return;
                 }
-                const track = stream.getTracks()[0];
-                if (!track) throw new Error('Your device did not provide a media track.');
-                local[kind] = track;
-                track.onended = () => stop(kind);
-                current = { ...current, [kind]: true };
-                syncMedia();
+                replaceTrack(kind, track);
+                rememberInput(kind, selection, track);
+                refreshDevices();
             } catch (failure) {
-                if (active && failure.name !== 'AbortError') {
-                    setError(mediaFailure(kind, failure));
-                }
+                if (active && failure.name !== 'AbortError') setError(mediaFailure(kind, failure));
             } finally {
-                pending.delete(kind);
+                setPending(kind, false);
             }
         }
 
@@ -296,6 +337,7 @@ export function useMeeting(token, id) {
                 for (const handle of beforeJoin.splice(0)) handle();
                 syncStatus();
                 setConnection('connected');
+                refreshDevices();
                 setError(typeof RTCPeerConnection === 'undefined' ? 'This browser supports meeting tools but cannot connect audio and video.' : '');
             });
         });
@@ -342,11 +384,13 @@ export function useMeeting(token, id) {
 
         socket.on('meeting:chat', message => afterAdmission(() => setMessages(previous => [...previous.slice(-99), message])));
         socket.on('meeting:presentation', ({ presentation }) => afterAdmission(() => setPresentation(presentation)));
-        devices?.addEventListener('devicechange', updateCameraChoices);
+        devices?.addEventListener('devicechange', refreshDevices);
 
         controller.current = {
             toggle,
-            switchCamera,
+            switchCamera: () => switchInput('camera'),
+            selectInput,
+            refreshDevices,
             send(event, data) {
                 return new Promise((resolve, reject) => {
                     if (!admitted || !socket.connected) {
@@ -366,7 +410,7 @@ export function useMeeting(token, id) {
             controller.current = null;
             socket.removeAllListeners();
             socket.disconnect();
-            devices?.removeEventListener('devicechange', updateCameraChoices);
+            devices?.removeEventListener('devicechange', refreshDevices);
             media?.close();
             for (const kind of Object.keys(local)) stop(kind);
         };
@@ -374,7 +418,10 @@ export function useMeeting(token, id) {
 
     return {
         connection, self, people, streams, peerStates, preview, status, messages, boardSocket, error, canRetry,
-        presentation, canSwitchCamera, switchingCamera,
+        presentation, canSwitchCamera, switchingCamera: Boolean(inputBusy.camera),
+        inputDevices, inputSelection, inputBusy,
+        refreshDevices: () => controller.current?.refreshDevices(),
+        selectInput: (kind, deviceId) => controller.current?.selectInput(kind, deviceId),
         toggle: kind => controller.current?.toggle(kind),
         switchCamera: () => controller.current?.switchCamera(),
         send: (event, data) => controller.current?.send(event, data) ?? Promise.reject(new Error('Join the meeting first.')),
