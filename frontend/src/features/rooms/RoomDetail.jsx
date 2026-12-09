@@ -11,6 +11,7 @@ import RoomSettings from './RoomSettings';
 import RoomDataError from './RoomDataError';
 import LazyPanel from '../../components/LazyPanel';
 import NotificationBell from '../notifications/NotificationBell';
+import { GlobalSearchButton } from '../search/GlobalSearch';
 import styles from './RoomWorkspace.module.css';
 import RoomSkeleton from "./RoomSkeleton";
 import RoomViewLoading from "./RoomViewLoading";
@@ -335,6 +336,7 @@ function RoomWorkspace({ token }) {
                     </span>
                 </button>
                 <div className={styles.roomControls}>
+                    <GlobalSearchButton className={styles.iconButton} />
                     <button type="button" className={styles.inviteButton} aria-label="Invite to room"
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>

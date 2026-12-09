@@ -15,6 +15,7 @@ import ComposeIcon from '../../components/icons/Compose';
 import ComposeLogo from '../../brand/logo/react/ComposeLogo';
 import SidebarIcon from '../../components/icons/SidebarIcon';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
+import { GlobalSearchProvider, GlobalSearchButton } from '../../features/search/GlobalSearch';
 
 const mobileSidebarQuery = '(max-width: 760px)';
 
@@ -30,7 +31,7 @@ function isMobileSidebar() {
 
 export default function DashboardLayout() {
     const user = useLoaderData();
-    return <AccountProvider initialUser={user}><NotificationProvider><DashboardShell /></NotificationProvider></AccountProvider>;
+    return <AccountProvider initialUser={user}><NotificationProvider><GlobalSearchProvider><DashboardShell /></GlobalSearchProvider></NotificationProvider></AccountProvider>;
 }
 
 function DashboardShell() {
@@ -57,6 +58,7 @@ function DashboardShell() {
             {!focused && (mobile ? <MobileHeader /> : <>
                 <div className={styles.sidebarControls}>
                     <DashboardBrand />
+                    <GlobalSearchButton showShortcut />
                     <button className={styles.control} type="button" aria-controls="dashboard-sidebar"
                         aria-label={sidebarExpanded ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={sidebarExpanded}
                         onClick={() => setDesktopExpanded(expanded => !expanded)}>
@@ -96,6 +98,7 @@ function MobileHeader() {
             <ComposeLogo palette="theme" width={116} label="" />
         </Link>
         <div className={styles.mobileActions}>
+            <GlobalSearchButton />
             <NotificationBell />
             <Link className={styles.mobileProfile} to="/dashboard/profile" aria-label="Profile and settings">
                 <ProfileAvatar name={user?.name || ''} avatar={user?.avatar} className={styles.mobileProfileAvatar} />
