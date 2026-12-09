@@ -27,7 +27,7 @@
     background: var(--surface);
     color: var(--text);
 }
-.meeting button:where(:not(.toolContent button)), .quiet, .primary, .leave {
+.meeting button:where(:not(.toolContent button)), .quiet, .primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -43,14 +43,14 @@
     cursor: pointer;
 }
 .meeting button:where(:not(.toolContent button)):hover:not(:disabled), .quiet:hover { background: var(--accent-hover); }
-.meeting button:where(:not(.toolContent button)):disabled, .primary:disabled, .leave:disabled { opacity: .55; cursor: default; }
+.meeting button:where(:not(.toolContent button)):disabled, .primary:disabled { opacity: .55; cursor: default; }
 .meeting :where(button, a, textarea, input):focus-visible, .dialogActions button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .primary, .meeting button.primary { color: var(--text-on-accent); background: var(--action); border-color: transparent; }
 .primary:hover:not(:disabled), .meeting button.primary:hover:not(:disabled) { background: var(--action-hover); }
-.leave, .meeting .leave { color: var(--error); background: var(--error-surface); border-color: color-mix(in srgb, var(--error) 30%, var(--border)); }
-.leave:hover:not(:disabled), .meeting .leave:hover:not(:disabled) { background: color-mix(in srgb, var(--error) 14%, var(--error-surface)); }
 
 .header {
+    position: relative;
+    z-index: 5;
     display: flex;
     flex: none;
     align-items: center;
@@ -70,8 +70,9 @@
     font: 740 clamp(1rem, 3vw, 1.37rem)/1.15 var(--font-display);
 }
 .connection { display: block; margin-top: 3px; color: var(--text-secondary); font-size: .72rem; }
-.headerActions, .mediaControls, .callActions { display: flex; align-items: center; gap: 6px; }
-.headerActions { flex: none; }
+.headerActions { display: flex; flex: none; align-items: center; gap: 8px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 
 .tools {
     display: flex;
@@ -83,7 +84,7 @@
     border-bottom: 1px solid var(--border);
 }
 .tools button { flex: none; white-space: nowrap; border-color: transparent; color: var(--text-secondary); }
-.tools button:is([data-selected='true'], [aria-pressed='true']), .footer button[aria-expanded='true'], .footer button[aria-pressed='true'] {
+.tools button:is([data-selected='true'], [aria-pressed='true']) {
     color: var(--accent-strong);
     background: var(--accent-selection);
     border-color: var(--accent-border);
@@ -91,32 +92,55 @@
 .body { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0; background: var(--meeting-stage); }
 .body[data-panel='true'] { grid-template-columns: minmax(0, 1fr) clamp(260px, 28%, 370px); }
 .stage { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.presentation {
+.presentation, .presentationPrompt {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: end;
-    flex-wrap: wrap;
-    gap: 5px;
-    padding: 4px var(--meeting-inset);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface-soft);
+    gap: 8px 14px;
+    margin: 8px var(--meeting-inset) 0;
+    padding: 6px 7px 6px 9px;
+    border: 1px solid var(--accent-border);
+    border-radius: 15px;
+    background: var(--accent-soft);
 }
-.presentation p {
+.presentation + .presentation { margin-top: 5px; }
+.presentation + .body, .presentationPrompt + .body { margin-top: 8px; }
+.presentationPrompt { justify-content: end; }
+.presentationStatus {
     display: flex;
-    flex: 1 1 155px;
+    flex: 1;
     align-items: center;
-    gap: 7px;
+    gap: 9px;
     min-width: 0;
     margin: 0;
     color: var(--accent-strong);
-    font-size: .8rem;
-    font-weight: 650;
 }
-.presentation p svg { flex: none; }
-.presentation p span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.presentation .presentButton { color: var(--accent-strong); border-color: var(--accent-border); }
-.presentation button svg { width: 20px; height: 20px; }
+.presentationIcon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--accent-border);
+    background: var(--surface);
+}
+.presentationIcon svg { width: 18px; height: 18px; }
+.presentationCopy { display: grid; min-width: 0; gap: 2px; }
+.presentationCopy strong, .presentationCopy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presentationCopy strong { font-size: .84rem; font-weight: 750; }
+.presentationCopy > span { color: var(--text-secondary); font-size: .73rem; }
+.presentationActions { display: flex; justify-content: end; align-items: center; flex-wrap: wrap; gap: 5px; }
+.meeting button:is(.stopPresenting, .presentationButton) {
+    min-height: 40px;
+    padding: 7px 12px;
+    border-color: var(--accent-border);
+    color: var(--accent-strong);
+    font-size: .78rem;
+}
+.meeting button.stopPresenting { border-color: transparent; background: var(--action); color: var(--text-on-accent); }
+.meeting button.stopPresenting:hover:not(:disabled) { background: var(--action-hover); }
+.presentationButton svg { width: 18px; height: 18px; }
 
 .tiles {
     --tile-columns: 3;
@@ -149,7 +173,21 @@
 }
 .tiles[data-count='1'] .tile { max-height: 56dvh; }
 .tiles[data-count='2'] .tile { max-height: 48dvh; }
-.tile[data-sharing='true'] { grid-column: 1 / -1; aspect-ratio: 16 / 9; max-height: 52dvh; }
+.tiles:has(> .tile[data-sharing='true']) { grid-auto-rows: max-content; }
+.tiles[data-count='3']:has(> .tile[data-sharing='true']) { --tile-columns: 2; }
+.tiles:has(> .tile[data-sharing='true']) .tile:not([data-sharing='true']) {
+    justify-self: center;
+    width: min(100%, 200px);
+    max-height: 125px;
+}
+.tiles[data-count='2']:has(> .tile[data-sharing='true']) .tile { grid-column: 1 / -1; }
+.tiles > .tile[data-sharing='true'] {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, calc(48dvh * 16 / 9));
+    max-height: 48dvh;
+    aspect-ratio: 16 / 9;
+}
 .tile .avatar {
     width: clamp(54px, 11vmin, 110px);
     height: auto;
@@ -284,20 +322,109 @@
 .copyFallback { display: flex; gap: 8px; padding: 8px var(--meeting-inset); align-items: end; }
 .copyFallback label { flex: 1; font-size: .79rem; }
 .footer {
+    position: relative;
+    z-index: 4;
     display: flex;
     justify-content: center;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 7px 18px;
     padding: 8px var(--meeting-inset) max(8px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: var(--surface);
 }
-.mediaControls { padding-inline-end: 15px; border-inline-end: 1px solid var(--border); }
-.footer button { min-height: 50px; min-width: 48px; white-space: nowrap; }
-.footer button svg { flex: none; }
-.panelButton { position: relative; }
-.unread { position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--action); box-shadow: 0 0 0 2px var(--surface); }
+.controlRail {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--surface-soft);
+}
+.control { display: inline-flex; position: relative; flex: none; }
+.meeting .controlButton {
+    position: relative;
+    gap: 5px;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-color: var(--border-field);
+    border-radius: 14px;
+    color: var(--text-secondary);
+    -webkit-tap-highlight-color: transparent;
+}
+.controlButton svg { flex: none; }
+.meeting .headerControl, .meeting .participantControl { height: 44px; min-height: 44px; }
+.meeting .participantControl {
+    gap: 7px;
+    padding: 0 11px 0 8px;
+    border-color: var(--accent-border);
+    border-radius: 24px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+}
+.participantAvatars { display: flex; align-items: center; padding-inline-start: 2px; }
+.participantAvatars > span {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--surface);
+    background-color: var(--accent-selection);
+    font: 720 .57rem/1 var(--font-body);
+}
+.participantAvatars > span + span { margin-inline-start: -6px; }
+.participantTotal { font-variant-numeric: tabular-nums; }
+.meeting button.controlButton:hover:not(:disabled) {
+    color: var(--accent-strong);
+    background: var(--accent-hover);
+    border-color: var(--accent-border);
+}
+.meeting button.controlButton:active:not(:disabled) { box-shadow: inset 0 0 0 2px currentColor; }
+.meeting button.controlButton:is([aria-expanded='true'], [data-active='true']) {
+    color: var(--accent-strong);
+    background: var(--accent-selection);
+    border-color: var(--accent-border);
+}
+.meeting button.controlButton[data-off='true'] {
+    color: var(--error);
+    background: var(--error-surface);
+    border-color: color-mix(in srgb, var(--error) 23%, var(--border));
+}
+.meeting button.controlButton[data-off='true']:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--error) 12%, var(--error-surface));
+}
+.meeting button.leaveControl {
+    min-width: 62px;
+    border-color: transparent;
+    background: #b42336;
+    color: #fff;
+}
+.meeting button.leaveControl:hover:not(:disabled) {
+    border-color: transparent;
+    background: #991c30;
+    color: #fff;
+}
+.controlHint {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 50%;
+    bottom: calc(100% + 9px);
+    translate: -50% 0;
+    width: max-content;
+    max-width: min(186px, calc(100vw - 24px));
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #272334;
+    color: #fff;
+    box-shadow: 0 2px 8px #17132633;
+    font: 650 .75rem/1.32 var(--font-body);
+    visibility: hidden;
+}
+.controlHint::after { content: ''; position: absolute; inset: 100% 0 auto; height: 9px; }
+.hintKey { color: #e1d9f7; white-space: nowrap; }
+.control[data-hint='true'] .controlHint { visibility: visible; transition: visibility 120ms; }
+.headerActions .controlHint { inset: calc(100% + 7px) 0 auto auto; translate: none; }
+.headerActions .controlHint::after { inset: auto 0 100%; height: 7px; }
+.unread { position: absolute; top: 7px; inset-inline-end: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--action); box-shadow: 0 0 0 2px var(--surface); }
 .dialogActions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 12px; }
 
 .choices { display: grid; gap: 8px; }
@@ -341,29 +468,27 @@
         box-shadow: 0 -7px 26px color-mix(in srgb, var(--text) 16%, transparent);
     }
     .stage { overflow: hidden; }
-    .footer { column-gap: 8px; }
-    .mediaControls { border: none; padding-inline-end: 0; }
-}
-@media (max-width: 720px), (hover: none) and (pointer: coarse) {
-    .mediaLabel, .actionLabel, .copyLabel { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
-    .meeting .copyButton { min-width: 46px; padding: 0; }
-    .meeting :is(.mediaControls, .callActions) button { width: 52px; min-height: 48px; padding: 0; }
 }
 @media (max-width: 560px) {
-    .footer { padding-inline: 4px; column-gap: 4px; }
-    .mediaControls, .callActions { gap: 4px; }
-    .meeting :is(.mediaControls, .callActions) button {
-        width: clamp(44px, calc((100vw - 32px) / 7), 54px);
-        min-width: 44px;
-        min-height: 48px;
-    }
-    .meeting button.screenControl { display: none; }
+    .footer { padding-inline: 5px; }
+    .controlRail { gap: 4px; padding: 4px; }
+    .controlRail .controlButton { min-width: 44px; min-height: 44px; border-radius: 12px; }
+    .controlRail button.leaveControl { min-width: 49px; }
+    .controlRail .control[data-control='swap'] { display: none; }
+    .controlRail .control:first-child .controlHint { inset-inline-start: 0; translate: none; }
+    .controlRail .control:last-child .controlHint { inset-inline: auto 0; translate: none; }
 }
 @media (max-width: 480px) {
     .meetingMark { display: none; }
     .header { gap: 6px; }
     .headerActions { gap: 4px; }
-    .headerActions button, .headerActions .quiet { padding-inline: 7px; font-size: .77rem; }
+    .meeting .participantControl { padding-inline: 6px 8px; }
+    .meeting .headerControl { min-width: 44px; }
+    .presentation { gap: 6px; }
+    .presentationIcon { width: 29px; height: 29px; }
+    .presentationActions { max-width: 51%; }
+    .presentationCopy strong { white-space: normal; overflow-wrap: anywhere; }
+    .meeting button.stopPresenting { padding-inline: 9px; }
     .tiles { align-content: safe center; }
     .tile { min-height: 98px; }
     .tools { gap: 3px; }
@@ -372,12 +497,12 @@
     .toolContent :global(.tool-btn) { width: clamp(26px, 8vw, 42px); height: 44px; }
     .toolContent :global(.zoom button) { min-height: 40px; }
 }
-@media (max-width: 339px) {
-    .footer { padding-inline: 0; column-gap: 2px; }
-    .mediaControls, .callActions { gap: 2px; }
-}
 @media (max-height: 435px) and (orientation: landscape) {
     .sidePanel { inset: 0 0 0 auto; width: min(315px, 54%); height: 100%; border-radius: 0; }
     .header { padding-block: 6px; }
     .footer { padding-block: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .control[data-hint='true'] .controlHint { transition: none; }
 }
