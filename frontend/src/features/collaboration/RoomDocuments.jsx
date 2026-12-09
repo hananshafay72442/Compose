@@ -1,3 +1,4 @@
+import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import {useEffect,useLayoutEffect,useState,useRef,useCallback,useMemo,useId} from 'react';
 import {useSearchParams} from 'react-router';
 import {api,apiRequest} from '../../api';
@@ -130,11 +131,23 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
     {!id?<><header className={styles.listHeader}><div className={styles.listIntro}><span className={styles.documentBadge}><Icon/></span><div><h1>{libraryNavigation?'Resource Library':'Documents'}</h1><p>One place to write, review and build on your team’s ideas.</p></div></div>{!readOnly&&<button type="button" className={styles.primary} onClick={()=>{setError('');setDialog({type:'create',title:'',topic:'',template:'blank'});}}><Icon name="plus"/>New document</button>}</header>
       {libraryNavigation}
       <div className={styles.listToolbar}><label data-search-field className={styles.search}><Icon name="search"/><input type="search" aria-label="Find a document" placeholder="Find a document…" value={query} onChange={event=>setQuery(event.target.value)}/></label><span className={styles.resultCount}>{list?`${documents.length} document${documents.length===1?'':'s'}`:'Loading…'}</span><label className={styles.sort}>Sort<select aria-label="Sort documents" value={sort} onChange={event=>setSort(event.target.value)}><option value="updated">Last edited</option><option value="name">Name</option></select></label></div>
-      {list===null&&!error&&<div className={styles.loading} data-startup-pending="true" role="status">Loading your documents…</div>}
+      {list===null&&!error&&<Skeleton label="Loading documents" className={styles.documentList}>
+        {[61,54,72].map(width=><div className={styles.documentCard} key={width}>
+          <SkeletonBar width={42} height={42} shape="control"/>
+          <span className={styles.documentInfo}><SkeletonBar width={width+'%'} height={16}/><SkeletonBar width="53%" height={12}/></span>
+          <SkeletonBar className={styles.cardMeta} width={70} height={11}/><SkeletonBar width={16} height={15}/>
+        </div>)}
+      </Skeleton>}
       {list&&documents.length===0&&<div className={styles.empty}><span className={styles.emptyIcon}><Icon/></span><h2>{query?'No matching documents':'A shared page for your next idea'}</h2><p>{query?'Try a different title or topic.':'Start from a blank page, a report or meeting notes. Everyone in the room can contribute.'}</p>{query?<button className={styles.secondary} onClick={()=>setQuery('')}>Clear search</button>:!readOnly&&<button className={styles.primary} onClick={()=>setDialog({type:'create',title:'',topic:'',template:'blank'})}><Icon name="plus"/>Create a document</button>}</div>}
       <div className={styles.documentList}>{documents.map(row=><button type="button" className={styles.documentCard} key={row.id} onClick={()=>open(row.id)}><span className={styles.fileIcon}><Icon/></span><span className={styles.documentInfo}><strong>{row.title}</strong><span>{row.topic||'Shared room document'}</span></span><span className={styles.cardMeta}><time dateTime={row.updatedAt}>Edited {updated(row.updatedAt)}</time></span><span className={styles.openArrow}><Icon name="back"/></span></button>)}</div>
     </>:null}
-    {Boolean(id)&&!current&&!error&&<div className={styles.loading} data-startup-pending="true" role="status">Opening document…</div>}
+    {Boolean(id)&&!current&&!error&&<Skeleton label="Opening document">
+      <div className={styles.documentHeader}><SkeletonBar width={135} height={18}/></div>
+      <div className={styles.toolbar}><SkeletonBar width={110} height={33} shape="control"/><SkeletonBar width={144} height={33} shape="control"/></div>
+      <div className={styles.paper}><div className={styles.paperTitle}><SkeletonBar width="56%" height={30}/></div>
+        <div className="compose-skeleton-lines"><SkeletonBar width="91%" height={14}/><SkeletonBar width="78%" height={14}/><SkeletonBar width="47%" height={14}/></div>
+      </div>
+    </Skeleton>}
     {current&&<><header className={styles.documentHeader}><div className={styles.breadcrumb}><button type="button" className={styles.textButton} onClick={()=>open(0)}><Icon name="back"/>Documents</button><span>/</span><span>Live document</span></div><span className={styles.mobileSync} aria-hidden="true"><i data-state={!online||!collab.ready?'offline':unsaved?'saving':'saved'}/>{status}</span></header>
       {readOnly&&<p className={styles.notice}>This room is archived. You can read, review history and export the saved document.</p>}
       <div className={styles.editorLayout} data-sidebar={sidebar}><div className={styles.editorColumn} onKeyDown={event=>{

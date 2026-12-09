@@ -3,13 +3,14 @@ import MobileDashboard from './MobileDashboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
-import { SkeletonBar } from '../../components/Skeleton';
+import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import AddIcon from '../../components/icons/AddIcon';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime, timeZone } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
 import RoomIllustration from '../../components/RoomIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineSource, deadlineState, useDeadlineClock } from '../../features/deadlines/deadlinePresentation';
+import { CountdownLoading } from '../../features/deadlines/DeadlineLoading';
 import DeadlineCountdown from '../../features/deadlines/DeadlineCountdown';
 import countdownStyles from '../../features/deadlines/DeadlineCountdown.module.css';
 
@@ -191,11 +192,16 @@ function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zo
             <div><h2><svg className={styles.sectionIcon} viewBox="0 0 24 24" aria-hidden="true">{kind === 'deadlines' ? <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M8 3v4m8-4v4M4 11h16m-11 5h6" /></> : <path d="M4 10v6h4l10 4V6L8 10H4Zm4 6 2 5h3l-2-4m10-7v6" />}</svg>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
             {kind === 'deadlines' && <Link to="/dashboard/deadlines">View all</Link>}
         </header>
-        {loading ? <div className={styles.loadingRow} role="status" aria-label={`Loading dashboard ${kind}`}>
-            <SkeletonBar width="75%" height={15} />
-            <SkeletonBar width="40%" height={11} />
-            <SkeletonBar width="60%" height={11} />
-        </div> : !item ? <p className={styles.empty}>{empty}</p> : <div
+        {loading ? <Skeleton label={`Loading dashboard ${kind}`} className={styles.activityLink}>
+            <SkeletonBar width="38%" height={11} />
+            <SkeletonBar width="70%" height={19} />
+            {kind === 'deadlines' ? <div className={`${styles.deadlineSchedule} ${countdownStyles.tone}`} data-state="upcoming">
+                <CountdownLoading /><SkeletonBar width={115} height={11} />
+            </div> : <>
+                <SkeletonBar width="85%" height={13} />
+                <SkeletonBar width="28%" height={11} />
+            </>}
+        </Skeleton> : !item ? <p className={styles.empty}>{empty}</p> : <div
             onKeyDown={event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key) && !event.target.closest('button')) { event.preventDefault(); browse(event.key === 'ArrowLeft' ? -1 : 1); } }}
             ref={gestureArea} className={`${styles.previewRow} ${items.length > 1 ? styles.swipeable : ''}`}
             data-tab-swipe-ignore={items.length > 1 ? '' : undefined}

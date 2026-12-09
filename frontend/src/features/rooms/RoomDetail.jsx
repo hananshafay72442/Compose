@@ -13,6 +13,8 @@ import LazyPanel from '../../components/LazyPanel';
 import NotificationBell from '../notifications/NotificationBell';
 import styles from './RoomWorkspace.module.css';
 import RoomSkeleton from "./RoomSkeleton";
+import RoomViewLoading from "./RoomViewLoading";
+import { MeetingLoading } from "../meetings/MeetingLoading";
 import SidebarResizeHandle from './SidebarResizeHandle';
 import MobileRoomOverview from './MobileRoomOverview';
 
@@ -217,13 +219,14 @@ function RoomWorkspace({ token }) {
 
     const meetingId = view === 'meeting' && /^[0-9a-f]{32}$/.test(params.get('meeting') ?? '') ? params.get('meeting') : null;
     const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
+    const loadingView = requested === 'chat' && params.has('group') ? 'chat' : requested === 'board' ? 'board' : view;
     const sidebarView = documentOpen ? 'live-document' : view;
     const viewLabel = [...navigation, ...availableTools].find(([id]) => id === view)?.[1]
         || (view === 'settings' ? 'Room settings' : '');
     const fromRoomOverview = isMobile && locationState?.fromRoomOverview;
     const fromChats = isMobile && params.get('from') === 'chats';
     const chatBackView = fromRoomOverview ? 'overview' : 'groups';
-    const roomFocus = Boolean(workspace && (view === 'chat' || documentOpen || meetingId));
+    const roomFocus = Boolean(workspace ? view === 'chat' || documentOpen || meetingId : loadingView === 'chat' || meetingId);
     const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (room.effectivePermissions?.create_groups ?? (admin || room.settings.membersCanCreateGroups));
@@ -299,12 +302,12 @@ function RoomWorkspace({ token }) {
 
     if (error && !workspace) throw error;
 
-    return <section className={styles.workspace} ref={workspaceRef} data-view={view} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}
+    return <section className={styles.workspace} ref={workspaceRef} data-view={workspace ? view : loadingView} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}
         data-mobile-room-focus={roomFocus ? '' : undefined}>
         {error && error.code !== 'network_error' && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
-        {!workspace ? <RoomSkeleton backLink={<BackToRooms />} /> : meetingId ? <LazyPanel resetKey={meetingId}>
+        {!workspace ? meetingId ? <MeetingLoading /> : <RoomSkeleton view={loadingView} backLink={<BackToRooms />} /> : meetingId ? <LazyPanel resetKey={meetingId} fallback={<MeetingLoading />}>
             <Meeting key={meetingId} token={token} meetingId={meetingId} room={room} members={workspace.members}
                 revision={pinRevision} canEnd={workspace.meeting?.active?.id === meetingId && workspace.meeting.active.canEnd}
                 backUrl={roomUrl('meeting')} onRefresh={refreshActivity} />
@@ -351,7 +354,7 @@ function RoomWorkspace({ token }) {
             <div className={styles.roomMain}>
                 <div className={styles.content} ref={content}>
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
-                    <LazyPanel resetKey={view}>
+                    <LazyPanel resetKey={view} fallback={<RoomViewLoading view={view} />}>
                         {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} roomUrl={roomUrl} />
                             : view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting}
                             meetingUrl={roomUrl(isMobile ? 'overview' : 'tools')}

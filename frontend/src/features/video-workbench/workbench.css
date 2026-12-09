@@ -1112,3 +1112,5 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   .wb-library .wb-source-picker > button { min-height: 44px; }
   .wb-library .wb-source-picker select { min-height: 44px; font-size: 16px; }
 }
+
+.compose-skeleton-bar.wb-video-shell { aspect-ratio: 16 / 9; }

@@ -161,9 +161,6 @@
 .activityMeta { margin:0 0 10px; gap:6px; }
 .activityMeta > span { padding:0; border:0; background:none; font-size:10px; }
 .activityLink { display:inline-flex; align-items:center; min-height:40px; margin-top:8px; gap:6px; }
-.loading .loadingLines { display:grid; gap:9px; min-width:0; }
-.loadingMark { flex:none; border-radius:8px; }
-.loadingDeadline { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; gap:14px; padding:20px 16px; border:1px solid var(--border); border-radius:10px; }
 @media(max-width:1050px) { .courseGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) {
     .learningGrid { gap:24px; }

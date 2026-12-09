@@ -1,4 +1,23 @@
-.navItem { display: flex; align-items: center; gap: 9px; padding: 7px; }
-.shortcut { display: grid; align-items: center; justify-items: start; min-height: 44px; padding-inline: 10px; }
+.shortcut { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 10px; }
 .title { margin-bottom: 18px; }
-@media (max-width: 800px) { .shortcut { justify-items: center; } }
+@media (max-width: 800px) { .shortcut { flex-direction: column; justify-content: center; gap: 4px; padding-inline: 1px; } }
+
+.toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.toolTile { flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border); border-radius:var(--radius-panel); background:var(--surface-soft); }
+.detailCards { display:grid; gap:14px; }
+.detailCards[data-view='pulse'] { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.detailCard { padding:16px; border:1px solid var(--border); border-radius:var(--radius-panel); background:var(--surface-soft); }
+.chat { display:flex; flex-direction:column; gap:4px; min-height:calc(100dvh - 85px); }
+.chat > :global(.compose-skeleton) { flex:1; }
+.board {
+    position:relative;
+    min-height:55dvh;
+    background:radial-gradient(circle at 1px 1px,var(--border) 1px,transparent 1.1px) 0 0 / 22px 22px, var(--surface-soft);
+}
+.boardHeader { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; min-height:60px; border-bottom:1px solid var(--border); background:var(--surface); }
+.boardTools { display:grid; gap:6px; width:max-content; margin:24px 12px; padding:6px; border-radius:10px; background:var(--surface); }
+.boardZoom { position:absolute; inset:auto 12px 12px auto; }
+@media (max-width:760px) {
+    .boardTools { display:flex; flex-wrap:wrap; max-width:100%; position:absolute; margin:0; inset:auto auto 11px 10px; }
+    .boardZoom { bottom:62px; }
+}

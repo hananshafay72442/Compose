@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { VideoProvider, useVideo } from './VideoContext';
 import Workbench from './Workbench';
-import Skeleton from '../../components/Skeleton';
+import VideoLibraryLoading from './VideoLibraryLoading';
 import getYoutubeId from './utils/youtube';
 import './workbench.css';
 
@@ -72,7 +72,7 @@ function VideoLibrary({ room, currentUser }) {
       <button type="submit" className="wb-button wb-button-primary" disabled={busy}>{busy ? 'Sharing…' : 'Share video'}</button>
     </form> : <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Your permissions do not allow sharing videos.'} You can watch shared recordings below.</p>}
     {error && <p className="wb-inline-error" role="alert">{error}</p>}
-    {!recordings ? <Skeleton kind="workspace" /> : !recordings.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
+    {!recordings ? !error && <VideoLibraryLoading /> : !recordings.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a recording to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
       <label className="wb-field wb-library-select"><span>Shared recording</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} · Version {item.version}</option>)}</select></label>
       {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
         focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}

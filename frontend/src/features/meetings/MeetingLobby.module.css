@@ -90,3 +90,5 @@
 @media (max-height: 500px) and (orientation: landscape) {
     .lobby { place-items: start center; }
 }
+
+.art:global(.compose-skeleton-bar) { aspect-ratio: 344 / 216; }

@@ -1,3 +1,4 @@
+import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
@@ -9,6 +10,16 @@ const key = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2,
 
 
 const kinds = [['deadline', 'Room deadlines'], ['university', 'University'], ['task', 'Tasks'], ['event', 'Events']];
+
+function CalendarEntriesLoading({ agenda = false }) {
+    const entries = <ul className={styles.entries}>{[73, 61].map(width => <li key={width} className={styles.entryLoading}>
+        <SkeletonBar width={58} height={13} />
+        <div className="compose-skeleton-lines"><SkeletonBar width={width + '%'} height={16} /><SkeletonBar width={94} height={12} /></div>
+    </li>)}</ul>;
+    return <Skeleton label="Loading calendar items" className={agenda ? styles.agenda : undefined}>
+        {agenda ? <section><h3><SkeletonBar width={94} height={14} /></h3>{entries}</section> : entries}
+    </Skeleton>;
+}
 
 export default function PersonalCalendar() {
     const account = useAccount();
@@ -132,7 +143,6 @@ export default function PersonalCalendar() {
                 <button type="button" onClick={() => { setMonth(today.slice(0, 7)); setSelection(today); }}>Today</button>
                 <button type="button" aria-label="Next month" onClick={() => move(1)}>›</button></div>
         </div>
-        {!loaded && <p data-startup-pending="true" role="status">Loading calendar…</p>}
         {loaded?.error && <p role="alert">{loaded.error} <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
         {view === 'month' ? <div className={styles.grid} role="group" aria-label={first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}>
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <div className={styles.weekday} key={day}>{day}</div>)}
@@ -152,11 +162,11 @@ export default function PersonalCalendar() {
                     </span>
                 </button>;
             })}
-        </div> : <div className={styles.agenda}>{[...byDay.entries()].map(([date, rows]) => <section key={date}><h3>{new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3>{renderItems(rows)}</section>)}</div>}
+        </div> : !loaded ? <CalendarEntriesLoading agenda /> : <div className={styles.agenda}>{[...byDay.entries()].map(([date, rows]) => <section key={date}><h3>{new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</h3>{renderItems(rows)}</section>)}</div>}
         {loaded && !loaded.error && !items.length && <p className={styles.empty}>No matching items this month.</p>}
         {view === 'month' && <section id={detailsId} className={styles.selectedDay} aria-label="Selected date events">
             <header><h3 aria-live="polite">{selectedTitle}</h3><span>{(byDay.get(selectedDate) || []).length} items</span></header>
-            {!loaded ? <p role="status">Loading items…</p> : loaded.error ? <p>Items could not be loaded. Use Retry above.</p>
+            {!loaded ? <CalendarEntriesLoading /> : loaded.error ? <p>Items could not be loaded. Use Retry above.</p>
                 : byDay.get(selectedDate)?.length ? renderItems(byDay.get(selectedDate)) : <p>No matching items on this date.</p>}
         </section>}
         <p className={styles.hint}>Select a date to see its items below.</p>

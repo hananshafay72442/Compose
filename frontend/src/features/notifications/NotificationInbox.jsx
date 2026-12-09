@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useNotifications } from './NotificationProvider';
 import { useAccount } from '../account/AccountContext';
+import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import NotificationItem from './NotificationItem';
 import styles from './Notifications.module.css';
 
@@ -18,7 +19,17 @@ export default function NotificationInbox({ page = false, onOpenLink, backLink }
             </button>
         </header>
         {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
-        {loading ? <p className={styles.empty} data-startup-pending="true">Loading notifications…</p>
+        {loading ? <Skeleton label="Loading notifications">
+            <ul>{[74, 57, 66].map(width => <li key={width}>
+                <div className={styles.notificationLink}>
+                    <SkeletonBar width={9} height={9} shape="round" />
+                    <div className={styles.notificationCopy}>
+                        <SkeletonBar width={width + '%'} height={15} />
+                        <div className={styles.notificationContext}><SkeletonBar width={80} height={11} /><SkeletonBar width={37} height={10} /></div>
+                    </div>
+                </div>
+            </li>)}</ul>
+        </Skeleton>
             : !notifications.length ? <p className={styles.empty}>You’re all caught up.</p>
             : <ul>{notifications.map(row => <NotificationItem key={row.id} row={row} timezone={settings?.timezone} read={read} dismiss={dismiss} onOpenLink={onOpenLink} />)}</ul>}
         {nextCursor && <button type="button" className={styles.loadMore} onClick={more}>Earlier notifications</button>}

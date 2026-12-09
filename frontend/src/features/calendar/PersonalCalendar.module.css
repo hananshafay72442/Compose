@@ -39,7 +39,7 @@
 .selectedDay header>span,.selectedDay>p { color:var(--text-secondary); font-size:.8rem; }
 .selectedDay header>span { overflow-wrap:anywhere; }
 .entries { list-style:none; padding:0; margin:0; display:grid; gap:5px; }
-.entries a { display:flex; gap:clamp(8px,1.6cqi,16px); padding:12px clamp(8px,1.2cqi,12px); border-radius:9px; text-decoration:none; color:var(--text); border:1px solid var(--border); background:var(--surface); }
+.entries :is(a,.entryLoading) { display:flex; gap:clamp(8px,1.6cqi,16px); padding:12px clamp(8px,1.2cqi,12px); border-radius:9px; text-decoration:none; color:var(--text); border:1px solid var(--border); background:var(--surface); }
 .entries a>span { min-width:0; border-left:4px solid var(--accent); padding-left:clamp(10px,1.4cqi,14px); }
 .entries [data-kind=task] a>span { border-color:var(--text-secondary); }
 .entries time { flex:none; font-size:.8rem; color:var(--accent-strong); min-width:clamp(58px,6.5cqi,65px); }
@@ -107,3 +107,5 @@
     .selectedDay { border: 1px solid var(--border); background: var(--surface); }
     .selectedDay h3 { font: 750 1rem/1.3 var(--font-body); }
 }
+
+.entryLoading > div { flex:1; min-width:0; padding-left:clamp(10px,1.4cqi,14px); border-left:4px solid var(--border); }

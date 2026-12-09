@@ -85,8 +85,6 @@
 .empty > button { margin-top:4px; }
 .error { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-radius:10px; background:var(--error-surface); color:var(--error); font-size:12px; line-height:1.7; }
 .library .error button { flex:none; border:0; background:transparent; color:inherit; }
-.loading { display:flex; align-items:center; justify-content:center; gap:9px; min-height:120px; color:var(--text-muted); font-size:12px; }
-.loading > span { width:16px; height:16px; border:2px solid var(--library-line); border-top-color:var(--accent); border-radius:50%; animation:library-spin .8s linear infinite; }
 .library .loadMore { display:flex; margin:16px auto 0; }
 .form,.form fieldset { display:grid; gap:16px; min-width:0; }
 .form { font-family:var(--font-body); }
@@ -100,7 +98,6 @@
 .locationHint { margin:0; color:var(--text-muted); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
 .locationHint strong { color:var(--text-secondary); font-weight:500; }
 .formActions { justify-content:flex-end; padding-top:4px; }
-@keyframes library-spin { to { transform:rotate(360deg); } }
 @media(max-width:700px) {
     .library { gap:16px; } .toolbar { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .search { grid-column:1 / -1; }
     .header { gap:16px; } .headerActions { width:100%; } .headerActions > button { flex:1; padding-inline:8px; }
@@ -114,7 +111,7 @@
     .toolbar select,.sort select,.form :is(input,select,textarea) { font-size:16px; } .fileName { max-width:190px; }
 }
 @media(pointer:coarse) { .desktopHint { display:none; } .touchHint { display:inline; } .library .tags button { min-height:36px; } }
-@media(prefers-reduced-motion:reduce) { .library button,.form button { transition:none; } .loading > span { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .library button,.form button { transition:none; } }
 
 .resourceFooter:has(.resourceLinks:empty):has(.resourceActions:empty) { display:none; }
 
@@ -186,7 +183,6 @@
 .itemGrid .resourceCard[data-selecting='true'] .resourceIcon { display:grid; }
 .itemGrid .resourceCheckbox { position:static; grid-row:1 / 3; grid-column:1; width:34px; height:40px; }
 .itemGrid .resourceCard[data-selecting='true'] .resourceIcon { display:none; }
-.resources .loading { min-height:64px; margin-top:8px; }
 .selectionBar { padding:10px 12px; margin:0; border:1px solid var(--library-line); border-radius:12px; background:var(--surface-soft); }
 @media(max-width:700px) {
     .resources { padding:12px; border-radius:14px; }

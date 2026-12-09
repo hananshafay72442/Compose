@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
-import { SkeletonBar } from '../../components/Skeleton';
+import { UniversityDirectoryLoading } from './UniversityLoading';
 import Switch from '../../components/Switch';
 import UniversityIdentity, { PlatformLogo, UniversitySharing } from './UniversityIdentity';
 import UniversityLogo from './UniversityLogo';
@@ -23,28 +23,6 @@ function ExternalArrow() {
 function courseIdentity(course) {
     const code = course.course?.match(/[A-Z]{2,5}\s?\d{3,4}/i)?.[0]?.replace(/\s/g, '').toUpperCase();
     return { code: code || 'Course', department: code?.match(/^[A-Z]+/)?.[0] || 'UNI' };
-}
-
-function UniversityLoading() {
-    return <div className={local.loading} role="status" aria-label="Loading university">
-        <div aria-hidden="true">
-            <div className={local.identity}>
-                <div className={local.identityBrand}>
-                    <SkeletonBar className={local.loadingMark} width="var(--university-logo-size)" height="var(--university-logo-size)" />
-                    <div className={`${local.identityText} ${local.loadingLines}`}>
-                        <SkeletonBar width={110} height={9} />
-                        <SkeletonBar width={160} height={26} />
-                        <SkeletonBar width={125} height={9} />
-                    </div>
-                </div>
-            </div>
-            <div className={local.sectionHeading}><h2>Course activity</h2></div>
-            <div className={local.activityList}>{[85, 70, 92].map(width => <div key={width} className={local.loadingDeadline}>
-                <SkeletonBar width={18} height={18} />
-                <div className={local.loadingLines}><SkeletonBar width={`${width}%`} height={14} /><SkeletonBar width="55%" height={10} /></div>
-            </div>)}</div>
-        </div>
-    </div>;
 }
 
 export default function MoellimPage() {
@@ -128,15 +106,15 @@ export default function MoellimPage() {
         button.style.setProperty('--button-ripple-size', `${2 * Math.hypot(Math.max(x, rect.width - x), Math.max(y, rect.height - y))}px`);
     }
     return <section className={local.page} onPointerDown={ripple} onPointerOver={ripple}>
-        {data && !data.connected && <UniversityIdentity />}
+        {!data?.connected && <UniversityIdentity />}
         {(loadError || error) && <div className={local.errorNotice} role="alert"><p>{loadError || error}</p>
             <button className={local.retryButton} type="button" disabled={busy} onClick={() => {
                 setLoadError(''); refresh();
             }}>{busy ? 'Trying…' : 'Reload'}</button>
         </div>}
         {message && <p className={local.notice} role="status">{message}</p>}
-        {!data ? !loadError && <UniversityLoading /> : !data.connected ? <>
-            <Suspense fallback={<p role="status" className={local.notice}>Loading university directory…</p>}>
+        {!data ? !loadError && <UniversityDirectoryLoading /> : !data.connected ? <>
+            <Suspense fallback={<UniversityDirectoryLoading />}>
             <UniversityConnect configured={data.configured} busy={busy}
                 onConnect={body => change('/moellim/connection', { method: 'POST', body },
                     body.method === 'calendar' ? 'Calendar connected. Your dates are ready.' : 'University connected. Your first sync is queued.')} />

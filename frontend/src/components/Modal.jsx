@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './Modal.module.css';
 
-export default function Modal({ id, title, onClose, busy = false, focusField = true, children }) {
+export default function Modal({ id, title, onClose, busy = false, focusField = true, className, children }) {
     const dialog = useRef(null);
     const startedOutside = useRef(false);
     const headingId = useId();
@@ -36,7 +36,7 @@ export default function Modal({ id, title, onClose, busy = false, focusField = t
     }
 
     return createPortal(
-        <dialog ref={dialog} id={id} className={styles.dialog} aria-modal="true" aria-labelledby={headingId}
+        <dialog ref={dialog} id={id} className={className ? styles.dialog + " " + className : styles.dialog} aria-modal="true" aria-labelledby={headingId}
             onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
             onPointerDown={event => { startedOutside.current = outside(event); }}
             onClick={event => { if (!busy && startedOutside.current && outside(event)) onClose(); }}>

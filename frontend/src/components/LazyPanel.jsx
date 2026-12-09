@@ -1,5 +1,4 @@
 import { Component, Suspense } from 'react';
-import Skeleton from './Skeleton';
 import styles from './LazyPanel.module.css';
 
 class PanelBoundary extends Component {
@@ -21,8 +20,8 @@ class PanelBoundary extends Component {
     }
 }
 
-export default function LazyPanel({ children, resetKey }) {
+export default function LazyPanel({ children, resetKey, fallback }) {
     return <PanelBoundary key={resetKey}>
-        <Suspense fallback={<Skeleton kind="workspace" />}>{children}</Suspense>
+        <Suspense fallback={fallback}>{children}</Suspense>
     </PanelBoundary>;
 }
