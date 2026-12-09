@@ -89,7 +89,7 @@ function VideoLibrary({ room, currentUser }) {
       <button type="submit" className="wb-button wb-button-primary" disabled={busy}>{busy ? 'Sharing…' : 'Share video'}</button>
     </form> : !canShare && <p className="wb-hint">{room.settings.videoSharingMode === 'disabled' ? 'Video sharing is paused.' : 'Your permissions do not allow sharing videos.'} You can watch shared YouTube videos.</p>}
     {error && <p className="wb-inline-error" role="alert">{error}</p>}
-    {!recordings ? !error && <VideoLibraryLoading /> : !available?.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a YouTube link to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
+    {!recordings ? !error && <VideoLibraryLoading detail={detail} /> : !available?.length ? <div className="wb-empty"><strong>Your room’s video library</strong><p>Share a YouTube link to keep notes and questions attached to the exact moment. Each version keeps its own discussion.</p></div> : <>
       {desktop && !detail ? <>
         <label className="wb-field wb-video-search"><span>Search YouTube videos</span><input type="search" value={query} placeholder="Search videos…" onChange={event=>setQuery(event.target.value)}/></label>
         <div className="wb-video-grid">{visible.map(item=><button type="button" className="wb-video-card" key={item.id} onClick={()=>chooseRecording(item.id)}>

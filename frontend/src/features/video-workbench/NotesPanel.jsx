@@ -189,7 +189,7 @@ export default function NotesPanel({
       <div className="wb-notes-list" ref={listRef}>
         {!hasRecording && (
           <div className="wb-empty">
-            <strong>No recording loaded</strong>
+            <strong>No YouTube video loaded</strong>
             <p>Load a video to see and add timestamped notes.</p>
           </div>
         )}

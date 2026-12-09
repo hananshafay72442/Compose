@@ -102,7 +102,8 @@
     .panel { width:100%; max-width:1240px; margin:auto; border:0; border-radius:0; background:transparent; gap:16px; align-items:start; overflow:visible; grid-template-columns:minmax(0,1.65fr) minmax(230px,1fr); }
     .stage,.content { border:1px solid var(--border); background:var(--surface); border-radius:14px; padding:clamp(14px,2vw,22px); min-width:0; }
     .stage .art { display:none; }
-    .stage .art:global(.compose-skeleton-bar) { display:block; }
+    .stage .art:global(.compose-skeleton-bar) { display:none; }
+    .previewSkeleton { aspect-ratio:16/9; min-height:180px; }
     .desktopPreview { display:grid; gap:12px; width:100%; }
     .desktopPreview h2 { font:650 17px var(--font-display); }
     .cameraOff { aspect-ratio:16/9; min-height:180px; display:grid; align-content:center; justify-items:center; gap:8px; border-radius:10px; background:#262638; color:#fff; text-align:center; }

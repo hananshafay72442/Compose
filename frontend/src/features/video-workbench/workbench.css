@@ -1143,3 +1143,6 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-library[data-desktop-video] .wb-header-copy .wb-title { font-size:18px; }
+
+.wb-desktop-library-loading { display:none; }
+@media(min-width:801px) { .wb-desktop-library-loading { display:grid; gap:14px; } .wb-review-loading-compact { display:none; } .wb-desktop-library-loading .wb-video-card-preview { min-height:0; } }

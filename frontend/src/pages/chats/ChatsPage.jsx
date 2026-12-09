@@ -1,5 +1,5 @@
 import Skeleton, { SkeletonBar } from '../../components/Skeleton';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
 import { listRooms } from '../../features/rooms/roomApi';
@@ -135,9 +135,15 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
     const selectedKey = selected?.key;
     const [infoKey,setInfoKey] = useState(null);
     const [refreshError,setRefreshError] = useState(null);
+    const refreshRequest = useRef(null);
     const infoOpen = Boolean(selectedKey && infoKey===selectedKey);
-    const refreshRoom = useCallback(async signal => {
-        if (!token) return;
+    const refreshRoom = useCallback(async () => {
+        if (!token || refreshRequest.current?.token===token) return;
+        refreshRequest.current?.controller.abort();
+        const controller=new AbortController();
+        const request={token,controller};
+        refreshRequest.current=request;
+        const {signal}=controller;
         try {
             const response = await roomRequest('/room/' + encodeURIComponent(token) + '/workspace', {signal});
             const workspace = await response.json();
@@ -151,15 +157,16 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
                 setState(current=>current ? {...current,rows:current.rows.filter(row=>row.room.token!==token)} : current);
             }
             setRefreshError({token,message:err.message || 'Could not refresh the conversation.'});
+        } finally {
+            if(refreshRequest.current===request) refreshRequest.current=null;
         }
     },[token,setState]);
     useEffect(()=>{
         if(!token) return;
-        const controller=new AbortController();
-        const refresh=()=>{if(!document.hidden) refreshRoom(controller.signal);};
+        const refresh=()=>{if(!document.hidden) refreshRoom();};
         refresh();
         const timer=setInterval(refresh,15000);
-        return ()=>{controller.abort();clearInterval(timer);};
+        return ()=>{if(refreshRequest.current?.token===token) {refreshRequest.current.controller.abort();refreshRequest.current=null;}clearInterval(timer);};
     },[token,refreshRoom]);
     function choose(row) {
         setInfoKey(null);
@@ -197,7 +204,7 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
             </div>
         </aside>
         <div className={styles.inboxConversation}>
-            {refreshError && refreshError.token===token && <p className={styles.inboxError} role="alert">{refreshError.message}</p>}
+            {refreshError && (refreshError.token===token || chosen?.startsWith(refreshError.token+':')) && <p className={styles.inboxError} role="alert">{refreshError.message}</p>}
             {workspace && group ? <>
                 <div className={styles.roomContext}><span>{workspace.room.roomName}</span><Link to={selected.url}>Open in room</Link></div>
                 <RoomMessaging room={workspace.room} group={group} members={workspace.members} groups={workspace.groups}

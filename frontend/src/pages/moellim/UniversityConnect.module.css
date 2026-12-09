@@ -117,7 +117,7 @@
 @media(min-width:761px) {
     .layout { max-width:1240px; display:grid; grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr); gap:16px; align-items:start; }
     .picker,.connectionBenefits { padding:clamp(16px,2vw,24px); background:var(--surface); border:1px solid var(--border); border-radius:14px; min-width:0; }
-    .picker .directoryArt { display:none; }
+    .layout > .directoryArt { display:none; }
     .connectionBenefits { display:block; }
     .connectionBenefits h2 { font:650 18px var(--font-display); margin:0 0 16px; }
     .connectionBenefits dl { display:grid; gap:14px; margin:0; }

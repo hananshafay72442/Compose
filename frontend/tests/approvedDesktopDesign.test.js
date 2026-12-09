@@ -65,3 +65,15 @@ test('desktop scoped settings layouts retain the original narrow panel and mobil
     assert.match(read('pages/admin/AdminProfile.module.css'),/\.details \{ display:none; \}/);
     assert.match(read('features/meetings/MeetingLobby.jsx'),/Camera and mic are off when you join/);
 });
+
+test('desktop university picker hides the sibling illustration and retains browse/search',()=>{
+    const css=read('pages/moellim/UniversityConnect.module.css'),jsx=read('pages/moellim/UniversityConnect.jsx');
+    assert.match(css,/\.layout > \.directoryArt \{ display:none; \}/);
+    assert.match(jsx,/Browse institutions/);
+    assert.match(jsx,/api\('\/moellim\/directory'/);
+});
+test('desktop chat refresh is cancelled when switching rooms',()=>{
+    const page=read('pages/chats/ChatsPage.jsx');
+    assert.match(page,/refreshRequest\.current\?\.controller\.abort\(\)/);
+    assert.match(page,/if\(refreshRequest\.current===request\) refreshRequest\.current=null/);
+});
