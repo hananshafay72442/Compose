@@ -38,6 +38,8 @@ def install(app):
             elif path.endswith('/pulse'): rule=('pulse',8,30)
             elif path.endswith('/activity'): rule=('activity',8,30)
             elif path.endswith('/resources'): rule=('library',15,60)
+        if request.method == 'GET' and path == '/api/room/search':
+            rule=('global-search',6,30)
         if path == '/api/moellim/connection' and request.method == 'POST':
             rule=('university-connect',4,2)
         if path == '/api/moellim/sync' and request.method == 'POST':
