@@ -4,7 +4,7 @@
 .heading p:not(.eyebrow) { color:var(--text-muted); font-size:12px; line-height:1.8; margin-top:8px; }
 .eyebrow { color:var(--accent); text-transform:uppercase; font-size:9px; letter-spacing:1.5px; margin-bottom:8px; }
 .primary,.quiet { display:inline-flex; align-items:center; justify-content:center; gap:16px; border:1px solid var(--action); border-radius:var(--radius-control); background:var(--action); color:var(--text-on-accent); font:inherit; font-size:12px; padding:11px 16px; cursor:pointer; white-space:nowrap; }
-.primary span { font-size:20px; line-height:1; }
+.primary { gap:8px; }
 .primary:disabled,.quiet:disabled { opacity:.5; cursor:default; }
 .quiet { color:var(--accent); background:var(--surface); border-color:var(--border-field); }
 .tabs { display:flex; align-items:center; gap:8px; margin-bottom:22px; flex-wrap:wrap; }

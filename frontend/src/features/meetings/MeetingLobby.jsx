@@ -2,38 +2,40 @@ import { Link } from 'react-router';
 import { RoomIcon } from '../rooms/RoomIdentity';
 import styles from './MeetingLobby.module.css';
 
-function LobbyCat() {
-    return <svg className={styles.art} viewBox="0 0 320 190" aria-hidden="true" focusable="false">
-        <ellipse cx="157" cy="159" rx="102" ry="15" className={styles.shadow} />
-        <path d="M73 143c-27-13-34-42-16-62 9-11 22-17 29-30 11-20 49-32 77-25 21 5 31 18 56 19 41 2 64 36 48 64-14 24-40 43-86 43H100Z" className={styles.wash} />
-        <g className={styles.spark} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M59 56v14m-7-7h14m184-22v13m-6.5-6.5h13M54 123v10m-5-5h10" />
-            <circle cx="263" cy="120" r="3" />
-            <circle cx="78" cy="34" r="2" />
+function MeetingIllustration() {
+    return <svg className={styles.art} viewBox="0 0 344 216" aria-hidden="true" focusable="false">
+        <rect x="28" y="17" width="286" height="178" rx="38" className={styles.guide} />
+        <path d="M17 165h24m-14 9h14M291 31h26m-12 9h12" className={styles.detail} />
+        <rect x="63" y="44" width="230" height="143" rx="17" className={styles.shadow} />
+        <rect x="53" y="34" width="230" height="143" rx="17" className={styles.frame} />
+        <path d="M53 58h230" className={styles.detail} />
+        <circle cx="66" cy="46" r="2.2" className={styles.accent} />
+        <circle cx="74" cy="46" r="2.2" className={styles.dot} />
+        <circle cx="82" cy="46" r="2.2" className={styles.dot} />
+        <path d="M238 46h32" className={styles.detail} />
+        <rect x="64" y="68" width="121" height="74" rx="9" className={styles.mainTile} />
+        <rect x="192" y="68" width="80" height="35" rx="7" className={styles.tile} />
+        <rect x="192" y="108" width="80" height="34" rx="7" className={styles.tile} />
+        <circle cx="124.5" cy="105" r="23" className={styles.portraitDisc} />
+        <g className={styles.portrait}>
+            <circle cx="124.5" cy="98" r="7.25" />
+            <path d="M111 118a13.5 13.5 0 0 1 27 0Z" />
+            <circle cx="232" cy="82" r="4" />
+            <path d="M224 95a8 8 0 0 1 16 0Z" />
+            <circle cx="232" cy="121" r="4" />
+            <path d="M224 134a8 8 0 0 1 16 0Z" />
         </g>
-        <g className={styles.callBubble}>
-            <rect x="215" y="62" width="57" height="42" rx="14" className={styles.bubble} />
-            <path d="m230 101-6 10 14-7" className={styles.bubble} />
-            <path d="M231 78a2.5 2.5 0 0 1 2.5-2.5H245a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5h-11.5A2.5 2.5 0 0 1 231 88Zm16.5 2 7-4v14l-7-4"
-                fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinejoin="round" />
+        <g className={styles.control}>
+            <circle cx="142" cy="159" r="9" />
+            <circle cx="168" cy="159" r="9" />
+            <circle cx="194" cy="159" r="9" />
         </g>
-        <g className={styles.cat}>
-            <path d="M132 137c-14 5-24 14-25 25 27 15 79 15 107 0-1-11-11-20-25-25Z" className={styles.body} />
-            <path d="M113 99 110 55q1-11 11-5l24 16c9-3 21-3 31 0l23-16q10-6 11 5l-3 46c0 28-18 49-47 49-28 0-47-21-47-51Z" className={styles.fur} />
-            <path d="m117 59 21 14-17 12Zm86 0-21 14 17 12Z" className={styles.ear} />
-            <path d="M125 77a39 39 0 0 1 70 0" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
-            <rect x="105" y="84" width="15" height="32" rx="7.5" className={styles.headset} />
-            <rect x="200" y="84" width="15" height="32" rx="7.5" className={styles.headset} />
-            <g className={styles.eyes}>
-                <ellipse cx="143" cy="100" rx="4" ry="5.5" />
-                <ellipse cx="177" cy="100" rx="4" ry="5.5" />
-            </g>
-            <path d="M153 110q7-4 14 0l-7 6Z" className={styles.ear} />
-            <path d="M151 120q5 2 9-4 4 6 9 4m-42-9-9-2m9 8-9 2m75-8 9-2m-9 8 9 2"
-                fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            <path d="M208 109v9q0 12-23 12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            <rect x="181" y="127" width="10" height="6" rx="3" className={styles.headset} />
-        </g>
+        <path className={styles.controlDetail} d="M140 157v2a2 2 0 0 0 4 0v-2a2 2 0 0 0-4 0Zm-1 3a3 3 0 0 0 6 0m-3 3v1" />
+        <path className={styles.controlDetail} d="M164 156h8v5h-8zM168 161v2m-2 0h4m20-3v-1a6 6 0 0 1 8 0v1m-8 0h2m4 0h2" />
+        <rect x="256" y="135" width="67" height="54" rx="13" className={styles.shadow} />
+        <rect x="250" y="128" width="67" height="54" rx="13" className={styles.cameraTile} />
+        <path d="M272 147h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-10a3 3 0 0 1 3-3Zm15 5 8-4v14l-8-4"
+            className={styles.camera} />
     </svg>;
 }
 
@@ -41,7 +43,7 @@ export default function MeetingLobby({ room, meeting, meetingUrl, backLabel = 'B
     const active = meeting?.active;
     return <section className={styles.lobby} aria-labelledby="meeting-title">
         <div className={styles.panel}>
-            <div className={styles.stage}><LobbyCat /></div>
+            <div className={styles.stage}><MeetingIllustration /></div>
             <div className={styles.content}>
                 {active && <p className={styles.live}>Meeting in progress</p>}
                 <h1 id="meeting-title">{room.roomName}</h1>
@@ -57,7 +59,9 @@ export default function MeetingLobby({ room, meeting, meetingUrl, backLabel = 'B
                         meeting?.canStart && <button className={styles.primary} type="button" disabled={starting} onClick={onStart}>
                             {starting ? 'Starting…' : 'Start meeting'}
                         </button>}
-                    <Link className={styles.back} to={meetingUrl}>{backLabel}</Link>
+                    <Link className={styles.back} to={meetingUrl}>
+                        <RoomIcon name="back" size={16} /> {backLabel}
+                    </Link>
                 </div>
             </div>
         </div>

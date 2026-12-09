@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { listRooms } from '../../features/rooms/roomApi';
 import Skeleton from '../../components/Skeleton';
+import AddIcon from '../../components/icons/AddIcon';
 import RoomDataError from '../../features/rooms/RoomDataError';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
@@ -111,11 +112,7 @@ export default function RoomPage({ mobile = false }) {
                 {!mobile && <RoomsHeaderArt />}
                 {mobile ? <MobileRoomActions /> : <div className={styles.actions}>
                     <Link to="/dashboard/rooms/new" className={styles.newButton}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="4" />
-                            <path d="M12 7v10M7 12h10" />
-                        </svg>
-                        New
+                        <AddIcon /> Create room
                     </Link>
                     <Link to="/dashboard/rooms/join" className={styles.joinButton}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">

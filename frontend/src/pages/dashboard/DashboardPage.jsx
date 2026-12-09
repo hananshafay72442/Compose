@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import { SkeletonBar } from '../../components/Skeleton';
+import AddIcon from '../../components/icons/AddIcon';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime, timeZone } from '../../features/events/eventTime';
 import styles from './DashboardPage.module.css';
@@ -290,7 +291,9 @@ export default function DashboardPage({ mobile = false }) {
                 <RoomIllustration animated className={styles.launchArt} />
                 <div><span className={styles.eyebrow}>Make something together</span><h2>A space for your next idea.</h2><p>Start a project or join your team in a shared room.</p>
                     <div className={styles.actions} data-tour="room-actions">
-                        <Link to="/dashboard/rooms/new" className={`${styles.newButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>+ Create room</span></Link>
+                        <Link to="/dashboard/rooms/new" className={`${styles.newButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}>
+                            <AddIcon /><span className={styles.buttonLabel}>Create room</span>
+                        </Link>
                         <Link to="/dashboard/rooms/join" className={`${styles.joinButton} ${styles.rippleButton}`} onPointerEnter={positionRipple} onPointerDown={positionRipple}><span className={styles.buttonLabel}>Join with code</span></Link>
                     </div>
                 </div>

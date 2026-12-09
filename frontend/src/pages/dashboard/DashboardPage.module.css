@@ -6,7 +6,7 @@
 .today { color:var(--text-muted); font-size:12px; flex:none; }
 .actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:20px; }
 .actions a { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:10px 13px; border-radius:10px; text-decoration:none; font-size:12px; font-weight:600; }
-.newButton { background:var(--action); color:var(--text-on-accent); --ripple-fill:var(--action-hover); }
+.newButton { gap:8px; background:var(--action); color:var(--text-on-accent); --ripple-fill:var(--action-hover); }
 .joinButton { background:var(--surface); color:var(--accent-strong); border:1px solid var(--accent-border); --ripple-fill:var(--accent-soft); }
 .sectionLabel { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:clamp(5px,1cqi,12px); margin-top:4px; margin-bottom:-8px; }
 .sectionLabel h2 { font:600 18px/1.4 var(--font-display); letter-spacing:-.4px; }

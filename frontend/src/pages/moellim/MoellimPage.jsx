@@ -7,6 +7,7 @@ import UniversityIdentity, { PlatformLogo, UniversitySharing } from './Universit
 import UniversityLogo from './UniversityLogo';
 import UniversityLink from './UniversityLink';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
+import { RoomIcon } from '../../features/rooms/RoomIdentity';
 import DeadlinesPanel from '../../features/deadlines/DeadlinesPanel';
 import { useAccount } from '../../features/account/AccountContext';
 import { formatEventTime } from '../../features/events/eventTime';
@@ -28,11 +29,13 @@ function UniversityLoading() {
     return <div className={local.loading} role="status" aria-label="Loading university">
         <div aria-hidden="true">
             <div className={local.identity}>
-                <SkeletonBar className={local.loadingMark} width={56} height={70} />
-                <div className={`${local.identityText} ${local.loadingLines}`}>
-                    <SkeletonBar width={110} height={9} />
-                    <SkeletonBar width={160} height={26} />
-                    <SkeletonBar width={125} height={9} />
+                <div className={local.identityBrand}>
+                    <SkeletonBar className={local.loadingMark} width="var(--university-logo-size)" height="var(--university-logo-size)" />
+                    <div className={`${local.identityText} ${local.loadingLines}`}>
+                        <SkeletonBar width={110} height={9} />
+                        <SkeletonBar width={160} height={26} />
+                        <SkeletonBar width={125} height={9} />
+                    </div>
                 </div>
             </div>
             <div className={local.sectionHeading}><h2>Course activity</h2></div>
@@ -140,8 +143,22 @@ export default function MoellimPage() {
             </Suspense>
         </> : <>
             <header className={local.identity}>
-                {data.institution ? <UniversityLogo institution={data.institution} large /> : <span className={local.identityMark}><PlatformLogo platform={data.provider || 'moellim'} /></span>}<div className={local.identityText}><span className={local.connectedLabel}>Connected</span><h1>{brand}</h1><p>{accountName}</p></div>
-                <div className={local.syncAction}><button className={styles.primary} disabled={busy || checking || !data.enabled} onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>{checking ? 'Checking…' : busy ? 'Syncing…' : 'Sync'}</button><small>{data.lastSyncAt ? `Updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</small></div>
+                <div className={local.identityBrand}>
+                    {data.institution ? <UniversityLogo institution={data.institution} large /> :
+                        <span className={local.identityMark}><PlatformLogo platform={data.provider || 'moellim'} /></span>}
+                    <div className={local.identityText}>
+                        <span className={local.connectedLabel}>Connected</span>
+                        <h1>{brand}</h1>
+                        <p>{accountName}</p>
+                    </div>
+                </div>
+                <div className={local.syncAction}>
+                    <button type="button" className={`${styles.primary} ${local.syncButton}`} disabled={busy || checking || !data.enabled}
+                        onClick={() => change('/moellim/connection', { method: 'PATCH', body: { syncNow: true } }, 'Synchronization queued. Activities refresh automatically.')}>
+                        <RoomIcon name="refresh" size={17} /> {checking ? 'Checking…' : busy ? 'Syncing…' : 'Sync now'}
+                    </button>
+                    <small>{data.lastSyncAt ? `Updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</small>
+                </div>
             </header>
             {data.error && <p role="alert" className={local.errorNotice}>{data.error}</p>}
             <p className={local.connectionCapability}>

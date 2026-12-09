@@ -64,6 +64,9 @@
 .primary:disabled { opacity: .6; cursor: default; }
 
 .primary.pinButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     min-height: 35px;
     padding: 7px 12px;
     background: #efe8d7;
@@ -517,6 +520,7 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
 
 .editor textarea { resize: none; }
 .editor small { color: var(--text-secondary); }
+.tasksEditor > button { display: inline-flex; align-items: center; gap: 7px; }
 .taskEditor { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; }
 .assignees { display: grid; gap: 7px; max-height: 135px; overflow: auto; margin-top: 7px; }
 .assignees label { display: flex; }

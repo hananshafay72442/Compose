@@ -62,8 +62,8 @@ function TableEditor({block,onTextChange}) {
     <div className={styles.tableTools}>
       <span>Table structure</span>
       <div className={styles.tableToolGroup} aria-label="Add rows and columns">
-        <button type="button" onClick={addRow} title="Insert a row below the selected row">＋ Row</button>
-        <button type="button" onClick={addColumn} title="Insert a column after the selected column">＋ Column</button>
+        <button type="button" onClick={addRow} title="Insert a row below the selected row"><Icon name="plus"/>Row</button>
+        <button type="button" onClick={addColumn} title="Insert a column after the selected column"><Icon name="plus"/>Column</button>
       </div>
       <div className={styles.tableToolGroup} aria-label="Remove rows and columns">
         <button type="button" onClick={removeRow} disabled={rows.length<=1} title="Remove the selected row">− Row</button>

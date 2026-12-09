@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api";
 import Modal from "../../components/Modal";
+import AddIcon from "../../components/icons/AddIcon";
 import WorkSourcePicker from "../rooms/WorkSourcePicker";
 import { localDateTime } from "../events/eventTime";
 import styles from "./RoomTasks.module.css";
@@ -186,7 +187,7 @@ function TaskBoard({ room, members }) {
             className={styles.primary}
             onClick={() => setEditor({})}
           >
-            <span aria-hidden="true">＋</span> New task
+            <AddIcon /> New task
           </button>
         )}
       </header>
@@ -283,7 +284,7 @@ function TaskBoard({ room, members }) {
                     aria-label={`Add task to ${label}`}
                     onClick={() => setEditor({ status })}
                   >
-                    ＋
+                    <AddIcon />
                   </button>
                 )}
               </header>

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {api} from '../../api';
 import Modal from '../../components/Modal';
+import AddIcon from '../../components/icons/AddIcon';
 import styles from './Collaboration.module.css';
 
 export default function GitHubAppConnect({root,initialResult,repository,connected,onClose,onConnected}){
@@ -52,7 +53,7 @@ export default function GitHubAppConnect({root,initialResult,repository,connecte
  {filtered.map(item=><label key={item.id} className={styles.githubRepoOption}><input type="radio" name="github-room-repository" value={item.id} checked={choice===item.id} disabled={loading} onChange={()=>{setChoice(item.id);setConsent(false);}}/><span><strong>{item.name}</strong><small>{item.private?'Private':'Public'}{repository?.toLowerCase()===item.name.toLowerCase()?' · Current room':''}</small></span></label>)}
  {!loading&&!filtered.length&&<p>{!installations.length?'No accessible installations. Authorize a repository below.':!installation?'Choose an installation.':search?'No matching repositories in the loaded pages.':'No eligible repositories on this page. Only repositories you administer can be connected.'}</p>}</div>
  {next&&<button type="button" className={styles.githubSecondary} disabled={loading} onClick={()=>more(false)}>Load more repositories</button>}
- <div className={styles.githubAddRepo}>{info?.installUrl&&<a className={styles.githubSecondary} href={info.installUrl} target="_blank" rel="noopener noreferrer" onClick={openingInstall}>+ Authorize a new repository</a>}<button className={styles.githubSecondary} type="button" disabled={loading} onClick={refreshRepos}>Refresh repositories</button></div>
+ <div className={styles.githubAddRepo}>{info?.installUrl&&<a className={styles.githubSecondary} href={info.installUrl} target="_blank" rel="noopener noreferrer" onClick={openingInstall}><AddIcon size={18} /> Authorize a new repository</a>}<button className={styles.githubSecondary} type="button" disabled={loading} onClick={refreshRepos}>Refresh repositories</button></div>
  {installPending&&<p role="status">Finish repository access on GitHub, then return to this room. The list refreshes when you return; you can also refresh manually.</p>}
  {selected&&<label className={styles.githubConsent}><input type="checkbox" checked={consent} disabled={loading} onChange={e=>setConsent(e.target.checked)}/><span>Share verified commit titles and links from <strong>{selected.name}</strong> with this room, including private repository activity. This does not grant repository access.</span></label>}
  <button className={styles.githubConnect} disabled={loading||!selected||!consent}>Connect selected repository</button>

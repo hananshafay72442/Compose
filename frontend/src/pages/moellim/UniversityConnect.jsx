@@ -4,6 +4,7 @@ import { api } from '../../api';
 import UniversityLogo from './UniversityLogo';
 import UniversityLink from './UniversityLink';
 import UniversitySecretField from './UniversitySecretField';
+import UniversityConnectArt from './UniversityConnectArt';
 import { countryNames, indexUniversities, searchUniversities } from './universitySearch';
 import styles from './UniversityConnect.module.css';
 
@@ -97,7 +98,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
             <div className={styles.searchField} data-search-field>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" /></svg>
                 <input id="university-search" ref={search} type="search" role="combobox" autoComplete="off"
-                    placeholder="Search by name or abbreviation" value={query} disabled={busy}
+                    placeholder="Name or abbreviation" value={query} disabled={busy}
                     aria-expanded={open} aria-controls={open && directory ? 'university-results' : undefined}
                     aria-autocomplete="list" aria-activedescendant={open && visible[active] ? 'university-option-' + active : undefined}
                     onFocus={() => { setOpen(true); setVisibleSecret(false); }} onChange={event => editSearch(event.target.value)} onKeyDown={searchKey} />
@@ -128,6 +129,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                     </>}
             </div>}
         </section>
+        {!selected && !open && <UniversityConnectArt />}
         {selected && !open && <section className={styles.connection} ref={formPanel} aria-labelledby="university-connect-title">
             <header className={styles.connectionHeading}>
                 <UniversityLogo institution={selected} large />

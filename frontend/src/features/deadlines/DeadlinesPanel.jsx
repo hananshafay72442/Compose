@@ -6,6 +6,7 @@ import { localDateTime, timeZone } from '../events/eventTime';
 import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import Skeleton from '../../components/Skeleton';
+import AddIcon from '../../components/icons/AddIcon';
 import DeadlineIllustration from './DeadlineIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCard from './DeadlineCard';
@@ -172,7 +173,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
             {!university && <div className={styles.headingActions}>
                 <button type="button" className={styles.addButton} disabled={readOnly || !data?.canCreate || busy}
                     aria-haspopup="dialog" aria-expanded={Boolean(editor)} aria-controls={`deadline-dialog-${roomId}`}
-                    onClick={() => openEditor()}>{compact ? '+ Deadline' : '+ New deadline'}</button>
+                    onClick={() => openEditor()}><AddIcon />{compact ? 'Deadline' : 'New deadline'}</button>
                 {compact && onViewAll && <button type="button" className={styles.textButton}
                     onClick={onViewAll}>View all <span aria-hidden="true">→</span></button>}
             </div>}
