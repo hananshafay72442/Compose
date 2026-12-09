@@ -1,0 +1,30 @@
+/* Only the approved profile and settings routes opt into this layout. */
+.profileGrid,.profileMain,.profileSide,.settingsGrid,.appearance,.integrations,.security { display:contents; }
+.profileEmail::before { content:', '; }
+@media(min-width:761px) {
+    .page { max-width:1240px; }
+    .page :global(nav[aria-label="Profile and settings"]) { display:flex; flex-wrap:wrap; gap:18px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+    .page :global(nav[aria-label="Profile and settings"]) a { display:inline-flex; min-height:44px; align-items:center; text-decoration:none; color:var(--text-secondary); font-size:13px; font-weight:600; border-bottom:2px solid transparent; }
+    .page :global(nav[aria-label="Profile and settings"]) a[aria-current=page] { color:var(--accent-strong); border-bottom-color:var(--accent); }
+    .page { container-type:inline-size; }
+    .profileGrid,.settingsGrid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr); gap:14px; align-items:start; }
+    .profileMain,.profileSide,.appearance,.integrations,.security { display:block; min-width:0; }
+    .profileMain { border:1px solid var(--border); background:var(--surface); border-radius:14px; padding:20px; }
+    .profileEmail { display:block; }
+    .profileEmail::before { content:none; }
+    .profileMain>form { padding:0; border:0; margin:0; box-shadow:none; gap:14px; }
+    .profileSide>section,.profileSide>div,.settingsGrid>section,.settingsGrid>form,.settingsGrid>div>section,.settingsGrid>div>form { padding:18px; box-shadow:none; border-radius:14px; margin:0 0 12px; gap:14px; min-width:0; }
+    .profileSide>section:last-child { margin:0; text-align:left; justify-items:start; }
+    .profileSide>section:last-child::before { display:none; }
+    .profileSide>section:last-child>div { justify-items:start; }
+    .profileSide>section:last-child button { justify-self:start; }
+    .appearance { grid-column:1; }
+    .tutorials,.security,.integrations,.devices { grid-column:2; }
+    .preferences { grid-column:1; grid-row:2 / span 4; }
+    .settingsGrid>p { grid-column:1/-1; }
+    .page :is(input,textarea,select) { min-height:44px; }
+}
+@container (max-width:690px) {
+    .profileGrid,.settingsGrid { grid-template-columns:minmax(0,1fr); }
+    .appearance,.tutorials,.security,.integrations,.devices,.preferences { grid-column:auto; grid-row:auto; }
+}

@@ -91,7 +91,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
         }
     }
 
-    return <div className={styles.layout}>
+    return <div className={styles.layout} data-connection-selected={Boolean(selected && !open)}>
         <section className={styles.picker} ref={picker} aria-label="Find your university" onBlur={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setActive(-1); }
         }}>
@@ -129,8 +129,14 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                         {results.length > limit && <button className={styles.more} type="button" onClick={() => setLimit(value => value + 8)}>Show more universities</button>}
                     </>}
             </div>}
+        <button type="button" className={styles.browseInstitutions} disabled={busy} onClick={()=>{setOpen(true);setVisibleSecret(false);search.current?.focus();}}>Browse institutions</button>
         </section>
         {!selected && !open && <UniversityConnectArt />}
+        <aside className={styles.connectionBenefits} aria-label="What gets connected"><h2>What gets connected</h2><dl>
+            <div><dt>Courses and assignments</dt><dd>Import the academic work your university makes available.</dd></div>
+            <div><dt>Deadline reminders</dt><dd>Choose notifications in Settings.</dd></div>
+            <div><dt>Private connection</dt><dd>Personal university work stays in your account unless you choose to share deadlines.</dd></div>
+        </dl><div className={styles.connectionControl}><strong>You stay in control</strong><p>Pause or disconnect synchronization when needed.</p></div></aside>
         {selected && !open && <section className={styles.connection} ref={formPanel} aria-labelledby="university-connect-title">
             <header className={styles.connectionHeading}>
                 <UniversityLogo institution={selected} large />

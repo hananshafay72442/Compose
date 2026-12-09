@@ -37,3 +37,32 @@
 
 .rows { list-style:none; }
 .page ul.rows { margin-top:16px; }
+
+/* Desktop-only split inbox. The actual message composer and chat search retain their own CSS. */
+.desktopInbox { display:grid; grid-template-columns:minmax(230px, .8fr) minmax(0,1.8fr); width:100%; max-width:1400px; margin:0 auto; min-width:0; height:calc(100dvh - 100px); min-height:420px; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--surface); font-family:var(--font-body); }
+.inboxList,.inboxConversation { min-width:0; min-height:0; display:flex; flex-direction:column; }
+.inboxList { border-inline-end:1px solid var(--border); background:var(--surface-soft); }
+.inboxTools { display:flex; gap:6px; align-items:center; padding:12px; }
+.inboxTools .search { flex:1; min-width:0; }
+.inboxRefresh { flex:none; display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--border); border-radius:10px; color:var(--text-secondary); background:var(--surface); cursor:pointer; }
+.inboxRefresh:disabled { opacity:.5; cursor:default; }
+.inboxFilters { display:flex; flex-wrap:wrap; gap:6px; padding:0 12px 8px; }
+.inboxFilters button { min-height:36px; padding:4px 8px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-secondary); font:600 12px var(--font-body); cursor:pointer; }
+.inboxFilters button[aria-pressed=true] { color:var(--accent-strong); border-bottom-color:var(--accent); }
+.inboxScroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:8px 10px; }
+.inboxScroll>p,.inboxError { color:var(--text-secondary); font-size:13px; padding:10px; }
+.desktopRows { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.desktopRow { display:flex; gap:10px; text-align:left; align-items:center; width:100%; min-width:0; min-height:76px; padding:10px; background:transparent; border:1px solid transparent; border-bottom-color:var(--border); color:var(--text); border-radius:10px; cursor:pointer; font:inherit; }
+.desktopRow[aria-pressed=true] { background:var(--accent-soft); border-color:var(--accent-border); }
+.desktopRow:hover { background:var(--accent-hover); }
+.desktopRow time { color:var(--text-muted); font-size:11px; flex:none; align-self:flex-start; }
+.desktopRow .copy { min-width:0; }
+.roomContext { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:9px 20px; border-bottom:1px solid var(--border); font-size:12px; color:var(--text-secondary); }
+.roomContext a { color:var(--accent-strong); min-height:32px; display:flex; align-items:center; }
+.inboxConversation>:global(.room-messaging) { flex:1; min-height:0; height:auto; min-width:0; }
+.inboxEmpty { flex:1; display:grid; align-content:center; justify-items:center; padding:18px; gap:10px; text-align:center; color:var(--text-secondary); font-size:13px; }
+.infoMembers { list-style:none; padding:12px 0; margin:0; display:grid; gap:8px; }
+.infoMembers li { display:flex; align-items:center; gap:10px; }
+.infoMembers li>:first-child { width:34px; height:34px; flex:none; border-radius:50%; }
+.desktopInbox :is(button,a):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+@media(max-width:900px) and (min-width:761px) { .desktopInbox { grid-template-columns:minmax(200px,.85fr) minmax(0,1.4fr); } .desktopRow { gap:6px; padding:8px; } .desktopRow .avatar { width:32px; height:32px; } .desktopRow time { display:none; } }

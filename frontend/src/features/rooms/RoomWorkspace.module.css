@@ -374,3 +374,18 @@
 @media (max-width: 360px) {
     .roomIdentity > :first-child { display: none; }
 }
+
+.settingsGrid,.settingsGeneral,.settingsPermissions,.settingsAdministration { display:contents; }
+.settingsIdentity { display:none; }
+@media(min-width:801px) {
+    .fullSettings { max-width:1240px; container-type:inline-size; }
+    .fullSettings .settingsGrid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr); gap:16px; align-items:start; }
+    .fullSettings :is(.settingsGeneral,.settingsPermissions,.settingsAdministration) { display:grid; gap:12px; min-width:0; }
+    .fullSettings .settingsAdministration { grid-column:1/-1; }
+    .fullSettings .settingBlock,.fullSettings .settingsIdentity { margin:0; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:clamp(14px,2cqi,22px); }
+    .fullSettings .settingsIdentity { display:grid; gap:10px; }
+    .settingsIdentity dl { display:grid; gap:6px; margin:0; }
+    .settingsIdentity dt { font-size:12px; font-weight:650; color:var(--text-secondary); }
+    .settingsIdentity dd { margin:0 0 6px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-soft); font-size:13px; overflow-wrap:anywhere; }
+}
+@container (max-width:680px) { .fullSettings .settingsGrid { grid-template-columns:minmax(0,1fr); } }

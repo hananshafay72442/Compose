@@ -9,19 +9,20 @@ import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import Switch from '../../components/Switch';
 import AppearanceSettings from './AppearanceSettings';
+import desktop from './DesktopAccount.module.css';
 import GitHubIntegration from '../../features/account/GitHubIntegration';
 import { rememberNotificationChoice } from '../../features/notifications/notificationPromptChoice';
 
 export default function SettingsPage() {
     const account = useAccount();
-    return <section className={styles.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
+    return <section className={styles.page + ' ' + desktop.page}><header className={styles.heading}><h1>Settings</h1><p>Keep Compose working the way you do.</p></header>
         <AccountNavigation />
-        <AppearanceSettings />
-        <section className={styles.card}><h2>Product tutorials</h2><p className={styles.hint}>Take a quick tour of your workspace or revisit room collaboration.</p><div className={styles.actions}><Link className={styles.quiet} to="/dashboard?tour=workspace">Replay workspace tour</Link><Link className={styles.quiet} to="/dashboard/rooms?tour=room">Replay room tour</Link></div></section>
+        <div className={desktop.settingsGrid}><div className={desktop.appearance}><AppearanceSettings /></div>
+        <section className={styles.card + ' ' + desktop.tutorials}><h2>Product tutorials</h2><p className={styles.hint}>Take a quick tour of your workspace or revisit room collaboration.</p><div className={styles.actions}><Link className={styles.quiet} to="/dashboard?tour=workspace">Replay workspace tour</Link><Link className={styles.quiet} to="/dashboard/rooms?tour=room">Replay room tour</Link></div></section>
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
-        {account.settings && <GitHubIntegration reload={account.retry}/>}
-        {account.settings && (account.user.hasPassword || account.user.googleLinked) && <PasswordForm user={account.user} addPassword={account.addPassword} />}
-        {!account.settings ? !account.error && <SettingsLoading user={account.user} /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}
+        {account.settings && <div className={desktop.integrations}><GitHubIntegration reload={account.retry}/></div>}
+        {account.settings && (account.user.hasPassword || account.user.googleLinked) && <div className={desktop.security}><PasswordForm user={account.user} addPassword={account.addPassword} /></div>}
+        {!account.settings ? !account.error && <SettingsLoading user={account.user} /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}</div>
     </section>;
 }
 
@@ -115,7 +116,7 @@ function Preferences({ userId, settings, saveSettings }) {
         try { await testBrowserPush(); setStatus('Test notification accepted by the push provider. Check your system notification tray.'); }
         catch(err){setError(err.message);}finally{setPushBusy(false);}
     }
-    return <><form className={styles.card} onSubmit={save}><h2>Notifications & reminders</h2>
+    return <><form className={styles.card + ' ' + desktop.preferences} onSubmit={save}><h2>Notifications & reminders</h2>
         <label className={styles.toggle}><span><strong>Room notifications</strong><small>Receive announcements, new deadlines, reminders, chat messages, mentions, replies, assignments and review decisions. The Compose inbox remains available.</small></span><Switch aria-label="Room notifications" checked={values.notificationsEnabled} onChange={event => change('notificationsEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
         <label className={styles.field}>Deadline reminder<select className={styles.settingsSelect} value={values.deadlineReminderMinutes} onChange={event => change('deadlineReminderMinutes', Number(event.target.value))} disabled={busy || pushBusy}><option value={0}>Off</option>{REMINDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><small className={styles.hint}>Choose when Compose reminds you about deadlines in your rooms.</small></label>
         <label className={styles.toggle}><span><strong>15-minute deadline alert</strong><small>Remind me 15 minutes before a deadline, independently of my chosen reminder.</small></span><Switch aria-label="15-minute deadline alert" checked={values.deadlineFifteenEnabled} onChange={event => change('deadlineFifteenEnabled',event.target.checked)} disabled={busy || pushBusy} /></label>
@@ -123,7 +124,7 @@ function Preferences({ userId, settings, saveSettings }) {
         <label className={styles.field}>Display time zone<select className={styles.settingsSelect} value={values.timezone} onChange={event => change('timezone',event.target.value)} disabled={busy || pushBusy}>{zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}</select><small className={styles.hint}>Deadlines are shown in this time zone. New due times are entered in your device’s time zone.</small></label>
         <button className={styles.primary} type="submit" disabled={busy || pushBusy}>{busy ? 'Saving…' : 'Save settings'}</button>
     </form>
-    <section className={styles.card}><h2>Device notifications</h2><p className={styles.hint}>Receive notifications on your home screen and notification tray, even when Compose is not open. Notifications include message previews, sender and room names, announcement titles, deadline titles and due times, task details and review decisions. These details may be visible on your lock screen; use your device's notification privacy settings to hide previews. On iPhone or iPad, add Compose to your Home Screen first, then open the installed web app and enable notifications. On Android, enable notifications in your browser or installed Compose app.</p>
+    <section className={styles.card + ' ' + desktop.devices}><h2>Device notifications</h2><p className={styles.hint}>Receive notifications on your home screen and notification tray, even when Compose is not open. Notifications include message previews, sender and room names, announcement titles, deadline titles and due times, task details and review decisions. These details may be visible on your lock screen; use your device's notification privacy settings to hide previews. On iPhone or iPad, add Compose to your Home Screen first, then open the installed web app and enable notifications. On Android, enable notifications in your browser or installed Compose app.</p>
         <label className={styles.toggle} aria-busy={pushBusy}><span><strong>Browser alerts</strong><small>{pushBusy ? 'Updating browser alerts…' : 'Allow notifications on your connected devices.'}</small></span><Switch aria-label="Browser alerts" checked={Boolean(settings.pushEnabled)} disabled={pushBusy || busy || !pushConfig?.configured || !pushSupported()} onChange={event => browserAlerts(event.target.checked)} /></label>
         {!pushSupported() ? <p className={styles.hint}>Use a browser that supports notifications over HTTPS or localhost.</p> : pushConfig?.configured === false ? <p className={styles.hint}>Browser alerts are not available yet. Your Compose inbox reminders still work.</p> : settings.pushEnabled && <div className={styles.actions}><button type="button" className={styles.quiet} disabled={pushBusy || busy || !pushConfig} onClick={() => browserAlerts(true)}>{pushBusy ? 'Updating…' : deviceEnabled ? 'Reconnect this browser' : 'Connect this browser'}</button>{deviceEnabled && <button type="button" className={styles.quiet} disabled={pushBusy || busy} onClick={testPush}>Send test notification</button>}</div>}
         <p className={styles.hint}>{settings.pushEnabled ? `${deviceEnabled ? 'This browser is connected.' : 'Connect this browser to receive alerts here.'} Turning browser alerts off stops them on all your devices.` : 'Compose will never request notification permission just for opening a page.'}</p>

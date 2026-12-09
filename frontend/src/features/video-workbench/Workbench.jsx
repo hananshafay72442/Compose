@@ -86,13 +86,13 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
       {linked && <button className="wb-text-button" type="button" onClick={() => {
         handleSeek(linked.time);
         document.querySelector(`[data-note-id="${linked.id}"]`)?.scrollIntoView({ block: 'nearest' });
-      }}>Jump to linked note{linked.title ? ` · ${linked.title}` : ''}</button>}
+      }}>Jump to linked note{linked.title ? `: ${linked.title}` : ''}</button>}
       <header className="wb-header">
         <div className="wb-header-copy">
           <p className="wb-eyebrow">Review together</p>
           <h2 className="wb-title">Video review</h2>
           <p className="wb-subtitle">
-            Review at your own pace. Notes stay attached to this recording version.
+            Review at your own pace. Notes stay attached to this YouTube video version.
           </p>
         </div>
 
@@ -101,12 +101,11 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
             <>
               <span className="wb-version-pill">Version {recording.version}</span>
               <span className="wb-status-text">
-                {notes.length} {notes.length === 1 ? "thread" : "threads"} ·{" "}
-                {openCount} open
+                {notes.length} {notes.length === 1 ? "thread" : "threads"}, {openCount} open
               </span>
             </>
           ) : (
-            <span className="wb-status-text">Load a recording to begin</span>
+            <span className="wb-status-text">Load a YouTube video to begin</span>
           )}
         </div>
       </header>

@@ -265,3 +265,38 @@
     .mobilePresence .extraMembers { width: auto; }
     .emptyState { border: 1px solid var(--border); background: var(--surface); }
 }
+
+/* Approved desktop directory: no decorative header or enclosing card frame. */
+@media (min-width:761px) {
+    .page:not([data-mobile]) .heading { grid-template-columns:minmax(0,1fr) auto; min-height:0; padding:0; border:0; gap:16px; }
+    .page:not([data-mobile]) .heading p { max-width:none; margin-top:6px; }
+    .page:not([data-mobile]) .actions { justify-content:flex-end; }
+    .page:not([data-mobile]) .joinButton { order:-1; }
+    .page:not([data-mobile]) .grid { padding:0; border:0; background:transparent; margin-top:12px; }
+    :global(:root[data-theme='dark']) .page:not([data-mobile]) .grid { background:transparent; }
+    .page:not([data-mobile]) .cardSurface { min-height:202px; background:var(--surface); border-color:var(--border); box-shadow:none; padding:18px; border-radius:14px; }
+    .page:not([data-mobile]) .cardHeader .icon { width:40px; height:40px; border-radius:12px; }
+    .page:not([data-mobile]) .badge { margin-left:auto; padding:4px 8px; background:var(--surface-soft); border-radius:7px; font-weight:650; }
+    .page:not([data-mobile]) .roomRole { margin-left:0; }
+    .page:not([data-mobile]) .roomIdentity { min-height:0; margin-top:12px; }
+    .page:not([data-mobile]) .cardSurface>p { min-height:28px; margin-top:4px; font-size:12px; }
+    .page:not([data-mobile]) .meta { align-items:flex-end; margin-top:12px; padding-top:10px; }
+    .page:not([data-mobile]) .meta .presenceSummary { display:grid; gap:5px; min-width:0; }
+    .counts { display:flex; flex-wrap:wrap; gap:3px 10px; font-size:11px; }
+    .page:not([data-mobile]) .roomOpen { flex:none; font-weight:650; color:var(--accent-strong); }
+    .ownership { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; }
+    .ownership button { min-height:40px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-secondary); font:600 12px var(--font-body); cursor:pointer; }
+    .ownership button[aria-pressed=true] { border-bottom-color:var(--accent); color:var(--accent-strong); }
+    .ownership select { min-height:40px; max-width:100%; border:1px solid var(--border); border-radius:9px; padding:6px; color:var(--text); background:var(--surface); font:inherit; font-size:12px; }
+}
+@media (min-width:761px) and (hover:hover) and (prefers-reduced-motion:no-preference) {
+    .cardSurface::after { background:var(--accent); transition:transform 650ms cubic-bezier(.18,.72,.2,1),opacity 250ms ease; }
+    .card:hover .cardSurface::after { opacity:.09; transform:translate(-50%,-50%) scale(1); }
+}
+@media (min-width:761px) and (prefers-reduced-motion:reduce) {
+    .cardSurface::after { display:none; }
+    .card:hover .cardSurface { background:var(--accent-hover); }
+}
+@container rooms (max-width:570px) {
+    .page:not([data-mobile]) .heading { grid-template-columns:minmax(0,1fr); }
+}

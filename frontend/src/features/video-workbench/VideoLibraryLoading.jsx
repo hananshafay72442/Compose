@@ -2,7 +2,7 @@ import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import './workbench.css';
 
 export default function VideoLibraryLoading() {
-    return <Skeleton label="Loading shared recordings">
+    return <Skeleton label="Loading shared YouTube videos">
         <div className="wb-field wb-library-select">
             <SkeletonBar width={117} height={13} />
             <SkeletonBar width="100%" height={43} shape="control" />

@@ -36,9 +36,9 @@ async function submit(path, fields, options) {
     });
 }
 
-export function createRoom({ roomName, description = '', preset = 'university', settings }, options) {
+export function createRoom({ roomName, description = '', preset = 'university', avatar, settings }, options) {
     return submit('/room', {
-        roomName: roomName.trim(), description: description.trim(), preset, settings,
+        roomName: roomName.trim(), description: description.trim(), preset, avatar, settings,
     }, options);
 }
 

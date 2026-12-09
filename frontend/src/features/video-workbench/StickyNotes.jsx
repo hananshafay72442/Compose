@@ -27,7 +27,7 @@ export default function StickyNotes({
     setError("");
 
     if (!recordingId) {
-      setError("Load a recording before adding a note.");
+      setError("Load a YouTube video before adding a note.");
       return;
     }
     if (!author.trim()) {
@@ -73,7 +73,7 @@ export default function StickyNotes({
 
       {!recordingId && (
         <p className="wb-empty-inline">
-          Load a recording above to enable timestamped notes.
+          Load a YouTube video above to enable timestamped notes.
         </p>
       )}
 

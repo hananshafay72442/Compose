@@ -341,9 +341,9 @@ function RoomWorkspace({ token }) {
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>
                     </button>
-                    <button type="button" onClick={() => setDialog('settings')}
+                    <button type="button" onClick={() => isMobile ? setDialog('settings') : navigate(roomUrl('settings'), {preventScrollReset:true})}
                         className={styles.iconButton} aria-label="Room settings" title="Room settings"
-                        aria-haspopup="dialog" aria-controls="room-info-panel" aria-expanded={dialog === 'settings'}><RoomIcon name="settings" /></button>
+                        aria-haspopup={isMobile ? 'dialog' : undefined} aria-controls="room-info-panel" aria-expanded={dialog === 'settings'}><RoomIcon name="settings" /></button>
                     <NotificationBell />
                 </div>
             </header>
@@ -364,7 +364,7 @@ function RoomWorkspace({ token }) {
                             onStart={startMeeting} starting={startingMeeting} error={meetingError} />
                             : view === 'tools' ? <RoomTools tools={availableTools} roomUrl={roomUrl} />
                             : view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
-                            : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} />
+                            : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} fullPage={!isMobile} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
                             : view === 'library' ? <ResourceLibrary key={roomId} room={room} groups={workspace.groups} revision={pinRevision} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />

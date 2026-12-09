@@ -15,7 +15,7 @@ import Switch from '../../components/Switch';
 import adminStyles from './RoomAdministration.module.css';
 import styles from './RoomWorkspace.module.css';
 
-export default function RoomSettings({ room, group, members, onRefresh }) {
+export default function RoomSettings({ room, group, members, onRefresh, fullPage = false }) {
     const admin = !room.suspended && (room.role === 'owner' || room.role === 'admin');
     const [params] = useSearchParams();
     const [selected, setSelected] = useState(null);
@@ -35,7 +35,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
         });
         await onRefresh().catch(() => {});
     }
-    return <section className={styles.settings} aria-label="Room settings">
+    return <section className={styles.settings + (fullPage ? ' ' + styles.fullSettings : '')} aria-label="Room settings">
         <header><h2>Room settings</h2>
             <p>Keep conversations organised and decide how your team participates.</p></header>
         <div className={adminStyles.tabs} role="group" aria-label="Room settings sections">
@@ -44,7 +44,8 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
             <button type="button" aria-pressed={section === 'permissions'} onClick={() => setTab('permissions')}>Member access</button>
             <button type="button" aria-pressed={section === 'submissions'} onClick={() => setTab('submissions')}>My submissions</button>
         </div>
-        {section === 'general' && <>
+        {section === 'general' && <div className={styles.settingsGrid}><div className={styles.settingsGeneral}>
+            {fullPage && <div className={styles.settingsIdentity}><h3>General</h3><dl><dt>Room name</dt><dd>{room.roomName}</dd><dt>Description</dt><dd>{room.description || 'No description'}</dd></dl></div>}
             <RoomNotificationPreference token={room.token} />
             {admin && !room.archived && <div className={styles.settingBlock}>
                 <h3>Room invitation</h3>
@@ -53,12 +54,14 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
             </div>}
             {admin && !room.archived && <RoomAppearance room={room} onRefresh={onRefresh} />}
             {admin && !room.archived && <div className={styles.settingBlock}><h3>University deadlines</h3><p>Connect a university course to share its deadlines with everyone in this room.</p><Link to="/dashboard/university">Manage university connection →</Link></div>}
+            </div><div className={styles.settingsPermissions}>
             {admin && !room.archived ? <RoomPermissions room={room} onRefresh={onRefresh} /> : <div className={styles.settingBlock}>
                 <h3>Permissions</h3><p>Room admins manage messaging, file sharing, and groups.</p>
                 <p>Messaging in other groups: {{ all: 'All members', admins: 'Admins only', disabled: 'Paused' }[room.settings.messagingMode]}</p>
                 <p>File sharing: {room.settings.allowUploads ? 'Allowed' : 'Disabled'}</p>
             </div>}
             {admin && !room.archived && group && <GroupPermissions key={group.id} room={room} group={group} onRefresh={onRefresh} />}
+            </div><div className={styles.settingsAdministration}>
             <div className={styles.settingBlock} id="room-settings-members"><h3>Members <span>({members.length})</span></h3>
                 <ul className={styles.members}>{members.map(member => <MemberRow key={member.id}
                     room={room} member={member} onRefresh={onRefresh} />)}</ul>
@@ -80,7 +83,7 @@ export default function RoomSettings({ room, group, members, onRefresh }) {
                     <button type="button" className={styles.danger} onClick={() => setDeleting(true)}>Delete room</button>
                 </div>
             </div>}
-        </>}
+        </div></div>}
         {section === 'moderation' && <RoomAdministration room={room} onRefresh={onRefresh} />}
         {section === 'submissions' && <MySubmissions room={room} />}
         {section === 'permissions' && <MemberAccess room={room} onRefresh={onRefresh} />}

@@ -10,7 +10,6 @@ import { roomType, roomTypes } from '../../features/rooms/avatars/roomPictures';
 import RoomIllustration from '../../components/RoomIllustration';
 import styles from './RoomPage.module.css';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
-import RoomsHeaderArt from './RoomsHeaderArt';
 import MobileRoomActions from '../../features/rooms/MobileRoomActions';
 import directory from '../../layouts/dashboard/MobileDirectory.module.css';
 
@@ -41,7 +40,7 @@ function MobileRoomList({ rooms }) {
                     <div className={styles.mobileRoomSummary}>
                         <div className={styles.mobileRoomCopy}>
                             {room.description && <p className={styles.roomDescription}>{room.description}</p>}
-                            <span className={styles.mobileRoomMeta}>{roomType(room.preset).label} <span aria-hidden="true">·</span> {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                            <span className={styles.mobileRoomMeta}>{roomType(room.preset).label} , {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
                         </div>
                         {room.activeMembers?.members?.length > 0 && <div className={styles.mobilePresence}>
                             <span className={styles.presenceLabel} aria-hidden="true">Active now</span>
@@ -101,6 +100,7 @@ export default function RoomPage({ mobile = false }) {
     const [error, setError] = useState(null);
     const [query, setQuery] = useState('');
     const [type, setType] = useState('all');
+    const [ownership, setOwnership] = useState('all');
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
@@ -131,16 +131,15 @@ export default function RoomPage({ mobile = false }) {
         };
     }, [attempt]);
 
-    const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+    const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && (mobile || ownership === 'all' || (ownership === 'owned' ? room.isOwner : !room.isOwner)) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
 
     return (
         <section className={styles.page} data-mobile={mobile || undefined}>
             <header className={styles.heading}>
                 <div>
                     <h1>{mobile ? 'Rooms' : 'Your rooms'}</h1>
-                    {!mobile && <p>Your conversations, classes and projects. Each with its own space.</p>}
+                    {!mobile && <p>Find your study groups and project spaces.</p>}
                 </div>
-                {!mobile && <RoomsHeaderArt />}
                 {mobile ? <MobileRoomActions /> : <div className={styles.actions}>
                     <Link to="/dashboard/rooms/new" className={styles.newButton}>
                         <AddIcon /> Create room
@@ -149,14 +148,18 @@ export default function RoomPage({ mobile = false }) {
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
                         </svg>
-                        Join
+                        Join room
                     </Link>
                 </div>}
             </header>
 
             {rooms && rooms.length > 0 && <div className={styles.toolbar}>
                 <label data-search-field className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg><input type="search" placeholder="Find a room…" aria-label="Find a room" value={query} onChange={event => setQuery(event.target.value)} /></label>
-                <div className={mobile ? directory.filters : styles.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>
+                {!mobile && <div className={styles.ownership} role="group" aria-label="Room ownership">
+                    {[['all','All rooms',rooms.length],['owned','Owned',rooms.filter(r=>r.isOwner).length],['joined','Joined',rooms.filter(r=>!r.isOwner).length]].map(([id,label,count])=><button type="button" key={id} aria-pressed={ownership===id} onClick={()=>setOwnership(id)}>{label} ({count})</button>)}
+                    <select aria-label="Filter room type" value={type} onChange={event=>setType(event.target.value)}><option value="all">All types</option>{roomTypes.filter(item=>rooms.some(room=>room.preset===item.value)).map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select>
+                </div>}
+                {mobile && <div className={directory.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>}
             </div>}
             {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
             : !rooms ? <RoomsLoading mobile={mobile} /> : rooms.length === 0 ? (
@@ -178,17 +181,19 @@ export default function RoomPage({ mobile = false }) {
                                 </div>
                                 <div className={styles.roomIdentity}>
                                     <h2 title={room.roomName}>{room.roomName}</h2>
-                                    <ActiveRoomMembers presence={room.activeMembers} />
                                 </div>
                                 <p>{room.description || roomType(room.preset).description}</p>
                                 <div className={styles.meta}>
-                                    <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                                    <span className={styles.presenceSummary}>
+                                        <ActiveRoomMembers presence={room.activeMembers} />
+                                        <span className={styles.counts}><span>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>{room.activeMembers?.count > 0 && <span>{room.activeMembers.count} active now</span>}</span>
+                                    </span>
                                     <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
                                 </div>
                             </div>
                         </Link>
                     ))}
-                    {filtered.length === 0 && <div className={styles.noResults}><h2>No matching rooms</h2><p>Try a different name or room type.</p><button onClick={() => {setQuery(''); setType('all');}}>Clear filters</button></div>}
+                    {filtered.length === 0 && <div className={styles.noResults}><h2>No matching rooms</h2><p>Try a different name or room type.</p><button onClick={() => {setQuery(''); setType('all'); setOwnership('all');}}>Clear filters</button></div>}
                 </div>
             )}
         </section>

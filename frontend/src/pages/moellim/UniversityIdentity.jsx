@@ -11,7 +11,7 @@ export function PlatformLogo({ platform }) {
 export default function UniversityIdentity({ connected }) {
     const Heading = connected ? 'h2' : 'h1';
     return <header className={styles.universityHero}>
-        <div><Heading>University</Heading><p>Connect your account to keep course deadlines in one place.</p></div>
+        <div><Heading><span className={styles.universityOriginalTitle}>University</span><span className={styles.universityDesktopTitle}>Connect your university</span></Heading><p>Connect your account to keep course deadlines in one place.</p></div>
     </header>;
 }
 export function UniversitySharing() {

@@ -7,6 +7,7 @@ import { signOut } from '../../features/notifications/browserPush';
 import Modal from '../../components/Modal';
 import { ProfileLoading } from '../../features/account/AccountLoading';
 import styles from '../../features/account/Account.module.css';
+import desktop from '../settings/DesktopAccount.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 import { avatarOptions } from '../../features/account/avatars/avatarOptions';
@@ -15,7 +16,7 @@ import avatarStyles from '../../features/account/avatars/ProfileAvatar.module.cs
 export default function ProfilePage() {
     const account = useAccount();
     const location = useLocation();
-    return <section className={styles.page}><header className={styles.heading}><h1>Your profile</h1><p>The name your teammates see across Compose.</p></header>
+    return <section className={styles.page + ' ' + desktop.page}><header className={styles.heading}><h1>Your profile</h1><p>The name your teammates see across Compose.</p></header>
         <AccountNavigation />
         {typeof location.state?.message === 'string' && <p className={styles.status} role="status">{location.state.message}</p>}
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
@@ -37,7 +38,7 @@ function ProfileForm({ user, saveProfile }) {
         setLeaving(true); setError('');
         try { await signOut(); } catch(err) { setError(err.message); setLeaving(false); }
     }
-    return <><div className={styles.profileHead}><ProfileAvatar avatar={avatar} name={name} className={styles.avatar} /><div><h2>{user.name}</h2><p>{user.roomCount} {user.roomCount === 1 ? 'room' : 'rooms'} · {user.email}</p></div></div>
+    return <div className={desktop.profileGrid}><div className={desktop.profileMain}><div className={styles.profileHead}><ProfileAvatar avatar={avatar} name={name} className={styles.avatar} /><div><h2>{user.name}</h2><p>{user.roomCount} {user.roomCount === 1 ? 'room' : 'rooms'}<span className={desktop.profileEmail}>{user.email}</span></p></div></div>
         <form className={styles.card} onSubmit={save}>
             <fieldset className={avatarStyles.choices} disabled={busy}><legend>Choose your avatar</legend>
                 {[{ id: null, label: 'Use initials' }, ...avatarOptions].map(option => <label key={option.id || 'initials'} title={option.label}>
@@ -51,12 +52,12 @@ function ProfileForm({ user, saveProfile }) {
             <label className={styles.field}>Email address<input value={user.email} readOnly type="email" /><small className={styles.hint}>Your sign-in email.</small></label>
             {error && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.actions}><button className={styles.primary} type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Save profile'}</button>{status && <p className={styles.status} role="status">{status}</p>}</div>
-        </form>
+        </form></div><div className={desktop.profileSide}>
         <GoogleLink linked={user.googleLinked} className={styles.card} />
         <GitHubProfileLink user={user} />
         <div className={styles.card}><h2>Your session</h2><p className={styles.hint}>Sign out of Compose on this device.</p><button type="button" className={styles.quiet} onClick={leave} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
         <DeleteAccount user={user} />
-    </>;
+    </div></div>;
 }
 
 const githubResults = {

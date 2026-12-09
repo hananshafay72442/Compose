@@ -92,3 +92,27 @@
 }
 
 .art:global(.compose-skeleton-bar) { aspect-ratio: 344 / 216; }
+
+.desktopHeading,.desktopPreview,.inactive { display:none; }
+@media(min-width:801px) {
+    .lobby { display:block; padding:clamp(16px,2.5vw,32px); background:transparent; min-height:100%; }
+    .desktopHeading { display:block; max-width:1240px; margin:0 auto 18px; }
+    .desktopHeading h2 { font:650 clamp(24px,3vw,32px)/1.2 var(--font-display); }
+    .desktopHeading p { color:var(--text-secondary); font-size:13px; margin-top:6px; }
+    .panel { width:100%; max-width:1240px; margin:auto; border:0; border-radius:0; background:transparent; gap:16px; align-items:start; overflow:visible; grid-template-columns:minmax(0,1.65fr) minmax(230px,1fr); }
+    .stage,.content { border:1px solid var(--border); background:var(--surface); border-radius:14px; padding:clamp(14px,2vw,22px); min-width:0; }
+    .stage .art { display:none; }
+    .stage .art:global(.compose-skeleton-bar) { display:block; }
+    .desktopPreview { display:grid; gap:12px; width:100%; }
+    .desktopPreview h2 { font:650 17px var(--font-display); }
+    .cameraOff { aspect-ratio:16/9; min-height:180px; display:grid; align-content:center; justify-items:center; gap:8px; border-radius:10px; background:#262638; color:#fff; text-align:center; }
+    .cameraOff>:first-child { width:76px; height:76px; border-radius:50%; }
+    .cameraOff small { color:#dbdae8; }
+    .deviceStatus { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; color:var(--text-secondary); }
+    .deviceStatus span { border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:12px; }
+    .content { align-content:start; justify-items:start; text-align:left; }
+    .content h1 { font-size:20px; }
+    .inactive { display:block; color:var(--accent-strong); background:var(--accent-soft); border-radius:8px; padding:9px 12px; font-size:13px; font-weight:650; }
+    .actions { justify-content:flex-start; }
+}
+@media(min-width:801px) { @container (max-width:650px) { .panel { grid-template-columns:minmax(0,1fr); max-width:none; } } }

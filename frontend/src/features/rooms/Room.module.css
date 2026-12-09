@@ -178,3 +178,34 @@
     .roomField :is(input, select, textarea) { min-height: 48px; padding: 10px 12px; font-size: 16px; }
     .roomBtn { min-height: 48px; border-radius: 12px; font-weight: 750; }
 }
+
+.desktopDetails,.createPreview,.createCancel { display:none; }
+.createActions { display:grid; }
+@media(min-width:761px) {
+    .roomCreateApp { max-width:1240px; margin-inline:auto; container-type:inline-size; display:grid; grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr); gap:12px 16px; align-items:start; }
+    .roomCreateCard { display:contents; }
+    .roomCreateApp .backLink,.roomCreateApp .roomHeader { grid-column:1/-1; margin:0; }
+    .roomCreateApp .roomEyebrow { display:none; }
+    .roomCreateApp .roomHeader .roomMuted { margin-top:6px; }
+    .roomCreateApp .roomForm,.createPreview { padding:clamp(16px,2cqi,24px); border:1px solid var(--border); border-radius:14px; background:var(--surface); min-width:0; }
+    .roomCreateApp .roomForm { gap:14px; }
+    .desktopDetails,.createPreview { display:block; }
+    .desktopDetails,.createPreview h2 { font:650 18px var(--font-display); margin:0 0 8px; }
+    .roomCreateApp .roomField { gap:6px; }
+    .roomCreateApp .roomField :is(input,select,textarea) { background:var(--surface); padding:9px 12px; min-height:44px; }
+    .roomCreateApp .roomField textarea { min-height:88px; }
+    .roomCreateApp .roomForm>.roomMuted { margin:0; font-size:12px; }
+    .createActions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; border-top:1px solid var(--border); padding-top:12px; }
+    .createCancel { display:inline-flex; align-items:center; justify-content:center; padding:10px 16px; min-height:44px; border:1px solid var(--border); border-radius:10px; color:var(--text); text-decoration:none; font-weight:650; font-size:13px; }
+    .roomCreateApp .roomBtn { border-radius:10px; min-height:44px; }
+    .previewCard { display:grid; gap:10px; padding:16px; border:1px solid var(--border); border-radius:12px; }
+    .previewHead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .previewHead>*:first-child { width:42px; height:42px; border-radius:12px; flex:none; }
+    .previewHead small { font-size:11px; color:var(--text-secondary); background:var(--surface-soft); padding:5px 8px; border-radius:7px; }
+    .previewCard h3 { font:650 17px var(--font-display); overflow-wrap:anywhere; }
+    .previewCard p,.ownerNote p { color:var(--text-secondary); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+    .previewFooter { border-top:1px solid var(--border); padding-top:10px; color:var(--text-secondary); font-size:12px; }
+    .ownerNote { background:var(--accent-soft); color:var(--accent-strong); padding:14px; margin-top:12px; border-radius:10px; font-size:13px; }
+    .ownerNote p { margin-top:6px; }
+}
+@media(min-width:761px) and (max-width:1000px) { .roomCreateApp { grid-template-columns:minmax(0,1fr); } }

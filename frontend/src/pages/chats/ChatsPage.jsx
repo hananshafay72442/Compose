@@ -1,19 +1,22 @@
 import Skeleton, { SkeletonBar } from '../../components/Skeleton';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState, useCallback } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
 import { listRooms } from '../../features/rooms/roomApi';
 import { roomRequest } from '../../features/rooms/workspaceApi';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import { timeZone } from '../../features/events/eventTime';
 import { RoomIcon } from '../../features/rooms/RoomIdentity';
-import { chatRows, filterChats, recentChats, chatTimeLabel } from './chatInbox';
+import { chatRows, recentChats, chatTimeLabel } from './chatInbox';
 import styles from './ChatsPage.module.css';
 import directory from '../../layouts/dashboard/MobileDirectory.module.css';
+import { RoomMessaging } from '../../features/messaging';
+import Modal from '../../components/Modal';
+import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 
 const chatFilters = [['all', 'All chats'], ['university', 'University'], ['groups', 'Groups']];
 
-async function fetchChats(signal) {
+async function fetchChats(signal, includeWorkspace = false) {
     const rooms = await listRooms({signal});
     const rows = [];
     let next = 0, failures = 0;
@@ -23,7 +26,7 @@ async function fetchChats(signal) {
             try {
                 const response = await roomRequest('/room/' + encodeURIComponent(room.token) + '/workspace', {signal});
                 const data = await response.json();
-                if (!signal.aborted) rows.push(...chatRows(room, data.groups || []));
+                if (!signal.aborted) rows.push(...chatRows(room, data.groups || []).map(row=>includeWorkspace ? {...row,workspace:data} : row));
             } catch {
                 if (!signal.aborted) failures++;
             }
@@ -35,12 +38,6 @@ async function fetchChats(signal) {
 
 function ChatPreview({ lastMessage, userId }) {
     return <small>{lastMessage ? `${lastMessage.senderId === userId ? 'You' : lastMessage.senderName}: ${lastMessage.text}` : 'No messages yet'}</small>;
-}
-
-function ChatDate({ lastMessage }) {
-    return lastMessage && <time dateTime={lastMessage.createdAt}>
-        {new Date(lastMessage.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-    </time>;
 }
 
 function MobileChatList({ chats, userId, zone }) {
@@ -90,15 +87,16 @@ export default function ChatsPage({ mobile = false }) {
     const [attempt,setAttempt] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
-        fetchChats(controller.signal).then(result => {if (!controller.signal.aborted) {setState(result);setError('');}})
+        fetchChats(controller.signal, !mobile).then(result => {if (!controller.signal.aborted) {setState(result);setError('');}})
             .catch(err => {if (!controller.signal.aborted) {setState(null);setError(err.message || 'Could not load conversations.');}});
         return () => controller.abort();
-    }, [attempt]);
-    const results = mobile ? recentChats(state?.rows || [], query, filter) : filterChats(state?.rows || [], query);
+    }, [attempt,mobile]);
+    const results = recentChats(state?.rows || [], query, filter);
     const empty = query.trim() ? 'No conversations match your search.'
         : mobile && filter !== 'all' ? 'No conversations in this filter.'
             : 'No conversations yet. Join or create a room to start chatting.';
     function retry() {setState(null);setError('');setAttempt(n=>n+1);}
+    if (!mobile) return <DesktopChats state={state} setState={setState} results={results} error={error} retry={retry} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} empty={empty} user={user} zone={settings?.timezone || timeZone()} />;
     return <section className={styles.page} data-mobile={mobile || undefined}>
         <header><h1>Chats</h1>
             <button type="button" className={styles.refresh} onClick={retry} disabled={mobile && !state && !error}
@@ -118,17 +116,93 @@ export default function ChatsPage({ mobile = false }) {
         </div>}
         {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <ChatsLoading mobile={mobile} /> : <>
             {state.failures > 0 && <p role="alert">Some rooms could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
-            {mobile ? Boolean(results.length) && <MobileChatList chats={results} userId={user?.id} zone={settings?.timezone || timeZone()} /> : <>
-                <h2>Recent conversations</h2>
-                <div className={styles.rows}>{results.map(({ key, room, group, lastMessage, url }) => <Link className={styles.row} to={url} key={key}>
-                    <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.avatar} />
-                    <span className={styles.copy}><strong>{room.roomName}</strong>{!group.isGeneral && <small>{group.name}</small>}
-                        <ChatPreview lastMessage={lastMessage} userId={user?.id} />
-                    </span>
-                    <ChatDate lastMessage={lastMessage} />
-                </Link>)}</div>
-            </>}
+            {Boolean(results.length) && <MobileChatList chats={results} userId={user?.id} zone={settings?.timezone || timeZone()} />}
             {!results.length && <p role={mobile ? 'status' : undefined}>{empty}</p>}
         </>}
+    </section>;
+}
+
+/* Use the same authorized group timeline and composer as the room chat view. */
+function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,setFilter,empty,user,zone}) {
+    const [params,setParams] = useSearchParams();
+    const chosen = params.get('conversation');
+    const selected = state?.rows.find(row=>row.key===chosen) || (!chosen ? results[0] : null);
+    const token = selected?.room.token;
+    const selectedKey = selected?.key;
+    const [infoKey,setInfoKey] = useState(null);
+    const [refreshError,setRefreshError] = useState(null);
+    const infoOpen = Boolean(selectedKey && infoKey===selectedKey);
+    const refreshRoom = useCallback(async signal => {
+        if (!token) return;
+        try {
+            const response = await roomRequest('/room/' + encodeURIComponent(token) + '/workspace', {signal});
+            const workspace = await response.json();
+            if (signal?.aborted) return;
+            setState(current=>current ? {...current,rows:[...current.rows.filter(row=>row.room.token!==token),
+                ...chatRows(workspace.room,workspace.groups || []).map(row=>({...row,workspace}))]} : current);
+            setRefreshError(null);
+        } catch (err) {
+            if(signal?.aborted) return;
+            if(err.status===401 || err.status===403 || err.status===404) {
+                setState(current=>current ? {...current,rows:current.rows.filter(row=>row.room.token!==token)} : current);
+            }
+            setRefreshError({token,message:err.message || 'Could not refresh the conversation.'});
+        }
+    },[token,setState]);
+    useEffect(()=>{
+        if(!token) return;
+        const controller=new AbortController();
+        const refresh=()=>{if(!document.hidden) refreshRoom(controller.signal);};
+        refresh();
+        const timer=setInterval(refresh,15000);
+        return ()=>{controller.abort();clearInterval(timer);};
+    },[token,refreshRoom]);
+    function choose(row) {
+        setInfoKey(null);
+        setParams(current=>{
+            const next=new URLSearchParams(current);
+            next.set('conversation',row.key);
+            next.delete('message');
+            return next;
+        });
+    }
+    const workspace=selected?.workspace;
+    const group=workspace?.groups?.find(item=>item.id===selected.group.id);
+    return <section className={styles.desktopInbox} aria-label="Chats">
+        <aside className={styles.inboxList} aria-label="Conversations">
+            <div className={styles.inboxTools}>
+                <label className={styles.search} data-search-field>
+                    <span className={styles.srOnly}>Search conversations</span>
+                    <input type="search" placeholder="Search conversations" value={query} onChange={event=>setQuery(event.target.value)} />
+                </label>
+                <button type="button" className={styles.inboxRefresh} aria-label="Refresh chats" title="Refresh chats" disabled={!state&&!error} onClick={retry}><RoomIcon name="refresh" size={19}/></button>
+            </div>
+            <div className={styles.inboxFilters} role="group" aria-label="Chat filters">
+                {chatFilters.map(([id,label])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</button>)}
+            </div>
+            <div className={styles.inboxScroll}>
+                {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <ChatsLoading mobile={false} /> : <>
+                    {state.failures>0 && <p role="alert">Some rooms could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
+                    <ul className={styles.desktopRows}>{results.map(row=><li key={row.key}><button type="button" className={styles.desktopRow} aria-pressed={selectedKey===row.key} onClick={()=>choose(row)}>
+                        <RoomPicture avatar={row.room.avatar} preset={row.room.preset} className={styles.avatar}/>
+                        <span className={styles.copy}><strong>{row.group.name}</strong><small>{row.room.roomName}</small><ChatPreview lastMessage={row.lastMessage} userId={user?.id}/></span>
+                        {row.lastMessage && <time dateTime={row.lastMessage.createdAt}>{chatTimeLabel(row.lastMessage.createdAt,zone,new Date())}</time>}
+                    </button></li>)}</ul>
+                    {!results.length && <p role="status">{empty}</p>}
+                </>}
+            </div>
+        </aside>
+        <div className={styles.inboxConversation}>
+            {refreshError?.token===token && <p className={styles.inboxError} role="alert">{refreshError.message}</p>}
+            {workspace && group ? <>
+                <div className={styles.roomContext}><span>{workspace.room.roomName}</span><Link to={selected.url}>Open in room</Link></div>
+                <RoomMessaging room={workspace.room} group={group} members={workspace.members} groups={workspace.groups}
+                    backTo="/dashboard/chats" onGroupInfo={()=>setInfoKey(selectedKey)} groupInfoOpen={infoOpen} onWorkspaceChange={()=>refreshRoom()}/>
+            </> : <div className={styles.inboxEmpty}><RoomIcon name="chat" size={30}/><p>{chosen ? 'Select an available conversation.' : 'Choose a conversation to start chatting.'}</p></div>}
+        </div>
+        {infoOpen && workspace && group && <Modal id="room-info-panel" title={group.name} onClose={()=>setInfoKey(null)} focusField={false}>
+            <p>{workspace.room.roomName}</p><ul className={styles.infoMembers}>{workspace.members.map(member=><li key={member.id}><ProfileAvatar name={member.name} avatar={member.avatar}/><span>{member.name}</span></li>)}</ul>
+            <Link to={selected.url}>Open conversation in room</Link>
+        </Modal>}
     </section>;
 }

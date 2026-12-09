@@ -1,4 +1,5 @@
 import RoomPicturePicker from './avatars/RoomPicturePicker';
+import RoomPicture from './avatars/RoomPicture';
 import { roomTypes, roomType } from './avatars/roomPictures';
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -70,8 +71,8 @@ export default function RoomCreate({
 	}
 
 	return (
-		<section className={styles.roomApp}>
-			<div className={styles.roomCard}>
+		<section className={styles.roomApp + ' ' + styles.roomCreateApp}>
+			<div className={styles.roomCard + ' ' + styles.roomCreateCard}>
                 <Link to="/dashboard/rooms" className={styles.backLink}>← Your rooms</Link>
 				<header className={styles.roomHeader}>
 					<p className={styles.roomEyebrow}>New workspace</p>
@@ -87,6 +88,7 @@ export default function RoomCreate({
 					className={styles.roomForm}
 					aria-busy={status === 'submitting'}
 				>
+					<h2 className={styles.desktopDetails}>Room details</h2>
 					<label className={styles.roomField} htmlFor="roomName">
 						<span>Room name</span>
 						<input
@@ -102,7 +104,7 @@ export default function RoomCreate({
 					</label>
 
 					<label className={styles.roomField} htmlFor="description">
-						<span>Description</span>
+						<span>Description (optional)</span>
 						<textarea
 							name="description"
 							id="description"
@@ -115,7 +117,7 @@ export default function RoomCreate({
 					</label>
 
 					<label className={styles.roomField} htmlFor="preset">
-						<span>Purpose</span>
+						<span>Room type</span>
 						<select
 							name="preset"
 							id="preset"
@@ -144,6 +146,7 @@ export default function RoomCreate({
 						</p>
 					)}
 
+					<div className={styles.createActions}><Link to="/dashboard/rooms" className={styles.createCancel}>Cancel</Link>
 					<button
 						type="submit"
 						className={styles.roomBtn}
@@ -153,9 +156,10 @@ export default function RoomCreate({
 						<span className={styles.roomBtnArrow} aria-hidden="true">
 							→
 						</span>
-					</button>
+					</button></div>
 				</form>
 			</div>
+            <aside className={styles.createPreview} aria-label="Room preview"><h2>Preview</h2><div className={styles.previewCard}><div className={styles.previewHead}><RoomPicture avatar={values.avatar} preset={values.preset}/><small>{roomType(values.preset).label}</small></div><h3>{values.roomName.trim() || 'Your room name'}</h3><p>{values.description.trim() || 'Your room description will appear here.'}</p><div className={styles.previewFooter}>1 member after creation</div></div><div className={styles.ownerNote}><strong>You are the room owner</strong><p>Invite people and manage room permissions after creating it.</p></div></aside>
 		</section>
 	)
 }

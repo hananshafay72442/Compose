@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
 import { RoomIcon } from '../rooms/RoomIdentity';
+import { useAccount } from '../account/AccountContext';
+import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import styles from './MeetingLobby.module.css';
 
 function MeetingIllustration() {
@@ -41,11 +43,17 @@ function MeetingIllustration() {
 
 export default function MeetingLobby({ room, meeting, meetingUrl, backLabel = 'Back to room tools', joinUrl, onStart, starting, error }) {
     const active = meeting?.active;
+    const { user } = useAccount();
     return <section className={styles.lobby} aria-labelledby="meeting-title">
+        <header className={styles.desktopHeading}><h2>Meet</h2><p>Start or join a live room discussion.</p></header>
         <div className={styles.panel}>
-            <div className={styles.stage}><MeetingIllustration /></div>
+            <div className={styles.stage}><MeetingIllustration />
+                <div className={styles.desktopPreview}><h2>Ready to meet?</h2><div className={styles.cameraOff}>
+                    <ProfileAvatar name={user?.name || ''} avatar={user?.avatar}/><strong>Your preview</strong><small>Camera off</small>
+                </div><div className={styles.deviceStatus}><span>Microphone off</span><span>Camera off</span></div></div>
+            </div>
             <div className={styles.content}>
-                {active && <p className={styles.live}>Meeting in progress</p>}
+                {active ? <p className={styles.live}>Meeting in progress</p> : <p className={styles.inactive}>No active meeting</p>}
                 <h1 id="meeting-title">{room.roomName}</h1>
                 <p className={styles.description}>{active ? 'Join the room meeting when you’re ready.' :
                     meeting?.canStart ? 'Start a meeting for everyone in this room.' :

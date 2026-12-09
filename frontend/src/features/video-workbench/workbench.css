@@ -1114,3 +1114,30 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .compose-skeleton-bar.wb-video-shell { aspect-ratio: 16 / 9; }
+
+/* The approved desktop library opens a dedicated review screen; no third-party
+   thumbnail requests are made before the existing YouTube consent step. */
+.wb-library[data-desktop-video] { max-width:1240px; margin-inline:auto; }
+.wb-library[data-desktop-video] .wb-library-heading { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:20px; }
+.wb-library[data-desktop-video] .wb-library-heading h2 { font:650 clamp(24px,3vw,32px)/1.2 var(--font-display); overflow-wrap:anywhere; }
+.wb-library[data-desktop-video] .wb-library-heading>div { min-width:0; }
+.wb-video-search { width:min(100%,320px); margin-bottom:14px; }
+.wb-video-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr)); gap:14px; }
+.wb-video-card { display:grid; gap:0; text-align:left; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:var(--surface); color:var(--text); min-width:0; padding:0; cursor:pointer; font:inherit; }
+.wb-video-card:hover { border-color:var(--accent); }
+.wb-video-card:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.wb-video-card-preview { display:grid; align-content:center; justify-items:center; gap:9px; aspect-ratio:16/9; background:#29283f; color:#fff; }
+.wb-video-card-preview>span { font-size:27px; }
+.wb-video-card-preview small { color:#ddd9f0; font-size:12px; }
+.wb-video-card-copy { display:grid; gap:6px; padding:14px; min-width:0; }
+.wb-video-card-copy strong { font-size:15px; overflow-wrap:anywhere; }
+.wb-video-card-copy small { color:var(--text-secondary); font-size:12px; }
+.wb-video-card-copy>span { font-size:12px; color:var(--accent-strong); font-weight:650; }
+@container (min-width:750px) {
+    .wb-library[data-desktop-video] .wb-layout { grid-template-columns:minmax(0,1.6fr) minmax(270px,1fr); align-items:start; }
+    .wb-library[data-desktop-video] .wb-layout>.wb-column { display:contents; }
+    .wb-library[data-desktop-video] .wb-player-card { grid-column:1; grid-row:1/span 2; }
+    .wb-library[data-desktop-video] .wb-notes-panel { grid-column:2; grid-row:1; position:static; max-height:none; }
+    .wb-library[data-desktop-video] .wb-notes-list { max-height:min(42dvh,440px); overflow-y:auto; }
+    .wb-library[data-desktop-video] .wb-composer { grid-column:2; grid-row:2; }
+}
