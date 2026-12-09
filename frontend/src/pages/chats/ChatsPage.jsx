@@ -1,3 +1,4 @@
+import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
@@ -61,6 +62,25 @@ function MobileChatList({ chats, userId, zone }) {
     </ul>;
 }
 
+function ChatsLoading({ mobile }) {
+    return <Skeleton label="Loading conversations">
+        {mobile ? <div className={directory.filters}>
+            {[69, 76, 83].map(width => <SkeletonBar key={width} width={width} height={35} shape="pill" />)}
+        </div> : <h2>Recent conversations</h2>}
+        <ul className={mobile ? directory.list : styles.rows}>
+            {[70, 60, 57, 65].map(width => <li key={width}>
+                <div className={mobile ? `${directory.row} ${styles.mobileChat}` : styles.row}>
+                    <SkeletonBar className={mobile ? `${directory.avatar} ${styles.chatAvatar}` : styles.avatar}
+                        width={44} height={44} shape={mobile ? 'round' : 'control'} />
+                    <div className={styles.copy}><SkeletonBar width={width + '%'} height={15} />
+                        <SkeletonBar width="42%" height={11} /><SkeletonBar width="77%" height={12} /></div>
+                    <SkeletonBar width={37} height={10} />
+                </div>
+            </li>)}
+        </ul>
+    </Skeleton>;
+}
+
 export default function ChatsPage({ mobile = false }) {
     const { user, settings } = useAccount();
     const [state,setState] = useState(null);
@@ -96,7 +116,7 @@ export default function ChatsPage({ mobile = false }) {
             {chatFilters.map(([value, label]) => <button key={value} type="button"
                 aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
         </div>}
-        {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <p role="status">Loading conversations…</p> : <>
+        {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <ChatsLoading mobile={mobile} /> : <>
             {state.failures > 0 && <p role="alert">Some rooms could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
             {mobile ? Boolean(results.length) && <MobileChatList chats={results} userId={user?.id} zone={settings?.timezone || timeZone()} /> : <>
                 <h2>Recent conversations</h2>

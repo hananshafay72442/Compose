@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import UniversityLogo from './UniversityLogo';
+import { UniversityResultsLoading } from './UniversityLoading';
 import UniversityLink from './UniversityLink';
 import UniversitySecretField from './UniversitySecretField';
 import UniversityConnectArt from './UniversityConnectArt';
@@ -111,7 +112,7 @@ export default function UniversityConnect({ configured, busy, onConnect }) {
                     </select></label>
                 </div>
                 {error ? <div role="alert" className={styles.empty}><p>{error}</p><button type="button" className={styles.textButton} onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button></div>
-                    : !directory ? <p className={styles.empty} role="status">Loading universities…</p> : <>
+                    : !directory ? <UniversityResultsLoading /> : <>
                         <p className={styles.srOnly} role="status">{results.length} universities found. Use the arrow keys to browse and Enter to choose.</p>
                         <ul id="university-results" className={styles.results} role="listbox" aria-label="Universities" aria-busy={busy}>
                             {visible.map((item, position) => <li key={item.id} role="presentation">

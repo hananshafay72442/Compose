@@ -4,7 +4,7 @@ import { useAccount } from '../../features/account/AccountContext';
 import { api } from '../../api';
 import { REMINDERS, timeZone } from '../../features/events/eventTime';
 import { enableBrowserPush, disableBrowserPush, pushSupported, testBrowserPush } from '../../features/notifications/browserPush';
-import Skeleton from '../../components/Skeleton';
+import { SettingsLoading } from '../../features/account/AccountLoading';
 import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import Switch from '../../components/Switch';
@@ -21,7 +21,7 @@ export default function SettingsPage() {
         {account.error && <p role="alert" className={styles.error}>{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
         {account.settings && <GitHubIntegration reload={account.retry}/>}
         {account.settings && (account.user.hasPassword || account.user.googleLinked) && <PasswordForm user={account.user} addPassword={account.addPassword} />}
-        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}
+        {!account.settings ? !account.error && <SettingsLoading user={account.user} /> : <Preferences userId={account.user.id} settings={account.settings} saveSettings={account.saveSettings} />}
     </section>;
 }
 

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { apiRequest } from "../../api";
 import styles from "./Announcement.module.css";
 import Modal from "../../components/Modal";
-import Skeleton from "../../components/Skeleton";
+import Skeleton, { SkeletonBar } from "../../components/Skeleton";
 import AddIcon from "../../components/icons/AddIcon";
 
 function displayDate(value) {
@@ -184,7 +184,17 @@ export default function Announcement({ roomId, readOnly = false }) {
             )}
 
             {error && !showForm && <p className={styles.error} role="alert">{error}</p>}
-            {loading && <Skeleton kind="announcement-list" />}
+            {loading && <Skeleton label="Loading announcements" className={styles.list}>
+                {[62, 44].map(width => <article className={styles.card} key={width}>
+                    <div className={`${styles.cardContent} compose-skeleton-lines`}>
+                        <SkeletonBar width={width + '%'} height={18} />
+                        <SkeletonBar width={70} height={11} />
+                        <SkeletonBar width="88%" height={13} />
+                        <SkeletonBar width="72%" height={13} />
+                    </div>
+                    {!readOnly && <SkeletonBar width={32} height={32} shape="control" />}
+                </article>)}
+            </Skeleton>}
             {!loading && !error && announcements.length === 0 && (
                 <p className={styles.empty}>No announcements yet. Share the first update with your room.</p>
             )}

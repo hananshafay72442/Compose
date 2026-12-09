@@ -50,12 +50,13 @@ function MeetingCanvas({ autoFit }) {
         {!board && <div className="load-card" role={fatalError ? 'alert' : 'status'}>
             {fatalError || 'Opening whiteboard…'}
         </div>}
-        {confirm && <Modal title="Clear meeting whiteboard?" busy={clearing} onClose={() => setConfirm(false)}>
+        {confirm && <Modal title="Clear meeting whiteboard?" busy={clearing} onClose={() => setConfirm(false)}
+            className={styles.meetingDialog}>
             <p className={styles.dialogText}>This clears the board for everyone in the meeting.</p>
             {error && <p className={styles.feedback} role="alert">{error}</p>}
             <div className={styles.dialogActions}>
-                <button type="button" className={styles.quiet} disabled={clearing} onClick={() => setConfirm(false)}>Cancel</button>
-                <button type="button" className={styles.leave} disabled={clearing} onClick={clearBoard}>
+                <button type="button" className={styles.dialogQuiet} disabled={clearing} onClick={() => setConfirm(false)}>Cancel</button>
+                <button type="button" className={styles.dialogDanger} disabled={clearing} onClick={clearBoard}>
                     {clearing ? 'Clearing…' : 'Clear board'}
                 </button>
             </div>

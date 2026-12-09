@@ -5,7 +5,7 @@ import { useAccount } from '../account/AccountContext';
 import { localDateTime, timeZone } from '../events/eventTime';
 import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
-import Skeleton from '../../components/Skeleton';
+import { DeadlineRowsLoading } from './DeadlineLoading';
 import AddIcon from '../../components/icons/AddIcon';
 import DeadlineIllustration from './DeadlineIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
@@ -225,7 +225,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
 
         {error && !editor && <p role="alert" className={styles.error}>{error} <button
             type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
-        {!data && !error && <Skeleton kind="deadline-rows" count={compact ? 2 : 3} />}
+        {!data && !error && <DeadlineRowsLoading count={compact ? 2 : 3} grouped={global && !compact} showSource={global} />}
         {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : university ? 'You’re all caught up' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{university ? completed ? 'Finished course work will appear here.' : 'New course deadlines will appear after your next sync.' : completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && !university && <Link to="/dashboard/university">Open University</Link>}</div>}
 
         <div className={styles.list}>

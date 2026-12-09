@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { listRooms } from '../../features/rooms/roomApi';
-import Skeleton from '../../components/Skeleton';
+import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import AddIcon from '../../components/icons/AddIcon';
 import RoomDataError from '../../features/rooms/RoomDataError';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
@@ -52,6 +52,37 @@ function MobileRoomList({ rooms }) {
             </Link>
         </li>)}
     </ul>;
+}
+
+function RoomsLoading({ mobile }) {
+    return <Skeleton label="Loading rooms">
+        <div className={styles.toolbar}>
+            <SkeletonBar className={styles.search} width={260} height={44} shape="control" />
+            <div className={mobile ? directory.filters : styles.filters}>
+                {[73, 86, 78].map(width => <SkeletonBar key={width} width={width} height={36} shape="pill" />)}
+            </div>
+        </div>
+        {mobile ? <ul className={directory.list}>{[72, 56, 63, 68].map(width => <li key={width}>
+            <div className={`${directory.row} ${styles.mobileRoom}`}>
+                <SkeletonBar width={50} height={50} shape="round" />
+                <div className={`${styles.mobileRoomDetails} compose-skeleton-lines`}>
+                    <SkeletonBar width={width + '%'} height={16} />
+                    <SkeletonBar width="83%" height={12} />
+                    <SkeletonBar width="51%" height={11} />
+                </div>
+            </div>
+        </li>)}</ul> : <div className={styles.grid}>{[72, 56, 63, 68, 49, 64].map(width => <div className={styles.card} key={width}>
+            <div className={styles.cardSurface}>
+                <div className={styles.cardHeader}>
+                    <SkeletonBar width={30} height={30} /><SkeletonBar width={56} height={16} shape="pill" />
+                    <SkeletonBar className={styles.roomRole} width={37} height={10} />
+                </div>
+                <div className={styles.roomIdentity}><SkeletonBar width={width + '%'} height={19} /></div>
+                <div className="compose-skeleton-lines"><SkeletonBar width="90%" height={13} /><SkeletonBar width="66%" height={13} /></div>
+                <div className={styles.meta}><SkeletonBar width={78} height={12} /><SkeletonBar width={67} height={12} /></div>
+            </div>
+        </div>)}</div>}
+    </Skeleton>;
 }
 
 function setRoomRippleOrigin(event) {
@@ -128,7 +159,7 @@ export default function RoomPage({ mobile = false }) {
                 <div className={mobile ? directory.filters : styles.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>
             </div>}
             {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
-            : !rooms ? <Skeleton /> : rooms.length === 0 ? (
+            : !rooms ? <RoomsLoading mobile={mobile} /> : rooms.length === 0 ? (
                 <div className={styles.emptyState}>
                     <RoomIllustration className={styles.emptyStateArt} />
                     <h2>Your next idea needs a room</h2>

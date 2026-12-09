@@ -5,7 +5,7 @@ import { GoogleLink } from '../../features/auth/GoogleAuth';
 import { useAccount } from '../../features/account/AccountContext';
 import { signOut } from '../../features/notifications/browserPush';
 import Modal from '../../components/Modal';
-import Skeleton from '../../components/Skeleton';
+import { ProfileLoading } from '../../features/account/AccountLoading';
 import styles from '../../features/account/Account.module.css';
 import AccountNavigation from '../../features/account/AccountNavigation';
 import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
@@ -19,7 +19,7 @@ export default function ProfilePage() {
         <AccountNavigation />
         {typeof location.state?.message === 'string' && <p className={styles.status} role="status">{location.state.message}</p>}
         {account.error && <p className={styles.error} role="alert">{account.error} <button type="button" onClick={account.retry}>Retry</button></p>}
-        {!account.settings ? !account.error && <Skeleton kind="workspace" /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} />}
+        {!account.settings ? !account.error && <ProfileLoading /> : <ProfileForm user={account.user} saveProfile={account.saveProfile} />}
     </section>;
 }
 function ProfileForm({ user, saveProfile }) {

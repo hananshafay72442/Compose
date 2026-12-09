@@ -1,13 +1,11 @@
-import { lazy, useLayoutEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { createBrowserRouter, redirect, Outlet } from 'react-router';
-import LazyPanel from '../components/LazyPanel';
 import ConnectionErrorGate from './ConnectionErrorGate';
 import { finishStartup, waitForStartup } from './finishStartup.js';
 import { routePaths } from './routePaths';
 import { getUser } from '../features/auth/authApi';
 
 
-import { DeadlinesPage, SettingsPage, ProfilePage } from '../pages/accountRoutes.jsx';
 import { ErrorPreviewPage, NotFoundPage, RouteErrorPage } from '../pages/errors/ErrorPage';
 
 function loadPublicUser({ request }) {
@@ -31,12 +29,6 @@ async function requireAdmin({ request }) {
     if (!user) throw redirect('/login?next=' + encodeURIComponent(new URL(request.url).pathname));
     if (!user.isSupportAdmin) throw redirect('/dashboard');
     return user;
-}
-
-const DashboardPage = lazy(() => import('../pages/dashboard/DashboardPage.jsx'));
-
-function DashboardIndex() {
-    return <LazyPanel><DashboardPage /></LazyPanel>;
 }
 
 const routes = [
@@ -74,7 +66,7 @@ const routes = [
         },
 
         children: [
-            { index: true, Component: DashboardIndex },
+            { index: true, lazy: async () => ({ Component: (await import('../pages/dashboard/DashboardPage.jsx')).default }) },
             {
                 path: routePaths.rooms,
                 children: [
@@ -88,9 +80,9 @@ const routes = [
             { path: routePaths.university, lazy: async () => ({ Component: (await import('../pages/moellim/MoellimPage')).default }) },
             { path: routePaths.moellim, loader: ({ request }) => redirect('/dashboard/university' + new URL(request.url).search) },
             { path: routePaths.support, lazy: async () => ({ Component: (await import('../pages/support/SupportPage')).default }) },
-            { path: routePaths.settings, Component: SettingsPage },
-            { path: routePaths.profile, Component: ProfilePage },
-            { path: routePaths.deadlines, Component: DeadlinesPage },
+            { path: routePaths.settings, lazy: async () => ({ Component: (await import('../pages/settings/SettingsPage.jsx')).default }) },
+            { path: routePaths.profile, lazy: async () => ({ Component: (await import('../pages/profile/ProfilePage.jsx')).default }) },
+            { path: routePaths.deadlines, lazy: async () => ({ Component: (await import('../features/deadlines/DeadlinesPanel.jsx')).default }) },
             { path: routePaths.chats, lazy: async () => ({ Component: (await import('../pages/chats/ChatsPage')).default }) },
             { path: routePaths.calendar, lazy: async () => ({ Component: (await import('../features/calendar/PersonalCalendar')).default }) },
             { path: routePaths.events, loader: ({ request }) => redirect('/dashboard/deadlines' + new URL(request.url).search) },

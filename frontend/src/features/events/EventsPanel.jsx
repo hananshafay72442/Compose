@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { useAccount } from '../account/AccountContext';
-import Skeleton from '../../components/Skeleton';
+import EventListLoading from './EventListLoading';
 import AddIcon from '../../components/icons/AddIcon';
 import EventForm from './EventForm';
 import { useEvents } from './useEvents';
@@ -83,7 +83,7 @@ export default function EventsPanel({ roomToken = '', startCreating = false, emb
         {editor && data && (editor.event?.id || canCreate) && <EventForm key={editor.event?.id || 'new'} event={editor.event?.id ? editor.event : undefined} draft={editor.draft} rooms={data.rooms} roomToken={roomToken} defaultReminder={settings?.reminderMinutes || 30} onCancel={() => setEditor(null)} onSubmit={save} />}
         {focus && data && !data.focusedEvent && <p className={styles.muted}>This event was cancelled or is no longer available to you.</p>}
         {data?.focusedEvent && !data.events.some(event => event.id === data.focusedEvent.id) && <div className={styles.selected}><p className={styles.muted}>Selected event</p><EventCard event={data.focusedEvent} zone={settings?.timezone} past={data.focusedEvent.isPast} highlighted onEdit={() => setEditor({ event: data.focusedEvent })} onCancel={() => cancel(data.focusedEvent)} onReminder={value => reminder(data.focusedEvent,value)} /></div>}
-        {!data ? !error && <Skeleton kind="workspace" /> : !data.events.length ? <div className={styles.empty}><span aria-hidden="true">◷</span><h2>{past ? 'No past events' : 'A little time, well spent.'}</h2><p>{data.rooms.length ? past ? 'Finished events will appear here.' : 'Plan a meeting or a milestone for your room.' : 'Create or join a room to start adding events.'}</p>{!data.rooms.length && <Link to="/dashboard/rooms">Go to rooms →</Link>}</div>
+        {!data ? !error && <EventListLoading past={past} /> : !data.events.length ? <div className={styles.empty}><span aria-hidden="true">◷</span><h2>{past ? 'No past events' : 'A little time, well spent.'}</h2><p>{data.rooms.length ? past ? 'Finished events will appear here.' : 'Plan a meeting or a milestone for your room.' : 'Create or join a room to start adding events.'}</p>{!data.rooms.length && <Link to="/dashboard/rooms">Go to rooms →</Link>}</div>
             : <div className={styles.list} aria-live="polite">{data.events.map(event => <EventCard key={event.id} event={event} zone={settings?.timezone} past={past} highlighted={String(event.id) === search.get('event')} onEdit={() => setEditor({ event })} onCancel={() => cancel(event)} onReminder={value => reminder(event,value)} />)}</div>}
         {data?.nextOffset != null && <button type="button" className={styles.quiet} disabled={loadingMore} onClick={more}>{loadingMore ? 'Loading…' : 'Load more events'}</button>}
     </section>;

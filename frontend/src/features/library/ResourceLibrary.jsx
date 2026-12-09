@@ -1,3 +1,4 @@
+import LibraryLoading from './LibraryLoading';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
@@ -227,6 +228,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 <p>{filtered ? 'Try another name or tag, or change your filters.' : 'Add a file, link or note, or create a folder to organize your work.'}</p>
                 {filtered ? <button type="button" onClick={resetFilters}>Clear filters</button> : !room.archived && <button type="button" onClick={startResource}><LibraryIcon name="resourceAdd" />Add a resource</button>}
             </div>}
+            {!data && !loadError && <LibraryLoading />}
             <div className={styles.itemGrid}>
                 {visibleFolders.map(folder => {
                 const children = folders.filter(item => item.parentId === folder.id).length;
@@ -269,7 +271,6 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
                 <input ref={filePicker} hidden type="file" accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
             </div>}
-            {!data && !loadError && <div className={styles.loading} data-startup-pending="true" role="status"><span />Loading resources…</div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
         {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}

@@ -6,6 +6,8 @@ import Modal from '../../components/Modal';
 import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { RoomIcon } from '../rooms/RoomIdentity';
 import MeetingChat from './MeetingChat';
+import { ParticipantLoadingTile } from './MeetingLoading';
+import RoomViewLoading, { BoardLoading } from '../rooms/RoomViewLoading';
 import MeetingControls, { ControlIcon, MeetingControl } from './MeetingControls';
 import { useMeeting } from './useMeeting';
 import styles from './Meeting.module.css';
@@ -49,7 +51,7 @@ function StopPresenting({ source, disabled, onClick }) {
 }
 
 function MeetingChoices({ title, choices, active, onChoose, onClose }) {
-    return <Modal title={title} onClose={onClose} focusField={false}>
+    return <Modal title={title} onClose={onClose} focusField={false} className={styles.meetingDialog}>
         <div className={styles.choices}>
             {choices.map(([value, name, description, icon, disabled]) => <button key={value} type="button"
                 className={styles.choice} data-selected={active === value} disabled={disabled} onClick={() => onChoose(value)}>
@@ -325,7 +327,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             <div className={styles.body} data-panel={!!panel}>
                 <div className={styles.stage}>
                     <div className={styles.tiles} data-hidden={tab !== 'call'} data-count={people.length} aria-hidden={tab !== 'call'} aria-label="Call participants">
-                        {!people.length && <p className={styles.waiting} role="status">Connecting to the call…</p>}
+                        {!people.length && <ParticipantLoadingTile />}
                         {sorted.map(person => {
                             const mine = person.id === meeting.self;
                             const stream = mine ? meeting.preview : meeting.streams[person.id];
@@ -346,12 +348,12 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                         })}
                     </div>
                     {boardOpened && meeting.boardSocket && <div className={styles.toolContent} hidden={tab !== 'sketch'}>
-                        <LazyPanel resetKey={meetingId}>
+                        <LazyPanel resetKey={meetingId} fallback={<BoardLoading />}>
                             <MeetingBoard room={room} socket={meeting.boardSocket} active={tab === 'sketch'} autoFit={following && !presenting} />
                         </LazyPanel>
                     </div>}
                     {tab !== 'call' && tab !== 'sketch' && <div className={styles.toolContent}>
-                        <LazyPanel resetKey={tab}>
+                        <LazyPanel resetKey={tab} fallback={<RoomViewLoading view={tab === 'saved' ? 'board' : tab === 'visual' ? 'visual-board' : tab} />}>
                             {tab === 'saved' ? <RoomWhiteboard room={room} revision={revision} inMeeting
                                 presentedBoardId={following ? presentation.boardId : null} autoFit={following && !presenting} /> :
                                     tab === 'tasks' ? <RoomTasks room={room} members={members} /> :
@@ -402,25 +404,21 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 ['shortcuts', shortcutsEnabled ? 'Turn off call shortcuts' : 'Turn on call shortcuts',
                     'Use single keys for controls in the Call view.', 'keyboard'],
             ]} active={tab} onChoose={chooseTool} onClose={() => setDialog(null)} />}
-            {dialog === 'leave' && <Modal title="Leave call?" onClose={() => setDialog(null)} busy={busy} focusField={false}>
-                <div className={styles.choices}>
-                    {busy ? <span className={styles.choice} aria-disabled="true">
-                        <span className={styles.choiceContent}><strong>Leave meeting</strong></span>
-                    </span> : <Link className={styles.choice} to={backUrl}>
-                        <span className={styles.choiceIcon}><RoomIcon name="back" size={19} /></span>
-                        <span className={styles.choiceContent}><strong>Leave meeting</strong><small>Return to the room. The call stays open.</small></span>
-                    </Link>}
-                    {canEnd && <button type="button" className={`${styles.choice} ${styles.dangerChoice}`}
-                        onClick={end} disabled={busy}>
-                        <span className={styles.choiceIcon}><RoomIcon name="hangup" size={20} /></span>
-                        <span className={styles.choiceContent}><strong>{busy ? 'Ending…' : 'End for everyone'}</strong>
-                            <small>Ends the call and clears its chat and meeting whiteboard.</small></span>
-                    </button>}
-                </div>
-                {notice && <p role="alert" className={styles.feedback}>{notice}</p>}
+            {dialog === 'leave' && <Modal title="Leave call?" onClose={() => setDialog(null)}
+                busy={busy} focusField={false} className={styles.meetingDialog}>
+                <p className={styles.dialogText}>You’ll return to the room. Everyone else can stay in the call.</p>
                 <div className={styles.dialogActions}>
-                    <button type="button" className={styles.quiet} onClick={() => setDialog(null)} disabled={busy}>Cancel</button>
+                    <button type="button" className={styles.dialogQuiet} onClick={() => setDialog(null)} disabled={busy}>Cancel</button>
+                    {busy ? <button type="button" className={styles.dialogPrimary} disabled>Leave meeting</button> :
+                        <Link className={styles.dialogPrimary} to={backUrl}>Leave meeting</Link>}
                 </div>
+                {canEnd && <div className={styles.endOption}>
+                    <p>Ending the call for everyone clears the meeting chat and whiteboard.</p>
+                    <button type="button" className={styles.dialogEnd} onClick={end} disabled={busy}>
+                        <RoomIcon name="hangup" size={17} /> {busy ? 'Ending…' : 'End for everyone'}
+                    </button>
+                </div>}
+                {notice && <p role="alert" className={styles.dialogError}>{notice}</p>}
             </Modal>}
         </>}
     </section>;

@@ -3,7 +3,7 @@ import MessageItem from "./MessageItem";
 import MessageAvatar from "./MessageAvatar";
 import MessageText from "./MessageText";
 import ReplyPreview from "./ReplyPreview";
-import Skeleton from "../../../components/Skeleton";
+import MessageHistoryLoading from "./MessageHistoryLoading";
 
 export default function MessageList({
   messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canRetry, onOpenMenu, onDownload, onReply, onJump, onReact,
@@ -78,19 +78,16 @@ export default function MessageList({
             : <button type="button" className="rm-history-button" disabled={loading || Boolean(error)} onClick={onLoadOlder}>Load earlier messages</button>}
         </div>
       )}
-      {messages.length === 0 && pending.length === 0 && !error && (
+      {loading && messages.length === 0 && !error && <MessageHistoryLoading />}
+      {!loading && messages.length === 0 && pending.length === 0 && !error && (
         <div className="rm-empty">
-          {loading ? <Skeleton kind="messages" /> : (
-            <>
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
-                strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
-                <path d="M8 9h8M8 12.5h5" />
-              </svg>
-              <strong>No messages yet</strong>
-              <p>Start the conversation with a message.</p>
-            </>
-          )}
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
+            <path d="M8 9h8M8 12.5h5" />
+          </svg>
+          <strong>No messages yet</strong>
+          <p>Start the conversation with a message.</p>
         </div>
       )}
       <ol className="rm-message-list">

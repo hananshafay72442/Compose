@@ -110,3 +110,5 @@
     .result, .methods button { transition: background-color 140ms ease, border-color 140ms ease; }
 }
 
+
+.resultLoading { flex: 1; }

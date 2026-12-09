@@ -34,3 +34,6 @@
     .chatDetails small { color: var(--text-secondary); font-size: .8rem; line-height: 1.45; }
     .chatDetails .chatRoom { color: var(--accent-strong); font-size: .69rem; font-weight: 750; }
 }
+
+.rows { list-style:none; }
+.page ul.rows { margin-top:16px; }
