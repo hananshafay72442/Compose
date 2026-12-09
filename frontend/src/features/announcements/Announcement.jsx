@@ -4,6 +4,7 @@ import { apiRequest } from "../../api";
 import styles from "./Announcement.module.css";
 import Modal from "../../components/Modal";
 import Skeleton from "../../components/Skeleton";
+import AddIcon from "../../components/icons/AddIcon";
 
 function displayDate(value) {
     if (!value) return "";
@@ -148,7 +149,7 @@ export default function Announcement({ roomId, readOnly = false }) {
                     onClick={() => { setError(""); setShowForm(true); }}
                     aria-haspopup="dialog" aria-expanded={showForm} aria-controls={`announcement-dialog-${roomId}`}
                     disabled={readOnly || !roomId || loading || saving}>
-                    <span aria-hidden="true">＋</span> New announcement
+                    <AddIcon /> New announcement
                 </button>
             </header>
 

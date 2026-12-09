@@ -1,3 +1,4 @@
+import AddIcon from '../../components/icons/AddIcon';
 import styles from './RoomWorkspace.module.css';
 
 const paths = {
@@ -12,7 +13,6 @@ const paths = {
     people: 'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8',
     refresh: 'M20 8V3l-2.1 2.3A8 8 0 1 0 20 14M20 8h-5',
     search: 'm21 21-5-5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
-    add: 'M12 5v14M5 12h14',
     join: 'M15 4h5v16h-5M3 12h12m-4-4 4 4-4 4',
     settings: 'M4 7h3m4 0h9M4 17h9m4 0h3M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
     documents: 'M5 3h10l4 4v14H5zm10 0v5h4M8 12h8m-8 4h8',
@@ -30,6 +30,7 @@ const paths = {
     tasks: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
 };
 export function RoomIcon({ name, size = 20 }) {
+    if (name === 'add') return <AddIcon size={size} />;
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }

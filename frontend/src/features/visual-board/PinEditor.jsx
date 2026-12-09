@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
+import AddIcon from '../../components/icons/AddIcon';
 import { colors, kinds, pinTitle, sourceKinds } from './boardOptions';
 import styles from './VisualBoard.module.css';
 
@@ -85,7 +86,7 @@ export default function PinEditor({ pin, position, path, members, onClose, onSav
                         {tasks.length > 1 && <button type="button" aria-label={`Remove item ${index + 1}`}
                             onClick={() => setTasks(current => current.filter((_, i) => i !== index))}>×</button>}
                     </div>)}
-                    <button type="button" disabled={tasks.length >= 12} onClick={() => setTasks(current => [...current, { text: '' }])}>+ Add item</button>
+                    <button type="button" disabled={tasks.length >= 12} onClick={() => setTasks(current => [...current, { text: '' }])}><AddIcon size={18} /> Add item</button>
                     <details>
                         <summary>Assign members</summary>
                         <div className={styles.assignees}>

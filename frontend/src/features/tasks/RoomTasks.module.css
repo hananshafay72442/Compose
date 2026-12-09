@@ -245,6 +245,9 @@
   cursor: pointer;
 }
 .header .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 42px;
   padding: 9px 16px;
   font-size: 0.85rem;
@@ -341,10 +344,12 @@
   font-weight: 400;
 }
 .page .columnHeader button {
+  display: grid;
+  place-items: center;
   border: 0;
   padding: 4px 8px;
   background: transparent;
-  font-size: 1.1rem;
+  color: var(--accent-strong);
 }
 .task {
   gap: 10px;

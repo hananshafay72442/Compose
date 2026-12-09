@@ -9,7 +9,7 @@
 .joinButton { color:var(--accent-strong); background:var(--surface); border:1px solid var(--accent-border); }
 .newButton:hover { background:var(--action-hover); }
 .joinButton:hover { background:var(--accent-soft); }
-.actions svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.joinButton svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .headerArt { width:100%; max-width:220px; height:auto; color:var(--text-label); pointer-events:none; }
 .connection { animation:rooms-connect 12s linear infinite; }
 .chatTile { animation:rooms-float 7s ease-in-out infinite; }

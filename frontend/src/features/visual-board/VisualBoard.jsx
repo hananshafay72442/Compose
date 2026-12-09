@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import Modal from '../../components/Modal';
+import AddIcon from '../../components/icons/AddIcon';
 import { api } from '../../api';
 import BoardThreads from './BoardThreads';
 import FeltSurface from './FeltSurface';
@@ -318,7 +319,7 @@ export default function VisualBoard({ room, members, revision }) {
                     <button type="button" ref={threadTool} className={styles.threadTool} aria-pressed={threading}
                         disabled={room.archived || (!threading && pins.length < 2)} aria-disabled={busy}
                         onClick={() => { if (!busy) toggleThread(); }}>Thread</button>
-                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={room.archived || !result} onClick={newPin}>+ Pin something</button>
+                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={room.archived || !result} onClick={newPin}><AddIcon size={18} /> Pin something</button>
                 </div>
             </div>
             <details className={styles.boardSearch}>
