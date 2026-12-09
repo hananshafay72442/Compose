@@ -1,4 +1,4 @@
-import { lazy, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import LazyPanel from '../../components/LazyPanel';
@@ -6,6 +6,7 @@ import Modal from '../../components/Modal';
 import ProfileAvatar from '../account/avatars/ProfileAvatar';
 import { RoomIcon } from '../rooms/RoomIdentity';
 import MeetingChat from './MeetingChat';
+import MeetingControls, { ControlIcon, MeetingControl } from './MeetingControls';
 import { useMeeting } from './useMeeting';
 import styles from './Meeting.module.css';
 
@@ -25,27 +26,21 @@ const tools = [
 ];
 
 const presentable = { sketch: 'Meeting whiteboard', saved: 'Room whiteboard', visual: 'Visual Board' };
-const controls = [
-    ['microphone', 'Unmute', 'Mute', 'Mic'],
-    ['camera', 'Turn camera on', 'Turn camera off', 'Camera'],
-    ['swap', 'Switch camera', 'Switching camera…', 'Switch'],
-    ['hand', 'Raise hand', 'Lower hand', 'Hand'],
-    ['sharing', 'Share screen', 'Stop screen sharing', 'Share'],
-];
+const controlIcons = ['sharing', 'swap', 'keyboard'];
 
-const controlPaths = {
-    microphone: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-3 0h6',
-    camera: 'M3 6h12v12H3zM15 10l6-4v12l-6-4',
-    swap: 'M7 7h2l1.4-2h3.2L15 7h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM15 12a3 3 0 0 0-5.1-2.1L8.5 11m0-2v2h2m-1.5 1a3 3 0 0 0 5.1 2.1l1.4-1.1m0 2v-2h-2',
-    sharing: 'M3 4h18v13H3zM8 21h8m-4-4v4m0-13v5m-3-2 3-3 3 3',
-    hand: 'M7 12V7a1.5 1.5 0 0 1 3 0v3-6a1.5 1.5 0 0 1 3 0v6-5a1.5 1.5 0 0 1 3 0v5-3a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-13 3l-2-4a1.5 1.5 0 0 1 3-1z',
-};
-
-function ControlIcon({ kind, off }) {
-    return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7"
-        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={controlPaths[kind]} />{off && <path d="M3 3l18 18" />}
-    </svg>;
+function PresentationStrip({ screen = false, title, source, children }) {
+    return <div className={styles.presentation}>
+        <p role="status" className={styles.presentationStatus}>
+            <span className={styles.presentationIcon}>
+                {screen ? <ControlIcon kind="sharing" /> : <RoomIcon name="board" size={19} />}
+            </span>
+            <span className={styles.presentationCopy}>
+                <strong>{title}</strong>
+                <span>{source}</span>
+            </span>
+        </p>
+        {children && <div className={styles.presentationActions}>{children}</div>}
+    </div>;
 }
 
 function MeetingChoices({ title, choices, active, onChoose, onClose }) {
@@ -53,7 +48,7 @@ function MeetingChoices({ title, choices, active, onChoose, onClose }) {
         <div className={styles.choices}>
             {choices.map(([value, name, description, icon, disabled]) => <button key={value} type="button"
                 className={styles.choice} data-selected={active === value} disabled={disabled} onClick={() => onChoose(value)}>
-                <span className={styles.choiceIcon}>{icon === 'sharing' ? <ControlIcon kind="sharing" /> : <RoomIcon name={icon} size={19} />}</span>
+                <span className={styles.choiceIcon}>{controlIcons.includes(icon) ? <ControlIcon kind={icon} /> : <RoomIcon name={icon} size={19} />}</span>
                 <span className={styles.choiceContent}><strong>{name}</strong><small>{description}</small></span>
                 {active === value && <span className={styles.choiceCurrent}>Open</span>}
             </button>)}
@@ -94,6 +89,10 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const [boardOpened, setBoardOpened] = useState(false);
     if (tab === 'sketch' && !boardOpened) setBoardOpened(true);
     const [panel, setPanel] = useState(null);
+    const sidebarId = useId();
+    const panelTrigger = useRef(null);
+    const shareControl = useRef(null);
+    const [shortcutsEnabled, setShortcutsEnabled] = useState(true);
     const [dialog, setDialog] = useState(null);
     const [busy, setBusy] = useState(false);
     const [presentationBusy, setPresentationBusy] = useState(false);
@@ -110,9 +109,15 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const ready = meeting.connection === 'connected';
     const ended = meeting.connection === 'ended';
     const people = Object.values(meeting.people);
+    const sharingAvailable = Boolean(navigator.mediaDevices?.getDisplayMedia);
+    const sharingScreen = meeting.status.sharing;
+    const screenPresenters = people.filter(person => person.sharing && person.id !== meeting.self);
+    const screenPresenterLabel = screenPresenters.length === 1
+        ? screenPresenters[0].name + ' is presenting'
+        : screenPresenters.length + ' people are presenting';
     const [latestRead, setLatestRead] = useState(null);
     const lastMessage = meeting.messages.at(-1)?.id;
-    const unread = lastMessage && lastMessage !== latestRead && panel !== 'chat';
+    const unread = Boolean(lastMessage && lastMessage !== latestRead && panel !== 'chat');
     const sorted = [...people].sort((a, b) => Number(b.sharing) - Number(a.sharing) || Number(a.id === meeting.self) - Number(b.id === meeting.self));
 
     useEffect(() => {
@@ -165,9 +170,26 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         }
     }
 
-    function togglePanel(name) {
+    function togglePanel(name, trigger) {
         if (panel === 'chat') setLatestRead(lastMessage);
+        if (trigger) panelTrigger.current = trigger;
         setPanel(panel === name ? null : name);
+    }
+
+    function closePanel() {
+        togglePanel(panel);
+        panelTrigger.current?.focus({ preventScroll: true });
+    }
+
+    function chooseTool(view) {
+        if (view === 'sharing') meeting.toggle('sharing');
+        else if (view === 'swap') meeting.switchCamera();
+        else if (view === 'shortcuts') setShortcutsEnabled(enabled => !enabled);
+        else {
+            openView(view);
+            return;
+        }
+        setDialog(null);
     }
 
     function unmutePlayback() {
@@ -191,11 +213,21 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 </div>
             </div>
             <div className={styles.headerActions}>
-                {!ended && <button type="button" className={styles.copyButton} onClick={copyLink}
-                    aria-label={copied ? 'Meeting link copied' : 'Copy meeting link'}>
-                    <RoomIcon name="link" size={21} />
-                    <span className={styles.copyLabel} role="status">{copied ? 'Link copied' : 'Copy link'}</span>
-                </button>}
+                {!ended && <>
+                    <MeetingControl kind="copy" label={copied ? 'Meeting link copied' : 'Copy meeting link'}
+                        className={styles.headerControl} data-active={copied} onClick={copyLink}>
+                        <RoomIcon name="link" size={19} />
+                    </MeetingControl>
+                    <span className={styles.srOnly} role="status">{copied ? 'Meeting link copied' : ''}</span>
+                    <MeetingControl kind="participants" label={(panel === 'people' ? 'Hide' : 'Show') + ' participants (' + people.length + ')'}
+                        className={styles.participantControl} aria-expanded={panel === 'people'} aria-controls={sidebarId}
+                        onClick={event => togglePanel('people', event.currentTarget)}>
+                        {people.length > 0 ? <span className={styles.participantAvatars} aria-hidden="true">
+                            {people.slice(0, 2).map(person => <ProfileAvatar key={person.id} avatar={person.avatar} name={person.name} />)}
+                        </span> : <RoomIcon name="people" size={19} />}
+                        <span className={styles.participantTotal}>{people.length}</span>
+                    </MeetingControl>
+                </>}
             </div>
         </header>
         {link && <div className={styles.copyFallback}>
@@ -224,14 +256,22 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 </button>
             </nav>
             {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
-            {presentation ? <div className={styles.presentation}>
-                <p role="status"><RoomIcon name="board" size={19} />
-                    <span>{presenting ? 'You’re presenting' : presentation.name + ' is presenting'} · {presentable[presentation.view]}</span>
-                </p>
-                {!following && <button type="button" onClick={() => { setDismissedPresentation(null); setPanel(null); }}>Open board</button>}
-                {presenting && <button type="button" disabled={!ready || presentationBusy} onClick={() => presentBoard(null)}>Stop presenting</button>}
-            </div> : presentable[tab] && <div className={styles.presentation}>
-                <button type="button" className={styles.presentButton}
+            {(sharingScreen || screenPresenters.length > 0) && <PresentationStrip screen
+                title={sharingScreen ? 'You’re presenting' : screenPresenterLabel} source="Screen share">
+                {sharingScreen ? <button type="button" className={styles.stopPresenting} onClick={() => {
+                    meeting.toggle('sharing');
+                    shareControl.current?.focus({ preventScroll: true });
+                }}>Stop presenting</button> : tab !== 'call' &&
+                    <button type="button" className={styles.presentationButton} onClick={() => openView('call')}>View screen</button>}
+            </PresentationStrip>}
+            {presentation ? <PresentationStrip title={presenting ? 'You’re presenting' : presentation.name + ' is presenting'}
+                source={presentable[presentation.view]}>
+                {!following && <button type="button" className={styles.presentationButton}
+                    onClick={() => { setDismissedPresentation(null); setPanel(null); }}>Open board</button>}
+                {presenting && <button type="button" className={styles.stopPresenting} disabled={!ready || presentationBusy}
+                    onClick={() => presentBoard(null)}>Stop presenting</button>}
+            </PresentationStrip> : presentable[tab] && <div className={styles.presentationPrompt}>
+                <button type="button" className={styles.presentationButton}
                     disabled={!ready || presentationBusy || (tab === 'saved' && !savedBoardId)}
                     onClick={() => presentBoard(tab)}>
                     <ControlIcon kind="sharing" /> Present board
@@ -276,10 +316,10 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                         </LazyPanel>
                     </div>}
                 </div>
-                <aside className={styles.sidePanel} hidden={!panel} aria-label={panel === 'chat' ? 'Meeting chat' : 'Participants'}>
+                <aside className={styles.sidePanel} id={sidebarId} hidden={!panel} aria-label={panel === 'chat' ? 'Meeting chat' : 'Participants'}>
                     <header>
                         <h2>{panel === 'chat' ? 'Meeting chat' : `Participants (${people.length})`}</h2>
-                        <button className={styles.iconButton} type="button" onClick={() => togglePanel(panel)} aria-label="Close meeting sidebar">
+                        <button className={styles.iconButton} type="button" onClick={closePanel} aria-label="Close meeting sidebar">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                                 <path d="m6 6 12 12M18 6 6 18" />
                             </svg>
@@ -303,50 +343,21 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                     </ul>}
                 </aside>
             </div>
-            <footer className={styles.footer} aria-label="Call controls">
-                <div className={styles.mediaControls}>
-                    {controls.map(([kind, off, on, label]) => {
-                        if (kind === 'swap' && !meeting.canSwitchCamera) return null;
-                        if (kind === 'sharing' && !navigator.mediaDevices?.getDisplayMedia) return null;
-                        const swap = kind === 'swap';
-                        const enabled = swap ? meeting.switchingCamera : meeting.status[kind];
-                        const title = enabled ? on : off;
-                        return <button key={kind} type="button" className={kind === 'sharing' ? styles.screenControl : undefined}
-                            aria-pressed={swap ? undefined : enabled} aria-label={title} title={title}
-                            disabled={(!ready && !enabled) || ((swap || kind === 'camera') && meeting.switchingCamera)}
-                            onClick={swap ? meeting.switchCamera : () => meeting.toggle(kind)}>
-                            <ControlIcon kind={kind} off={(kind === 'camera' || kind === 'microphone') && !enabled} />
-                            <span className={styles.mediaLabel}>{label}</span>
-                        </button>;
-                    })}
-                </div>
-                <div className={styles.callActions}>
-                    <button type="button" className={styles.panelButton} aria-label={unread ? 'Chat, unread messages' : 'Chat'}
-                        aria-expanded={panel === 'chat'} onClick={() => togglePanel('chat')}>
-                        <RoomIcon name="chat" size={23} /><span className={styles.actionLabel}>Chat</span>
-                        {unread && <span className={styles.unread} aria-hidden="true" />}
-                    </button>
-                    <button type="button" className={styles.panelButton} aria-label={`People, ${people.length} in meeting`}
-                        aria-expanded={panel === 'people'} onClick={() => togglePanel('people')}>
-                        <RoomIcon name="people" size={23} /><span className={styles.actionLabel}>People <span>{people.length}</span></span>
-                    </button>
-                    <button type="button" className={styles.leave} aria-haspopup="dialog" aria-label="Leave call"
-                        title="Leave call" onClick={() => { setNotice(''); setDialog('leave'); }}>
-                        <RoomIcon name="hangup" size={24} /><span className={styles.actionLabel}>Leave</span>
-                    </button>
-                </div>
-            </footer>
+            <MeetingControls meeting={meeting} ready={ready} sharingAvailable={sharingAvailable} shareControl={shareControl}
+                shortcutsEnabled={shortcutsEnabled && tab === 'call'} sidebarId={sidebarId} chatOpen={panel === 'chat'} unread={unread}
+                onChat={event => togglePanel('chat', event.currentTarget)}
+                onLeave={() => { setNotice(''); setDialog('leave'); }} />
             {dialog === 'whiteboard' && <MeetingChoices title="Open a whiteboard" choices={roomBoardEnabled ? boards : boards.slice(0, 1)}
                 active={tab} onChoose={openView} onClose={() => setDialog(null)} />}
-            {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={navigator.mediaDevices?.getDisplayMedia
-                ? [...tools, ['sharing', meeting.status.sharing ? 'Stop screen sharing' : 'Share screen',
-                    'Share a screen, window, or tab with the call.', 'sharing', !ready && !meeting.status.sharing]]
-                : tools} active={tab} onChoose={view => {
-                    if (view === 'sharing') {
-                        meeting.toggle('sharing');
-                        setDialog(null);
-                    } else openView(view);
-                }} onClose={() => setDialog(null)} />}
+            {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={[
+                ...tools,
+                ...(sharingAvailable ? [['sharing', sharingScreen ? 'Stop screen sharing' : 'Share screen',
+                    'Share a screen, window, or tab with the call.', 'sharing', !ready && !sharingScreen]] : []),
+                ...(meeting.canSwitchCamera ? [['swap', 'Switch camera', 'Use another camera on this device.',
+                    'swap', !ready || meeting.switchingCamera]] : []),
+                ['shortcuts', shortcutsEnabled ? 'Turn off call shortcuts' : 'Turn on call shortcuts',
+                    'Use single keys for controls in the Call view.', 'keyboard'],
+            ]} active={tab} onChoose={chooseTool} onClose={() => setDialog(null)} />}
             {dialog === 'leave' && <Modal title="Leave call?" onClose={() => setDialog(null)} busy={busy} focusField={false}>
                 <div className={styles.choices}>
                     {busy ? <span className={styles.choice} aria-disabled="true">
