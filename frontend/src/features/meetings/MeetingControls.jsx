@@ -143,7 +143,7 @@ export default function MeetingControls({ meeting, ready, shortcutsEnabled, shar
         if (!shortcutsEnabled) return;
         function handleShortcut(event) {
             if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey
-                || event.metaKey || event.shiftKey || event.key.length !== 1 || document.querySelector('dialog[open], [data-meeting-device-popover]:popover-open')
+                || event.metaKey || event.shiftKey || event.key.length !== 1 || document.querySelector('dialog[open], [popover][role="dialog"]:popover-open')
                 || event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return;
 
             const shortcut = CSS.escape(event.key.toUpperCase());

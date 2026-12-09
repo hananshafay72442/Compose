@@ -28,26 +28,24 @@ const tools = [
 const presentable = { sketch: 'Meeting whiteboard', saved: 'Room whiteboard', visual: 'Visual Board' };
 const controlIcons = ['sharing', 'swap', 'keyboard'];
 
-function PresentationStrip({ screen = false, title, source, children }) {
+function PresentationItem({ screen = false, title, source, children }) {
     return <div className={styles.presentation}>
         <p role="status" className={styles.presentationStatus}>
             <span className={styles.presentationIcon}>
                 {screen ? <ControlIcon kind="sharing" /> : <RoomIcon name="board" size={19} />}
             </span>
             <span className={styles.presentationCopy}>
-                <strong>{title}</strong>
-                <span>{source}</span>
+                <strong>{source}</strong>
+                <span>{title}</span>
             </span>
         </p>
         {children && <div className={styles.presentationActions}>{children}</div>}
     </div>;
 }
 
-function StopPresenting({ disabled, onClick }) {
-    return <button type="button" className={styles.stopPresenting} aria-label="Stop presenting"
-        disabled={disabled} onClick={onClick}>
-        <span className={styles.stopFull}>Stop presenting</span><span className={styles.stopCompact} aria-hidden="true">Stop</span>
-    </button>;
+function StopPresenting({ source, disabled, onClick }) {
+    return <button type="button" className={styles.stopPresenting} aria-label={'Stop presenting ' + source}
+        disabled={disabled} onClick={onClick}>Stop</button>;
 }
 
 function MeetingChoices({ title, choices, active, onChoose, onClose }) {
@@ -97,6 +95,8 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     if (tab === 'sketch' && !boardOpened) setBoardOpened(true);
     const [panel, setPanel] = useState(null);
     const sidebarId = useId();
+    const presentationMenuId = useId();
+    const presentationMenu = useRef(null);
     const panelTrigger = useRef(null);
     const shareControl = useRef(null);
     const [shortcutsEnabled, setShortcutsEnabled] = useState(true);
@@ -119,6 +119,11 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const sharingAvailable = Boolean(navigator.mediaDevices?.getDisplayMedia);
     const sharingScreen = meeting.status.sharing;
     const screenPresenters = people.filter(person => person.sharing && person.id !== meeting.self);
+    const screenPresentation = sharingScreen || screenPresenters.length > 0;
+    const presentationCount = Number(screenPresentation) + Number(Boolean(presentation));
+    const presentationLabel = sharingScreen || presenting ? 'You’re presenting' : 'Presenting';
+    const canPresentBoard = Boolean(presentable[tab] && !presentation);
+    const presentBoardDisabled = !ready || presentationBusy || (tab === 'saved' && !savedBoardId);
     const screenPresenterLabel = screenPresenters.length === 1
         ? screenPresenters[0].name + ' is presenting'
         : screenPresenters.length + ' people are presenting';
@@ -177,6 +182,14 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         }
     }
 
+    function positionPresentationMenu(event) {
+        if ((event.newState ?? event.nativeEvent?.newState) !== 'open') return;
+        const menu = event.currentTarget;
+        const header = menu.closest('header');
+        menu.style.setProperty('--presentation-menu-top', Math.ceil(header.getBoundingClientRect().bottom + 6) + 'px');
+        (menu.querySelector('button:enabled') || menu).focus({ preventScroll: true });
+    }
+
     function togglePanel(name, trigger) {
         if (panel === 'chat') setLatestRead(lastMessage);
         if (trigger) panelTrigger.current = trigger;
@@ -221,6 +234,51 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             </div>
             <div className={styles.headerActions}>
                 {!ended && <>
+                    {(presentationCount > 0 || canPresentBoard) && <MeetingControl kind="presentation"
+                        className={styles.presentationControl} label={presentationCount ? 'Presentation controls' : 'Present board'}
+                        data-active={presentationCount > 0} popoverTarget={presentationCount ? presentationMenuId : undefined}
+                        aria-haspopup={presentationCount ? 'dialog' : undefined} disabled={!presentationCount && presentBoardDisabled}
+                        onClick={presentationCount ? undefined : () => presentBoard(tab)}>
+                        <ControlIcon kind="sharing" />
+                        <span className={styles.presentationLabel}>{presentationCount ? presentationLabel : 'Present board'}</span>
+                        {presentationCount > 1 && <span className={styles.presentationCount}>{presentationCount}</span>}
+                    </MeetingControl>}
+                    <span className={styles.srOnly} role="status">
+                        {presentationCount ? presentationLabel + (presentationCount > 1 ? '. Two presentations active.' : '.') : ''}
+                    </span>
+                    {presentationCount > 0 && <div ref={presentationMenu} id={presentationMenuId} popover="auto" role="dialog" tabIndex={-1}
+                        aria-labelledby={presentationMenuId + '-title'} className={styles.presentationMenu} onToggle={positionPresentationMenu}>
+                        <h2 id={presentationMenuId + '-title'}>Presentation controls</h2>
+                        {screenPresentation && <PresentationItem screen
+                            title={sharingScreen ? 'You’re presenting' : screenPresenterLabel} source="Screen share">
+                            {sharingScreen ? <StopPresenting source="screen share" onClick={() => {
+                                presentationMenu.current?.hidePopover();
+                                meeting.toggle('sharing');
+                                shareControl.current?.focus({ preventScroll: true });
+                            }} /> : tab !== 'call' &&
+                                <button type="button" className={styles.presentationButton} onClick={() => {
+                                    presentationMenu.current?.hidePopover();
+                                    openView('call');
+                                }}>View screen</button>}
+                        </PresentationItem>}
+                        {presentation ? <PresentationItem title={presenting ? 'You’re presenting' : presentation.name + ' is presenting'}
+                            source={presentable[presentation.view]}>
+                            {!following && <button type="button" className={styles.presentationButton} onClick={() => {
+                                presentationMenu.current?.hidePopover();
+                                setDismissedPresentation(null);
+                                setPanel(null);
+                            }}>Open board</button>}
+                            {presenting && <StopPresenting source={presentable[presentation.view].toLowerCase()}
+                                disabled={!ready || presentationBusy} onClick={() => {
+                                    presentationMenu.current?.hidePopover();
+                                    presentBoard(null);
+                                }} />}
+                        </PresentationItem> : canPresentBoard && <button type="button" className={styles.presentationButton}
+                            disabled={presentBoardDisabled} onClick={() => {
+                                presentationMenu.current?.hidePopover();
+                                presentBoard(tab);
+                            }}><ControlIcon kind="sharing" /> Present board</button>}
+                    </div>}
                     <MeetingControl kind="copy" label={copied ? 'Meeting link copied' : 'Copy meeting link'}
                         className={styles.headerControl} data-active={copied} onClick={copyLink}>
                         <RoomIcon name="link" size={19} />
@@ -263,26 +321,6 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 </button>
             </nav>
             {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
-            {(sharingScreen || screenPresenters.length > 0) && <PresentationStrip screen
-                title={sharingScreen ? 'You’re presenting' : screenPresenterLabel} source="Screen share">
-                {sharingScreen ? <StopPresenting onClick={() => {
-                    meeting.toggle('sharing');
-                    shareControl.current?.focus({ preventScroll: true });
-                }} /> : tab !== 'call' &&
-                    <button type="button" className={styles.presentationButton} onClick={() => openView('call')}>View screen</button>}
-            </PresentationStrip>}
-            {presentation ? <PresentationStrip title={presenting ? 'You’re presenting' : presentation.name + ' is presenting'}
-                source={presentable[presentation.view]}>
-                {!following && <button type="button" className={styles.presentationButton}
-                    onClick={() => { setDismissedPresentation(null); setPanel(null); }}>Open board</button>}
-                {presenting && <StopPresenting disabled={!ready || presentationBusy} onClick={() => presentBoard(null)} />}
-            </PresentationStrip> : presentable[tab] && <div className={styles.presentationPrompt}>
-                <button type="button" className={styles.presentationButton}
-                    disabled={!ready || presentationBusy || (tab === 'saved' && !savedBoardId)}
-                    onClick={() => presentBoard(tab)}>
-                    <ControlIcon kind="sharing" /> Present board
-                </button>
-            </div>}
             {presentationError && <p className={styles.feedback} role="alert">{presentationError}</p>}
             <div className={styles.body} data-panel={!!panel}>
                 <div className={styles.stage}>
