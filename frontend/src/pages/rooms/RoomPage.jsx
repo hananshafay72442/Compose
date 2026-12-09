@@ -12,12 +12,14 @@ import styles from './RoomPage.module.css';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import MobileRoomActions from '../../features/rooms/MobileRoomActions';
 import directory from '../../layouts/dashboard/MobileDirectory.module.css';
+import { filterRoomDirectory } from './roomDirectory';
 
 const PRESENCE_REFRESH_MS = 30_000;
 
 function ActiveRoomMembers({ presence }) {
     if (!presence?.members.length) return null;
-    const { count, members } = presence;
+    const count = presence.count;
+    const members = presence.members.slice(0,2);
     const extra = count - members.length;
     const names = members.map(member => member.name).join(', ');
     const label = `${count} active ${count === 1 ? 'member' : 'members'}: ${names}${extra > 0 ? ` and ${extra} more` : ''}`;
@@ -40,7 +42,7 @@ function MobileRoomList({ rooms }) {
                     <div className={styles.mobileRoomSummary}>
                         <div className={styles.mobileRoomCopy}>
                             {room.description && <p className={styles.roomDescription}>{room.description}</p>}
-                            <span className={styles.mobileRoomMeta}>{roomType(room.preset).label} , {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                            <span className={styles.mobileRoomMeta}>{roomType(room.preset).label}, {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
                         </div>
                         {room.activeMembers?.members?.length > 0 && <div className={styles.mobilePresence}>
                             <span className={styles.presenceLabel} aria-hidden="true">Active now</span>
@@ -131,7 +133,7 @@ export default function RoomPage({ mobile = false }) {
         };
     }, [attempt]);
 
-    const filtered = rooms?.filter(room => (type === 'all' || room.preset === type) && (mobile || ownership === 'all' || (ownership === 'owned' ? room.isOwner : !room.isOwner)) && `${room.roomName} ${room.description || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+    const filtered = rooms ? filterRoomDirectory(rooms, {query,type,ownership:mobile?'all':ownership}) : null;
 
     return (
         <section className={styles.page} data-mobile={mobile || undefined}>
@@ -141,15 +143,13 @@ export default function RoomPage({ mobile = false }) {
                     {!mobile && <p>Find your study groups and project spaces.</p>}
                 </div>
                 {mobile ? <MobileRoomActions /> : <div className={styles.actions}>
-                    <Link to="/dashboard/rooms/new" className={styles.newButton}>
-                        <AddIcon /> Create room
-                    </Link>
                     <Link to="/dashboard/rooms/join" className={styles.joinButton}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
                         </svg>
                         Join room
                     </Link>
+                    <Link to="/dashboard/rooms/new" className={styles.newButton}><AddIcon /> Create room</Link>
                 </div>}
             </header>
 

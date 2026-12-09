@@ -343,7 +343,7 @@ function RoomWorkspace({ token }) {
                     </button>
                     <button type="button" onClick={() => isMobile ? setDialog('settings') : navigate(roomUrl('settings'), {preventScrollReset:true})}
                         className={styles.iconButton} aria-label="Room settings" title="Room settings"
-                        aria-haspopup={isMobile ? 'dialog' : undefined} aria-controls="room-info-panel" aria-expanded={dialog === 'settings'}><RoomIcon name="settings" /></button>
+                        aria-haspopup={isMobile ? 'dialog' : undefined} aria-controls={isMobile ? 'room-info-panel' : undefined} aria-expanded={isMobile ? dialog === 'settings' : undefined}><RoomIcon name="settings" /></button>
                     <NotificationBell />
                 </div>
             </header>

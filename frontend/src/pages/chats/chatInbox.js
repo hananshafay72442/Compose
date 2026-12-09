@@ -53,3 +53,8 @@ export function chatTimeLabel(value, zone, now) {
         year: new Date(day).getUTCFullYear() !== new Date(today).getUTCFullYear() ? 'numeric' : undefined,
     });
 }
+
+// Keep the open conversation pinned even when newer messages reorder the inbox.
+export function selectDesktopChat(rows,visible,chosen) {
+    return chosen ? rows.find(row=>row.key===chosen) || null : visible[0] || null;
+}

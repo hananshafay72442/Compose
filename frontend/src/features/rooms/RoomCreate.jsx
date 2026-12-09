@@ -78,8 +78,7 @@ export default function RoomCreate({
 					<p className={styles.roomEyebrow}>New workspace</p>
 					<h1>Create a room</h1>
 					<p className={styles.roomMuted}>
-						Give your group a name and a purpose. We&apos;ll generate a 6-digit
-						token so others can join.
+						Start a shared space for your team. Invite members with a room code after creating it.
 					</p>
 				</header>
 

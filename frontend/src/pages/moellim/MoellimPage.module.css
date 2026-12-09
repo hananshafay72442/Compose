@@ -197,3 +197,5 @@
     .universityOriginalTitle { display:none; }
     .universityDesktopTitle { display:inline; }
 }
+
+.universityHero .universityOriginalTitle,.universityHero .universityDesktopTitle { font:inherit; color:inherit; letter-spacing:inherit; }

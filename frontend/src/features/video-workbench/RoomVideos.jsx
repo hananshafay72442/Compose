@@ -52,8 +52,8 @@ function VideoLibrary({ room, currentUser }) {
   }, [api, linkedId]);
   const available = linkedRecording?.id === linkedId && !recordings?.some(item => item.id === linkedId)
     ? [linkedRecording, ...(recordings || [])] : recordings;
-  const selected = available?.find(item => item.id === (linkedId || selectedId)) || available?.[0];
-  const detail = Boolean(desktop && (linkedId || selectedId));
+  const selected = desktop ? available?.find(item=>item.id===linkedId) : available?.find(item => item.id === (linkedId || selectedId)) || available?.[0];
+  const detail = Boolean(desktop && linkedId);
   const visible = (available || []).filter(item => String(item.title || item.external_id).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   function chooseRecording(id) {
     setSelectedId(id);
@@ -80,7 +80,7 @@ function VideoLibrary({ room, currentUser }) {
     finally { setBusy(false); }
   }
   return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined}>
-    <div className="wb-card-head wb-library-heading"><div><h2>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2><p className="wb-hint">{detail ? 'Review a shared YouTube video and its timestamped notes.' : 'Review YouTube videos and capture timestamped notes.'}</p></div>
+    <div className="wb-card-head wb-library-heading">{desktop ? <div><h2>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2><p className="wb-hint">{detail ? 'Review a shared YouTube video and its timestamped notes.' : 'Review YouTube videos and capture timestamped notes.'}</p></div> : <div><p className="wb-eyebrow">Room YouTube videos</p><h2>Watch, annotate, discuss.</h2></div>}
       {desktop && detail ? <button type="button" className="wb-button wb-button-ghost" onClick={backToVideos}>Back to videos</button> : desktop && canShare ? <button type="button" className="wb-button wb-button-primary" aria-expanded={showShare} onClick={()=>setShowShare(value=>!value)}>{showShare?'Cancel':'Add YouTube video'}</button> : recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>
     {canShare && (!desktop || showShare && !detail) ? <form className="wb-load-form" onSubmit={share}>
       <label className="wb-field wb-load-link"><span>YouTube link</span><input type="url" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" maxLength={1000} disabled={busy} /></label>
@@ -99,6 +99,7 @@ function VideoLibrary({ room, currentUser }) {
         {!visible.length && <p className="wb-hint" role="status">No videos match your search.</p>}
       </> : <>
         {!desktop && <label className="wb-field wb-library-select"><span>Shared YouTube video</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} (Version {item.version})</option>)}</select></label>}
+        {desktop && !selected && <p role="status" className="wb-hint">This video is unavailable or still loading.</p>}
         {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
           focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}
       </>}

@@ -1141,3 +1141,5 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
     .wb-library[data-desktop-video] .wb-notes-list { max-height:min(42dvh,440px); overflow-y:auto; }
     .wb-library[data-desktop-video] .wb-composer { grid-column:2; grid-row:2; }
 }
+
+.wb-library[data-desktop-video] .wb-header-copy .wb-title { font-size:18px; }

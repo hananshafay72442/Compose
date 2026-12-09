@@ -7,7 +7,7 @@ import { roomRequest } from '../../features/rooms/workspaceApi';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import { timeZone } from '../../features/events/eventTime';
 import { RoomIcon } from '../../features/rooms/RoomIdentity';
-import { chatRows, recentChats, chatTimeLabel } from './chatInbox';
+import { chatRows, recentChats, chatTimeLabel, selectDesktopChat } from './chatInbox';
 import styles from './ChatsPage.module.css';
 import directory from '../../layouts/dashboard/MobileDirectory.module.css';
 import { RoomMessaging } from '../../features/messaging';
@@ -126,7 +126,11 @@ export default function ChatsPage({ mobile = false }) {
 function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,setFilter,empty,user,zone}) {
     const [params,setParams] = useSearchParams();
     const chosen = params.get('conversation');
-    const selected = state?.rows.find(row=>row.key===chosen) || (!chosen ? results[0] : null);
+    const selected = selectDesktopChat(state?.rows || [],results,chosen);
+    const firstKey = results[0]?.key;
+    useEffect(()=>{
+        if (!chosen && firstKey) setParams(current=>{const next=new URLSearchParams(current);next.set('conversation',firstKey);next.delete('message');return next;},{replace:true});
+    },[chosen,firstKey,setParams]);
     const token = selected?.room.token;
     const selectedKey = selected?.key;
     const [infoKey,setInfoKey] = useState(null);
@@ -193,7 +197,7 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
             </div>
         </aside>
         <div className={styles.inboxConversation}>
-            {refreshError?.token===token && <p className={styles.inboxError} role="alert">{refreshError.message}</p>}
+            {refreshError && refreshError.token===token && <p className={styles.inboxError} role="alert">{refreshError.message}</p>}
             {workspace && group ? <>
                 <div className={styles.roomContext}><span>{workspace.room.roomName}</span><Link to={selected.url}>Open in room</Link></div>
                 <RoomMessaging room={workspace.room} group={group} members={workspace.members} groups={workspace.groups}

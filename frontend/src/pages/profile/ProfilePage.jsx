@@ -38,7 +38,7 @@ function ProfileForm({ user, saveProfile }) {
         setLeaving(true); setError('');
         try { await signOut(); } catch(err) { setError(err.message); setLeaving(false); }
     }
-    return <div className={desktop.profileGrid}><div className={desktop.profileMain}><div className={styles.profileHead}><ProfileAvatar avatar={avatar} name={name} className={styles.avatar} /><div><h2>{user.name}</h2><p>{user.roomCount} {user.roomCount === 1 ? 'room' : 'rooms'}<span className={desktop.profileEmail}>{user.email}</span></p></div></div>
+    return <div className={desktop.profileGrid}><div className={desktop.profileMain}><h2 className={desktop.desktopDetails}>Personal details</h2><div className={styles.profileHead}><ProfileAvatar avatar={avatar} name={name} className={styles.avatar} /><div><h2>{user.name}</h2><p>{user.roomCount} {user.roomCount === 1 ? 'room' : 'rooms'}<span className={desktop.profileEmail}>{user.email}</span></p></div></div>
         <form className={styles.card} onSubmit={save}>
             <fieldset className={avatarStyles.choices} disabled={busy}><legend>Choose your avatar</legend>
                 {[{ id: null, label: 'Use initials' }, ...avatarOptions].map(option => <label key={option.id || 'initials'} title={option.label}>

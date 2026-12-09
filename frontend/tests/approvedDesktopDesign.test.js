@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { filterRoomDirectory } from '../src/pages/rooms/roomDirectory.js';
+import { selectDesktopChat } from '../src/pages/chats/chatInbox.js';
+
+const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
+
+test('room ownership, type and text filters combine without mutating room lists',()=>{
+    const rooms=[{token:'1',roomName:'Software Engineering',description:'Project',preset:'university',isOwner:true},
+                 {token:'2',roomName:'Project team',description:'Software',preset:'project',isOwner:false}];
+    assert.deepEqual(filterRoomDirectory(rooms,{query:' software ',ownership:'owned'}),[rooms[0]]);
+    assert.deepEqual(filterRoomDirectory(rooms,{query:'project',type:'project',ownership:'joined'}),[rooms[1]]);
+    assert.deepEqual(filterRoomDirectory(rooms,{ownership:'joined',type:'university'}),[]);
+    assert.equal(rooms.length,2);
+});
+
+test('desktop inbox keeps explicit selection after sorting/filtering and never falls back after revocation',()=>{
+    const a={key:'one:1'},b={key:'two:2'};
+    assert.equal(selectDesktopChat([a,b],[b,a],null),b);
+    assert.equal(selectDesktopChat([a,b],[b],a.key),a);
+    assert.equal(selectDesktopChat([b],[b],a.key),null);
+    assert.equal(selectDesktopChat([],[],null),null);
+});
+
+test('desktop rooms retain pointer-origin ripple, reduced motion and real active avatars',()=>{
+    const jsx=read('pages/rooms/RoomPage.jsx'),css=read('pages/rooms/RoomPage.module.css');
+    assert.match(jsx,/onPointerEnter=\{setRoomRippleOrigin\}/);
+    assert.match(jsx,/presence\.members\.slice\(0,2\)/);
+    assert.match(css,/prefers-reduced-motion:reduce/);
+    assert.match(css,/--room-ripple-x/);
+});
+
+test('desktop chats reuse the current messaging component and mobile list',()=>{
+    const page=read('pages/chats/ChatsPage.jsx');
+    assert.match(page,/if \(!mobile\) return <DesktopChats/);
+    assert.match(page,/<RoomMessaging room=\{workspace\.room\}/);
+    assert.match(page,/<MobileChatList/);
+    assert.match(page,/next\.delete\('message'\)/);
+    assert.match(page,/err\.status===401 \|\| err\.status===403 \|\| err\.status===404/);
+});
+
+test('video library uses YouTube links and keeps the existing player consent',()=>{
+    const library=read('features/video-workbench/RoomVideos.jsx'),player=read('features/video-workbench/VideoPlayer.jsx');
+    assert.match(library,/getYoutubeId\(link\.trim\(\)\)/);
+    assert.match(library,/Add YouTube video/);
+    assert.match(library,/desktop \? available\?\.find\(item=>item\.id===linkedId\)/);
+    assert.match(library,/next\.delete\('recording'\)/);
+    assert.match(player,/Load the YouTube player\?/);
+    assert.match(player,/allowedVideo !== videoId/);
+});
+
+test('room creation preview uses real draft values and sends chosen avatar',()=>{
+    const page=read('features/rooms/RoomCreate.jsx'),api=read('features/rooms/roomApi.js');
+    assert.match(page,/aria-label="Room preview"/);
+    assert.match(page,/avatar=\{values\.avatar\}/);
+    assert.match(page,/settings: permissionDraft/);
+    assert.match(api,/preset, avatar, settings/);
+});
+
+test('desktop scoped settings layouts retain the original narrow panel and mobile view',()=>{
+    assert.match(read('features/rooms/RoomDetail.jsx'),/fullPage=\{!isMobile\}/);
+    assert.match(read('features/rooms/RoomSettings.jsx'),/fullPage = false/);
+    assert.match(read('pages/settings/DesktopAccount.module.css'),/@media\(min-width:761px\)/);
+    assert.match(read('pages/admin/AdminProfile.module.css'),/\.details \{ display:none; \}/);
+    assert.match(read('features/meetings/MeetingLobby.jsx'),/Camera and mic are off when you join/);
+});
