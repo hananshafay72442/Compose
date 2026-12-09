@@ -43,6 +43,13 @@ function PresentationStrip({ screen = false, title, source, children }) {
     </div>;
 }
 
+function StopPresenting({ disabled, onClick }) {
+    return <button type="button" className={styles.stopPresenting} aria-label="Stop presenting"
+        disabled={disabled} onClick={onClick}>
+        <span className={styles.stopFull}>Stop presenting</span><span className={styles.stopCompact} aria-hidden="true">Stop</span>
+    </button>;
+}
+
 function MeetingChoices({ title, choices, active, onChoose, onClose }) {
     return <Modal title={title} onClose={onClose} focusField={false}>
         <div className={styles.choices}>
@@ -258,18 +265,17 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
             {(sharingScreen || screenPresenters.length > 0) && <PresentationStrip screen
                 title={sharingScreen ? 'You’re presenting' : screenPresenterLabel} source="Screen share">
-                {sharingScreen ? <button type="button" className={styles.stopPresenting} onClick={() => {
+                {sharingScreen ? <StopPresenting onClick={() => {
                     meeting.toggle('sharing');
                     shareControl.current?.focus({ preventScroll: true });
-                }}>Stop presenting</button> : tab !== 'call' &&
+                }} /> : tab !== 'call' &&
                     <button type="button" className={styles.presentationButton} onClick={() => openView('call')}>View screen</button>}
             </PresentationStrip>}
             {presentation ? <PresentationStrip title={presenting ? 'You’re presenting' : presentation.name + ' is presenting'}
                 source={presentable[presentation.view]}>
                 {!following && <button type="button" className={styles.presentationButton}
                     onClick={() => { setDismissedPresentation(null); setPanel(null); }}>Open board</button>}
-                {presenting && <button type="button" className={styles.stopPresenting} disabled={!ready || presentationBusy}
-                    onClick={() => presentBoard(null)}>Stop presenting</button>}
+                {presenting && <StopPresenting disabled={!ready || presentationBusy} onClick={() => presentBoard(null)} />}
             </PresentationStrip> : presentable[tab] && <div className={styles.presentationPrompt}>
                 <button type="button" className={styles.presentationButton}
                     disabled={!ready || presentationBusy || (tab === 'saved' && !savedBoardId)}

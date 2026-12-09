@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { RoomIcon } from '../rooms/RoomIdentity';
 import styles from './Meeting.module.css';
 
@@ -48,13 +48,102 @@ export function MeetingControl({ label, shortcut, kind, className, children, ...
     </span>;
 }
 
+function DeviceOptions({ kind, label, meeting, ready, shortcut }) {
+    const menuId = useId();
+    const menu = useRef(null);
+    const trigger = useRef(null);
+    const [open, setOpen] = useState(false);
+    const selected = meeting.inputSelection[kind];
+    const enabled = meeting.status[kind];
+    const busy = meeting.inputBusy[kind];
+    const camera = kind === 'camera';
+    const devices = meeting.inputDevices.filter(device => device.kind === (camera ? 'videoinput' : 'audioinput'));
+    const inputs = devices.filter(device => device.deviceId && device.deviceId !== 'default');
+    const defaultLabel = (selected.id === '' && enabled && selected.label)
+        || devices.find(device => device.deviceId === 'default')?.label;
+    const options = [
+        { id: '', name: 'System default', note: defaultLabel },
+        ...inputs.map(({ deviceId, label: name }, index) => ({ id: deviceId, name: name || label + ' ' + (index + 1) })),
+    ];
+    if (selected.id && !options.some(option => option.id === selected.id)) {
+        options.push({ id: selected.id, name: selected.label || 'Selected ' + label.toLowerCase(), note: 'Unavailable', unavailable: true });
+    }
+
+    function positionMenu() {
+        const panel = menu.current;
+        const button = trigger.current;
+        if (!panel?.matches(':popover-open') || !button) return;
+        const anchor = button.getBoundingClientRect();
+        panel.style.left = Math.max(8, Math.min(anchor.left, window.innerWidth - panel.offsetWidth - 8)) + 'px';
+        panel.style.bottom = Math.max(8, window.innerHeight - anchor.top + 9) + 'px';
+        panel.style.maxHeight = Math.max(48, anchor.top - 17) + 'px';
+    }
+
+    useEffect(() => {
+        if (!open) return;
+        window.addEventListener('resize', positionMenu);
+        window.visualViewport?.addEventListener('resize', positionMenu);
+        return () => {
+            window.removeEventListener('resize', positionMenu);
+            window.visualViewport?.removeEventListener('resize', positionMenu);
+        };
+    }, [open]);
+
+    function onToggle(event) {
+        const expanded = (event.newState ?? event.nativeEvent?.newState) === 'open';
+        setOpen(expanded);
+        if (!expanded) return;
+        positionMenu();
+        meeting.refreshDevices();
+        const first = menu.current.querySelector('button[aria-pressed="true"]:enabled') || menu.current.querySelector('button');
+        first?.focus({ preventScroll: true });
+    }
+
+    return <div className={styles.deviceGroup} data-off={!enabled}>
+        <MeetingControl kind={kind + '-options'} label={label + ' options'} className={styles.deviceArrow}
+            ref={trigger} popoverTarget={menuId} aria-expanded={open} aria-controls={menuId}
+            aria-haspopup="dialog" disabled={!ready}>
+            <RoomIcon name="down" size={15} />
+        </MeetingControl>
+        <MeetingControl kind={kind} label={'Turn ' + (enabled ? 'off ' : 'on ') + label.toLowerCase()}
+            shortcut={shortcut} data-off={!enabled} disabled={(!ready && !enabled) || busy}
+            onClick={() => meeting.toggle(kind)}>
+            <ControlIcon kind={kind} off={!enabled} />
+        </MeetingControl>
+        <div className={styles.deviceMenu} id={menuId} ref={menu} popover="auto" role="dialog"
+            data-meeting-device-popover aria-labelledby={menuId + '-title'} onToggle={onToggle}>
+            <div className={styles.deviceMenuTitle} id={menuId + '-title'}><ControlIcon kind={kind} /> {label}</div>
+            <div className={styles.deviceOptions}>
+                {options.map(option => <button key={option.id} type="button" aria-pressed={option.id === selected.id}
+                    aria-disabled={busy || undefined} disabled={option.unavailable} onClick={() => {
+                        if (!busy && selected.id !== option.id) meeting.selectInput(kind, option.id);
+                    }}>
+                    <span className={styles.deviceName}><strong>{option.name}</strong>{option.note && <small>{option.note}</small>}</span>
+                    {option.id === selected.id && <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+                        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m5 12 4 4L19 6" />
+                    </svg>}
+                </button>)}
+            </div>
+            {!inputs.length && !defaultLabel && <p className={styles.deviceNote}>
+                Device names appear after you allow {label.toLowerCase()} access.
+            </p>}
+            {camera && meeting.canSwitchCamera && <button type="button" className={styles.deviceSwitch}
+                aria-disabled={busy || undefined} onClick={() => { if (!busy) meeting.switchCamera(); }}>
+                <ControlIcon kind="swap" /> Switch camera
+            </button>}
+            {busy && <p className={styles.deviceNote} role="status">Updating {label.toLowerCase()}…</p>}
+        </div>
+    </div>;
+}
+
 export default function MeetingControls({ meeting, ready, shortcutsEnabled, sharingAvailable, shareControl, chatOpen, unread, sidebarId, onChat, onLeave }) {
     const bar = useRef(null);
     useEffect(() => {
         if (!shortcutsEnabled) return;
         function handleShortcut(event) {
             if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey
-                || event.metaKey || event.shiftKey || event.key.length !== 1 || document.querySelector('dialog[open]')
+                || event.metaKey || event.shiftKey || event.key.length !== 1 || document.querySelector('dialog[open], [data-meeting-device-popover]:popover-open')
                 || event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return;
 
             const shortcut = CSS.escape(event.key.toUpperCase());
@@ -68,44 +157,35 @@ export default function MeetingControls({ meeting, ready, shortcutsEnabled, shar
         return () => document.removeEventListener('keydown', handleShortcut);
     }, [shortcutsEnabled]);
 
-    const { microphone, camera, hand, sharing } = meeting.status;
+    const { hand, sharing } = meeting.status;
     const shortcut = key => shortcutsEnabled ? key : undefined;
 
     return <footer className={styles.footer} aria-label="Call controls">
         <div className={styles.controlRail} ref={bar}>
-            <MeetingControl kind="microphone" label={microphone ? 'Turn off microphone' : 'Turn on microphone'}
-                shortcut={shortcut('m')} data-off={!microphone} disabled={!ready && !microphone}
-                onClick={() => meeting.toggle('microphone')}>
-                <ControlIcon kind="microphone" off={!microphone} />
-            </MeetingControl>
-            <MeetingControl kind="camera" label={camera ? 'Turn off camera' : 'Turn on camera'}
-                shortcut={shortcut('v')} data-off={!camera} disabled={(!ready && !camera) || meeting.switchingCamera}
-                onClick={() => meeting.toggle('camera')}>
-                <ControlIcon kind="camera" off={!camera} />
-            </MeetingControl>
-            {meeting.canSwitchCamera && <MeetingControl kind="swap"
-                label={meeting.switchingCamera ? 'Switching camera…' : 'Switch camera'}
-                disabled={!ready || meeting.switchingCamera} onClick={meeting.switchCamera}>
-                <ControlIcon kind="swap" />
-            </MeetingControl>}
-            {sharingAvailable && <MeetingControl kind="sharing" label={sharing ? 'Stop presenting' : 'Share your screen'} ref={shareControl}
-                shortcut={shortcut('s')} data-active={sharing} disabled={!ready && !sharing}
-                onClick={() => meeting.toggle('sharing')}>
-                <ControlIcon kind="sharing" />
-            </MeetingControl>}
-            <MeetingControl kind="hand" label={hand ? 'Lower hand' : 'Raise hand'}
-                shortcut={shortcut('h')} data-active={hand} disabled={!ready} onClick={() => meeting.toggle('hand')}>
-                <ControlIcon kind="hand" />
-            </MeetingControl>
-            <MeetingControl kind="chat" label={chatOpen ? 'Close meeting chat' : unread ? 'Open meeting chat (unread)' : 'Open meeting chat'}
-                shortcut={shortcut('c')} aria-expanded={chatOpen} aria-controls={sidebarId} onClick={onChat}>
-                <RoomIcon name="chat" size={21} />
-                {unread && <span className={styles.unread} aria-hidden="true" />}
-            </MeetingControl>
-            <MeetingControl kind="leave" label="Leave call" aria-haspopup="dialog" className={styles.leaveControl}
-                onClick={onLeave}>
-                <RoomIcon name="hangup" size={23} />
-            </MeetingControl>
+            <div className={styles.deviceControls}>
+                <DeviceOptions kind="microphone" label="Microphone" meeting={meeting} ready={ready} shortcut={shortcut('m')} />
+                <DeviceOptions kind="camera" label="Camera" meeting={meeting} ready={ready} shortcut={shortcut('v')} />
+            </div>
+            <div className={styles.callActions}>
+                {sharingAvailable && <MeetingControl kind="sharing" label={sharing ? 'Stop presenting' : 'Share your screen'} ref={shareControl}
+                    shortcut={shortcut('s')} data-active={sharing} disabled={!ready && !sharing}
+                    onClick={() => meeting.toggle('sharing')}>
+                    <ControlIcon kind="sharing" />
+                </MeetingControl>}
+                <MeetingControl kind="hand" label={hand ? 'Lower hand' : 'Raise hand'}
+                    shortcut={shortcut('h')} data-active={hand} disabled={!ready} onClick={() => meeting.toggle('hand')}>
+                    <ControlIcon kind="hand" />
+                </MeetingControl>
+                <MeetingControl kind="chat" label={chatOpen ? 'Close meeting chat' : unread ? 'Open meeting chat (unread)' : 'Open meeting chat'}
+                    shortcut={shortcut('c')} aria-expanded={chatOpen} aria-controls={sidebarId} onClick={onChat}>
+                    <RoomIcon name="chat" size={21} />
+                    {unread && <span className={styles.unread} aria-hidden="true" />}
+                </MeetingControl>
+                <MeetingControl kind="leave" label="Leave call" aria-haspopup="dialog" className={styles.leaveControl}
+                    onClick={onLeave}>
+                    <RoomIcon name="hangup" size={23} />
+                </MeetingControl>
+            </div>
         </div>
     </footer>;
 }
