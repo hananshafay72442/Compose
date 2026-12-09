@@ -4,9 +4,13 @@ import { useAccount } from '../../features/account/AccountContext';
 import { listRooms } from '../../features/rooms/roomApi';
 import { roomRequest } from '../../features/rooms/workspaceApi';
 import RoomPicture from '../../features/rooms/avatars/RoomPicture';
+import { timeZone } from '../../features/events/eventTime';
 import { RoomIcon } from '../../features/rooms/RoomIdentity';
-import { chatRows, filterChats, recentChats } from './chatInbox';
+import { chatRows, filterChats, recentChats, chatTimeLabel } from './chatInbox';
 import styles from './ChatsPage.module.css';
+import directory from '../../layouts/dashboard/MobileDirectory.module.css';
+
+const chatFilters = [['all', 'All chats'], ['university', 'University'], ['groups', 'Groups']];
 
 async function fetchChats(signal) {
     const rooms = await listRooms({signal});
@@ -38,27 +42,30 @@ function ChatDate({ lastMessage }) {
     </time>;
 }
 
-function MobileChatList({ chats, userId }) {
-    return <ul className={styles.mobileChats} aria-label="Recent conversations">
+function MobileChatList({ chats, userId, zone }) {
+    const now = new Date();
+    return <ul className={directory.list} role="list" aria-label="Recent conversations">
         {chats.map(({ key, room, group, lastMessage, url }) => <li key={key}>
-            <Link className={styles.mobileChat} to={url}>
-                <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.chatAvatar} />
-                <span className={styles.copy}>
-                    <strong>{group.name}</strong>
+            <Link className={`${directory.row} ${styles.mobileChat}`} to={url}>
+                <RoomPicture avatar={room.avatar} preset={room.preset} className={`${directory.avatar} ${styles.chatAvatar}`} />
+                <span className={styles.chatDetails}>
+                    <span className={styles.chatHeading}>
+                        <strong>{group.name}</strong>
+                        {lastMessage && <time dateTime={lastMessage.createdAt}>{chatTimeLabel(lastMessage.createdAt, zone, now)}</time>}
+                    </span>
                     <small className={styles.chatRoom}>{room.roomName}</small>
                     <ChatPreview lastMessage={lastMessage} userId={userId} />
                 </span>
-                <ChatDate lastMessage={lastMessage} />
-                <RoomIcon name="forward" size={16} />
             </Link>
         </li>)}
     </ul>;
 }
 
 export default function ChatsPage({ mobile = false }) {
-    const {user} = useAccount();
+    const { user, settings } = useAccount();
     const [state,setState] = useState(null);
     const [query,setQuery] = useState('');
+    const [filter, setFilter] = useState('all');
     const [error,setError] = useState('');
     const [attempt,setAttempt] = useState(0);
     useEffect(() => {
@@ -67,14 +74,31 @@ export default function ChatsPage({ mobile = false }) {
             .catch(err => {if (!controller.signal.aborted) {setState(null);setError(err.message || 'Could not load conversations.');}});
         return () => controller.abort();
     }, [attempt]);
-    const results = mobile ? recentChats(state?.rows || [], query) : filterChats(state?.rows || [], query);
+    const results = mobile ? recentChats(state?.rows || [], query, filter) : filterChats(state?.rows || [], query);
+    const empty = query.trim() ? 'No conversations match your search.'
+        : mobile && filter !== 'all' ? 'No conversations in this filter.'
+            : 'No conversations yet. Join or create a room to start chatting.';
     function retry() {setState(null);setError('');setAttempt(n=>n+1);}
-    return <section className={styles.page}>
-        <header><h1>Chats</h1><button type="button" onClick={retry}>Refresh</button></header>
-        <label className={styles.search} data-search-field><span className={styles.srOnly}>Search conversations</span><input type="search" placeholder="Search conversations" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+    return <section className={styles.page} data-mobile={mobile || undefined}>
+        <header><h1>Chats</h1>
+            <button type="button" className={styles.refresh} onClick={retry} disabled={mobile && !state && !error}
+                aria-label={mobile ? 'Refresh chats' : undefined} title={mobile ? 'Refresh chats' : undefined}>
+                {mobile ? <RoomIcon name="refresh" size={20} /> : 'Refresh'}
+            </button>
+        </header>
+        <label className={styles.search} data-search-field>
+            {mobile && <RoomIcon name="search" size={18} />}
+            <span className={styles.srOnly}>Search conversations</span>
+            <input type="search" placeholder="Search conversations" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+        {mobile && (Boolean(state?.rows.length) || filter !== 'all') && <div className={directory.filters}
+            role="group" aria-label="Chat filters">
+            {chatFilters.map(([value, label]) => <button key={value} type="button"
+                aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+        </div>}
         {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <p role="status">Loading conversations…</p> : <>
             {state.failures > 0 && <p role="alert">Some rooms could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
-            {mobile ? <MobileChatList chats={results} userId={user?.id} /> : <>
+            {mobile ? Boolean(results.length) && <MobileChatList chats={results} userId={user?.id} zone={settings?.timezone || timeZone()} /> : <>
                 <h2>Recent conversations</h2>
                 <div className={styles.rows}>{results.map(({ key, room, group, lastMessage, url }) => <Link className={styles.row} to={url} key={key}>
                     <RoomPicture avatar={room.avatar} preset={room.preset} className={styles.avatar} />
@@ -84,7 +108,7 @@ export default function ChatsPage({ mobile = false }) {
                     <ChatDate lastMessage={lastMessage} />
                 </Link>)}</div>
             </>}
-            {!results.length && <p role={mobile ? 'status' : undefined}>{query.trim() ? 'No conversations match your search.' : 'No conversations yet. Join or create a room to start chatting.'}</p>}
+            {!results.length && <p role={mobile ? 'status' : undefined}>{empty}</p>}
         </>}
     </section>;
 }

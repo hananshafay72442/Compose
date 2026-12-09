@@ -11,7 +11,7 @@ import styles from './RoomPage.module.css';
 import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
 import RoomsHeaderArt from './RoomsHeaderArt';
 import MobileRoomActions from '../../features/rooms/MobileRoomActions';
-import { RoomIcon } from '../../features/rooms/RoomIdentity';
+import directory from '../../layouts/dashboard/MobileDirectory.module.css';
 
 const PRESENCE_REFRESH_MS = 30_000;
 
@@ -25,6 +25,32 @@ function ActiveRoomMembers({ presence }) {
         {members.map(member => <ProfileAvatar key={member.id} avatar={member.avatar} name={member.name} className={styles.memberAvatar} />)}
         {extra > 0 && <span className={styles.extraMembers} aria-hidden="true">+{extra}</span>}
     </span>;
+}
+
+function MobileRoomList({ rooms }) {
+    return <ul className={directory.list} role="list" aria-label="Your rooms">
+        {rooms.map(room => <li key={room.token}>
+            <Link to={'/dashboard/rooms/' + room.token} className={`${directory.row} ${styles.mobileRoom}`}>
+                <RoomPicture avatar={room.avatar} preset={room.preset} className={`${directory.avatar} ${styles.roomAvatar}`} />
+                <div className={styles.mobileRoomDetails}>
+                    <div className={styles.mobileRoomHeading}>
+                        <h2>{room.roomName}</h2>
+                        {room.archived ? <small>Archived</small> : room.isOwner && <small>Owner</small>}
+                    </div>
+                    <div className={styles.mobileRoomSummary}>
+                        <div className={styles.mobileRoomCopy}>
+                            {room.description && <p className={styles.roomDescription}>{room.description}</p>}
+                            <span className={styles.mobileRoomMeta}>{roomType(room.preset).label} <span aria-hidden="true">·</span> {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                        </div>
+                        {room.activeMembers?.members?.length > 0 && <div className={styles.mobilePresence}>
+                            <span className={styles.presenceLabel} aria-hidden="true">Active now</span>
+                            <ActiveRoomMembers presence={room.activeMembers} />
+                        </div>}
+                    </div>
+                </div>
+            </Link>
+        </li>)}
+    </ul>;
 }
 
 function setRoomRippleOrigin(event) {
@@ -102,7 +128,7 @@ export default function RoomPage({ mobile = false }) {
 
             {rooms && rooms.length > 0 && <div className={styles.toolbar}>
                 <label data-search-field className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg><input type="search" placeholder="Find a room…" aria-label="Find a room" value={query} onChange={event => setQuery(event.target.value)} /></label>
-                <div className={styles.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>
+                <div className={mobile ? directory.filters : styles.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>
             </div>}
             {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
             : !rooms ? <Skeleton /> : rooms.length === 0 ? (
@@ -112,8 +138,8 @@ export default function RoomPage({ mobile = false }) {
                     <p>Create a room or join your team using the buttons above.</p>
                 </div>
             ) : (
-                <div className={styles.grid} aria-label="Your rooms">
-                    {filtered.map(room => (
+                <div className={mobile ? styles.mobileResults : styles.grid} aria-label={mobile ? undefined : 'Your rooms'}>
+                    {mobile ? Boolean(filtered.length) && <MobileRoomList rooms={filtered} /> : filtered.map(room => (
                         <Link key={room.token} to={'/dashboard/rooms/' + room.token} className={styles.card}
                             onPointerEnter={setRoomRippleOrigin} onPointerDown={setRoomRippleOrigin}>
                             <div className={styles.cardSurface}>
@@ -129,7 +155,7 @@ export default function RoomPage({ mobile = false }) {
                                 <p>{room.description || roomType(room.preset).description}</p>
                                 <div className={styles.meta}>
                                     <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m2 10v-3a6 6 0 0 0-2-4" /></svg>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
-                                    {mobile ? <span className={styles.mobileArrow}><RoomIcon name="forward" size={17} /></span> : <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>}
+                                    <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
                                 </div>
                             </div>
                         </Link>

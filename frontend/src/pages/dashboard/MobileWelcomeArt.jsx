@@ -1,43 +1,73 @@
+import { useId } from 'react';
+
 export default function MobileWelcomeArt({ className }) {
-    return <svg className={className} viewBox="0 0 168 146" fill="none" aria-hidden="true" focusable="false">
-        <ellipse cx="83" cy="128" rx="61" ry="13" fill="var(--brand-base)" opacity=".17" />
-        <g stroke="var(--accent-strong)" strokeWidth="1.05" strokeLinejoin="round" strokeLinecap="round">
-            {/* Cutaway walls and the raised floor. */}
-            <path d="M12 99 83 139 155 99v-6H12Z" fill="var(--accent-highlight)" />
-            <path d="M12 48 83 8v45L12 93Z" fill="var(--surface)" />
-            <path d="m83 8 72 40v45L83 53Z" fill="var(--accent-selection)" />
-            <path d="m12 93 71-40 72 40-72 40Z" fill="var(--accent-soft)" />
-            <path d="m31 104 71-40m-53 50 72-40m-53 50 71-40m-108-1 72 40M49 72l72 40M67 62l72 40"
-                opacity=".19" />
+    const id = useId();
+    const fill = name => `url(#${id}-${name})`;
 
-            {/* Open door and the notes pinned to the far wall. */}
-            <path d="m28 53 35-20v31L28 84Z" fill="var(--brand-spine)" />
-            <path d="m28 53 24 4v31l-24-4Z" fill="var(--brand-top)" />
-            <path d="m54 70 12 7-15 9-13-2Z" fill="var(--brand-base)" opacity=".25" stroke="none" />
-            <path d="M46 71v4" stroke="white" strokeWidth="1.9" />
-            <path d="m102 33 38 22v23l-38-22Z" fill="var(--surface)" />
-            <path d="m107 41 13 7m-13-2 9 5m-9 0 13 7" opacity=".58" />
-            <path d="m125 48 10 6v10l-10-6Z" fill="var(--brand-base)" stroke="none" />
-            <path d="m126 59 7 4" opacity=".58" />
+    return <svg className={className} viewBox="0 0 184 152" fill="none" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id={id + '-platform'} x1="36" y1="85" x2="136" y2="147" gradientUnits="userSpaceOnUse">
+                <stop stopColor="var(--welcome-art-paper)" />
+                <stop offset="1" stopColor="var(--welcome-art-base)" />
+            </linearGradient>
+            <linearGradient id={id + '-paper'} x1="61" y1="49" x2="85" y2="110" gradientUnits="userSpaceOnUse">
+                <stop stopColor="var(--welcome-art-paper)" />
+                <stop offset="1" stopColor="var(--welcome-art-base)" />
+            </linearGradient>
+            <linearGradient id={id + '-cover'} x1="101" y1="46" x2="149" y2="102" gradientUnits="userSpaceOnUse">
+                <stop stopColor="var(--brand-base)" />
+                <stop offset=".54" stopColor="var(--brand-top)" />
+                <stop offset="1" stopColor="var(--brand-spine)" />
+            </linearGradient>
+            <linearGradient id={id + '-light'} x1="100" y1="62" x2="130" y2="102" gradientUnits="userSpaceOnUse">
+                <stop stopColor="white" stopOpacity=".38" />
+                <stop offset="1" stopColor="white" stopOpacity="0" />
+            </linearGradient>
+        </defs>
 
-            {/* Shared desk, laptop and chairs. */}
-            <path d="M74 91v19m27-3v18m25-37v22" strokeWidth="1.8" />
-            <path d="m70 88 27-16 31 18v4l-27 16-31-18Z" fill="var(--accent-highlight)" />
-            <path d="m70 88 27-16 31 18-27 16Z" fill="var(--surface)" />
-            <path d="m84 86 11-7 14 8-11 7Z" fill="var(--accent-selection)" />
-            <path d="m84 86-2-11 11-7 2 11Z" fill="var(--brand-spine)" />
-            <path d="m84 77 7-4" stroke="var(--brand-base)" />
-            <path d="m103 97 8-5 8 4-8 5Z" fill="var(--brand-base)" stroke="none" />
-            <path d="M51 102v12m13-5v12m11-19v11" />
-            <path d="m49 101 12-7 15 8-12 7Z" fill="var(--brand-base)" />
-            <path d="m49 101-2-11 4-2 2 11Z" fill="var(--accent-highlight)" />
-            <path d="M127 108v12m12-19v12m9-6v11" />
-            <path d="m126 108 12-7 11 6-12 7Z" fill="var(--brand-base)" />
-            <path d="m145 105 2-10 4 2-2 10Z" fill="var(--accent-highlight)" />
+        {/* The platform grounds the book and keeps its silhouette clear on both themes. */}
+        <ellipse cx="96" cy="130" rx="76" ry="16" fill="var(--brand-spine)" opacity=".12" />
+        <path d="M16 101v8q0 4 6 7l63 27q8 4 16 0l65-30q6-3 6-7v-8l-79 32Z"
+            fill="var(--accent-highlight)" stroke="var(--accent-border)" />
+        <path d="m22 95 65-29q6-3 12 0l67 28q12 5 0 11l-66 31q-7 3-14 0l-64-28q-13-6 0-13Z"
+            fill={fill('platform')} stroke="var(--accent-border)" />
+        <path d="m78 126 9 4q6 3 12 0l22-10" stroke="var(--brand-base)" strokeOpacity=".38"
+            strokeLinecap="round" strokeWidth="1.4" />
+        <path d="m37 104 56-24 56 23-54 25Z" fill="var(--brand-spine)" opacity=".11" />
+
+        {/* Open folio, with offset page edges and a folded corner on the cover. */}
+        <path d="M47 68q26-16 48-16 22 0 49 17v35q-25-9-49 14-26-10-48-5Z"
+            fill="var(--brand-spine)" stroke="var(--brand-spine)" strokeLinejoin="round" />
+        <path d="M50 64q22-17 45-13l2 61q-25-11-47-4Z"
+            fill="var(--accent-highlight)" stroke="var(--brand-base)" strokeLinejoin="round" strokeWidth="1.35" />
+        <path d="M50 59q23-19 45-12v62q-24-11-45-5Z"
+            fill={fill('paper')} stroke="var(--brand-base)" strokeLinejoin="round" strokeWidth="1.35" />
+        <path d="M95 47q23-11 46 9v36l-12 9q-17-2-34 8Z"
+            fill={fill('cover')} stroke="var(--brand-spine)" strokeLinejoin="round" strokeWidth="1.35" />
+        <path d="M95 47q23-11 46 9v36l-12 9q-17-2-34 8Z" fill={fill('light')} />
+        <path d="M129 101v-8q0-2 3-2l9 1Z" fill="var(--brand-base)" stroke="var(--brand-spine)" strokeLinejoin="round" />
+        <path d="M95 48v61" stroke="var(--brand-spine)" strokeWidth="1.4" />
+
+        <path d="m59 65 3 2 5-6m-8 17 3 2 5-6"
+            stroke="var(--accent-strong)" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M72 61q5-2 13-2m-13 15q5-2 13-1m-25 18q12-6 25-4"
+            stroke="var(--brand-base)" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="m107 67 7-4 9 4-8 5Zm0 5 8 4 8-5v5l-8 5-8-4Z"
+            fill="white" fillOpacity=".88" />
+
+        {/* The floating note echoes Compose’s conversation and task tools. */}
+        <g transform="rotate(10 147 40)">
+            <path d="M131 22h34a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6h-21l-8 5v-5h-5a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6Z"
+                fill="var(--brand-spine)" opacity=".12" transform="translate(1 3)" />
+            <path d="M131 22h34a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6h-21l-8 5v-5h-5a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6Z"
+                fill="var(--welcome-art-paper)" stroke="var(--accent-border)" />
+            <circle cx="136" cy="36" r="5" fill="var(--accent-selection)" />
+            <path d="m134 36 1.5 1.5 2.7-3" stroke="var(--accent-strong)" strokeWidth="1.2"
+                strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M146 34h16m-16 5h11" stroke="var(--brand-base)" strokeWidth="1.6" strokeLinecap="round" />
         </g>
-        <path d="M19 25v10m-5-5h10m132-3v8m-4-4h8" stroke="var(--accent-strong)"
-            strokeWidth="1.25" strokeLinecap="round" opacity=".7" />
-        <circle cx="46" cy="19" r="2" fill="var(--brand-base)" />
-        <circle cx="163" cy="60" r="2.3" fill="var(--brand-base)" />
+        <path d="M42 29v12m-6-6h12" stroke="var(--brand-top)" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="22" cy="65" r="2.4" fill="var(--brand-base)" />
+        <circle cx="91" cy="22" r="2" fill="var(--brand-base)" />
     </svg>;
 }

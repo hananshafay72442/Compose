@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chatRows,filterChats,recentChats} from '../src/pages/chats/chatInbox.js';
+import {chatRows,filterChats,recentChats,chatTimeLabel} from '../src/pages/chats/chatInbox.js';
 const a={token:'room A',roomName:'Engineering'},b={token:'room B',roomName:'Project'};
 test('chat links preserve room/group identity and use existing room chat route',()=>{
     const [row]=chatRows(a,[{id:2,name:'General',lastMessage:null}]);
@@ -33,4 +33,29 @@ test('mobile inbox interleaves individual chats from different rooms by message 
     assert.deepEqual(ids('review'), [2, 4, 1]);
     assert.deepEqual(ids('yesterday'), [1]);
     assert.deepEqual(recentChats(rows, 'no match'), []);
+});
+
+test('mobile chat filters keep matching conversations in their original recency order', () => {
+    const campus = { ...b, preset: 'university' };
+    const rows = [
+        ...chatRows(campus, [
+            { id: 2, name: 'General', isGeneral: true, lastMessage: { id: 3, text: 'Notes' } },
+            { id: 3, name: 'Lecture notes', lastMessage: { id: 1, text: 'Notes' } },
+        ]),
+        ...chatRows(a, [{ id: 4, name: 'Planning', lastMessage: { id: 2, text: 'Notes' } }]),
+    ];
+    const ids = filter => recentChats(rows, 'notes', filter).map(row => row.group.id);
+    assert.deepEqual(ids('university'), [2, 3]);
+    assert.deepEqual(ids('groups'), [4, 3]);
+});
+
+test('mobile chat timestamps use the selected time zone when the date changes', () => {
+    const now = new Date('2026-12-08T19:10:00Z');
+    const earlier = '2026-12-08T18:55:00Z';
+    assert.equal(chatTimeLabel(earlier, 'Asia/Karachi', now), 'Yesterday');
+    assert.equal(chatTimeLabel(earlier, 'UTC', now), new Date(earlier).toLocaleTimeString(undefined, {
+        timeZone: 'UTC', hour: 'numeric', minute: '2-digit',
+    }));
+    assert.match(chatTimeLabel('2025-11-01T12:00:00Z', 'UTC', now), /2025/);
+    assert.equal(chatTimeLabel('invalid', 'UTC', now), '');
 });

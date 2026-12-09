@@ -15,13 +15,13 @@
     border: 1px solid var(--accent-border);
     border-radius: 21px;
     background:
-        radial-gradient(ellipse at 92% 5%, var(--accent-highlight), transparent 68%),
+        radial-gradient(ellipse at 88% 22%, var(--accent-highlight), transparent 65%),
         linear-gradient(140deg, var(--surface), var(--accent-soft));
 }
 
 .welcomeMain {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(85px, 42%);
+    grid-template-columns: minmax(0, 1fr) minmax(88px, 44%);
     align-items: center;
     gap: 5px;
     min-height: 112px;
@@ -45,7 +45,16 @@
     font-weight: 850;
     letter-spacing: -.06em;
 }
-.welcomeArt { display: block; width: 100%; height: auto; min-width: 0; }
+.welcomeArt {
+    --welcome-art-paper: color-mix(in srgb, var(--surface) 84%, white);
+    --welcome-art-base: color-mix(in srgb, var(--accent-selection) 86%, var(--brand-base));
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    max-width: 218px;
+    justify-self: end;
+}
 
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .sectionHead h2 { margin: 0; font: 800 1.12rem/1.25 var(--font-body); letter-spacing: -.03em; }

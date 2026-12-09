@@ -15,7 +15,6 @@
 .heading a {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
     min-height: 44px;
     color: var(--accent-strong);
     font-size: .78rem;
@@ -44,7 +43,7 @@
     background: linear-gradient(115deg, var(--accent-soft), var(--surface) 85%);
 }
 
-.row > svg, .recent > svg { flex: none; color: var(--accent-strong); }
+.row > svg { flex: none; color: var(--accent-strong); }
 .mark {
     display: grid;
     place-items: center;

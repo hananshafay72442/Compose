@@ -212,41 +212,56 @@
     .toolbar { display: grid; gap: 8px; margin: 20px 0 12px; }
     .search { width: 100%; max-width: none; border-radius: 12px; }
     .search input { font-size: 16px; }
-    .filters {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: thin;
-        padding: 2px 2px 5px;
+    .toolbar [role='group'] svg { width: 15px; height: 15px; }
+    .mobileResults { margin-top: 4px; }
+    .mobileRoom { align-items: start; padding-block: 13px; }
+    .mobileRoom .roomAvatar { border-radius: 14px; }
+    .mobileRoomDetails { display: grid; min-width: 0; gap: 4px; }
+    .mobileRoomHeading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
     }
-    .filters button { flex: none; min-height: 44px; white-space: nowrap; font-size: .75rem; }
-    .grid { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
-
-    .cardSurface {
-        display: grid;
-        grid-template-columns: 44px minmax(0, 1fr) minmax(0, auto) 16px;
+    .mobileRoomHeading h2 {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font: 800 .98rem/1.3 var(--font-body);
+    }
+    .mobileRoomHeading small {
+        flex: none;
+        color: var(--text-secondary);
+        font-size: .68rem;
+        font-weight: 750;
+    }
+    .roomDescription {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text-secondary);
+        font-size: .79rem;
+    }
+    .mobileRoomSummary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mobileRoomCopy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+    .mobileRoomMeta { color: var(--text-secondary); font-size: .72rem; overflow-wrap: anywhere; }
+    .mobilePresence { display: grid; justify-items: end; flex: none; gap: 2px; }
+    .presenceLabel {
+        display: inline-flex;
         align-items: center;
-        gap: 5px 11px;
-        min-height: 0;
-        padding: 14px;
-        border-color: var(--border);
-        background: var(--surface);
-        box-shadow: none;
+        gap: 4px;
+        font-size: .65rem;
+        font-weight: 750;
+        white-space: nowrap;
     }
-
-    .cardHeader, .roomIdentity, .meta { display: contents; }
-    .card .icon { grid-area: 1 / 1 / span 2; width: 44px; height: 44px; border-radius: 11px; align-self: start; }
-    .card h2 { grid-area: 1 / 2 / 2 / 4; font: 800 1rem/1.25 var(--font-body); letter-spacing: -.02em; }
-    .badge { grid-area: 2 / 2; color: var(--text-muted); font-size: .75rem; }
-    .roomRole { grid-area: 2 / 3; font-size: .72rem; margin: 0; }
-    .cardSurface > p { grid-area: 3 / 2 / 4 / 4; min-height: 0; margin: 4px 0; }
-    .meta > span:first-child { grid-area: 4 / 2; font-size: .72rem; }
-    .activeMembers { grid-area: 4 / 3; justify-self: end; }
-    .activeMembers .memberAvatar, .extraMembers { width: 22px; height: 22px; min-width: 22px; font-size: .6rem; }
-    .mobileArrow { grid-area: 1 / 4 / span 4; color: var(--accent-strong); }
+    .presenceLabel::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--success); }
+    .mobilePresence .activeMembers .memberAvatar, .mobilePresence .extraMembers {
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        border-color: var(--mobile-canvas, var(--surface));
+    }
+    .mobilePresence .extraMembers { width: auto; }
     .emptyState { border: 1px solid var(--border); background: var(--surface); }
-}
-
-@media (max-width: 360px) {
-    .cardSurface { column-gap: 8px; padding-inline: 10px; }
-    .activeMembers .memberAvatar, .extraMembers { width: 18px; height: 18px; min-width: 18px; }
 }

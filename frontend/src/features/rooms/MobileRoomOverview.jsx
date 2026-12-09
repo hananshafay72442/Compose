@@ -19,7 +19,7 @@ export default function MobileRoomOverview({ workspace, roomUrl }) {
         <section aria-labelledby="mobile-room-conversations">
             <div className={styles.heading}>
                 <h2 id="mobile-room-conversations">Conversations</h2>
-                {recent && <Link to={roomUrl('groups')} preventScrollReset>All chats <RoomIcon name="forward" size={15} /></Link>}
+                {recent && <Link to={roomUrl('groups')} preventScrollReset>All chats</Link>}
             </div>
             <Link className={styles.recent} data-tour="room-conversations" to={recent ? roomUrl('chat', recent.id) : roomUrl('groups')}
                 state={recent ? { fromRoomOverview: true } : undefined} preventScrollReset>
@@ -29,7 +29,6 @@ export default function MobileRoomOverview({ workspace, roomUrl }) {
                     <small>{message ? (message.senderId === workspace.room.userId ? 'You' : message.senderName) + ': ' + message.text
                         : 'No messages yet'}</small>
                 </span>
-                <RoomIcon name="forward" size={18} />
             </Link>
         </section>
 

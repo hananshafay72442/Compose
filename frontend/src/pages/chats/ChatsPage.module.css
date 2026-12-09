@@ -2,7 +2,7 @@
 .page header { display:flex; align-items:center; justify-content:space-between; }
 .page h1 { margin:0; font:700 26px/1.3 var(--font-display); }.page h2 { margin:0; font:700 17px/1.4 var(--font-display); }
 .page p { color:var(--text-muted); font-size:13px; }
-.page button { min-height:44px; padding:6px 12px; border:1px solid var(--border); border-radius:10px; color:var(--accent-strong); background:var(--surface); font:inherit; cursor:pointer; }
+.page button:not([aria-pressed]) { min-height:44px; padding:6px 12px; border:1px solid var(--border); border-radius:10px; color:var(--accent-strong); background:var(--surface); font:inherit; cursor:pointer; }
 .search input { width:100%; min-height:48px; border:1px solid var(--border); background:var(--surface-tinted); color:var(--text); border-radius:12px; padding:10px 14px; font:16px var(--font-body); }
 .rows { display:grid; gap:8px; }
 .row { display:flex; gap:12px; align-items:center; min-height:76px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); text-decoration:none; }
@@ -13,29 +13,24 @@
 .page :is(a,button,input):focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
 
 @media (max-width: 760px) {
-    .page { width: min(100%, 620px); margin-inline: auto; padding: 0; gap: 14px; font-family: var(--font-body); }
-    .page h1 { font: var(--mobile-title); letter-spacing: -.035em; }
-    .page h2 { font: 800 1.05rem/1.3 var(--font-body); }
-    .page button, .search input { background: var(--surface); border-color: var(--border-field); border-radius: 12px; }
-    .page button { font-size: .8rem; font-weight: 750; }
-    .mobileChats { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
-    .mobileChats:empty { display: none; }
-    .mobileChat {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        min-height: 78px;
-        padding: 10px 11px;
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        background: var(--surface);
-        color: var(--text);
-        text-decoration: none;
+    .page[data-mobile] { width: min(100%, 620px); margin-inline: auto; padding: 0; gap: 12px; font-family: var(--font-body); }
+    .page[data-mobile] h1 { font: var(--mobile-title); letter-spacing: -.035em; }
+    .page[data-mobile] .search { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
+    .page[data-mobile] .search input { min-height: 46px; }
+    .page[data-mobile] > header > .refresh {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        padding: 0;
+        border-radius: 12px;
     }
-    .chatAvatar { width: 38px; height: 38px; border-radius: 10px; }
-    .mobileChat strong { font-size: .88rem; font-weight: 800; }
-    .mobileChat .chatRoom { color: var(--accent-strong); font-size: .72rem; font-weight: 750; }
-    .mobileChat time { flex: none; align-self: flex-start; margin-top: 5px; color: var(--text-muted); font-size: .7rem; }
-    .mobileChat > svg { flex: none; color: var(--accent-strong); }
-    .mobileChat:is(:hover, :active) { background: var(--accent-hover); }
+    .refresh:disabled { opacity: .5; cursor: default; }
+    .mobileChat .chatAvatar { border-radius: 50%; }
+    .chatDetails { display: grid; min-width: 0; gap: 3px; }
+    .chatHeading { display: flex; align-items: baseline; justify-content: space-between; min-width: 0; gap: 8px; }
+    .chatHeading strong, .chatDetails small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chatHeading strong { min-width: 0; font-size: .96rem; font-weight: 800; line-height: 1.3; }
+    .chatHeading time { flex: none; color: var(--text-secondary); font-size: .68rem; }
+    .chatDetails small { color: var(--text-secondary); font-size: .8rem; line-height: 1.45; }
+    .chatDetails .chatRoom { color: var(--accent-strong); font-size: .69rem; font-weight: 750; }
 }
