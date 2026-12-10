@@ -12,9 +12,7 @@ export default function VideoLibraryLoading({ detail = false } = {}) {
         <div className="wb-layout">
             <div className="wb-column">
                 <div className="wb-card wb-player-card">
-                    <div className="wb-player-heading"><SkeletonBar width={162} height={18} /><SkeletonBar width={61} height={21} shape="pill" /></div>
                     <SkeletonBar className="wb-video-shell" width="100%" height="auto" />
-                    <div className="wb-player-meta"><SkeletonBar width="64%" height={13} /></div>
                 </div>
             </div>
             <div className="wb-card wb-notes-panel">

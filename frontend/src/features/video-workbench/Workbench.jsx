@@ -24,7 +24,6 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
   const [duration, setDuration] = useState(0);
 
   const recording = initialRecording;
-  const version = recording.version;
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -75,41 +74,14 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
       .map((note) => note.id);
   }, [allNotes, currentTime, duration]);
 
-  const openCount = useMemo(
-    () => notes.filter((note) => !note.resolved).length,
-    [notes]
-  );
   const linked = focusedNote ? allNotes.find(note => note.id === focusedNote) : null;
 
   return (
     <div className="video-workbench">
-      {linked && <button className="wb-text-button" type="button" onClick={() => {
+      {linked && <button className="wb-text-button wb-linked-note" type="button" onClick={() => {
         handleSeek(linked.time);
         document.querySelector(`[data-note-id="${linked.id}"]`)?.scrollIntoView({ block: 'nearest' });
       }}>Jump to linked note{linked.title ? `: ${linked.title}` : ''}</button>}
-      <header className="wb-header">
-        <div className="wb-header-copy">
-          <p className="wb-eyebrow">Review together</p>
-          <h2 className="wb-title">Video review</h2>
-          <p className="wb-subtitle">
-            Review at your own pace. Notes stay attached to this YouTube video version.
-          </p>
-        </div>
-
-        <div className="wb-header-status" aria-live="polite">
-          {recording ? (
-            <>
-              <span className="wb-version-pill">Version {recording.version}</span>
-              <span className="wb-status-text">
-                {notes.length} {notes.length === 1 ? "thread" : "threads"}, {openCount} open
-              </span>
-            </>
-          ) : (
-            <span className="wb-status-text">Load a YouTube video to begin</span>
-          )}
-        </div>
-      </header>
-
       {error && (
         <div className="wb-alert" role="alert">
           <strong>Could not reach the workbench API.</strong> {error}
@@ -124,7 +96,6 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
             currentTime={currentTime}
             duration={duration}
             activeNoteIds={activeNoteIds}
-            version={version}
             recording={recording}
             onTime={setCurrentTime}
             onDuration={setDuration}

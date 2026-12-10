@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, current_app, jsonify, request, g
+import re
+from functools import lru_cache
+from time import monotonic
+from urllib.parse import parse_qs, urlparse
+
+import requests
+from flask import Blueprint, Response, current_app, jsonify, request, g
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, func, case
 
@@ -13,6 +19,28 @@ from ..serializers import recording_to_dict
 from ..utils import as_optional_int, clean_text, json_body
 
 bp = Blueprint("vw_recordings", __name__)
+YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+THUMBNAIL_MAX_BYTES = 256 * 1024
+
+
+@lru_cache(maxsize=128)
+def _fetch_thumbnail(video_id: str, _cache_period: int) -> bytes:
+    # Fetch only the public poster. The browser never contacts YouTube for it.
+    url = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+    try:
+        with requests.get(url, timeout=(2, 3), allow_redirects=False, stream=True) as upstream:
+            if upstream.status_code != 200 or upstream.headers.get("Content-Type") != "image/jpeg":
+                raise ApiError("Thumbnail unavailable.", 404)
+            image = bytearray()
+            for chunk in upstream.iter_content(chunk_size=16 * 1024):
+                image.extend(chunk)
+                if len(image) > THUMBNAIL_MAX_BYTES:
+                    raise ApiError("Thumbnail unavailable.", 404)
+    except requests.RequestException:
+        raise ApiError("Thumbnail unavailable.", 404) from None
+    if not image.startswith(b"\xff\xd8\xff"):
+        raise ApiError("Thumbnail unavailable.", 404)
+    return bytes(image)
 
 
 @bp.get("/recordings")
@@ -64,12 +92,10 @@ def resolve_recording():
         minimum=0,
     )
 
-    import re
-    from urllib.parse import urlparse, parse_qs
     parsed = urlparse(source_url or "")
     video_id = parsed.path.strip("/") if parsed.hostname == "youtu.be" else (
         parsed.path.strip("/").split("/")[-1] if parsed.path.startswith(("/shorts/", "/embed/")) else parse_qs(parsed.query).get("v", [None])[0])
-    if parsed.scheme not in {"https", "http"} or parsed.hostname not in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"} or not re.fullmatch(r"[A-Za-z0-9_-]{11}", external_id) or video_id != external_id:
+    if parsed.scheme not in {"https", "http"} or parsed.hostname not in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"} or not YOUTUBE_ID.fullmatch(external_id) or video_id != external_id:
         raise ApiError("Share a valid YouTube link matching the video.")
     source_url = "https://www.youtube.com/watch?v=" + external_id
     recording = Recording.query.filter_by(room_id=room_id, external_id=external_id, version=version).first()
@@ -115,7 +141,13 @@ def resolve_recording():
 
 @bp.get("/recordings/<int:recording_id>")
 def get_recording(recording_id: int):
-    recording = db.session.get(Recording, recording_id)
-    if recording is None:
-        raise ApiError("Recording not found.", 404)
-    return jsonify({"recording": recording_to_dict(recording)})
+    return jsonify({"recording": recording_to_dict(g.video_recording)})
+
+
+@bp.get("/recordings/<int:recording_id>/thumbnail")
+def get_recording_thumbnail(recording_id: int):
+    video_id = g.video_recording.external_id
+    if not YOUTUBE_ID.fullmatch(video_id):
+        raise ApiError("Thumbnail unavailable.", 404)
+    image = _fetch_thumbnail(video_id, int(monotonic()) // (15 * 60))
+    return Response(image, mimetype="image/jpeg")

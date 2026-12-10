@@ -24,6 +24,8 @@ return {
 
   getRecording: (recordingId) => request(`/api/recordings/${recordingId}`),
 
+  thumbnailUrl: (recordingId) => `/api${root}/recordings/${recordingId}/thumbnail`,
+
   getRecordingNotes: (recordingId, filters = {}) =>
     request(`/api/recordings/${recordingId}/notes${queryString(filters)}`),
 

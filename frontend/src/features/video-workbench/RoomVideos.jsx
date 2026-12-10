@@ -1,8 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router';
 import { VideoProvider, useVideo } from './VideoContext';
 import Workbench from './Workbench';
 import VideoLibraryLoading from './VideoLibraryLoading';
+import VideoThumbnail from './VideoThumbnail';
 import getYoutubeId from './utils/youtube';
 import './workbench.css';
 
@@ -29,6 +30,8 @@ function VideoLibrary({ room, currentUser }) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const headingRef = useRef(null);
+  const returningToLibrary = useRef(false);
   const canShare = !room.archived && (room.effectivePermissions?.share_videos ?? (room.settings.videoSharingMode === 'all' || (admin && room.settings.videoSharingMode === 'admins')));
   useEffect(() => {
     let stopped = false;
@@ -55,6 +58,13 @@ function VideoLibrary({ room, currentUser }) {
   const selected = desktop ? available?.find(item=>item.id===linkedId) : available?.find(item => item.id === (linkedId || selectedId)) || available?.[0];
   const detail = Boolean(desktop && linkedId);
   const visible = (available || []).filter(item => String(item.title || item.external_id).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  useEffect(() => {
+    if (!detail && returningToLibrary.current) {
+      returningToLibrary.current = false;
+      headingRef.current?.focus();
+    }
+  }, [detail]);
+
   function chooseRecording(id) {
     setSelectedId(id);
     if (desktop || linkedId) setParams(current => {
@@ -64,6 +74,7 @@ function VideoLibrary({ room, currentUser }) {
     });
   }
   function backToVideos() {
+    returningToLibrary.current = true;
     setSelectedId(null);
     setParams(current=>{const next=new URLSearchParams(current);next.delete('recording');next.delete('note');return next;});
   }
@@ -80,8 +91,17 @@ function VideoLibrary({ room, currentUser }) {
     finally { setBusy(false); }
   }
   return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined}>
-    <div className="wb-card-head wb-library-heading">{desktop ? <div><h2>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2><p className="wb-hint">{detail ? 'Review a shared YouTube video and its timestamped notes.' : 'Review YouTube videos and capture timestamped notes.'}</p></div> : <div><p className="wb-eyebrow">Room YouTube videos</p><h2>Watch, annotate, discuss.</h2></div>}
-      {desktop && detail ? <button type="button" className="wb-button wb-button-ghost" onClick={backToVideos}>Back to videos</button> : desktop && canShare ? <button type="button" className="wb-button wb-button-primary" aria-expanded={showShare} onClick={()=>setShowShare(value=>!value)}>{showShare?'Cancel':'Add YouTube video'}</button> : recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>
+    <div className="wb-card-head wb-library-heading">
+      {desktop ? <div>
+        <h2 ref={headingRef} tabIndex={-1}>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2>
+        <p className="wb-hint">{detail ? 'Review a shared YouTube video and its timestamped notes.' : 'Review YouTube videos and capture timestamped notes.'}</p>
+      </div> : <div><p className="wb-eyebrow">Room YouTube videos</p><h2>Watch, annotate, discuss.</h2></div>}
+      {desktop && detail ? <button type="button" className="wb-button wb-back-button" onClick={backToVideos}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M19 12H5m7-7-7 7 7 7" />
+        </svg>
+        Back to videos
+      </button> : desktop && canShare ? <button type="button" className="wb-button wb-button-primary" aria-expanded={showShare} onClick={()=>setShowShare(value=>!value)}>{showShare?'Cancel':'Add YouTube video'}</button> : recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>
     {canShare && (!desktop || showShare && !detail) ? <form className="wb-load-form" onSubmit={share}>
       <label className="wb-field wb-load-link"><span>YouTube link</span><input type="url" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" maxLength={1000} disabled={busy} /></label>
       <label className="wb-field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Sprint review" maxLength={255} disabled={busy} /></label>
@@ -93,7 +113,7 @@ function VideoLibrary({ room, currentUser }) {
       {desktop && !detail ? <>
         <label className="wb-field wb-video-search"><span>Search YouTube videos</span><input type="search" value={query} placeholder="Search videos…" onChange={event=>setQuery(event.target.value)}/></label>
         <div className="wb-video-grid">{visible.map(item=><button type="button" className="wb-video-card" key={item.id} onClick={()=>chooseRecording(item.id)}>
-          <span className="wb-video-card-preview" aria-hidden="true"><span>▶</span><small>YouTube</small></span>
+          <span className="wb-video-card-preview"><VideoThumbnail recordingId={item.id} lazy /></span>
           <span className="wb-video-card-copy"><strong>{item.title || item.external_id}</strong><small>Version {item.version}</small><span>Open video →</span></span>
         </button>)}</div>
         {!visible.length && <p className="wb-hint" role="status">No videos match your search.</p>}

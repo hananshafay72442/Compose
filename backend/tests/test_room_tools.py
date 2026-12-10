@@ -1,5 +1,6 @@
 import math
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from flask_migrate import downgrade, upgrade
@@ -97,6 +98,38 @@ class RoomToolsTest(unittest.TestCase):
         self.assertNotEqual(one, two)
         self.write(self.video + f'/recordings/{one}/notes', {'content': 'Version one', 'time': 10})
         self.assertEqual(self.client.get(self.video + f'/recordings/{two}/notes').json['notes'], [])
+
+    def test_video_thumbnail_proxies_only_room_recordings(self):
+        from app.video_workbench.api.recordings import _fetch_thumbnail
+
+        _fetch_thumbnail.cache_clear()
+        self.addCleanup(_fetch_thumbnail.cache_clear)
+        recording = self.share().json['recording']['id']
+        path = self.video + f'/recordings/{recording}/thumbnail'
+        image = b'\xff\xd8\xff\xe0fixture'
+        with patch('app.video_workbench.api.recordings.monotonic', return_value=300), \
+                patch('app.video_workbench.api.recordings.requests.get') as fetch:
+            upstream = fetch.return_value.__enter__.return_value
+            upstream.status_code = 200
+            upstream.headers = {'Content-Type': 'image/jpeg'}
+            upstream.iter_content.return_value = [image]
+            self.sign_in(2)
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.mimetype, response.data), (200, 'image/jpeg', image))
+            self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertEqual(self.client.head(path).status_code, 200)
+            self.sign_in(3)
+            self.assertEqual(self.client.get(path).status_code, 404)
+            second = self.write('/api/room', {'roomName': 'Other'}).json['token']
+            other_path = f'/api/room/{second}/video/recordings/{recording}/thumbnail'
+            self.assertEqual(self.client.get(other_path).status_code, 404)
+            fetch.assert_called_once_with('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+                                          timeout=(2, 3), allow_redirects=False, stream=True)
+
+            _fetch_thumbnail.cache_clear()
+            upstream.status_code = 302
+            self.sign_in(1)
+            self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_whiteboard_live_persistence_retry_and_history(self):
         self.settings(whiteboardEnabled=True)

@@ -40,14 +40,16 @@ test('desktop chats reuse the current messaging component and mobile list',()=>{
     assert.match(page,/err\.status===401 \|\| err\.status===403 \|\| err\.status===404/);
 });
 
-test('video library uses YouTube links and keeps the existing player consent',()=>{
+test('video library shows thumbnails and starts the YouTube player on play',()=>{
     const library=read('features/video-workbench/RoomVideos.jsx'),player=read('features/video-workbench/VideoPlayer.jsx');
     assert.match(library,/getYoutubeId\(link\.trim\(\)\)/);
     assert.match(library,/Add YouTube video/);
     assert.match(library,/desktop \? available\?\.find\(item=>item\.id===linkedId\)/);
     assert.match(library,/next\.delete\('recording'\)/);
-    assert.match(player,/Load the YouTube player\?/);
+    assert.match(library,/<VideoThumbnail recordingId=\{item\.id\} lazy/);
+    assert.match(player,/onClick=\{\(\) => setAllowedVideo\(videoId\)\}/);
     assert.match(player,/allowedVideo !== videoId/);
+    assert.match(player,/autoplay: 1/);
 });
 
 test('room creation preview uses real draft values and sends chosen avatar',()=>{

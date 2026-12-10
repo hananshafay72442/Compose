@@ -31,7 +31,8 @@ def authorize():
         recording = task.source_note.recording if task else None
     if args and (recording is None or recording.room_id != room.id):
         raise RoomAccessError("Recording, note or task not found.", 404)
-    if request.method != "GET":
+    g.video_recording = recording
+    if request.method not in {"GET", "HEAD"}:
         if request.endpoint.endswith("resolve_recording"):
             if not room_permission(room, role, "share_videos", member=member):
                 raise RoomAccessError("Video sharing is restricted to room admins or paused.", 403)
@@ -49,7 +50,7 @@ def access_error(error):
 @video_bp.after_request
 def invalidate(response):
     response.headers["Cache-Control"] = "private, no-store"
-    if request.method != "GET" and response.status_code < 400 and hasattr(g, "video_room"):
+    if request.method not in {"GET", "HEAD"} and response.status_code < 400 and hasattr(g, "video_room"):
         socketio.emit("room:changed", {"area": "video"}, to=f"workspace:{g.video_room.id}")
     return response
 
