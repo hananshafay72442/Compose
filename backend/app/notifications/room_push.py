@@ -41,9 +41,15 @@ def delivery_window(alert, sub, now):
         return None
     room=db.session.get(Room,alert.room_id)
     settings=db.session.get(UserSettings,alert.user_id)
+    member = db.session.get(RoomMember, (alert.room_id, alert.user_id))
     if (not room or room.archived_at or not settings or not settings.notifications_enabled or not settings.push_enabled
-        or not db.session.get(RoomMember,(alert.room_id,alert.user_id)) or db.session.get(RoomAlertSetting,(alert.room_id,alert.user_id))):
+        or not member or db.session.get(RoomAlertSetting,(alert.room_id,alert.user_id))):
         return None
+    if alert.source.get('kind') == 'deadline':
+        from ..models.deadlines import due_since_join
+        deadline = db.session.get(RoomDeadline, alert.source.get('id'))
+        if not deadline or deadline.room_id != room.id or not due_since_join(deadline, member):
+            return None
     if alert.kind in ('message','mention','reply') and alert.source.get('kind') == 'message':
         message = db.session.get(RoomMessage, alert.source.get('id'))
         if not message or message.room_id != room.id or message.deleted_at or message.review_status != 'published':

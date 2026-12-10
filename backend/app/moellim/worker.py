@@ -8,6 +8,7 @@ from ..models.messaging import utc_now
 from ..models.notifications import PushSubscription, UserSettings
 from ..notifications.room_push import push_configured
 from .models import MoodleConnection, MoodleActivity, MoodlePush, existing_activities
+from .deadline_identity import module_link_key
 from .client import Client, cipher, MoodleError
 from .web import WebClient, PREFIX
 from .calendar import CalendarClient, PREFIX as CALENDAR_PREFIX
@@ -110,6 +111,7 @@ def synchronize_due(now=None, user_id=None):
                 submitted = item.pop('submission_state', None)
                 identity = item.pop('_origin_key', None)
                 item['origin_key'] = identity or origin_key(row, item['source_key'])
+                item['link_key'] = module_link_key(item['url'], item['kind'])
                 activity = existing.get(item['source_key'])
                 if activity:
                     for key, value in item.items():

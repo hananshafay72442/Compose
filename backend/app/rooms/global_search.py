@@ -93,8 +93,10 @@ def global_search():
          extra=(RoomMessage.group_id,))
     find('task', RoomTask, RoomTask.title, (RoomTask.title, RoomTask.description),
          lambda i, x: {'view': 'tasks', 'task': i})
+    from ..moellim.sharing import room_deadlines_for
     find('deadline', RoomDeadline, RoomDeadline.title, (RoomDeadline.title, RoomDeadline.description),
-         lambda i, x: {'view': 'deadlines', 'deadline': i})
+         lambda i, x: {'view': 'deadlines', 'deadline': i},
+         conditions=(RoomDeadline.id.in_(room_deadlines_for(g.user.id).with_only_columns(RoomDeadline.id)),))
     find('announcement', Announcements, Announcements.title, (Announcements.title, Announcements.announcement),
          lambda i, x: {'view': 'announcements', 'announcement': i})
     find('video-note', Note, Note.title, (Note.title, Note.content, Recording.title),

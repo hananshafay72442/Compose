@@ -35,9 +35,12 @@ class UniversityMeetingsMigrationTest(unittest.TestCase):
                         db.session.add(MoodleConnection(user_id=user.id, token_ciphertext='fixture',
                                                         remote_user_id=10, display_name='Student',
                                                         details_json='{"source":"calendar"}', sync_failures=2))
-                        db.session.add(MoodleActivity(user_id=user.id, source_key='event:1', kind='event',
-                                                      title='Registration', course='Calendar', description='',
-                                                      url='', due_date=date(2026, 12, 9)))
+                        db.session.execute(text("""
+                            INSERT INTO moodle_activities
+                                (user_id, source_key, kind, title, course, description, url, due_date, created_at, notified)
+                            VALUES (:user_id, 'event:1', 'event', 'Registration', 'Calendar', '', '', :due_date, :now, 0)
+                        """), {'user_id': user.id, 'due_date': date(2026, 12, 9),
+                               'now': datetime.now(timezone.utc).replace(tzinfo=None)})
                     else:
                         room = create_room(user.id, 'Meeting room', '', 'project')
                         db.session.add(RoomMeeting(room_id=room.id, code='existing-meeting', host_id=user.id,
@@ -46,7 +49,7 @@ class UniversityMeetingsMigrationTest(unittest.TestCase):
 
                     upgrade(directory=self.migrations)
                     self.assertEqual(db.session.scalars(text('SELECT version_num FROM alembic_version')).all(),
-                                     ['54a90c12fe31'])
+                                     ['2f4c1e90ab63'])
                     self.assertIn('room_meetings', inspect(db.engine).get_table_names())
                     if original == 'e18b3c41f902':
                         connection = db.session.get(MoodleConnection, user.id)

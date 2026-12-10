@@ -33,11 +33,15 @@ class DeadlineCompletion(db.Model):
 def completed_for(user_id):
     from sqlalchemy import select, exists, or_
     from ..moellim.models import MoodleActivity, UniversityRoomDeadline
+    from ..moellim.sharing import matching_deadline
     local = exists(select(DeadlineCompletion.deadline_id).where(
         DeadlineCompletion.deadline_id == RoomDeadline.id,
         DeadlineCompletion.user_id == user_id)).correlate(RoomDeadline)
-    university = exists(select(UniversityRoomDeadline.id).join(MoodleActivity,
-        MoodleActivity.origin_key == UniversityRoomDeadline.source_key).where(
+    university = exists(select(UniversityRoomDeadline.id).join(MoodleActivity, matching_deadline()).where(
         UniversityRoomDeadline.deadline_id == RoomDeadline.id,
         MoodleActivity.user_id == user_id, MoodleActivity.completed_at.is_not(None))).correlate(RoomDeadline)
     return or_(local, university)
+
+
+def due_since_join(deadline, member):
+    return deadline.due_at >= member.joined_at.replace(tzinfo=None)

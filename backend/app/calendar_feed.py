@@ -8,7 +8,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 from sqlalchemy import select
 
 from .extensions import db
-from .models import CalendarSubscription, Room, RoomDeadline, RoomMember, RoomTask, DeadlineCompletion
+from .models import CalendarSubscription, Room, RoomDeadline, RoomMember, RoomTask
 from .models.messaging import utc_now
 from .rooms.permissions import RoomAccessError, require_room
 
@@ -111,14 +111,20 @@ def feed(key):
              'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
              'X-WR-CALNAME:' + escape('Compose · ' + room.room_name)]
     host = urlsplit(origin()).hostname or 'compose.local'
-    personal_done = set(db.session.scalars(select(DeadlineCompletion.deadline_id).where(
-        DeadlineCompletion.user_id == subscription.user_id)))
+    from .deadlines.routes import load_completions
+    from .moellim.sharing import room_deadlines_for
+
     now = stamp(utc_now())
     for model, kind in ((RoomDeadline, 'deadline'), (RoomTask, 'task')):
-        rows = db.session.scalars(select(model).where(model.room_id == room.id, model.due_at.is_not(None))
-                                  .order_by(model.due_at, model.id))
+        if kind == 'deadline':
+            query = room_deadlines_for(subscription.user_id, room.id)
+        else:
+            query = select(model).where(model.room_id == room.id, model.due_at.is_not(None))
+        rows = db.session.scalars(query.order_by(model.due_at, model.id)).all()
+        if kind == 'deadline':
+            load_completions(rows, subscription.user_id)
         for row in rows:
-            completed = (row.completed_at is not None or row.id in personal_done) if kind == 'deadline' else row.status == 'completed'
+            completed = (row.completed_at is not None or row._completion_status[1] is not None) if kind == 'deadline' else row.status == 'completed'
             title = ('[Completed] ' if completed else '') + row.title
             lines.extend(['BEGIN:VEVENT', f'UID:{kind}-{row.id}@{host}', 'DTSTAMP:' + now,
                           'DTSTART:' + stamp(row.due_at),

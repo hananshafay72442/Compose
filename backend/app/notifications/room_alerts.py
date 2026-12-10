@@ -58,11 +58,13 @@ def generate_deadline_alerts(user, now=None):
                     query = query.where(model.due_at <= now, model.due_at > now - timedelta(hours=24))
             else:
                 query = query.where(model.due_at > now, model.due_at <= now + timedelta(minutes=lead))
-            query = query.where(RoomDeadline.completed_at.is_(None), ~completed_for(user)) if kind == 'deadline' else query.where(
-                RoomTask.assignee_id == user, RoomTask.status != 'completed')
             if kind == 'deadline':
                 from ..moellim.sharing import without_personal_copies
-                query = without_personal_copies(query, user)
+                query = without_personal_copies(query, user).where(
+                    RoomDeadline.due_at >= RoomMember.joined_at, RoomDeadline.completed_at.is_(None),
+                    ~completed_for(user))
+            else:
+                query = query.where(RoomTask.assignee_id == user, RoomTask.status != 'completed')
             rows = list(db.session.scalars(query))
             if kind == 'deadline':
                 from .deadline_schedule import window

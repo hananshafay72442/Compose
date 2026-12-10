@@ -31,6 +31,7 @@ class MoodleActivity(db.Model):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
     source_key: Mapped[str] = mapped_column(String(100))
     origin_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    link_key: Mapped[str | None] = mapped_column(String(64), index=True)
     kind: Mapped[str] = mapped_column(String(30))
     title: Mapped[str] = mapped_column(String(250))
     course: Mapped[str] = mapped_column(String(250))
@@ -73,6 +74,7 @@ class UniversityRoomDeadline(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
     source_key: Mapped[str] = mapped_column(String(100))
+    link_key: Mapped[str | None] = mapped_column(String(64), index=True)
     deadline_id: Mapped[int] = mapped_column(ForeignKey('room_deadlines.id', ondelete='CASCADE'))
 
 

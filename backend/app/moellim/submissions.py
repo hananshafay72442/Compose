@@ -39,13 +39,15 @@ def assignment_path(url, site):
 
 def candidates(user_id):
     rows = [dict(source_key=r.source_key, kind=r.kind, title=r.title, course=r.course,
-                 description=r.description, url=r.url, due_at=r.due_at, _origin_key=r.origin_key)
+                 description=r.description, url=r.url, due_at=r.due_at,
+                 _origin_key=r.origin_key, _stored=True)
             for r in db.session.scalars(select(MoodleActivity).where(
                 MoodleActivity.user_id == user_id, MoodleActivity.kind == 'assignment'))]
     shared = db.session.execute(select(RoomDeadline, UniversityRoomDeadline.source_key)
         .join(UniversityRoomDeadline, UniversityRoomDeadline.deadline_id == RoomDeadline.id)
         .join(RoomMember, RoomMember.room_id == RoomDeadline.room_id)
-        .where(RoomMember.user_id == user_id)).all()
+        .where(RoomMember.user_id == user_id, RoomDeadline.due_at >= RoomMember.joined_at)
+        .order_by(RoomDeadline.due_at.desc(), RoomDeadline.id.desc())).all()
     import re
     for row, identity in shared:
         urls = re.findall(r'https://[^\s<>]+', row.description)
@@ -60,16 +62,23 @@ def candidates(user_id):
 
 def reconcile_web(client, rows, previous, site, now):
     current = {r['source_key']: r for r in rows}
-    extra = {r['source_key']: r for r in previous if r['source_key'] not in current}
-    checks = list({r['url']: r for r in [*extra.values(), *rows] if r['kind'] == 'assignment'}.values())
+    extra, stored = {}, set()
+    for item in previous:
+        key = item['source_key']
+        if item.pop('_stored', False):
+            stored.add(key)
+        if key not in current:
+            extra.setdefault(key, item)
+    checks = {}
+    for item in [*rows, *extra.values()]:
+        if item['kind'] == 'assignment' and (path := assignment_path(item['url'], site)):
+            checks.setdefault(path, []).append(item)
+    checks = list(checks.items())
     # Spread unusually large accounts across sync cycles instead of flooding Moodle.
     if len(checks) > 40:
         offset = (int(now.timestamp()) // 300 * 40) % len(checks)
         checks = (checks + checks)[offset:offset + 40]
-    for item in checks:
-        path = assignment_path(item['url'], site)
-        if not path:
-            continue
+    for path, items in checks:
         try:
             parser = SubmissionStatus()
             parser.feed(client.request('GET', path).text)
@@ -77,8 +86,11 @@ def reconcile_web(client, rows, previous, site, now):
             continue  # Unknown status leaves the last confirmed status intact.
         if parser.status is None:
             continue
-        item['submission_state'] = parser.status
-        if item['source_key'] not in current:
-            rows.append(item)
-            current[item['source_key']] = item
+        personal = [item for item in items
+                    if item['source_key'] in stored or not item['source_key'].startswith('shared:')]
+        for item in personal or items[:1]:
+            item['submission_state'] = parser.status
+            if item['source_key'] not in current:
+                rows.append(item)
+                current[item['source_key']] = item
     return rows

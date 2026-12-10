@@ -73,7 +73,8 @@ def status():
     user = current_user()
     from flask import request
     before = request.args.get('before', type=int)
-    query = select(MoodleActivity).where(MoodleActivity.user_id == user.id, MoodleActivity.kind != 'course')
+    from .sharing import visible_activities
+    query = visible_activities(user.id).where(MoodleActivity.kind != 'course')
     if before:
         query = query.where(MoodleActivity.id < before)
     rows = db.session.scalars(query.order_by(MoodleActivity.id.desc()).limit(51)).all()

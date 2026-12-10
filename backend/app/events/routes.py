@@ -7,7 +7,7 @@ from ..account import current_user, payload, reminder_minutes
 from ..extensions import db, socketio
 from ..models import Room, RoomMember
 from ..models.events import RoomEvent, EventReminderPreference
-from ..models.deadlines import RoomDeadline
+from ..models.deadlines import RoomDeadline, completed_for
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS, require_room
 from ..rooms.permission_policy import room_permission
@@ -206,10 +206,11 @@ def schedule():
                     RoomEvent.room_id.label('room_id'), RoomEvent.title.label('title'),
                     RoomEvent.starts_at.label('at')).where(
         RoomEvent.room_id.in_(ids), RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at >= now)
-    deadlines = select(literal('deadline').label('kind'), RoomDeadline.id.label('id'),
-                       RoomDeadline.room_id.label('room_id'), RoomDeadline.title.label('title'),
-                       RoomDeadline.due_at.label('at')).where(
-        RoomDeadline.room_id.in_(ids), RoomDeadline.completed_at.is_(None))
+    from ..moellim.sharing import room_deadlines_for
+    deadlines = room_deadlines_for(user.id, ids[0] if token else None).with_only_columns(
+        literal('deadline').label('kind'), RoomDeadline.id.label('id'),
+        RoomDeadline.room_id.label('room_id'), RoomDeadline.title.label('title'),
+        RoomDeadline.due_at.label('at')).where(RoomDeadline.completed_at.is_(None), ~completed_for(user.id))
     timeline = (events if kind == 'event' else deadlines if kind == 'deadline' else union_all(events, deadlines)).subquery()
     rows = db.session.execute(select(timeline).order_by(timeline.c.at, timeline.c.kind, timeline.c.id)
                               .offset(offset).limit(limit + 1)).all()

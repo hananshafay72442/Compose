@@ -2,10 +2,11 @@
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import request
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from .extensions import db
 from .models import Room, RoomMember, RoomDeadline, RoomTask, RoomEvent
-from .moellim.models import MoodleActivity, UniversityRoomDeadline
+from .moellim.models import MoodleActivity
+from .moellim.sharing import personal_deadlines_for, room_deadlines_for
 from .rooms.permissions import RoomAccessError
 from .deadlines.routes import load_completions
 
@@ -34,29 +35,21 @@ def calendar_items(user_id, start=None, end=None):
         if start is not None:
             query = query.where(column >= start, column < end)
         return query.order_by(column, model.id)
-    university_query = select(MoodleActivity).where(MoodleActivity.user_id == user_id, MoodleActivity.due_at.is_not(None))
+    university_query = personal_deadlines_for(user_id)
     if start is not None:
         university_query = university_query.where(MoodleActivity.due_at >= start, MoodleActivity.due_at < end)
     university = db.session.scalars(university_query).all()
-    # All identities, even outside this month, so a personalized due date wins.
-    own_origins = set(db.session.scalars(select(MoodleActivity.origin_key).where(
-        MoodleActivity.user_id == user_id, MoodleActivity.origin_key.is_not(None))))
-    mappings = dict(db.session.execute(select(UniversityRoomDeadline.deadline_id, UniversityRoomDeadline.source_key)
-                                      .where(UniversityRoomDeadline.room_id.in_(rooms))).all())
-    deadlines = db.session.scalars(visible(RoomDeadline, RoomDeadline.due_at)).all()
+    deadline_query = room_deadlines_for(user_id, prefer_personal=True)
     # Date-only entries belong to their stored calendar date, across display time zones.
     if start is not None:
-        extra = db.session.scalars(select(RoomDeadline).where(RoomDeadline.room_id.in_(rooms),
-            RoomDeadline.due_date.is_not(None), RoomDeadline.due_at >= start - timedelta(days=2),
-            RoomDeadline.due_at < end + timedelta(days=2))).all()
-        deadlines = list({r.id: r for r in deadlines + extra}.values())
+        deadline_query = deadline_query.where(or_(
+            and_(RoomDeadline.due_at >= start, RoomDeadline.due_at < end),
+            and_(RoomDeadline.due_date.is_not(None), RoomDeadline.due_at >= start - timedelta(days=2),
+                 RoomDeadline.due_at < end + timedelta(days=2))))
+    deadlines = db.session.scalars(deadline_query).all()
     load_completions(deadlines, user_id)
-    result, seen = [], set()
-    def add(row, kind, at, completed, url, room=None, due_date=None, origin=None, description=''):
-        identity = ('university', origin) if origin else (kind, row.id)
-        if identity in seen:
-            return
-        seen.add(identity)
+    result = []
+    def add(row, kind, at, completed, url, room=None, due_date=None, description=''):
         result.append(dict(id=row.id, kind=kind, title=row.title, at=at.isoformat() + 'Z',
             dueDate=due_date.isoformat() if due_date else None, completed=completed,
             category=getattr(row, 'category', kind), url=url,
@@ -65,15 +58,12 @@ def calendar_items(user_id, start=None, end=None):
             endAt=(at + timedelta(minutes=row.duration_minutes)).isoformat() + 'Z' if kind == 'event' else None))
     for row in university:
         add(row, 'university', row.due_at, row.completed_at is not None,
-            f'/dashboard/university?activity={row.id}', origin=row.origin_key, description=row.description)
+            f'/dashboard/university?activity={row.id}', description=row.description)
     for row in deadlines:
-        origin = mappings.get(row.id)
-        if origin in own_origins:
-            continue
         room = rooms[row.room_id]
         completed = row.completed_at is not None or row._completion_status[1] is not None
         add(row, 'deadline', row.due_at, completed,
-            f'/dashboard/rooms/{room.token}?view=deadlines&deadline={row.id}', room, row.due_date, origin, row.description)
+            f'/dashboard/rooms/{room.token}?view=deadlines&deadline={row.id}', room, row.due_date, row.description)
     for row in db.session.scalars(visible(RoomTask, RoomTask.due_at).where(RoomTask.due_at.is_not(None))):
         room = rooms[row.room_id]
         add(row, 'task', row.due_at, row.status == 'completed',

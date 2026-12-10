@@ -192,17 +192,21 @@ def calendar(token):
     end = (start + timedelta(days=32)).replace(day=1)
     start, end = [boundary.replace(tzinfo=zone).astimezone(timezone.utc).replace(tzinfo=None)
                   for boundary in (start, end)]
-    from ..models import DeadlineCompletion
-    personal_done = set(db.session.scalars(select(DeadlineCompletion.deadline_id).where(DeadlineCompletion.user_id == member.user_id)))
+    from ..deadlines.routes import load_completions
+    from ..moellim.sharing import room_deadlines_for
+
     entries = []
     for model, time, kind in ((RoomTask, RoomTask.due_at, "task"),
                               (RoomDeadline, RoomDeadline.due_at, "deadline")):
-        query = select(model).where(model.room_id == room.id, time >= start, time < end)
-        for row in db.session.scalars(query.order_by(time, model.id)):
+        query = room_deadlines_for(member.user_id, room.id) if kind == 'deadline' else select(model).where(model.room_id == room.id)
+        rows = db.session.scalars(query.where(time >= start, time < end).order_by(time, model.id)).all()
+        if kind == 'deadline':
+            load_completions(rows, member.user_id)
+        for row in rows:
             suffix = f"view={kind}s&{kind}={row.id}"
             entries.append({"id": row.id, "kind": kind, "title": row.title, "category": getattr(row, "category", kind),
                             "at": getattr(row, time.key).isoformat() + "Z",
-                            "completed": (row.completed_at is not None or row.id in personal_done) if kind == "deadline" else row.status == "completed",
+                            "completed": (row.completed_at is not None or row._completion_status[1] is not None) if kind == "deadline" else row.status == "completed",
                             "url": f"/dashboard/rooms/{token}?{suffix}"})
     return {"items": sorted(entries, key=lambda row: row["at"])}
 
