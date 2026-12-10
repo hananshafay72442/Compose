@@ -1,4 +1,4 @@
-import { lazy, memo, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import LazyPanel from '../../components/LazyPanel';
@@ -9,6 +9,8 @@ import MeetingChat from './MeetingChat';
 import { ParticipantLoadingTile } from './MeetingLoading';
 import RoomViewLoading, { BoardLoading } from '../rooms/RoomViewLoading';
 import MeetingControls, { ControlIcon, MeetingControl } from './MeetingControls';
+import { CallAudio, CallAvatar, CallVideo } from './MeetingMedia';
+import { playCallAudio, useSpeaking } from './meetingAudio';
 import { useMeeting } from './useMeeting';
 import styles from './Meeting.module.css';
 
@@ -63,22 +65,6 @@ function MeetingChoices({ title, choices, active, onChoose, onClose }) {
     </Modal>;
 }
 
-const Stream = memo(function Stream({ stream, muted, visual, onPlaybackBlocked }) {
-    const player = useRef(null);
-    const [hasFrames, setHasFrames] = useState(false);
-    useEffect(() => {
-        const element = player.current;
-        element.srcObject = stream ?? null;
-        if (stream) element.play().catch(error => {
-            if (error.name === 'NotAllowedError' && !muted && element.srcObject === stream)
-                onPlaybackBlocked(element);
-        });
-        return () => { element.srcObject = null; };
-    }, [stream, muted, onPlaybackBlocked]);
-    return <video ref={player} autoPlay playsInline muted={muted} className={styles.video}
-        data-visible={visual && hasFrames} onResize={event => setHasFrames(event.currentTarget.videoWidth > 0)} />;
-});
-
 export default function Meeting({ token, meetingId, room, members, revision, canEnd, backUrl, onRefresh }) {
     const meeting = useMeeting(token, meetingId);
     const [params] = useSearchParams();
@@ -109,12 +95,26 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const [notice, setNotice] = useState('');
     const [copied, setCopied] = useState(false);
     const [link, setLink] = useState('');
-    const [blocked, setBlocked] = useState(false);
-    const blockedPlayers = useRef(new Set());
-    const markPlaybackBlocked = useCallback(element => {
-        blockedPlayers.current.add(element);
-        setBlocked(true);
+    const [blockedPlayers, setBlockedPlayers] = useState(() => new Set());
+    const markPlaybackBlocked = useCallback((element, blocked) => {
+        setBlockedPlayers(previous => {
+            if (previous.has(element) === blocked) return previous;
+            const next = new Set(previous);
+            if (blocked) next.add(element);
+            else next.delete(element);
+            return next;
+        });
     }, []);
+    const microphones = useMemo(() => {
+        const tracks = new Map();
+        for (const [id, person] of Object.entries(meeting.people)) {
+            const track = id === meeting.self ? meeting.localMedia.audio :
+                person.microphone ? meeting.streams[id]?.getAudioTracks()[0] : null;
+            if (track) tracks.set(id, track);
+        }
+        return tracks;
+    }, [meeting.people, meeting.self, meeting.localMedia.audio, meeting.streams]);
+    const { speaking, resume: resumeMeter } = useSpeaking(microphones);
     const ready = meeting.connection === 'connected';
     const ended = meeting.connection === 'ended';
     const people = Object.values(meeting.people);
@@ -215,15 +215,10 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     }
 
     function unmutePlayback() {
-        const elements = [...blockedPlayers.current].filter(element => element.isConnected && element.srcObject);
-        blockedPlayers.current.clear();
-        setBlocked(false);
-        elements.forEach(element => element.play().catch(error => {
-            if (error.name === 'NotAllowedError' && element.isConnected) markPlaybackBlocked(element);
-        }));
+        blockedPlayers.forEach(element => playCallAudio(element, markPlaybackBlocked));
     }
 
-    return <section className={styles.meeting} aria-label="Room meeting">
+    return <section className={styles.meeting} aria-label="Room meeting" onClickCapture={resumeMeter} onKeyDownCapture={resumeMeter}>
         <header className={styles.header}>
             <div className={styles.identity}>
                 <span className={styles.meetingMark}><RoomIcon name="meeting" size={20} /></span>
@@ -322,7 +317,11 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                     <RoomIcon name="tools" size={17} /> <span>Tools</span><RoomIcon name="down" size={13} />
                 </button>
             </nav>
-            {blocked && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
+            {Object.entries(meeting.streams).map(([id, stream]) => {
+                const track = stream.getAudioTracks()[0];
+                return track && <CallAudio key={id} track={track} onBlocked={markPlaybackBlocked} />;
+            })}
+            {blockedPlayers.size > 0 && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
             {presentationError && <p className={styles.feedback} role="alert">{presentationError}</p>}
             <div className={styles.body} data-panel={!!panel}>
                 <div className={styles.stage}>
@@ -330,16 +329,17 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                         {!people.length && <ParticipantLoadingTile />}
                         {sorted.map(person => {
                             const mine = person.id === meeting.self;
-                            const stream = mine ? meeting.preview : meeting.streams[person.id];
+                            const video = mine ? meeting.localMedia.video : meeting.streams[person.id]?.getVideoTracks()[0];
+                            const micOn = mine ? meeting.status.microphone : person.microphone;
                             const state = meeting.peerStates[person.id];
-                            const visible = Boolean(stream && (person.camera || person.sharing || mine && meeting.preview));
+                            const visible = mine ? Boolean(video) : person.camera || person.sharing;
                             return <article className={styles.tile} key={person.id} data-sharing={person.sharing}>
-                                <ProfileAvatar avatar={person.avatar} name={person.name} className={styles.avatar} />
-                                {stream && <Stream stream={stream} muted={mine} visual={visible} onPlaybackBlocked={markPlaybackBlocked} />}
+                                {video && <CallVideo track={video} visible={visible} />}
+                                <CallAvatar person={person} speaking={speaking.has(person.id) && speaking.get(person.id) === microphones.get(person.id)} />
                                 <div className={styles.tileLabel}>
                                     <span>{person.name}</span>{mine && <span className={styles.selfTag}>You</span>}
                                     {person.hand && <span title="Hand raised" aria-label="Hand raised"><ControlIcon kind="hand" /></span>}
-                                    {!person.microphone && <span title="Muted" aria-label="Muted"><ControlIcon kind="microphone" off /></span>}
+                                    {!micOn && <span title="Muted" aria-label="Muted"><ControlIcon kind="microphone" off /></span>}
                                     {person.sharing && <span className={styles.tileStatus}>Sharing</span>}
                                     {(state === 'failed' || state === 'disconnected') &&
                                         <span className={styles.tileStatus}>{state === 'failed' ? 'Media unavailable' : 'Reconnecting media'}</span>}

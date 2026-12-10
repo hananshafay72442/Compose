@@ -157,9 +157,11 @@ class RoomMeetingsTest(unittest.TestCase):
         self.assertEqual(len(snapshot['people']), 2)
         owner.get_received(NAMESPACE)
         member.get_received(NAMESPACE)
-        candidate = {'candidate': 'candidate:test', 'sdpMLineIndex': 0}
+        candidate = {'candidate': 'candidate:test', 'sdpMLineIndex': 0, 'sdpMid': '0', 'usernameFragment': 'next'}
         self.assertTrue(self.emit(member, 'signal', {'to': owner_state['self'], 'candidate': candidate})['ok'])
-        self.assertEqual(owner.get_received(NAMESPACE)[0]['name'], 'meeting:signal')
+        received = owner.get_received(NAMESPACE)[0]
+        self.assertEqual(received['name'], 'meeting:signal')
+        self.assertEqual(received['args'][0]['candidate'], candidate)
         self.assertEqual(member.get_received(NAMESPACE), [])
         self.assertEqual(outsider.get_received(NAMESPACE), [])
 

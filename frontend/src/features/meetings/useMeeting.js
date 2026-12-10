@@ -58,7 +58,7 @@ export function useMeeting(token, id) {
     const [people, setPeople] = useState({});
     const [streams, setStreams] = useState({});
     const [peerStates, setPeerStates] = useState({});
-    const [preview, setPreview] = useState(null);
+    const [localMedia, setLocalMedia] = useState({});
     const [status, setStatus] = useState(OFF);
     const [messages, setMessages] = useState([]);
     const [boardSocket, setBoardSocket] = useState(null);
@@ -99,8 +99,7 @@ export function useMeeting(token, id) {
         }
 
         function syncMedia() {
-            const { video } = tracks();
-            setPreview(video ? new MediaStream([video]) : null);
+            setLocalMedia(tracks());
             media?.update();
             syncStatus();
         }
@@ -417,7 +416,7 @@ export function useMeeting(token, id) {
     }, [token, id, retry]);
 
     return {
-        connection, self, people, streams, peerStates, preview, status, messages, boardSocket, error, canRetry,
+        connection, self, people, streams, peerStates, localMedia, status, messages, boardSocket, error, canRetry,
         presentation, canSwitchCamera, switchingCamera: Boolean(inputBusy.camera),
         inputDevices, inputSelection, inputBusy,
         refreshDevices: () => controller.current?.refreshDevices(),

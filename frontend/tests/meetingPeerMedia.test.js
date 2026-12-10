@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { createPeerMedia } from '../src/features/meetings/peerMedia.js';
+
+test('a stalled call retries once and waits for the matching ICE description', async context => {
+    const originalPeer = globalThis.RTCPeerConnection;
+    const originalStream = globalThis.MediaStream;
+    globalThis.RTCPeerConnection = class {
+        signalingState = 'stable';
+        connectionState = 'new';
+        candidates = [];
+
+        addTransceiver() {}
+        getTransceivers() { return []; }
+        createOffer({ iceRestart } = {}) { return { type: 'offer', sdp: iceRestart ? 'restart' : 'initial' }; }
+        setLocalDescription(description) {
+            this.localDescription = { toJSON: () => description };
+            this.signalingState = 'have-local-offer';
+        }
+        setRemoteDescription(description) {
+            this.remoteDescription = description;
+            this.signalingState = 'stable';
+        }
+        addIceCandidate(candidate) { this.candidates.push(candidate); }
+        close() { this.signalingState = 'closed'; }
+    };
+    globalThis.MediaStream = class {};
+    context.after(() => {
+        globalThis.RTCPeerConnection = originalPeer;
+        globalThis.MediaStream = originalStream;
+    });
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+
+    const sent = [];
+    const states = [];
+    const peer = createPeerMedia({
+        localId: 'a', iceServers: [], tracks: () => ({}),
+        signal: (id, data) => sent.push([id, data]),
+        onMedia() {}, onConnection: (id, state) => states.push([id, state]),
+    });
+    context.after(() => peer.close());
+    const { pc } = peer.ensure('b');
+    await setImmediate();
+
+    peer.receive({ from: 'b', description: { type: 'answer', sdp: 'a=ice-ufrag:first\r\n' } });
+    await setImmediate();
+    context.mock.timers.tick(15000);
+    await setImmediate();
+    assert.deepEqual(sent.map(([, { description }]) => description.sdp), ['initial', 'restart']);
+
+    const candidate = { candidate: 'candidate:fixture', sdpMid: '0', usernameFragment: 'again' };
+    peer.receive({ from: 'b', candidate });
+    await setImmediate();
+    assert.deepEqual(pc.candidates, []);
+
+    peer.receive({ from: 'b', description: { type: 'answer', sdp: 'a=ice-ufrag:again\r\n' } });
+    await setImmediate();
+    assert.deepEqual(pc.candidates, [candidate]);
+    context.mock.timers.tick(15000);
+    await setImmediate();
+    assert.equal(sent.length, 2);
+    assert.deepEqual(states, [['b', 'disconnected'], ['b', 'failed']]);
+});
