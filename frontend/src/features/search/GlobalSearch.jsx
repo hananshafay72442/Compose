@@ -37,7 +37,7 @@ function Glyph({name='search'}) {
 
 function shortcutLabel() {
     const platform = navigator.userAgentData?.platform || navigator.platform || '';
-    return /Mac|iPhone|iPad|iPod/i.test(platform) ? '⌘ K' : 'Ctrl K';
+    return /Mac|iPhone|iPad|iPod/i.test(platform) ? '⌘ K' : 'Ctrl + K';
 }
 
 export function GlobalSearchButton({ field = false }) {
@@ -47,9 +47,12 @@ export function GlobalSearchButton({ field = false }) {
     return <button type="button" className={field ? `${styles.trigger} ${styles.fieldTrigger}` : styles.trigger}
         data-search-trigger={field ? '' : undefined}
         aria-label="Search Compose" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
-        title={'Search Compose (' + shortcut + ')'} onClick={() => openSearch(field)}>
+        title={field ? undefined : `Search Compose (${shortcut})`} onClick={() => openSearch(field)}>
         <Glyph />
-        {field && <><span className={styles.fieldLabel}>Search Compose…</span><kbd aria-hidden="true">{shortcut}</kbd></>}
+        {field && <>
+            <span className={styles.fieldLabel}>Search Compose…</span>
+            <kbd className={styles.fieldShortcut} aria-hidden="true">{shortcut}</kbd>
+        </>}
     </button>;
 }
 
