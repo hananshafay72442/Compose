@@ -59,7 +59,7 @@ export default function RoomConversations({ groups, selected, count, userId, gro
 
 export function RoomInvite({ room, onClose }) {
     const [copyFeedback, setCopyFeedback] = useState(null);
-    const [showQrCode, setShowQrCode] = useState(false);
+    const [showQrCode, setShowQrCode] = useState(true);
     const qrCodeId = useId();
     const inviteCode = room.inviteCode || room.token;
     const inviteUrl = `${window.location.origin}${routePaths.joinRoom}?token=${encodeURIComponent(inviteCode)}`;
@@ -92,8 +92,9 @@ export function RoomInvite({ room, onClose }) {
             </div>}
             <figure id={qrCodeId} className={styles.inviteQr} hidden={!showQrCode}>
                 {showQrCode && <>
+                    {/* The logo's white circle determines which QR modules are covered. */}
                     <QRCodeSVG value={inviteUrl} title="Room invite QR code" size={240} level="H" marginSize={4}
-                        imageSettings={{ src: composeQrMark, width: 42, height: 42, excavate: true }} />
+                        imageSettings={{ src: composeQrMark, width: 42, height: 42, excavate: false }} />
                     <figcaption className={styles.peopleHint}>Scan with your phone’s camera to open the invite.</figcaption>
                 </>}
             </figure>
