@@ -37,7 +37,9 @@ An active meeting expires after eight hours. Its chat and meeting whiteboard are
 
 ### Support email
 
-After verifying the sending domain in Resend, set `RESEND_API_KEY` (a sending-only secret) and `RESEND_FROM_EMAIL=support@createcompose.com` on the Railway application service. Feedback notifications use Resend when the key is configured, retaining the existing support recipient and the signed-in account as Reply-To. Failed sends remain queued for retry; no Gmail fallback is attempted after a Resend failure to avoid duplicate notifications. Removing the Resend key restores the previous Gmail support delivery path. Keep existing Gmail variables for account verification and password reset. No inbound mailbox is created by this configuration.
+After verifying the sending domain in Resend, set `RESEND_API_KEY` (a sending-only secret) and `RESEND_FROM_EMAIL=support@createcompose.com` on the Railway application service. Feedback notifications use Resend when the key is configured, retaining the existing support recipient and the signed-in account as Reply-To. Failed sends remain queued for retry; no Gmail fallback is attempted after a Resend failure to avoid duplicate notifications. Removing the Resend key restores the previous Gmail support delivery path. This setup creates no inbound mailbox. Configure `RESEND_AUTH_FROM_EMAIL` separately for [account verification and password reset](security-and-recovery.md#account-email-via-resend).
+
+For bot checks on public account forms, see [Cloudflare Turnstile](security-and-recovery.md#cloudflare-turnstile).
 
 ### Support administration
 

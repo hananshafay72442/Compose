@@ -1,22 +1,25 @@
 # Architecture
 
-Compose combines a React/Vite frontend, Flask API, SQLAlchemy models and Alembic migrations, a MySQL-compatible database, Flask-Socket.IO, and a Node/Hocuspocus document service.
+Compose uses React and Vite in the browser, Flask and SQLAlchemy for the API, and a MySQL-compatible database with Alembic migrations. Production uses TiDB. A Node gateway routes traffic to Flask and the document collaboration service.
 
 | Location | Responsibility |
 | --- | --- |
-| `frontend/src/app`, `layouts`, `pages` | Routing, application shell and pages |
-| `frontend/src/features` | Feature UI, API calls and local interaction state |
-| `backend/app/auth`, `account` | Authentication, profile and preferences |
-| `backend/app/rooms`, `messaging` | Membership, permissions, moderation, resources and conversations |
-| `backend/app/models` | Shared database models |
-| `backend/migrations` | Versioned schema changes |
-| `collaboration` | Gateway, Yjs/Hocuspocus server and browser bundle |
-| `backend/tests`, `frontend/tests` | Automated regression checks |
+| [Frontend](../frontend/src) | Routes, application shell, pages and feature UI |
+| [Flask application](../backend/app) | Accounts, rooms, permissions, API routes, integrations and workers |
+| [Models](../backend/app/models) and [migrations](../backend/migrations) | Database schema and versioned upgrades |
+| [Collaboration service](../collaboration) | Gateway, Yjs/Hocuspocus server and browser bundle |
+| [Backend tests](../backend/tests) and [frontend tests](../frontend/tests) | Automated regression checks |
 
-The Docker entry point runs migrations, one Gunicorn worker with eight threads, the collaboration processes, and background jobs unless configured otherwise. Socket events mostly invalidate client data; HTTP APIs still authorize reads and writes.
+## Live updates
 
-Documents use Yjs character-level collaboration and short-lived authenticated tickets. Do not horizontally replicate Socket.IO or Hocuspocus without shared coordination and testing.
+Socket.IO handles room update signals and meeting signaling. After many room events, the browser fetches fresh data through authorized HTTP APIs. Meetings use WebRTC for media. Shared documents use Yjs updates, short-lived authorization tickets and a persistence bridge back to Flask.
 
-Room permissions are enforced server-side. Archived rooms are read-only for normal edits; administrators and owners have distinct controls. Database dates generally use UTC; user and room timezones control presentation and relevant activity/reminder calculations.
+The [container entrypoint](../collaboration/start.sh) runs migrations, then starts one Gunicorn worker with 48 threads by default, the collaboration services and background jobs. The current live connection and meeting state depends on a single web worker. Scaling to multiple workers or replicas requires coordination and a new round of testing.
 
-Resource Library files and new chat attachments use bounded database chunks. Downloads spool larger content to temporary disk for delivery; temporary spools are not the durable source. Database backups therefore need to include file-content tables.
+## Data and access
+
+Room roles, membership and capabilities are checked on the server. Archived rooms are read-only for normal edits. Timestamps are generally stored in UTC. User or room timezones control display and relevant activity or reminder calculations.
+
+Resource Library files and new chat attachments use bounded database chunks. Large downloads can spool to temporary disk during delivery. Include file-content tables when backing up the database. Meeting-only chat and whiteboards stay in memory.
+
+[Deployment](operations/deployment.md) · [Testing](testing/README.md)

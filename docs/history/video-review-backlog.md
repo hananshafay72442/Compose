@@ -4,7 +4,7 @@ Reviewed 1 December 2026. This is the persistent task list for the two uploaded 
 
 Sources: `VID_20261130_130728_457.mp4` (security checklist) and `VID_20261130_130516_072.mp4` (legal/accessibility checklist). Recommendations below were extracted from the visible on-screen lists throughout both videos and compared with the available Compose source. Spoken-only qualifications were not transcribed. This was a targeted source review, not a complete live audit.
 
-## Implementation update — 1 December 2026
+## Implementation update (1 December 2026)
 
 Shipped in the follow-up implementation:
 

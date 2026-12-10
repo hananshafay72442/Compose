@@ -1,18 +1,26 @@
 # Compose
 
-A collaborative workspace for project teams, students and study groups. Rooms bring together chat, documents, files, whiteboards, video notes, deadlines and university integrations.
+Compose is a shared workspace for student groups and project teams. Each room brings together chat, documents, files, tasks, deadlines, whiteboards and live meetings. Teams can also connect supported university platforms and GitHub repositories.
 
-## Tech Stack
+[Open Compose](https://createcompose.com)
 
+## Stack
 
-## Installation & Setup
+React and Vite on the frontend, Flask and Socket.IO for the API and live updates, TiDB for storage, Yjs and Hocuspocus for shared documents, and WebRTC for meetings.
 
-- [Local setup](docs/getting-started.md)
+## Getting started
+
+Use Python 3.12, Node.js 24 and a MySQL-compatible database. The [local setup guide](docs/getting-started.md) covers environment settings, migrations and startup.
+
+- [Features](docs/features/README.md)
 - [Architecture](docs/architecture.md)
-- [Railway / Docker deployment](docs/operations/deployment.md)
 - [Testing](docs/testing/README.md)
+- [Deployment](docs/operations/deployment.md)
 - [All documentation](docs/README.md)
 
-Production: https://createcompose.com
+## Contributors
 
-## License & Credits
+- [Hanan Shafay](https://github.com/hananshafay72442)
+- [Mohid Ahmed](https://github.com/MohidAhmed6115)
+
+[MIT License](LICENSE)

@@ -8,9 +8,34 @@ python -m unittest discover -s tests -q
 
 The suite uses disposable fixtures and includes permissions, CSRF, session behavior, room isolation, moderation, messages, events, notifications, university sync and migrations. New upload checks exercise file-type mismatches, durable download after the local directory disappears, and chunk removal. Tests with mocked providers do not establish live external delivery.
 
-From `frontend`, run `npm ci --include=dev`, the Node tests in `tests/`, and `npm run build`. From `collaboration`, install dependencies and run `npm test` and `npm run build:client`.
+From `frontend`:
 
-The Launch checks workflow runs backend regressions and the frontend production build. The [capacity workflow](capacity.md) is manual-only and sends live traffic; do not confuse it with ordinary CI.
+```sh
+npm ci --include=dev
+node --test tests/*.test.js
+npm run build
+```
+
+From `collaboration`:
+
+```sh
+npm install
+npm test
+npm run build:client
+```
+
+## GitHub Actions
+
+| Workflow | Coverage |
+| --- | --- |
+| [Launch checks](../../.github/workflows/launch-checks.yml) | Backend regression suite, onboarding logic, Yjs tests and production builds |
+| [Dependency and regression checks](../../.github/workflows/security.yml) | Frontend Node tests and build, npm and Python dependency audits |
+| [Collaboration regression](../../.github/workflows/collaboration-regression.yml) | Focused realtime, document, messaging and board checks, available for manual runs |
+| [Auth and memory regression](../../.github/workflows/auth-memory-regression.yml) | Auth limits, worker behavior and memory comparison on the testing branch |
+| [Isolated scalability checks](../../.github/workflows/scalability-test.yml) | Bounded HTTP benchmark against disposable data |
+| [Railway capacity](capacity.md) | Opt-in live workload and explicit target, thresholds and cleanup |
+
+[Capacity results](capacity-results.md) records measurements. [University upgrade verification](university-runtime.md) records a migration recovery case.
 
 ## Query scaling checks
 
@@ -34,17 +59,23 @@ These regressions check query behavior and correctness, not latency with 100,000
 
 See [dated capacity results](capacity-results.md) for measurements and their limits. Raw JSON belongs in the harness results folder or workflow artifacts, not among user guides.
 
-## Stability release gate
+## Collaboration stability
 
 The Launch checks workflow now also runs the Yjs/schema regression suite and builds the production collaboration bundle before building the frontend with it. The offline-merge regression simulates a disconnected peer returning after another peer's saved edit, including repeated updates. It does not replace browser-level reconnect and server-restart tests.
 
 The initial collaboration ticket request retries transient transport failures and retryable HTTP responses with capped backoff. It stops on permission errors or navigation away; it does not retry document writes. A failed initial module download may still require a browser reload. The GitHub webhook regression uses mocked commit verification and tests replay and identity isolation. Live GitHub delivery, the ten-user warm-service live update target, database/file restoration, and student acceptance are still outstanding.
 
-## Phase 5 — mobile and accessibility checks
+## Mobile and accessibility
 
 The narrow room document layout keeps a compact room header and document breadcrumb, hides the room tab bar during live editing, and provides horizontally scrollable editing commands and action controls. The document breadcrumb returns to the document list; the normal room tabs return there. No editor command is removed. Mobile dialog sizing, input text sizes, touch targets, safe-area padding, dashboard skip navigation, and reduced-motion handling were improved. These are source-level changes, not a certification of WCAG conformance or browser compatibility.
 
 Manual verification: use 320, 360, 390, 768 and 1024 CSS-pixel widths; test Android Chrome and iOS Safari, portrait/landscape and keyboard open. Verify text selection and format controls, ribbon scrolling, share/export, comments, review sidebar, document back navigation, video timeline seeking and note creation, focus restoration, and 200% zoom. Do not infer actual device results from source regression checks.
+
+## Meetings
+
+Run the [meeting regression tests](../../backend/tests/test_room_meetings.py) for admission, start/end permissions, repeated starts, alerts, reconnect and shared whiteboard state.
+
+On staging, try a project room and a university room with two accounts and separate browser sessions. Verify the lobby with device permissions granted and denied, microphone/camera switching on a phone, screen sharing, reconnect, membership revocation and Leave versus End meeting. Draw on the meeting board from both sessions and confirm that room board edits persist while meeting board edits disappear when the call ends. Check that a room without whiteboard access hides the room board, and verify live device push separately. Use separate networks to check TURN if the deployment provides it.
 
 ## Global search
 

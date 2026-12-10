@@ -45,7 +45,8 @@ member, actor, action and UTC date filters. Existing settings and queues remain.
 
 ## Verification
 
-Review the draft PR and GitHub Actions results before merge. The new tests cover
+The [permission policy tests](../../backend/tests/test_room_permission_policy.py) and
+[member access tests](../../backend/tests/test_member_access.py) cover
 profiles, override precedence, upload approval, duplicate requests, review
 authorization, notifications, role boundaries, General chat, suspension/expiry,
 rejoining, direct event/deadline APIs and whiteboard socket writes. The regular

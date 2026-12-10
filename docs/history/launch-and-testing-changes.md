@@ -1,5 +1,7 @@
 # Launch and testing changes
 
+These are historical launch notes. See the [operations guides](../operations/README.md) for current procedures.
+
 This summary covers the launch-video checklist, testing work and subsequent fixes through 1 December 2026. It distinguishes completed work from checks that remain open.
 
 ## Public launch preparation
@@ -47,9 +49,9 @@ The existing Gmail and Google OAuth credentials were copied from Render to Railw
 
 Real-device push/email delivery, complete mobile acceptance, scored Lighthouse/PageSpeed reports, large-dataset and sustained workload tests, distributed rate limits, comprehensive security review, database restoration, operational alert delivery and rollback drills remain separate work. Search Console ownership/indexing is external account state; adding discovery files alone does not prove indexing. The Google tag is not proof of completed analytics/privacy setup.
 
-See [capacity methods](../testing/capacity.md), [historical capacity results](../testing/capacity-results.md) and [security/recovery](security-and-recovery.md).
+See [capacity methods](../testing/capacity.md), [historical capacity results](../testing/capacity-results.md) and [security/recovery](../operations/security-and-recovery.md).
 
-Password recovery is now implemented with queued Gmail delivery, hashed single-use tokens, 30-minute expiry, session revocation, cooldowns and matching frontend pages. See [security and recovery](security-and-recovery.md#forgotten-passwords) for operational limits. Live mailbox delivery remains unverified.
+Password recovery is now implemented with queued Gmail delivery, hashed single-use tokens, 30-minute expiry, session revocation, cooldowns and matching frontend pages. See [security and recovery](../operations/security-and-recovery.md#forgotten-passwords) for operational limits. Live mailbox delivery remains unverified.
 
 ## Appearance ripple performance
 
