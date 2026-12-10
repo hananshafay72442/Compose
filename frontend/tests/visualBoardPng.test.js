@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveBoardPng } from '../src/features/visual-board/saveBoardPng.js';
 import { straightConnection } from '../src/features/visual-board/straightConnection.js';
+import { placeWhiteboardLabels } from '../src/features/visual-board/whiteboardLabels.js';
 
 test('the PNG exports filtered cards and their connections in either appearance', async context => {
     const text = [];
@@ -9,12 +10,14 @@ test('the PNG exports filtered cards and their connections in either appearance'
     const gradientStops = [];
     const patterns = [];
     const moves = [];
+    const fills = [];
     let curves = 0;
     let clicked = false;
     const drawing = {
         measureText: value => ({ width: value.length * 7 }),
         fillText: value => text.push(value),
-        scale() {}, fillRect() {}, translate() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
+        scale() {}, fillRect() {}, translate() {}, beginPath() {}, arc() {}, stroke() {},
+        fill() { fills.push(this.fillStyle); },
         moveTo: (...point) => moves.push(point),
         lineTo() {}, save() {}, restore() {},
         createRadialGradient: () => ({ addColorStop: (...stop) => gradientStops.push(stop) }),
@@ -41,7 +44,7 @@ test('the PNG exports filtered cards and their connections in either appearance'
     context.after(() => { delete globalThis.document; delete globalThis.Image; });
     const pin = (id, title) => ({ id, title, kind: 'note', group: 'Auth', subheading: 'Google' });
     const board = {
-        pins: [{ ...pin(1, 'Google login'), body: 'First line\nLast line' }, pin(2, 'Create session')],
+        pins: [{ ...pin(1, 'Google login'), body: 'First line\nLast line', color: 'mint' }, pin(2, 'Create session')],
         positions: new Map([[1, { x: -100, y: 20 }], [2, { x: 240, y: 20 }]]),
         threads: [{ pinIds: [1, 2], label: 'Starts the session and queries the account' },
             { pinIds: [1, 3], label: 'filtered out' }],
@@ -78,6 +81,8 @@ test('the PNG exports filtered cards and their connections in either appearance'
     assert.deepEqual(moves.slice(0, 3), [[176, 98], [227, 102.68], [185, 102.68]]);
     assert.equal(canvases.at(-1).width, 24);
     assert.equal(patterns.length, 4);
+    assert.ok(fills.includes('#cdebd7'));
+    assert.ok(fills.includes('#ffdfca'));
 });
 
 test('straight connections clear pin handles and remain visible on overlapping cards', () => {
@@ -88,4 +93,15 @@ test('straight connections clear pin handles and remain visible on overlapping c
     assert.equal(overlap.foreground, true);
     assert.deepEqual(overlap.strokes[0], [{ x: 147, y: 0 }, { x: 225, y: 0 }]);
     assert.equal(straightConnection(first, { x: 136, y: 200 }, true).strokes.length, 2);
+});
+
+test('long Whiteboard labels lift above closely spaced cards and other badges', () => {
+    const cards = [{ x: 0, y: 0, height: 160 }, { x: 345, y: 0, height: 190 }];
+    const midpoint = { x: 309, y: 80 };
+    const labels = placeWhiteboardLabels([
+        { id: 1, label: 'Verify the existing account', midpoint },
+        { id: 2, label: 'Look up the account record', midpoint },
+        { id: 3, label: 'OK', midpoint: { x: 309, y: 130 } },
+    ], cards, ({ id }) => ({ width: id === 3 ? 24 : 180, height: 22 }));
+    assert.deepEqual(labels.map(({ y, lifted }) => [y, lifted]), [[-36, true], [-62, true], [100, false]]);
 });

@@ -5,7 +5,7 @@ import AddIcon from '../../components/icons/AddIcon';
 import { colors, kinds, pinTitle, sourceKinds } from './boardOptions';
 import styles from './VisualBoard.module.css';
 
-export default function PinEditor({ pin, position, heading, subheading, path, members, onClose, onSaved }) {
+export default function PinEditor({ pin, position, heading, subheading, path, members, whiteboard, suggestedColor = 'lavender', onClose, onSaved }) {
     const [kind, setKind] = useState(pin?.kind || 'note');
     const [group, setGroup] = useState(pin?.group ?? heading ?? '');
     const [sources, setSources] = useState(null);
@@ -102,8 +102,8 @@ export default function PinEditor({ pin, position, heading, subheading, path, me
                     maxLength={60} placeholder="Optional" /></label>
                 <label>Subheading<input name="subheading" defaultValue={pin?.subheading ?? subheading ?? ''}
                     disabled={!group.trim()} maxLength={60} placeholder="Optional" /></label>
-                <label>Paper color<select name="color" defaultValue={pin?.color || (kind === 'heading' ? 'paper' : 'lavender')}>
-                    {colors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                <label>Paper color<select name="color" defaultValue={pin?.color || (kind === 'heading' ? 'paper' : suggestedColor)}>
+                    {colors.map(([value, label]) => <option key={value} value={value}>{whiteboard && value === 'paper' ? 'Peach' : label}</option>)}
                 </select></label>
             </fieldset>
             {error && <p role="alert" className={styles.error}>{error}</p>}

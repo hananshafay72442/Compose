@@ -1,6 +1,7 @@
 import { cardWidth } from './boardLayout.js';
-import { kinds, pinTitle } from './boardOptions.js';
+import { kinds, pinTitle, whiteboardCardColor } from './boardOptions.js';
 import { straightConnection } from './straightConnection.js';
+import { placeWhiteboardLabels } from './whiteboardLabels.js';
 
 const paper = { lavender: '#e5d7f5', yellow: '#ffefa7', mint: '#d5efd9', paper: '#f5f3ed' };
 const margin = 36;
@@ -54,7 +55,7 @@ function loadAttachment(pin) {
     return url.origin === window.location.origin ? loadImage(url.href) : null;
 }
 
-function measureCard(ctx, pin, position, image) {
+function measureCard(ctx, pin, position, image, whiteboard) {
     let height = inset;
     const rows = [];
     function add(text, size = 13, weight = 400, color = '#282538') {
@@ -77,7 +78,7 @@ function measureCard(ctx, pin, position, image) {
     for (const task of pin.tasks || []) add(`${task.checked ? '☑' : '☐'} ${task.text}`);
     if (pin.kind !== 'heading' && pin.creatorName) add(`Pinned by ${pin.creatorName}`, 11, 400, '#4d3f63');
     return { ...position, height: Math.max(pin.kind === 'heading' ? 0 : 156, height + inset),
-        color: paper[pin.color] || paper.paper, rows, image, imageY, imageHeight };
+        color: whiteboard ? whiteboardCardColor(pin.color) : (paper[pin.color] || paper.paper), rows, image, imageY, imageHeight };
 }
 
 function threadGeometry(thread, cards, whiteboard) {
@@ -85,7 +86,7 @@ function threadGeometry(thread, cards, whiteboard) {
     if (!a || !b) return null;
     if (whiteboard) {
         const connection = straightConnection(a, b);
-        return connection && { ...connection, ...connection.midpoint, bend: 0, label: thread.label };
+        return connection && { ...connection, id: thread.id, label: thread.label };
     }
     const ax = a.x + cardWidth / 2;
     const bx = b.x + cardWidth / 2;
@@ -154,8 +155,13 @@ function drawLabelLeader(ctx, label, whiteboard) {
 function drawLabel(ctx, label, whiteboard) {
     ctx.beginPath();
     ctx.roundRect(label.x, label.y, label.width, labelHeight, 6);
-    ctx.fillStyle = whiteboard ? '#e8edf4' : '#3d2628';
+    ctx.fillStyle = whiteboard ? '#f8faff' : '#3d2628';
     ctx.fill();
+    if (whiteboard) {
+        ctx.strokeStyle = '#cbd7e2';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
     ctx.fillStyle = whiteboard ? '#304358' : '#fff2df';
     ctx.font = labelFont;
     ctx.fillText(label.text, label.x + 8, label.y + 4);
@@ -203,9 +209,7 @@ function drawCard(ctx, card, whiteboard) {
     if (whiteboard) {
         ctx.beginPath();
         ctx.roundRect(x, y, cardWidth, height, 10);
-        ctx.fillStyle = '#fff';
-        ctx.fill();
-        ctx.fillStyle = `${color}52`;
+        ctx.fillStyle = color;
         ctx.fill();
         ctx.strokeStyle = '#cbd3dc';
         ctx.lineWidth = 1;
@@ -241,20 +245,25 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     if (!ctx) throw new Error('This browser could not create a PNG.');
     const whiteboard = appearance === 'whiteboard';
     const [texture, ...images] = await Promise.all([whiteboard ? null : loadImage(feltTexture), ...pins.map(loadAttachment)]);
-    const cards = new Map(pins.map((pin, index) => [pin.id, measureCard(ctx, pin, positions.get(pin.id), images[index])]));
+    const cards = new Map(pins.map((pin, index) => [pin.id, measureCard(ctx, pin, positions.get(pin.id), images[index], whiteboard)]));
     const bounds = [...cards.values()];
-    const left = Math.min(...bounds.map(card => card.x));
-    const top = Math.min(...bounds.map(card => card.y));
-    const width = Math.max(540, Math.max(...bounds.map(card => card.x + cardWidth)) - left + 2 * margin);
+    const strands = threads.map(thread => threadGeometry(thread, cards, whiteboard)).filter(Boolean);
+    ctx.font = labelFont;
+    const badges = whiteboard ? placeWhiteboardLabels(strands, bounds, ({ label }) => ({
+        width: Math.ceil(ctx.measureText(label).width) + 16, height: labelHeight,
+    })) : [];
+    const items = [...bounds.map(card => ({ ...card, width: cardWidth })), ...badges];
+    const left = Math.min(...items.map(item => item.x));
+    const top = Math.min(...items.map(item => item.y));
+    const width = Math.max(540, Math.max(...items.map(item => item.x + item.width)) - left + 2 * margin);
     const title = heading || 'Visual Board';
     ctx.font = font(28, 700);
     const titleLines = linesFor(ctx, title, width - 2 * margin);
     ctx.font = font(16);
     const subtitleLines = subheading ? linesFor(ctx, subheading, width - 2 * margin) : [];
     const header = 30 + titleLines.length * 38 + subtitleLines.length * 24;
-    const bottom = Math.max(...bounds.map(card => card.y + card.height));
-    const strands = threads.map(thread => threadGeometry(thread, cards, whiteboard)).filter(Boolean);
-    const { labels, extraHeight } = placeThreadLabels(ctx, strands, bounds, {
+    const bottom = Math.max(...items.map(item => item.y + item.height));
+    const { labels, extraHeight } = whiteboard ? { labels: badges, extraHeight: 0 } : placeThreadLabels(ctx, strands, bounds, {
         left: left - margin + 8, right: left + width - margin - 8, top: top - margin, bottom: bottom + margin - 8,
     });
     const height = bottom - top + 2 * margin + header + extraHeight;
@@ -273,7 +282,9 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     ctx.translate(margin - left, header + margin - top);
     const drawConnection = whiteboard ? drawArrow : drawThread;
     for (const strand of strands.filter(connection => !connection.foreground)) drawConnection(ctx, strand);
-    for (const label of labels) drawLabelLeader(ctx, label, whiteboard);
+    for (const label of labels) {
+        if (!whiteboard || label.lifted) drawLabelLeader(ctx, label, whiteboard);
+    }
     for (const card of cards.values()) drawCard(ctx, card, whiteboard);
     for (const strand of strands.filter(connection => connection.foreground)) drawConnection(ctx, strand);
     for (const label of labels) drawLabel(ctx, label, whiteboard);

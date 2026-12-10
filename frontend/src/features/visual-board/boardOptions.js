@@ -4,6 +4,11 @@ export const colors = [
     ['yellow', 'Yellow'],
     ['mint', 'Mint'],
 ];
+const whiteboardPaper = { lavender: '#e5d8f8', paper: '#ffdfca', yellow: '#ffedab', mint: '#cdebd7' };
+
+export function whiteboardCardColor(color) {
+    return whiteboardPaper[color] || whiteboardPaper.paper;
+}
 export const kinds = {
     note: 'Sticky note',
     heading: 'Heading',

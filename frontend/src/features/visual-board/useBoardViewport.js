@@ -41,10 +41,12 @@ export default function useBoardViewport(viewport) {
             setView(initialView);
             return;
         }
-        const left = Math.min(...pins.map(pin => pin.offsetLeft));
-        const top = Math.min(...pins.map(pin => pin.offsetTop));
-        const right = Math.max(...pins.map(pin => pin.offsetLeft + pin.offsetWidth));
-        const bottom = Math.max(...pins.map(pin => pin.offsetTop + pin.offsetHeight));
+        const showLabels = element.closest('[data-appearance="whiteboard"]');
+        const items = showLabels ? [...pins, ...element.querySelectorAll('[data-board-fit-label]')] : pins;
+        const left = Math.min(...items.map(item => item.offsetLeft));
+        const top = Math.min(...items.map(item => item.offsetTop));
+        const right = Math.max(...items.map(item => item.offsetLeft + item.offsetWidth));
+        const bottom = Math.max(...items.map(item => item.offsetTop + item.offsetHeight));
         const width = right - left || cardWidth;
         const height = bottom - top || 156;
         const area = viewArea(element);

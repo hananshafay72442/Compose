@@ -8,7 +8,7 @@ import BoardThreads from './BoardThreads';
 import FeltSurface from './FeltSurface';
 import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
-import { kinds, pinTitle, sourceKinds } from './boardOptions';
+import { colors, kinds, pinTitle, sourceKinds, whiteboardCardColor } from './boardOptions';
 import { clampPosition, nextPinPosition, pinPosition } from './boardLayout';
 import { saveBoardPng } from './saveBoardPng';
 import useBoardData from './useBoardData';
@@ -96,7 +96,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, obs
 
     return <article ref={observePin} className={styles.pin} data-pin-id={pin.id} data-kind={pin.kind}
         data-color={pin.color} data-moving={moving || undefined} data-movable={movable && !busy || undefined}
-        style={{ left: position.x, top: position.y }}
+        style={{ left: position.x, top: position.y, '--whiteboard-paper': whiteboardCardColor(pin.color) }}
         {...(movable ? dragHandlers : {})}
         onContextMenu={event => {
             if (!hasActions || event.target.closest('input, textarea')) return;
@@ -244,6 +244,7 @@ export default function VisualBoard({ room, members, revision }) {
         && (!term || [pinTitle(pin), pin.body, pin.group, pin.subheading, ...(pin.tasks || []).map(task => task.text)]
             .filter(Boolean).join(' ').toLocaleLowerCase().includes(term)));
     const positions = new Map(visible.map(pin => [pin.id, movement?.id === pin.id ? movement : pinPosition(pin)]));
+    const pinsMeasured = visible.every(pin => heights.has(pin.id));
     const titles = new Map(pins.map(pin => [pin.id, pinTitle(pin)]));
     const removable = new Map();
     for (const { id, label, pinIds: [a, b], canRemove } of threads) {
@@ -256,13 +257,13 @@ export default function VisualBoard({ room, members, revision }) {
     const { fitAll, view } = camera;
 
     useEffect(() => {
-        if (!result || initialized.current) return;
+        if (!result || !pinsMeasured || initialized.current) return;
         const frame = requestAnimationFrame(() => {
             initialized.current = true;
             fitAll(viewport.current);
         });
         return () => cancelAnimationFrame(frame);
-    }, [result, fitAll]);
+    }, [result, pinsMeasured, fitAll]);
 
     async function updateBoard(endpoint, method, body) {
         setBusy(true);
@@ -541,6 +542,7 @@ export default function VisualBoard({ room, members, revision }) {
             </div>
         </div>
         {editor && !room.archived && <PinEditor pin={editor.pin} position={editor.position} heading={editor.heading}
+            whiteboard={whiteboard} suggestedColor={whiteboard ? colors[pins.length % colors.length][0] : 'lavender'}
             subheading={editor.subheading} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {
                 if (editor.position) {
