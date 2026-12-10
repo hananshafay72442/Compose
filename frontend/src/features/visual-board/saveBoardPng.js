@@ -4,7 +4,10 @@ import { kinds, pinTitle } from './boardOptions.js';
 const paper = { lavender: '#e5d7f5', yellow: '#ffefa7', mint: '#d5efd9', paper: '#f5f3ed' };
 const margin = 36;
 const inset = 16;
+const feltTexture = new URL('./felt.png', import.meta.url).href;
 const font = (size, weight = 400) => `${weight} ${size}px system-ui, sans-serif`;
+const labelFont = font(12, 650);
+const labelHeight = 24;
 
 function linesFor(ctx, text, width) {
     return String(text).split(/\r?\n/).flatMap(paragraph => {
@@ -30,19 +33,22 @@ function linesFor(ctx, text, width) {
     });
 }
 
-async function loadAttachment(pin) {
-    if (!pin.image) return null;
-    const url = new URL(pin.url, window.location.href);
-    if (url.origin !== window.location.origin) return null;
+async function loadImage(url) {
     const image = new Image();
     image.crossOrigin = 'anonymous';
-    image.src = url.href;
+    image.src = url;
     try {
         await image.decode();
         return image;
     } catch {
         return null;
     }
+}
+
+function loadAttachment(pin) {
+    if (!pin.image) return null;
+    const url = new URL(pin.url, window.location.href);
+    return url.origin === window.location.origin ? loadImage(url.href) : null;
 }
 
 function measureCard(ctx, pin, position, image) {
@@ -71,26 +77,87 @@ function measureCard(ctx, pin, position, image) {
         color: paper[pin.color] || paper.paper, rows, image, imageY, imageHeight };
 }
 
-function drawThread(ctx, thread, cards) {
+function threadGeometry(thread, cards) {
     const [a, b] = thread.pinIds.map(id => cards.get(id));
-    if (!a || !b) return;
+    if (!a || !b) return null;
     const ax = a.x + cardWidth / 2;
     const bx = b.x + cardWidth / 2;
     const x = (ax + bx) / 2;
     const bend = Math.min(82, Math.hypot(ax - bx, a.y - b.y) * .18);
     const y = (a.y + b.y) / 2;
+    return { ax, ay: a.y, bx, by: b.y, x, y, bend, label: thread.label };
+}
+
+function placeThreadLabels(ctx, strands, cards, bounds) {
+    ctx.font = labelFont;
+    const occupied = cards.map(card => ({
+        x: card.x - 5, y: card.y - 11, width: cardWidth + 10, height: card.height + 16,
+    }));
+    const labels = [];
+    let bottom = bounds.bottom;
+    for (const strand of strands) {
+        if (!strand.label) continue;
+        const width = Math.ceil(ctx.measureText(strand.label).width) + 16;
+        const x = Math.max(bounds.left, Math.min(bounds.right - width, strand.x - width / 2));
+        const anchorY = strand.y + strand.bend / 2;
+        const slot = { x, width, height: labelHeight };
+        const offsets = [-30, 8, -58, 36, -86, 64, -114, 92];
+        const y = offsets.map(offset => Math.max(bounds.top, Math.min(bounds.bottom - labelHeight, anchorY + offset)))
+            .find(candidate => occupied.every(box => x >= box.x + box.width || x + width <= box.x
+                || candidate >= box.y + box.height || candidate + labelHeight <= box.y));
+        slot.y = y ?? bottom + 8;
+        if (y === undefined) bottom = slot.y + labelHeight;
+        occupied.push({ ...slot, y: slot.y - 3, height: labelHeight + 6 });
+        labels.push({ ...slot, anchorX: strand.x, anchorY, text: strand.label });
+    }
+    return { labels, extraHeight: bottom - bounds.bottom };
+}
+
+function drawThread(ctx, { ax, ay, bx, by, x, y, bend }) {
     ctx.beginPath();
-    ctx.moveTo(ax, a.y);
-    ctx.quadraticCurveTo(x, y + bend, bx, b.y);
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo(x, y + bend, bx, by);
     ctx.strokeStyle = '#ef887b';
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    if (thread.label) {
-        ctx.font = font(11, 650);
-        ctx.fillStyle = '#fffaf0';
-        ctx.textAlign = 'center';
-        ctx.fillText(thread.label, x, y + bend / 2 + 4);
-        ctx.textAlign = 'left';
+}
+
+function drawLabelLeader(ctx, label) {
+    ctx.beginPath();
+    ctx.moveTo(label.anchorX, label.anchorY);
+    ctx.lineTo(label.x + label.width / 2, label.y + labelHeight / 2);
+    ctx.strokeStyle = '#ef887b';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+}
+
+function drawLabel(ctx, label) {
+    ctx.beginPath();
+    ctx.roundRect(label.x, label.y, label.width, labelHeight, 6);
+    ctx.fillStyle = '#3d2628';
+    ctx.fill();
+    ctx.fillStyle = '#fff2df';
+    ctx.font = labelFont;
+    ctx.fillText(label.text, label.x + 8, label.y + 4);
+}
+
+function drawFelt(ctx, width, height, texture) {
+    // The live panel uses a farthest-corner ellipse and a repeating felt tile.
+    const radiusX = Math.SQRT2 * width * .54;
+    const radiusY = Math.SQRT2 * height;
+    ctx.save();
+    ctx.translate(width * .46, 0);
+    ctx.scale(radiusX, radiusY);
+    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, '#294b39');
+    gradient.addColorStop(.78, '#152f24');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(-width * .46 / radiusX, 0, width / radiusX, height / radiusY);
+    ctx.restore();
+    const pattern = texture && ctx.createPattern(texture, 'repeat');
+    if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(0, 0, width, height);
     }
 }
 
@@ -117,7 +184,7 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('This browser could not create a PNG.');
-    const images = await Promise.all(pins.map(loadAttachment));
+    const [texture, ...images] = await Promise.all([loadImage(feltTexture), ...pins.map(loadAttachment)]);
     const cards = new Map(pins.map((pin, index) => [pin.id, measureCard(ctx, pin, positions.get(pin.id), images[index])]));
     const bounds = [...cards.values()];
     const left = Math.min(...bounds.map(card => card.x));
@@ -129,22 +196,28 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     ctx.font = font(16);
     const subtitleLines = subheading ? linesFor(ctx, subheading, width - 2 * margin) : [];
     const header = 30 + titleLines.length * 38 + subtitleLines.length * 24;
-    const height = Math.max(...bounds.map(card => card.y + card.height)) - top + 2 * margin + header;
+    const bottom = Math.max(...bounds.map(card => card.y + card.height));
+    const strands = threads.map(thread => threadGeometry(thread, cards)).filter(Boolean);
+    const { labels, extraHeight } = placeThreadLabels(ctx, strands, bounds, {
+        left: left - margin + 8, right: left + width - margin - 8, top: top - margin, bottom: bottom + margin - 8,
+    });
+    const height = bottom - top + 2 * margin + header + extraHeight;
     const scale = Math.min(3, 8192 / Math.max(width, height), Math.sqrt(24_000_000 / (width * height)));
     canvas.width = Math.ceil(width * scale);
     canvas.height = Math.ceil(height * scale);
     ctx.scale(scale, scale);
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#18382a';
-    ctx.fillRect(0, 0, width, height);
+    drawFelt(ctx, width, height, texture);
     ctx.fillStyle = '#fffaf0';
     ctx.font = font(28, 700);
     titleLines.forEach((line, index) => ctx.fillText(line, margin, 24 + index * 38));
     ctx.font = font(16);
     subtitleLines.forEach((line, index) => ctx.fillText(line, margin, 24 + titleLines.length * 38 + index * 24));
     ctx.translate(margin - left, header + margin - top);
-    for (const thread of threads) drawThread(ctx, thread, cards);
+    for (const strand of strands) drawThread(ctx, strand);
+    for (const label of labels) drawLabelLeader(ctx, label);
     for (const card of cards.values()) drawCard(ctx, card);
+    for (const label of labels) drawLabel(ctx, label);
 
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('The board could not be saved as a PNG.');
