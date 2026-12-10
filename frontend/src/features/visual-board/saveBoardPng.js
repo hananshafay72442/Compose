@@ -224,7 +224,8 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'compose-visual-board.png';
+    const filename = (subheading || heading || '').replace(/[<>:"/\\|?*]/g, '-').trim().replace(/[. ]+$/, '');
+    link.download = (filename || 'compose-visual-board') + '.png';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
