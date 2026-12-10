@@ -18,6 +18,7 @@ class VisualPin(db.Model):
     canvas_x: Mapped[int | None] = mapped_column()
     canvas_y: Mapped[int | None] = mapped_column()
     group_name: Mapped[str | None] = mapped_column(String(60))
+    subheading: Mapped[str | None] = mapped_column(String(60))
     source_id: Mapped[int | None] = mapped_column()
     content: Mapped[dict] = mapped_column(JSON)
     creator: Mapped['User | None'] = relationship()

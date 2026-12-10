@@ -153,6 +153,7 @@ def pin_data(pin, member, role, sources, comment_counts):
         'id': pin.id, 'kind': pin.kind, 'lane': pin.lane, 'color': pin.color,
         'position': pin.position, 'x': pin.canvas_x, 'y': pin.canvas_y,
         'group': pin.group_name,
+        'subheading': pin.subheading,
         'sourceId': pin.source_id, 'creatorName': pin.creator.name if pin.creator else None,
         'unavailable': pin.kind in SOURCES and source is None,
         'canEditText': pin.creator_id == member.user_id,
@@ -268,8 +269,12 @@ def add_pin(room_id):
         if any(pin.kind == kind and pin.source_id == source_id for pin in pins):
             raise RoomAccessError('That item is already pinned.', 409)
     position = max((pin.position for pin in pins if pin.lane == lane), default=-1) + 1
+    group = text_field(data.get('group', ''), 'a heading', 60) or None
+    subheading = text_field(data.get('subheading', ''), 'a subheading', 60) or None
+    if subheading and not group:
+        raise RoomAccessError('Choose a heading before adding a subheading.')
     pin = VisualPin(room_id=room_id, creator_id=member.user_id, kind=kind, lane=lane, color=color,
-                    group_name=text_field(data.get('group', ''), 'a group name', 60) or None,
+                    group_name=group, subheading=subheading,
                     canvas_x=x, canvas_y=y,
                     source_id=source_id, position=position, content=content_for(room, kind, data))
     db.session.add(pin)
@@ -299,9 +304,9 @@ def edit_pin(room_id, pin_id):
     pin = pin_for(room_id, pin_id, write=True)
     require_edit(pin, member, role)
     data = payload()
-    if {'text', 'content', 'group'} & data.keys() and pin.creator_id != member.user_id:
+    if {'text', 'content', 'group', 'subheading'} & data.keys() and pin.creator_id != member.user_id:
         raise RoomAccessError('Only the person who pinned this card can edit its text.', 403)
-    before=(pin.lane,pin.content,pin.color,pin.group_name,pin.canvas_x,pin.canvas_y,pin.position)
+    before = (pin.lane, pin.content, pin.color, pin.group_name, pin.subheading, pin.canvas_x, pin.canvas_y, pin.position)
     lane = choices(data.get('lane', pin.lane), LANES, 'Choose a section.')
     if 'content' in data:
         if not isinstance(data['content'], dict):
@@ -322,7 +327,13 @@ def edit_pin(room_id, pin_id):
     if 'color' in data:
         pin.color = choices(data['color'], COLORS, 'Choose a paper color.')
     if 'group' in data:
-        pin.group_name = text_field(data['group'], 'a group name', 60) or None
+        pin.group_name = text_field(data['group'], 'a heading', 60) or None
+        if not pin.group_name:
+            pin.subheading = None
+    if 'subheading' in data:
+        pin.subheading = text_field(data['subheading'], 'a subheading', 60) or None
+        if pin.subheading and not pin.group_name:
+            raise RoomAccessError('Choose a heading before adding a subheading.')
     if 'x' in data or 'y' in data:
         pin.canvas_x, pin.canvas_y = coordinates(data)
     if lane != pin.lane or 'beforeId' in data:
@@ -330,7 +341,7 @@ def edit_pin(room_id, pin_id):
         if before_id is not None and not integer_id(before_id):
             raise RoomAccessError('Choose a valid destination.')
         move_pin(pin, lane, before_id)
-    if before!=(pin.lane,pin.content,pin.color,pin.group_name,pin.canvas_x,pin.canvas_y,pin.position):
+    if before != (pin.lane, pin.content, pin.color, pin.group_name, pin.subheading, pin.canvas_x, pin.canvas_y, pin.position):
         credit(room_id,member.user_id,'visual-board',room_id,'Visual Board editing session',daily=True)
     changed(room_id)
     return {'ok': True}

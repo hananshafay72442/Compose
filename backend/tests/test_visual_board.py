@@ -203,6 +203,20 @@ class VisualBoardTest(unittest.TestCase):
         self.assertEqual(updated['tasks'], [{'id': task, 'text': 'Review', 'checked': True}])
         self.assertEqual(updated['assigneeIds'], [2])
 
+    def test_subheadings_are_optional_and_require_a_heading(self):
+        self.assertEqual(self.pin(subheading='OAuth').status_code, 400)
+        created = self.pin(group='Auth', subheading='OAuth')
+        self.assertEqual(created.status_code, 201)
+        path = f'{self.board}/{created.json["id"]}'
+        self.assertEqual(self.pins()[0]['subheading'], 'OAuth')
+        self.sign_in(4)
+        self.assertEqual(self.write(path, {'subheading': 'Sessions'}, 'PATCH').status_code, 403)
+        self.sign_in(1)
+        self.assertEqual(self.write(path, {'subheading': 'Sessions'}, 'PATCH').status_code, 200)
+        self.assertEqual(self.pins()[0]['subheading'], 'Sessions')
+        self.assertEqual(self.write(path, {'group': ''}, 'PATCH').status_code, 200)
+        self.assertIsNone(self.pins()[0]['subheading'])
+
     def test_cross_room_sources_and_unsafe_links_are_rejected(self):
         self.assertEqual(self.pin('link', url='javascript:alert(1)').status_code, 400)
         self.assertEqual(self.pin('link', url='https://example.com/draft').status_code, 201)

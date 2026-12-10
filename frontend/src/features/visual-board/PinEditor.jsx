@@ -5,8 +5,9 @@ import AddIcon from '../../components/icons/AddIcon';
 import { colors, kinds, pinTitle, sourceKinds } from './boardOptions';
 import styles from './VisualBoard.module.css';
 
-export default function PinEditor({ pin, position, path, members, onClose, onSaved }) {
+export default function PinEditor({ pin, position, heading, subheading, path, members, onClose, onSaved }) {
     const [kind, setKind] = useState(pin?.kind || 'note');
+    const [group, setGroup] = useState(pin?.group ?? heading ?? '');
     const [sources, setSources] = useState(null);
     const [sourceError, setSourceError] = useState('');
     const [busy, setBusy] = useState(false);
@@ -33,18 +34,18 @@ export default function PinEditor({ pin, position, path, members, onClose, onSav
             content.assigneeIds = fields.getAll('assignee').map(Number);
         }
         const color = fields.get('color');
-        const group = fields.get('group').trim();
+        const section = { group: group.trim(), subheading: fields.get('subheading')?.trim() || '' };
         setBusy(true);
         setError('');
         try {
             if (pin) {
                 await api(`${path}/${pin.id}`, {
-                    method: 'PATCH', body: isSource ? { color, group } : { color, group, content },
+                    method: 'PATCH', body: isSource ? { color, ...section } : { color, ...section, content },
                 });
             } else {
                 await api(path, {
                     method: 'POST',
-                    body: { kind, color, group, ...position, ...content, sourceId: isSource ? Number(fields.get('source')) : null },
+                    body: { kind, color, ...section, ...position, ...content, sourceId: isSource ? Number(fields.get('source')) : null },
                 });
             }
             onSaved();
@@ -97,7 +98,10 @@ export default function PinEditor({ pin, position, path, members, onClose, onSav
                         </div>
                     </details>
                 </div>}
-                <label>Group name<input name="group" defaultValue={pin?.group ?? ''} maxLength={60} placeholder="Optional" /></label>
+                <label>Heading (group name)<input name="group" value={group} onChange={event => setGroup(event.target.value)}
+                    maxLength={60} placeholder="Optional" /></label>
+                <label>Subheading<input name="subheading" defaultValue={pin?.subheading ?? subheading ?? ''}
+                    disabled={!group.trim()} maxLength={60} placeholder="Optional" /></label>
                 <label>Paper color<select name="color" defaultValue={pin?.color || (kind === 'heading' ? 'paper' : 'lavender')}>
                     {colors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select></label>

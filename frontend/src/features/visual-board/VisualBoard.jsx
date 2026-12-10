@@ -9,6 +9,7 @@ import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
 import { kinds, pinTitle, sourceKinds } from './boardOptions';
 import { clampPosition, nextPinPosition, pinPosition } from './boardLayout';
+import { saveBoardPng } from './saveBoardPng';
 import useBoardData from './useBoardData';
 import useBoardViewport from './useBoardViewport';
 import styles from './VisualBoard.module.css';
@@ -31,7 +32,8 @@ const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 const pinTextFields = {
     title: { label: 'Title', maxLength: 150, required: true },
     body: { label: 'Description', maxLength: 2000 },
-    group: { label: 'Group name', maxLength: 60 },
+    group: { label: 'Heading', maxLength: 60 },
+    subheading: { label: 'Subheading', maxLength: 60 },
 };
 
 function InlinePinText({ field, value, active, busy, onStart, onCancel, onSave }) {
@@ -135,6 +137,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
         {(!heading || pin.group) && <div className={styles.kind}>
             {!heading && <span>{kinds[pin.kind]}</span>}
             {pin.group && (canEditText ? inlineText('group', pin.group) : <span>{pin.group}</span>)}
+            {pin.subheading && (canEditText ? inlineText('subheading', pin.subheading) : <span>{pin.subheading}</span>)}
         </div>}
         {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy" draggable={false}
             onError={event => { event.currentTarget.hidden = true; }} />}
@@ -184,6 +187,8 @@ export default function VisualBoard({ room, members, revision }) {
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
     const [group, setGroup] = useState('');
+    const [subheading, setSubheading] = useState('');
+    const [exporting, setExporting] = useState(false);
     const [labelEditor, setLabelEditor] = useState(null);
     const [editor, setEditor] = useState(null);
     const [openId, setOpenId] = useState(null);
@@ -200,9 +205,13 @@ export default function VisualBoard({ room, members, revision }) {
     const opened = pins.find(pin => pin.id === (openId || focusedId));
     const startPin = pins.find(pin => pin.id === startId);
     const groups = [...new Set(pins.map(pin => pin.group).filter(Boolean))].sort();
+    const heading = groups.includes(group) ? group : '';
+    const subheadings = [...new Set(pins.filter(pin => pin.group === heading).map(pin => pin.subheading).filter(Boolean))].sort();
+    const selectedSubheading = subheadings.includes(subheading) ? subheading : '';
     const term = search.trim().toLocaleLowerCase();
-    const visible = pins.filter(pin => matchesFilter(pin, filter) && (!group || pin.group === group)
-        && (!term || [pinTitle(pin), pin.body, pin.group, ...(pin.tasks || []).map(task => task.text)]
+    const visible = pins.filter(pin => matchesFilter(pin, filter) && (!heading || pin.group === heading)
+        && (!selectedSubheading || pin.subheading === selectedSubheading)
+        && (!term || [pinTitle(pin), pin.body, pin.group, pin.subheading, ...(pin.tasks || []).map(task => task.text)]
             .filter(Boolean).join(' ').toLocaleLowerCase().includes(term)));
     const positions = new Map(visible.map(pin => [pin.id, movement?.id === pin.id ? movement : pinPosition(pin)]));
     const titles = new Map(pins.map(pin => [pin.id, pinTitle(pin)]));
@@ -349,7 +358,19 @@ export default function VisualBoard({ room, members, revision }) {
 
     function newPin() {
         stopThread();
-        setEditor({ position: nextPinPosition(viewport.current, pins, view) });
+        setEditor({ position: nextPinPosition(viewport.current, pins, view), heading, subheading: selectedSubheading });
+    }
+
+    async function exportPins() {
+        setExporting(true);
+        setActionError('');
+        try {
+            await saveBoardPng({ pins: visible, positions, threads, heading, subheading: selectedSubheading });
+        } catch (err) {
+            setActionError(err.message);
+        } finally {
+            setExporting(false);
+        }
     }
 
     return <section className={styles.panel} aria-label="Visual Board" data-felt-panel
@@ -371,6 +392,8 @@ export default function VisualBoard({ room, members, revision }) {
                     {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
                 <div className={styles.pinTools}>
+                    <button type="button" className={styles.savePng} disabled={!visible.length || exporting || !!movement}
+                        onClick={exportPins}>{exporting ? 'Saving…' : 'Save PNG'}</button>
                     <button type="button" ref={threadTool} className={styles.threadTool} aria-pressed={threading}
                         disabled={room.archived || (!threading && pins.length < 2)} aria-disabled={busy}
                         onClick={() => { if (!busy) toggleThread(); }}>Thread</button>
@@ -382,9 +405,12 @@ export default function VisualBoard({ room, members, revision }) {
                 <label>Search pins<input type="search" value={search} onChange={event => {
                     stopThread(); setSearch(event.target.value);
                 }} /></label>
-                <label>Group<select value={group} onChange={event => {
-                    stopThread(); setGroup(event.target.value);
+                <label>Heading<select value={heading} onChange={event => {
+                    stopThread(); setGroup(event.target.value); setSubheading('');
                 }}><option value="">All groups</option>{groups.map(name => <option key={name}>{name}</option>)}</select></label>
+                {heading && <label>Subheading<select value={selectedSubheading} onChange={event => {
+                    stopThread(); setSubheading(event.target.value);
+                }}><option value="">All subheadings</option>{subheadings.map(name => <option key={name}>{name}</option>)}</select></label>}
                 <button type="button" onClick={() => fitAll(viewport.current)}>Fit results</button>
             </details>
             {threading && <p className={styles.threadStatus} role="status">
@@ -417,7 +443,7 @@ export default function VisualBoard({ room, members, revision }) {
                         onLabelThread={setLabelEditor}
                         onOpen={() => setOpenId(pin.id)} onEdit={() => setEditor({ pin })}
                         onEditText={(field, value) => change(pin, 'PATCH',
-                            field === 'group' ? { group: value } : { text: { field, value } })}
+                            field === 'group' || field === 'subheading' ? { [field]: value } : { text: { field, value } })}
                         onRemove={() => {
                             const prompt = pin.commentCount
                                 ? 'Unpin this card and remove its comments?'
@@ -435,7 +461,7 @@ export default function VisualBoard({ room, members, revision }) {
                 <p>{pins.length ? 'Clear your search and filters to see all pins.'
                     : room.archived ? 'This board has no pins.' : 'Pin a note, link, or room update to give your group a place to start.'}</p>
                 {pins.length ? <button type="button" className={styles.primary} onClick={() => {
-                    chooseFilter('all'); setSearch(''); setGroup('');
+                    chooseFilter('all'); setSearch(''); setGroup(''); setSubheading('');
                 }}>Clear filters</button> : !room.archived && <button type="button" className={styles.primary} onClick={newPin}>
                     Add the first pin
                 </button>}
@@ -462,7 +488,8 @@ export default function VisualBoard({ room, members, revision }) {
                 <button type="button" onClick={() => fitAll(viewport.current)}>Fit All</button>
             </div>
         </div>
-        {editor && !room.archived && <PinEditor pin={editor.pin} position={editor.position} path={path} members={members}
+        {editor && !room.archived && <PinEditor pin={editor.pin} position={editor.position} heading={editor.heading}
+            subheading={editor.subheading} path={path} members={members}
             onClose={() => setEditor(null)} onSaved={() => {
                 if (editor.position) {
                     setFilter('all');

@@ -77,7 +77,22 @@
 
 .primary.pinButton:hover:not(:disabled) { background: #fff8e7; }
 
-.pinTools { display: flex; gap: 6px; }
+.pinTools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+.savePng {
+    min-height: 35px;
+    padding: 7px 10px;
+    border: 1px solid var(--felt-control-edge);
+    border-radius: 8px;
+    background: var(--felt-control);
+    color: var(--felt-ink);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.savePng:hover:not(:disabled) { background: var(--felt-control-hover); }
+.savePng:disabled { opacity: .6; cursor: default; }
 
 .threadTool {
     min-height: 35px;
