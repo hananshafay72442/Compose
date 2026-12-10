@@ -31,7 +31,12 @@ Background reminder and university jobs start with the combined service by defau
 
 Room meetings use Socket.IO for signaling and peer-to-peer WebRTC for media. Calls support up to eight participants. Keep one Flask worker so active participants, chat and the meeting whiteboard share the same process. The Docker entrypoint defaults to 48 web threads to leave capacity for HTTP requests while WebSockets are open. Override this with `COMPOSE_WEB_THREADS` for the deployment's measured capacity.
 
-Meeting media requires HTTPS outside local development. Set `MEETING_TURN_URLS` to a space-separated list of TURN endpoints and `MEETING_TURN_SECRET` to the TURN server's shared REST authentication secret. Compose generates expiring credentials when a room member joins. TURN relays media when participants cannot connect directly. `MEETING_STUN_URL` overrides the default STUN endpoint.
+Meeting media requires HTTPS outside local development. TURN relays media when participants cannot connect directly. Configure at least one of these relay options for production meetings.
+
+- **Cloudflare Realtime TURN.** Create a TURN key in the Cloudflare dashboard under Realtime → TURN Server. Set `MEETING_CLOUDFLARE_TURN_KEY_ID` and `MEETING_CLOUDFLARE_TURN_KEY_SECRET` on the Compose service. Compose requests temporary relay credentials when a room member joins, including the TURN-over-TLS endpoint on port 443. [Cloudflare TURN key setup](https://developers.cloudflare.com/realtime/turn/generate-credentials/#create-a-turn-key)
+- **A TURN server with REST authentication.** Set `MEETING_TURN_URLS` to a space-separated list of TURN endpoints and `MEETING_TURN_SECRET` to the shared authentication secret. Compose signs expiring credentials locally.
+
+`MEETING_STUN_URL` overrides the default STUN endpoint.
 
 An active meeting expires after eight hours. Its chat and meeting whiteboard are kept in memory and cleared when the meeting ends or the Flask process restarts. Edits to the room whiteboard, Visual Board and Tasks use their usual room storage.
 
