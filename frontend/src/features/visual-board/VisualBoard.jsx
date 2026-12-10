@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import Modal from '../../components/Modal';
 import AddIcon from '../../components/icons/AddIcon';
 import { api } from '../../api';
+import BoardArrows from './BoardArrows';
 import BoardThreads from './BoardThreads';
 import FeltSurface from './FeltSurface';
 import PinDiscussion from './PinDiscussion';
@@ -69,7 +70,7 @@ function InlinePinText({ field, value, active, busy, onStart, onCancel, onSave }
     </form>;
 }
 
-function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onOpen, onEdit, onRemove, onCheck,
+function PinCard({ pin, position, room, members, busy, moving, moveHandlers, observePin, connectionName, onOpen, onEdit, onRemove, onCheck,
     onEditText, onConnect, selected, removableThreads, onRemoveThread, onLabelThread }) {
     const menu = useRef(null);
     const [activeField, setActiveField] = useState(null);
@@ -93,7 +94,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
         callback();
     }
 
-    return <article className={styles.pin} data-pin-id={pin.id} data-kind={pin.kind}
+    return <article ref={observePin} className={styles.pin} data-pin-id={pin.id} data-kind={pin.kind}
         data-color={pin.color} data-moving={moving || undefined} data-movable={movable && !busy || undefined}
         style={{ left: position.x, top: position.y }}
         {...(movable ? dragHandlers : {})}
@@ -126,12 +127,12 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
                 </>}
                 {removableThreads?.map(({ id, title, label }) => <div key={id}>
                     <button type="button" disabled={busy}
-                        onClick={() => action(() => onLabelThread({ id, title, label }))}>Label thread to {title}</button>
+                        onClick={() => action(() => onLabelThread({ id, title, label }))}>Label {connectionName} to {title}</button>
                     <button type="button" disabled={busy}
                     onClick={() => {
                         action(() => onRemoveThread(id));
                         menu.current.querySelector('summary').focus();
-                    }}>Remove thread to {title}</button></div>)}
+                    }}>Remove {connectionName} to {title}</button></div>)}
             </div>
         </details>}
         {(!heading || pin.group) && <div className={styles.kind}>
@@ -173,6 +174,30 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
 }
 
 const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const appearances = [['felt', 'Felt'], ['whiteboard', 'Whiteboard']];
+
+function readAppearance(key) {
+    try {
+        return localStorage.getItem(key) === 'whiteboard' ? 'whiteboard' : 'felt';
+    } catch {
+        return 'felt';
+    }
+}
+
+function usePinHeights() {
+    const [heights, setHeights] = useState(() => new Map());
+    const observer = useRef(null);
+    const observePin = useCallback(node => {
+        observer.current ??= new ResizeObserver(entries => {
+            const sizes = entries.map(({ target }) => [Number(target.dataset.pinId), target.offsetHeight]);
+            setHeights(current => new Map([...current, ...sizes]));
+        });
+        const current = observer.current;
+        current.observe(node, { box: 'border-box' });
+        return () => current.unobserve(node);
+    }, []);
+    return [heights, observePin];
+}
 
 export default function VisualBoard({ room, members, revision }) {
     const [params, setParams] = useSearchParams();
@@ -184,6 +209,11 @@ export default function VisualBoard({ room, members, revision }) {
     const initialized = useRef(false);
     const gesture = useRef(null);
     const draggedPin = useRef(null);
+    const appearanceKey = `compose.visual-board-appearance:${room.userId}`;
+    const [appearance, setAppearance] = useState(() => readAppearance(appearanceKey));
+    const whiteboard = appearance === 'whiteboard';
+    const connectionName = whiteboard ? 'connection' : 'thread';
+    const [heights, observePin] = usePinHeights();
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
     const [group, setGroup] = useState('');
@@ -272,6 +302,15 @@ export default function VisualBoard({ room, members, revision }) {
     function chooseFilter(value) {
         stopThread();
         setFilter(value);
+    }
+
+    function changeAppearance(value) {
+        setAppearance(value);
+        try {
+            localStorage.setItem(appearanceKey, value);
+        } catch {
+            // Keep the current view usable when browser storage is unavailable.
+        }
     }
 
     async function connectPin(id) {
@@ -365,7 +404,7 @@ export default function VisualBoard({ room, members, revision }) {
         setExporting(true);
         setActionError('');
         try {
-            await saveBoardPng({ pins: visible, positions, threads, heading, subheading: selectedSubheading });
+            await saveBoardPng({ pins: visible, positions, threads, heading, subheading: selectedSubheading, appearance });
         } catch (err) {
             setActionError(err.message);
         } finally {
@@ -373,7 +412,7 @@ export default function VisualBoard({ room, members, revision }) {
         }
     }
 
-    return <section className={styles.panel} aria-label="Visual Board" data-felt-panel
+    return <section className={styles.panel} aria-label="Visual Board" data-felt-panel data-appearance={appearance}
         style={{ '--felt-x': `${view.x}px`, '--felt-y': `${view.y}px` }}
         onKeyDown={event => {
             if (event.key === 'Escape' && threading && !busy) {
@@ -396,8 +435,12 @@ export default function VisualBoard({ room, members, revision }) {
                         onClick={exportPins}>{exporting ? 'Saving…' : 'Save PNG'}</button>
                     <button type="button" ref={threadTool} className={styles.threadTool} aria-pressed={threading}
                         disabled={room.archived || (!threading && pins.length < 2)} aria-disabled={busy}
-                        onClick={() => { if (!busy) toggleThread(); }}>Thread</button>
-                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} disabled={room.archived || !result} onClick={newPin}><AddIcon size={18} /> Pin something</button>
+                        onClick={() => { if (!busy) toggleThread(); }}>{whiteboard ? 'Connect' : 'Thread'}</button>
+                    <button type="button" className={`${styles.primary} ${styles.pinButton}`} aria-label="Pin something"
+                        disabled={room.archived || !result} onClick={newPin}>
+                        <AddIcon size={18} />
+                        <span>Pin<span className={styles.pinButtonDetail}> something</span></span>
+                    </button>
                 </div>
             </div>
             <details className={styles.boardSearch}>
@@ -414,7 +457,7 @@ export default function VisualBoard({ room, members, revision }) {
                 <button type="button" onClick={() => fitAll(viewport.current)}>Fit results</button>
             </details>
             {threading && <p className={styles.threadStatus} role="status">
-                {startPin ? `Choose a second pushpin to connect to ${pinTitle(startPin)}.` : 'Choose the first pushpin.'}
+                {startPin ? `Choose a second pin to connect to ${pinTitle(startPin)}.` : 'Choose the first pin.'}
             </p>}
             {(loadError || actionError) && <p role="alert" className={styles.error}>
                 {loadError || actionError}
@@ -431,11 +474,12 @@ export default function VisualBoard({ room, members, revision }) {
                 }
             }}
             onPointerLeave={() => { if (looseEnd) setLooseEnd(null); }}>
-            <FeltSurface view={view} />
+            <FeltSurface view={view} enabled={!whiteboard} />
             <div className={styles.world} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
                 {visible.map(pin => {
                     const position = positions.get(pin.id);
                     return <PinCard key={pin.id} pin={pin} position={position} room={room} members={members}
+                        observePin={observePin} connectionName={connectionName}
                         busy={busy} moving={movement?.id === pin.id} moveHandlers={moveHandlers(pin, position)}
                         onConnect={threading ? () => connectPin(pin.id) : undefined} selected={startPin?.id === pin.id}
                         removableThreads={removable.get(pin.id)}
@@ -454,6 +498,8 @@ export default function VisualBoard({ room, members, revision }) {
                 })}
                 <BoardThreads threads={threads} positions={positions} firstPin={threading ? startPin?.id : null}
                     looseEnd={camera.panning ? null : looseEnd} />
+                <BoardArrows threads={threads} positions={positions} heights={heights} firstPin={threading ? startPin?.id : null}
+                    looseEnd={camera.panning ? null : looseEnd} />
             </div>
             {!result && !loadError && <p className={styles.boardStatus} data-startup-pending="true" role="status">Loading pins…</p>}
             {result && !visible.length && <div className={styles.boardStatus}>
@@ -468,19 +514,25 @@ export default function VisualBoard({ room, members, revision }) {
             </div>}
         </div>
         <div className={styles.bottomOverlay} data-board-overlay="bottom">
-            <details className={styles.help} onKeyDown={event => {
-                if (event.key === 'Escape') event.currentTarget.open = false;
-            }} onBlur={event => {
-                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-            }}>
-                <summary aria-label="Board controls" title="Board controls">?</summary>
-                <div className={styles.guide} id="visual-board-controls">
-                    <p>Drag the felt or use the arrow keys to pan.</p>
-                    <p>Right-drag to brush the felt.</p>
-                    <p>Drag a pin or its paper to move the card.</p>
-                    <p>Choose Thread and select two pushpins.</p>
+            <div className={styles.appearanceTools}>
+                <details className={styles.help} onKeyDown={event => {
+                    if (event.key === 'Escape') event.currentTarget.open = false;
+                }} onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                }}>
+                    <summary aria-label="Board controls" title="Board controls">?</summary>
+                    <div className={styles.guide} id="visual-board-controls">
+                        <p>Drag the background or use the arrow keys to pan.</p>
+                        {!whiteboard && <p>Right-drag to brush the felt.</p>}
+                        <p>Drag a card to move it.</p>
+                        <p>Choose {whiteboard ? 'Connect' : 'Thread'} and select two pins.</p>
+                    </div>
+                </details>
+                <div className={styles.appearanceSwitch} role="group" aria-label="Board appearance" title="Change your board appearance">
+                    {appearances.map(([value, label]) => <button key={value} type="button" data-look={value}
+                        aria-pressed={appearance === value} onClick={() => changeAppearance(value)}>{label}</button>)}
                 </div>
-            </details>
+            </div>
             <div className={styles.viewControls} role="group" aria-label="Canvas zoom">
                 <button type="button" aria-label="Zoom out" onClick={() => camera.zoomBy(1 / 1.25)}>−</button>
                 <output aria-label="Zoom level">{view.zoom < 0.01 ? '<1' : Math.round(view.zoom * 100)}%</output>
@@ -498,7 +550,7 @@ export default function VisualBoard({ room, members, revision }) {
                 setEditor(null);
                 refresh();
             }} />}
-        {labelEditor && !room.archived && <Modal title="Label thread" busy={busy} onClose={() => setLabelEditor(null)}>
+        {labelEditor && !room.archived && <Modal title={`Label ${connectionName}`} busy={busy} onClose={() => setLabelEditor(null)}>
             <form className={styles.editor} onSubmit={async event => {
                 event.preventDefault();
                 const label = new FormData(event.currentTarget).get('label');

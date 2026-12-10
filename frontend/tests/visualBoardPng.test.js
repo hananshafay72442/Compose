@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saveBoardPng } from '../src/features/visual-board/saveBoardPng.js';
+import { straightConnection } from '../src/features/visual-board/straightConnection.js';
 
-test('the PNG contains the filtered cards and threads between those cards', async context => {
+test('the PNG exports filtered cards and their connections in either appearance', async context => {
     const text = [];
     const badges = [];
     const gradientStops = [];
     const patterns = [];
+    const moves = [];
     let curves = 0;
     let clicked = false;
     const drawing = {
         measureText: value => ({ width: value.length * 7 }),
         fillText: value => text.push(value),
-        scale() {}, fillRect() {}, translate() {}, beginPath() {}, moveTo() {}, arc() {}, fill() {}, stroke() {},
+        scale() {}, fillRect() {}, translate() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
+        moveTo: (...point) => moves.push(point),
         lineTo() {}, save() {}, restore() {},
         createRadialGradient: () => ({ addColorStop: (...stop) => gradientStops.push(stop) }),
         createPattern: (image, repeat) => patterns.push([image.src, repeat]),
@@ -27,7 +30,13 @@ test('the PNG contains the filtered cards and threads between those cards', asyn
         },
     };
     const link = { click() { clicked = true; } };
-    globalThis.document = { createElement: tag => tag === 'canvas' ? canvas : link };
+    const canvases = [];
+    globalThis.document = { createElement(tag) {
+        if (tag !== 'canvas') return link;
+        const element = { ...canvas };
+        canvases.push(element);
+        return element;
+    } };
     globalThis.Image = class { async decode() {} };
     context.after(() => { delete globalThis.document; delete globalThis.Image; });
     const pin = (id, title) => ({ id, title, kind: 'note', group: 'Auth', subheading: 'Google' });
@@ -42,7 +51,7 @@ test('the PNG contains the filtered cards and threads between those cards', asyn
     await saveBoardPng(board);
     assert.equal(clicked, true);
     assert.equal(link.download, 'Google.png');
-    assert.ok(canvas.width >= 1800);
+    assert.ok(canvases[0].width >= 1800);
     assert.equal(curves, 1);
     assert.deepEqual(gradientStops, [[0, '#294b39'], [.78, '#152f24']]);
     assert.match(patterns[0][0], /felt\.png$/);
@@ -60,4 +69,23 @@ test('the PNG contains the filtered cards and threads between those cards', asyn
     assert.equal(link.download, 'Auth - Sessions.png');
     await saveBoardPng({ ...board, heading: '', subheading: '' });
     assert.equal(link.download, 'compose-visual-board.png');
+
+    moves.length = 0;
+    const feltCurves = curves;
+    await saveBoardPng({ ...board, appearance: 'whiteboard' });
+    assert.equal(link.download, 'Google.png');
+    assert.equal(curves, feltCurves, 'whiteboard uses straight segments');
+    assert.deepEqual(moves.slice(0, 3), [[176, 98], [227, 102.68], [185, 102.68]]);
+    assert.equal(canvases.at(-1).width, 24);
+    assert.equal(patterns.length, 4);
+});
+
+test('straight connections clear pin handles and remain visible on overlapping cards', () => {
+    const first = { x: 0, y: 0, height: 156 };
+    const below = straightConnection(first, { x: 0, y: 250, height: 52 });
+    assert.deepEqual(below.strokes[0], [{ x: 136, y: 160 }, { x: 136, y: 237 }]);
+    const overlap = straightConnection(first, { x: 100, y: 0, height: 156 });
+    assert.equal(overlap.foreground, true);
+    assert.deepEqual(overlap.strokes[0], [{ x: 147, y: 0 }, { x: 225, y: 0 }]);
+    assert.equal(straightConnection(first, { x: 136, y: 200 }, true).strokes.length, 2);
 });

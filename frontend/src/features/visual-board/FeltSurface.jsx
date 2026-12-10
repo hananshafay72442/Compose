@@ -110,7 +110,7 @@ function boardPoint(event, surface, view) {
     return { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom };
 }
 
-export default function FeltSurface({ view }) {
+export default function FeltSurface({ view, enabled }) {
     const canvas = useRef(null);
     const strokes = useRef([]);
     const gesture = useRef(null);
@@ -121,8 +121,8 @@ export default function FeltSurface({ view }) {
 
     useLayoutEffect(() => {
         currentView.current = view;
-        if (strokes.current.length) paintFelt(canvas.current, strokes.current, view, brushedFelt.current);
-    }, [view]);
+        if (enabled && strokes.current.length) paintFelt(canvas.current, strokes.current, view, brushedFelt.current);
+    }, [view, enabled]);
 
     useEffect(() => {
         const layer = canvas.current;
@@ -182,7 +182,7 @@ export default function FeltSurface({ view }) {
     return <div className={styles.panSurface} data-pan-surface data-brushing={brushing || undefined} aria-hidden="true"
         onContextMenu={event => event.preventDefault()}
         onPointerDown={event => {
-            if (event.button !== 2 || event.isPrimary === false || gesture.current) return;
+            if (!enabled || event.button !== 2 || event.isPrimary === false || gesture.current) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
             gesture.current = { id: event.pointerId, last: boardPoint(event, event.currentTarget, view), stroke: null };

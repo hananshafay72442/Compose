@@ -1,5 +1,6 @@
 import { cardWidth } from './boardLayout.js';
 import { kinds, pinTitle } from './boardOptions.js';
+import { straightConnection } from './straightConnection.js';
 
 const paper = { lavender: '#e5d7f5', yellow: '#ffefa7', mint: '#d5efd9', paper: '#f5f3ed' };
 const margin = 36;
@@ -8,6 +9,8 @@ const feltTexture = new URL('./felt.png', import.meta.url).href;
 const font = (size, weight = 400) => `${weight} ${size}px system-ui, sans-serif`;
 const labelFont = font(12, 650);
 const labelHeight = 24;
+const whiteboardSurface = '#fafbfc';
+const whiteboardArrow = '#52667b';
 
 function linesFor(ctx, text, width) {
     return String(text).split(/\r?\n/).flatMap(paragraph => {
@@ -77,9 +80,13 @@ function measureCard(ctx, pin, position, image) {
         color: paper[pin.color] || paper.paper, rows, image, imageY, imageHeight };
 }
 
-function threadGeometry(thread, cards) {
+function threadGeometry(thread, cards, whiteboard) {
     const [a, b] = thread.pinIds.map(id => cards.get(id));
     if (!a || !b) return null;
+    if (whiteboard) {
+        const connection = straightConnection(a, b);
+        return connection && { ...connection, ...connection.midpoint, bend: 0, label: thread.label };
+    }
     const ax = a.x + cardWidth / 2;
     const bx = b.x + cardWidth / 2;
     const x = (ax + bx) / 2;
@@ -122,21 +129,34 @@ function drawThread(ctx, { ax, ay, bx, by, x, y, bend }) {
     ctx.stroke();
 }
 
-function drawLabelLeader(ctx, label) {
+function drawArrow(ctx, { strokes }) {
+    ctx.beginPath();
+    for (const [first, ...rest] of strokes) {
+        ctx.moveTo(first.x, first.y);
+        for (const point of rest) ctx.lineTo(point.x, point.y);
+    }
+    ctx.strokeStyle = whiteboardArrow;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+}
+
+function drawLabelLeader(ctx, label, whiteboard) {
     ctx.beginPath();
     ctx.moveTo(label.anchorX, label.anchorY);
     ctx.lineTo(label.x + label.width / 2, label.y + labelHeight / 2);
-    ctx.strokeStyle = '#ef887b';
+    ctx.strokeStyle = whiteboard ? whiteboardArrow : '#ef887b';
     ctx.lineWidth = 1;
     ctx.stroke();
 }
 
-function drawLabel(ctx, label) {
+function drawLabel(ctx, label, whiteboard) {
     ctx.beginPath();
     ctx.roundRect(label.x, label.y, label.width, labelHeight, 6);
-    ctx.fillStyle = '#3d2628';
+    ctx.fillStyle = whiteboard ? '#e8edf4' : '#3d2628';
     ctx.fill();
-    ctx.fillStyle = '#fff2df';
+    ctx.fillStyle = whiteboard ? '#304358' : '#fff2df';
     ctx.font = labelFont;
     ctx.fillText(label.text, label.x + 8, label.y + 4);
 }
@@ -161,14 +181,49 @@ function drawFelt(ctx, width, height, texture) {
     }
 }
 
-function drawCard(ctx, card) {
+function drawWhiteboard(ctx, width, height) {
+    ctx.fillStyle = whiteboardSurface;
+    ctx.fillRect(0, 0, width, height);
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 24;
+    const ink = tile.getContext('2d');
+    if (!ink) return;
+    ink.beginPath();
+    ink.arc(12, 12, 1, 0, 2 * Math.PI);
+    ink.fillStyle = '#cbd3dc';
+    ink.fill();
+    const grid = ctx.createPattern(tile, 'repeat');
+    if (!grid) return;
+    ctx.fillStyle = grid;
+    ctx.fillRect(0, 0, width, height);
+}
+
+function drawCard(ctx, card, whiteboard) {
     const { x, y, height, color, rows, image, imageY, imageHeight } = card;
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, cardWidth, height);
-    ctx.fillStyle = '#a83e38';
-    ctx.beginPath();
-    ctx.arc(x + cardWidth / 2, y, 8, 0, 2 * Math.PI);
-    ctx.fill();
+    if (whiteboard) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, cardWidth, height, 10);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.fillStyle = `${color}52`;
+        ctx.fill();
+        ctx.strokeStyle = '#cbd3dc';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + cardWidth / 2, y, 8, 0, 2 * Math.PI);
+        ctx.fillStyle = whiteboardSurface;
+        ctx.fill();
+        ctx.strokeStyle = '#788a9d';
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, cardWidth, height);
+        ctx.fillStyle = '#a83e38';
+        ctx.beginPath();
+        ctx.arc(x + cardWidth / 2, y, 8, 0, 2 * Math.PI);
+        ctx.fill();
+    }
     if (image) {
         const width = Math.min(cardWidth - 2 * inset, image.width * imageHeight / image.height);
         ctx.drawImage(image, x + inset, y + imageY, width, imageHeight);
@@ -180,11 +235,12 @@ function drawCard(ctx, card) {
     }
 }
 
-export async function saveBoardPng({ pins, positions, threads, heading, subheading }) {
+export async function saveBoardPng({ pins, positions, threads, heading, subheading, appearance }) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('This browser could not create a PNG.');
-    const [texture, ...images] = await Promise.all([loadImage(feltTexture), ...pins.map(loadAttachment)]);
+    const whiteboard = appearance === 'whiteboard';
+    const [texture, ...images] = await Promise.all([whiteboard ? null : loadImage(feltTexture), ...pins.map(loadAttachment)]);
     const cards = new Map(pins.map((pin, index) => [pin.id, measureCard(ctx, pin, positions.get(pin.id), images[index])]));
     const bounds = [...cards.values()];
     const left = Math.min(...bounds.map(card => card.x));
@@ -197,7 +253,7 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     const subtitleLines = subheading ? linesFor(ctx, subheading, width - 2 * margin) : [];
     const header = 30 + titleLines.length * 38 + subtitleLines.length * 24;
     const bottom = Math.max(...bounds.map(card => card.y + card.height));
-    const strands = threads.map(thread => threadGeometry(thread, cards)).filter(Boolean);
+    const strands = threads.map(thread => threadGeometry(thread, cards, whiteboard)).filter(Boolean);
     const { labels, extraHeight } = placeThreadLabels(ctx, strands, bounds, {
         left: left - margin + 8, right: left + width - margin - 8, top: top - margin, bottom: bottom + margin - 8,
     });
@@ -207,17 +263,20 @@ export async function saveBoardPng({ pins, positions, threads, heading, subheadi
     canvas.height = Math.ceil(height * scale);
     ctx.scale(scale, scale);
     ctx.textBaseline = 'top';
-    drawFelt(ctx, width, height, texture);
-    ctx.fillStyle = '#fffaf0';
+    if (whiteboard) drawWhiteboard(ctx, width, height);
+    else drawFelt(ctx, width, height, texture);
+    ctx.fillStyle = whiteboard ? '#253449' : '#fffaf0';
     ctx.font = font(28, 700);
     titleLines.forEach((line, index) => ctx.fillText(line, margin, 24 + index * 38));
     ctx.font = font(16);
     subtitleLines.forEach((line, index) => ctx.fillText(line, margin, 24 + titleLines.length * 38 + index * 24));
     ctx.translate(margin - left, header + margin - top);
-    for (const strand of strands) drawThread(ctx, strand);
-    for (const label of labels) drawLabelLeader(ctx, label);
-    for (const card of cards.values()) drawCard(ctx, card);
-    for (const label of labels) drawLabel(ctx, label);
+    const drawConnection = whiteboard ? drawArrow : drawThread;
+    for (const strand of strands.filter(connection => !connection.foreground)) drawConnection(ctx, strand);
+    for (const label of labels) drawLabelLeader(ctx, label, whiteboard);
+    for (const card of cards.values()) drawCard(ctx, card, whiteboard);
+    for (const strand of strands.filter(connection => connection.foreground)) drawConnection(ctx, strand);
+    for (const label of labels) drawLabel(ctx, label, whiteboard);
 
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('The board could not be saved as a PNG.');
