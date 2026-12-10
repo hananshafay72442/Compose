@@ -49,18 +49,15 @@
 .layout[data-sidebar-expanded='true'] .desktopSidebar { transform: translateX(0); }
 
 .sidebarControls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 3px;
-}
-
-.sidebarControls {
     position: fixed;
     top: 14px;
     left: var(--sidebar-control-inset);
     z-index: 3;
-    width: 172px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 96px;
+    padding: 3px;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
     background: var(--surface);
@@ -103,15 +100,6 @@
 .control:active { transform: scale(.93); }
 .control > svg { display: block; }
 
-.notifications { position: absolute; top: 20px; right: 32px; z-index: 10; }
-
-.main.dashboardHome {
-    padding-top: 80px;
-    transition: padding-top var(--sidebar-duration) var(--sidebar-easing);
-}
-
-.layout[data-sidebar-expanded='true'] .main.dashboardHome { padding-top: 32px; }
-
 /* The room itself occupies the viewport when its workspace is open. */
 .focused {
     grid-template-rows: minmax(0, 1fr);
@@ -144,13 +132,10 @@
         min-height: 0;
         overflow: hidden;
     }
-
-    .layout[data-sidebar-expanded='true'] .main.dashboardHome { padding-top: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .layout, .desktopSidebar, .sidebarControls, .control,
-    .main.dashboardHome { transition: none; }
+    .layout, .desktopSidebar, .sidebarControls, .control { transition: none; }
     .control:active { transform: none; }
 }
 

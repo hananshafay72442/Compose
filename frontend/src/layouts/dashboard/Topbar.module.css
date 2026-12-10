@@ -1,0 +1,11 @@
+.topbar {
+    position: absolute;
+    inset-block-start: 18px;
+    inset-inline-end: 32px;
+    z-index: 10;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: clamp(12px, 2.5vw, 48px);
+    width: min(576px, calc(100% - var(--sidebar-width) - 64px));
+}

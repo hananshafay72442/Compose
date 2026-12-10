@@ -12,7 +12,8 @@
 
 /* The shared selectors intentionally outrank tool-specific field styles. */
 html:root body input[type='search'],
-html:root body [data-search-field] {
+html:root body [data-search-field],
+html:root body [data-search-trigger] {
   border: 0;
   border-radius: 999px;
   outline: none;
@@ -41,6 +42,9 @@ html:root body input[type='search']::placeholder {
 }
 html:root body input[type='search']:disabled { cursor: default; }
 html:root body [data-search-field] { padding-inline: 14px; cursor: text; }
+html:root body [data-search-trigger] { padding-inline: 14px; }
+html:root body [data-search-trigger]:hover { background: var(--input-neutral-hover); }
+html:root body [data-search-trigger]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 html:root body [data-search-field] svg { pointer-events: none; flex-shrink: 0; }
 html:root body input[type='search']:focus,
 html:root body [data-search-field]:has(input[type='search']:focus) { background: var(--input-neutral-focus); }
@@ -60,10 +64,10 @@ html:root[data-input-mode='keyboard'] body [data-search-field] input[type='searc
   html:root body input[type='search'] { font-size: 16px; }
 }
 @media (forced-colors: active) {
-  html:root body input[type='search'], html:root body [data-search-field], .rm-compose-shell { background: Field; color: FieldText; }
+  html:root body input[type='search'], html:root body [data-search-field], html:root body [data-search-trigger], .rm-compose-shell { background: Field; color: FieldText; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:root body input[type='search'], html:root body [data-search-field] { transition: none; }
+  html:root body input[type='search'], html:root body [data-search-field], html:root body [data-search-trigger] { transition: none; }
 }
 
 /* Pointer focus keeps each control's border and background feedback.

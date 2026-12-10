@@ -58,7 +58,6 @@ function DashboardShell() {
             {!focused && (mobile ? <MobileHeader /> : <>
                 <div className={styles.sidebarControls}>
                     <DashboardBrand />
-                    <GlobalSearchButton showShortcut />
                     <button className={styles.control} type="button" aria-controls="dashboard-sidebar"
                         aria-label={sidebarExpanded ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={sidebarExpanded}
                         onClick={() => setDesktopExpanded(expanded => !expanded)}>
@@ -70,10 +69,9 @@ function DashboardShell() {
                 </div>
             </>)}
 
-            {!focused && !mobile && !dashboardHome && <div className={styles.notifications}><NotificationBell /></div>}
+            {!focused && !mobile && <Topbar showNotifications={!dashboardHome} />}
             <a href="#dashboard-main" className={styles.skipLink}>Skip to content</a>
             <main id="dashboard-main" tabIndex={-1} ref={main} className={`${styles.main} ${dashboardHome ? styles.dashboardHome : ''}`}>
-                {!focused && !mobile && !dashboardHome && <Topbar />}
                 {tabPager ? <MobileTabPager /> : mobile && !focused
                     ? <div className={styles.mobilePage}><Outlet /></div> : <Outlet />}
             </main>

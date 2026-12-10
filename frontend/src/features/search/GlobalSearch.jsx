@@ -40,14 +40,16 @@ function shortcutLabel() {
     return /Mac|iPhone|iPad|iPod/i.test(platform) ? '⌘ K' : 'Ctrl K';
 }
 
-export function GlobalSearchButton({className='',showShortcut=false}) {
+export function GlobalSearchButton({ field = false }) {
     const openSearch = useContext(SearchContext);
     if (!openSearch) return null;
     const shortcut = shortcutLabel();
-    return <button type="button" className={styles.trigger + ' ' + className + (showShortcut ? ' ' + styles.withShortcut : '')}
+    return <button type="button" className={field ? `${styles.trigger} ${styles.fieldTrigger}` : styles.trigger}
+        data-search-trigger={field ? '' : undefined}
         aria-label="Search Compose" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
-        title={'Search Compose (' + shortcut + ')'} onClick={()=>openSearch(false)}>
-        <Glyph/>{showShortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
+        title={'Search Compose (' + shortcut + ')'} onClick={() => openSearch(field)}>
+        <Glyph />
+        {field && <><span className={styles.fieldLabel}>Search Compose…</span><kbd aria-hidden="true">{shortcut}</kbd></>}
     </button>;
 }
 
