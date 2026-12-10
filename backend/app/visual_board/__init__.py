@@ -155,6 +155,7 @@ def pin_data(pin, member, role, sources, comment_counts):
         'group': pin.group_name,
         'sourceId': pin.source_id, 'creatorName': pin.creator.name if pin.creator else None,
         'unavailable': pin.kind in SOURCES and source is None,
+        'canEditText': pin.creator_id == member.user_id,
         'canEdit': can_edit(pin, member, role), 'commentCount': comment_counts.get(pin.id, 0),
     }
 
@@ -298,12 +299,26 @@ def edit_pin(room_id, pin_id):
     pin = pin_for(room_id, pin_id, write=True)
     require_edit(pin, member, role)
     data = payload()
+    if {'text', 'content', 'group'} & data.keys() and pin.creator_id != member.user_id:
+        raise RoomAccessError('Only the person who pinned this card can edit its text.', 403)
     before=(pin.lane,pin.content,pin.color,pin.group_name,pin.canvas_x,pin.canvas_y,pin.position)
     lane = choices(data.get('lane', pin.lane), LANES, 'Choose a section.')
     if 'content' in data:
         if not isinstance(data['content'], dict):
             raise RoomAccessError('Enter valid pin details.')
         pin.content = content_for(room, pin.kind, data['content'], pin.content)
+    if 'text' in data:
+        edit = data['text']
+        if not isinstance(edit, dict) or pin.kind in SOURCES:
+            raise RoomAccessError('Choose an editable text field.')
+        field = edit.get('field')
+        if field == 'title':
+            value = text_field(edit.get('value'), 'a title', 150, required=True)
+        elif field == 'body' and pin.kind != 'heading':
+            value = text_field(edit.get('value'), 'details', 2000)
+        else:
+            raise RoomAccessError('Choose an editable text field.')
+        pin.content = {**pin.content, field: value}
     if 'color' in data:
         pin.color = choices(data['color'], COLORS, 'Choose a paper color.')
     if 'group' in data:

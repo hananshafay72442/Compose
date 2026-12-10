@@ -7,7 +7,7 @@ import BoardThreads from './BoardThreads';
 import FeltSurface from './FeltSurface';
 import PinDiscussion from './PinDiscussion';
 import PinEditor from './PinEditor';
-import { kinds, pinTitle } from './boardOptions';
+import { kinds, pinTitle, sourceKinds } from './boardOptions';
 import { clampPosition, nextPinPosition, pinPosition } from './boardLayout';
 import useBoardData from './useBoardData';
 import useBoardViewport from './useBoardViewport';
@@ -28,9 +28,49 @@ const matchesFilter = (pin, filter) => {
 };
 const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+const pinTextFields = {
+    title: { label: 'Title', maxLength: 150, required: true },
+    body: { label: 'Description', maxLength: 2000 },
+    group: { label: 'Group name', maxLength: 60 },
+};
+
+function InlinePinText({ field, value, active, busy, onStart, onCancel, onSave }) {
+    const { label, maxLength, required } = pinTextFields[field];
+    if (!active) {
+        return <button type="button" className={styles.inlineText} data-pin-control
+            title={`Double-click to edit ${label.toLowerCase()}`}
+            aria-label={`Edit ${label.toLowerCase()}: ${value}`}
+            onClick={event => { if (!event.detail && !busy) onStart(field); }}
+            onDoubleClick={() => { if (!busy) onStart(field); }}>{value}</button>;
+    }
+
+    const inputProps = { name: 'value', 'aria-label': label, defaultValue: value, maxLength, required, autoFocus: true };
+    return <form className={styles.inlineEditor} data-pin-control
+        onKeyDown={event => {
+            if (event.key === 'Escape' && !busy) {
+                event.stopPropagation();
+                onCancel();
+            }
+        }}
+        onSubmit={async event => {
+            event.preventDefault();
+            if (busy) return;
+            const next = new FormData(event.currentTarget).get('value').trim();
+            if (next === value || await onSave(field, next)) onCancel();
+        }}>
+        {field === 'body' ? <textarea {...inputProps} rows={3} data-board-scroll readOnly={busy} />
+            : <input {...inputProps} readOnly={busy} />}
+        <div>
+            <button type="submit" disabled={busy}>Save</button>
+            <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
+        </div>
+    </form>;
+}
+
 function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onOpen, onEdit, onRemove, onCheck,
-    onConnect, selected, removableThreads, onRemoveThread, onLabelThread }) {
+    onEditText, onConnect, selected, removableThreads, onRemoveThread, onLabelThread }) {
     const menu = useRef(null);
+    const [activeField, setActiveField] = useState(null);
     const assignees = (pin.assigneeIds || []).map(id => members.find(member => member.id === id)).filter(Boolean);
     const canCheck = !room.archived && (pin.canEdit || assignees.some(member => member.id === room.userId));
     const title = pinTitle(pin);
@@ -38,6 +78,13 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
     const { onKeyDown: moveWithKeyboard, ...dragHandlers } = moveHandlers;
     const movable = !room.archived && pin.canEdit && !onConnect;
     const hasActions = !room.archived && (pin.canEdit || removableThreads?.length) && !onConnect;
+    const canEditText = !room.archived && pin.canEditText && !onConnect;
+    const customPin = !sourceKinds.includes(pin.kind);
+
+    function inlineText(field, value) {
+        return <InlinePinText field={field} value={value} active={activeField === field} busy={busy}
+            onStart={setActiveField} onCancel={() => setActiveField(null)} onSave={onEditText} />;
+    }
 
     function action(callback) {
         menu.current.open = false;
@@ -49,7 +96,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
         style={{ left: position.x, top: position.y }}
         {...(movable ? dragHandlers : {})}
         onContextMenu={event => {
-            if (!hasActions) return;
+            if (!hasActions || event.target.closest('input, textarea')) return;
             event.preventDefault();
             menu.current.open = true;
             menu.current.querySelector('summary').focus();
@@ -72,7 +119,7 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
             <summary aria-label={`Actions for ${title}`} title="Pin actions">···</summary>
             <div data-board-scroll>
                 {pin.canEdit && <>
-                    <button type="button" disabled={busy} onClick={() => action(onEdit)}>Edit pin</button>
+                    {canEditText && <button type="button" disabled={busy} onClick={() => action(onEdit)}>Edit pin</button>}
                     <button type="button" disabled={busy} onClick={() => action(onRemove)}>Unpin</button>
                 </>}
                 {removableThreads?.map(({ id, title, label }) => <div key={id}>
@@ -85,14 +132,22 @@ function PinCard({ pin, position, room, members, busy, moving, moveHandlers, onO
                     }}>Remove thread to {title}</button></div>)}
             </div>
         </details>}
-        {!heading && <span className={styles.kind}>{kinds[pin.kind]}{pin.group && ` · ${pin.group}`}</span>}
+        {(!heading || pin.group) && <div className={styles.kind}>
+            {!heading && <span>{kinds[pin.kind]}</span>}
+            {pin.group && (canEditText ? inlineText('group', pin.group) : <span>{pin.group}</span>)}
+        </div>}
         {pin.image && <img className={styles.attachmentImage} src={pin.url} alt="" loading="lazy" draggable={false}
             onError={event => { event.currentTarget.hidden = true; }} />}
-        <h3>{heading && !onConnect ? title : <button type="button" onClick={onConnect || onOpen}>{title}</button>}</h3>
+        {canEditText && customPin && activeField === 'title' ? inlineText('title', title) : <h3>
+            {canEditText && customPin ? inlineText('title', title)
+                : heading && !onConnect ? title : <button type="button" onClick={onConnect || onOpen}>{title}</button>}
+        </h3>}
         {pin.unavailable && <p>The original room item is no longer available.</p>}
         {pin.date && <time dateTime={pin.date}>{formatDate.format(new Date(pin.date))}</time>}
-        {pin.detail && <p>{pin.detail}</p>}
-        {pin.body && <p className={styles.excerpt}>{pin.body}</p>}
+        {pin.detail && <p className={styles.description}>{pin.detail}</p>}
+        {pin.body && (canEditText && customPin
+            ? <div className={styles.description} data-pin-control>{inlineText('body', pin.body)}</div>
+            : <p className={styles.description}>{pin.body}</p>)}
         {pin.tasks && <ul className={styles.checklist} data-board-scroll data-pin-control>
             {pin.tasks.map(task => <li key={task.id}>
                 <label>
@@ -361,6 +416,8 @@ export default function VisualBoard({ room, members, revision }) {
                         onRemoveThread={id => updateBoard(`/threads/${id}`, 'DELETE')}
                         onLabelThread={setLabelEditor}
                         onOpen={() => setOpenId(pin.id)} onEdit={() => setEditor({ pin })}
+                        onEditText={(field, value) => change(pin, 'PATCH',
+                            field === 'group' ? { group: value } : { text: { field, value } })}
                         onRemove={() => {
                             const prompt = pin.commentCount
                                 ? 'Unpin this card and remove its comments?'

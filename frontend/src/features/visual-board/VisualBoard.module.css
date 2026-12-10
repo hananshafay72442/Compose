@@ -270,7 +270,7 @@
     user-select: none;
 }
 .pin[data-movable='true'] > :not([data-pin-control]) { touch-action: none; }
-.pin[data-movable='true'] h3 button { cursor: grab; }
+.pin[data-movable='true'] h3 button:not([data-pin-control]) { cursor: grab; }
 .pin[data-moving='true'] { z-index: 2; cursor: grabbing; }
 .pin:has(.actions[open]) { z-index: 3; }
 .pin[data-moving='true'] h3 button, .pin[data-moving='true'] button.pushpin { cursor: grabbing; }
@@ -319,6 +319,10 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
 }
 
 .kind {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
     margin-bottom: 5px;
     color: #4d3f63;
     font-size: 10px;
@@ -327,9 +331,12 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     letter-spacing: .065em;
 }
 
+.pin[data-kind='heading'] .kind { justify-content: center; }
+
 .pin h3 { margin: 0 0 5px; font-size: 19px; }
 
 .pin h3 button,
+.inlineText,
 .commentsButton {
     padding: 0;
     border: 0;
@@ -349,12 +356,48 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     line-height: 1.45;
 }
 
-.excerpt, .pin h3 button {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    overflow: hidden;
+.description, .pin h3 button, .inlineText {
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.description { margin: 4px 0; font-size: 13px; line-height: 1.45; }
+.pin .inlineText { max-width: 100%; cursor: text; }
+.inlineText:hover, .inlineText:focus-visible { text-decoration: underline; }
+
+.inlineEditor {
+    display: grid;
+    flex-basis: 100%;
+    gap: 5px;
+    min-width: 0;
+    margin: 4px 0;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 13px;
+}
+
+.inlineEditor :is(input, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    color: inherit;
+    font: inherit;
+    background: #fff9;
+    border: 1px solid #746985;
+    border-radius: 4px;
+    padding: 5px;
+}
+
+.inlineEditor textarea { resize: vertical; }
+.inlineEditor > div { display: flex; gap: 5px; }
+.inlineEditor button {
+    padding: 3px 8px;
+    color: inherit;
+    background: #fff9;
+    border: 1px solid #746985;
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
 }
 
 .checklist {

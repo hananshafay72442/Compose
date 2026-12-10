@@ -170,10 +170,38 @@ class VisualBoardTest(unittest.TestCase):
         self.assertEqual(self.client.get(comments).status_code, 404)
         self.sign_in(4)
         self.assertEqual(self.write(path, {'content': {'title': 'Revised',
-                         'tasks': [{'id': task_id, 'text': 'Review draft'}], 'assigneeIds': [2]}}, 'PATCH').status_code, 200)
+                         'tasks': [{'id': task_id, 'text': 'Review draft'}], 'assigneeIds': [2]}}, 'PATCH').status_code, 403)
         self.assertTrue(self.pins()[0]['tasks'][0]['checked'])
         self.assertEqual(self.write(path, method='DELETE').status_code, 200)
         self.assertIsNone(db.session.get(VisualComment, 1))
+
+    def test_inline_text_is_creator_only_and_keeps_other_pin_fields(self):
+        pin = self.pin('checklist', group='Planning', tasks=[{'text': 'Review'}], assigneeIds=[2]).json['id']
+        path = f'{self.board}/{pin}'
+        task = self.pins()[0]['tasks'][0]['id']
+        self.sign_in(2)
+        self.assertEqual(self.write(f'{path}/tasks/{task}', {'checked': True}, 'PUT').status_code, 200)
+
+        body = 'First line\n' + 'More context. ' * 120
+        edits = [{'text': {'field': 'title', 'value': 'Revised'}},
+                 {'text': {'field': 'body', 'value': body}},
+                 {'group': 'Review'}]
+        for user_id in (2, 4):
+            self.sign_in(user_id)
+            self.assertFalse(self.pins()[0]['canEditText'])
+            for edit in edits:
+                self.assertEqual(self.write(path, edit, 'PATCH').status_code, 403)
+
+        self.sign_in(1)
+        self.assertTrue(self.pins()[0]['canEditText'])
+        for edit in edits:
+            self.assertEqual(self.write(path, edit, 'PATCH').status_code, 200)
+        self.assertEqual(self.write(path, {'text': {'field': 'title', 'value': ''}}, 'PATCH').status_code, 400)
+        self.assertEqual(self.write(path, {'text': {'field': 'tasks', 'value': ''}}, 'PATCH').status_code, 400)
+        updated = self.pins()[0]
+        self.assertEqual((updated['title'], updated['body'], updated['group']), ('Revised', body.strip(), 'Review'))
+        self.assertEqual(updated['tasks'], [{'id': task, 'text': 'Review', 'checked': True}])
+        self.assertEqual(updated['assigneeIds'], [2])
 
     def test_cross_room_sources_and_unsafe_links_are_rejected(self):
         self.assertEqual(self.pin('link', url='javascript:alert(1)').status_code, 400)
