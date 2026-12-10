@@ -317,11 +317,14 @@ def signal(call, _person, payload):
         signal_data = {"description": {"type": description["type"], "sdp": sdp}}
     elif isinstance(candidate, dict):
         raw, index, mid = (candidate.get(key) for key in ("candidate", "sdpMLineIndex", "sdpMid"))
+        username = candidate.get("usernameFragment")
         if (not isinstance(raw, str) or len(raw) > 1024 or
                 not (mid is None or isinstance(mid, str) and len(mid) <= 20) or
-                not (index is None or type(index) is int and 0 <= index <= 8)):
+                not (index is None or type(index) is int and 0 <= index <= 8) or
+                not (username is None or isinstance(username, str) and len(username) <= 256)):
             raise RoomAccessError("Invalid media candidate.")
-        signal_data = {"candidate": {"candidate": raw, "sdpMLineIndex": index, "sdpMid": mid}}
+        signal_data = {"candidate": {"candidate": raw, "sdpMLineIndex": index, "sdpMid": mid,
+                                     "usernameFragment": username}}
     else:
         raise RoomAccessError("Invalid media update.")
     emit(call, "signal", {"from": request.sid, **signal_data}, to=target)
