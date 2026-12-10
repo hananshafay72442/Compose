@@ -17,6 +17,14 @@ Compose gives a team a room for a project from the first draft to the final demo
 
 [Workspace tools](../features/workspaces.md) · [Room meetings](../features/meetings.md)
 
+### Why use Compose when we already have Discord, Google Docs and Meet?
+
+I'd use Compose for the handoff after a meeting. With those three tools, we can write up a decision in Docs, post the link in Discord, and agree where to track who owns the work and whether it's done. In Compose, we can link the decision directly to an assigned task.
+
+Take the mobile meeting toolbar in Compose. Say we agree on a call that the camera switch should go in the camera menu on phones. We save the agreed layout in a room document, link it from the task, and assign it to the teammate doing the work. Even if they missed the call, they can open the task, see exactly what to build, and mark it done when it's ready to review. Nobody has to wait for the people from the call to get back online and explain the decision again.
+
+[Workspace tools](../features/workspaces.md)
+
 ### Who would get the most out of Compose?
 
 A team that needs to pick work up from each other. A lab group can collect references and review a report across different class schedules. A software project team can share a design, assign the implementation and review it together when everyone is free.
