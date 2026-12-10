@@ -235,8 +235,9 @@
 .announcements { max-width: 1000px; margin-inline: auto; padding: var(--room-space); }
 .inviteContent { display: grid; justify-items: start; gap: 12px; }
 .inviteContent .peopleHint { margin: 0; overflow-wrap: anywhere; }
-.inviteContent .primary { gap: 8px; }
 .inviteContent .field { width: 100%; }
+.inviteActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inviteActions button { gap: 8px; }
 .inviteCodeRow {
     display: flex; width: 100%; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
     padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-soft);
@@ -244,6 +245,16 @@
 .inviteCodeRow > span { display: grid; gap: 4px; min-width: 0; }
 .inviteCodeRow small { color: var(--text-muted); font-size: .76rem; }
 .inviteCodeRow strong { color: var(--accent-strong); font-size: 1.18rem; font-variant-numeric: tabular-nums; letter-spacing: .08em; overflow-wrap: anywhere; }
+.inviteQr {
+    justify-self: stretch;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface-soft);
+    text-align: center;
+}
+.inviteQr svg { display: block; width: min(100%, 240px); height: auto; margin: 0 auto 10px; border-radius: 8px; }
 
 @media (min-width: 801px) {
     .shell { transition: grid-template-columns 240ms cubic-bezier(.2, .7, .2, 1); }

@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
+import { routePaths } from '../../app/routePaths';
+import composeQrMark from '../../brand/logo/icons/compose-black.svg?inline';
 import Modal from '../../components/Modal';
 import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
 import styles from './RoomWorkspace.module.css';
@@ -56,8 +59,10 @@ export default function RoomConversations({ groups, selected, count, userId, gro
 
 export function RoomInvite({ room, onClose }) {
     const [copyFeedback, setCopyFeedback] = useState(null);
+    const [showQrCode, setShowQrCode] = useState(false);
+    const qrCodeId = useId();
     const inviteCode = room.inviteCode || room.token;
-    const inviteUrl = window.location.origin + '/dashboard/rooms/join?token=' + encodeURIComponent(inviteCode);
+    const inviteUrl = `${window.location.origin}${routePaths.joinRoom}?token=${encodeURIComponent(inviteCode)}`;
     async function copyInvite(value, label) {
         try { await navigator.clipboard.writeText(value); setCopyFeedback({ message: label + ' copied.' }); }
         catch { setCopyFeedback({ message: 'Select and copy the ' + label.toLowerCase() + ' below.', value }); }
@@ -71,14 +76,27 @@ export function RoomInvite({ room, onClose }) {
                 <span><small>Room code</small><strong>{inviteCode}</strong></span>
                 <button type="button" className={styles.outline} onClick={() => copyInvite(inviteCode, 'Room code')}>Copy code</button>
             </div>
-            <button type="button" className={styles.primary} onClick={() => copyInvite(inviteUrl, 'Invite link')}>
-                <RoomIcon name="link" size={17} /> Copy invite link
-            </button>
+            <div className={styles.inviteActions}>
+                <button type="button" className={styles.primary} onClick={() => copyInvite(inviteUrl, 'Invite link')}>
+                    <RoomIcon name="link" size={17} /> Copy invite link
+                </button>
+                <button type="button" className={styles.outline} aria-expanded={showQrCode} aria-controls={qrCodeId}
+                    onClick={() => setShowQrCode(visible => !visible)}>
+                    <RoomIcon name="qr" size={17} /> {showQrCode ? 'Hide QR code' : 'Show QR code'}
+                </button>
+            </div>
             {copyFeedback && <div className={styles.field}>
                 <p role="status">{copyFeedback.message}</p>
                 {copyFeedback.value && <input aria-label="Copy invitation" readOnly value={copyFeedback.value}
                     onFocus={event => event.currentTarget.select()} />}
             </div>}
+            <figure id={qrCodeId} className={styles.inviteQr} hidden={!showQrCode}>
+                {showQrCode && <>
+                    <QRCodeSVG value={inviteUrl} title="Room invite QR code" size={240} level="H" marginSize={4}
+                        imageSettings={{ src: composeQrMark, width: 42, height: 42, excavate: true }} />
+                    <figcaption className={styles.peopleHint}>Scan with your phone’s camera to open the invite.</figcaption>
+                </>}
+            </figure>
         </div>
     </Modal>;
 }

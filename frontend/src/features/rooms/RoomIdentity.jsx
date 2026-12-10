@@ -5,6 +5,7 @@ const paths = {
     forward: 'm10 6 6 6-6 6',
     invite: 'M11 20H4v-2a4 4 0 0 1 4-4h3m2-7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 7v7m-3.5-3.5h7',
     link: 'M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.1 2.1m1.8 5.1a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.1-2.1',
+    qr: 'M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3m-6-3v3m6-6v.01',
     sidebar: 'M3 4h18v16H3zm6 0v16',
     tools: 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',
     back: 'M20 12H4m6 6-6-6 6-6',
