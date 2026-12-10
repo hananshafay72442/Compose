@@ -33,10 +33,11 @@ Room meetings use Socket.IO for signaling and peer-to-peer WebRTC for media. Cal
 
 Meeting media requires HTTPS outside local development. TURN relays media when participants cannot connect directly. Configure at least one of these relay options for production meetings.
 
+- **Metered Open Relay.** In Metered, create a TURN credential and copy its API key. Set `MEETING_METERED_TURN_DOMAIN` to the app hostname, such as `createcompose.metered.live`, and `MEETING_METERED_TURN_API_KEY` to the credential's API key. Compose fetches the relay URLs and browser credentials server-side when a member joins. [Metered TURN credential setup](https://www.metered.ca/docs/turn-server-service/creating-turn-credentials/)
 - **Cloudflare Realtime TURN.** Create a TURN key in the Cloudflare dashboard under Realtime → TURN Server. Set `MEETING_CLOUDFLARE_TURN_KEY_ID` and `MEETING_CLOUDFLARE_TURN_KEY_SECRET` on the Compose service. Compose requests temporary relay credentials when a room member joins, including the TURN-over-TLS endpoint on port 443. [Cloudflare TURN key setup](https://developers.cloudflare.com/realtime/turn/generate-credentials/#create-a-turn-key)
 - **A TURN server with REST authentication.** Set `MEETING_TURN_URLS` to a space-separated list of TURN endpoints and `MEETING_TURN_SECRET` to the shared authentication secret. Compose signs expiring credentials locally.
 
-`MEETING_STUN_URL` overrides the default STUN endpoint.
+Configure one managed provider at a time. When Metered settings are present, Compose selects Metered. `MEETING_STUN_URL` overrides the default STUN endpoint.
 
 An active meeting expires after eight hours. Its chat and meeting whiteboard are kept in memory and cleared when the meeting ends or the Flask process restarts. Edits to the room whiteboard, Visual Board and Tasks use their usual room storage.
 

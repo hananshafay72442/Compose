@@ -12,7 +12,7 @@ from flask import current_app, request
 from flask_socketio import join_room
 
 from . import rooms_bp
-from .meeting_turn import cloudflare_turn_servers
+from .meeting_turn import managed_turn_servers
 from .permissions import MODERATORS, RoomAccessError, require_room
 from .whiteboards import find_board
 from .permission_policy import is_suspended
@@ -234,7 +234,7 @@ def ice_servers(user_id):
         username = f"{expires}:{user_id}"
         credential = base64.b64encode(hmac.digest(secret.encode(), username.encode(), hashlib.sha1)).decode()
         servers.append({"urls": urls, "username": username, "credential": credential})
-    servers.extend(cloudflare_turn_servers(ttl))
+    servers.extend(managed_turn_servers(ttl))
     return servers
 
 

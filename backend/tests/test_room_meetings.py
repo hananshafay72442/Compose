@@ -104,6 +104,56 @@ class RoomMeetingsTest(unittest.TestCase):
         self.assertTrue(joined["iceServers"][1]["username"].endswith(":2"))
         self.assertTrue(joined["iceServers"][1]["credential"])
 
+    def test_metered_turn_returns_relay_credentials_without_exposing_api_key(self):
+        self.app.config.update(
+            MEETING_METERED_TURN_DOMAIN="compose-fixture.metered.live",
+            MEETING_METERED_TURN_API_KEY="metered-api-key",
+            MEETING_CLOUDFLARE_TURN_KEY_ID="cloudflare-key",
+            MEETING_CLOUDFLARE_TURN_KEY_SECRET="cloudflare-secret",
+        )
+        code = self.start()
+        outsider = self.call_socket(3)
+        member = self.call_socket(2)
+        url = "turns:global.relay.metered.ca:443?transport=tcp"
+        credential = {"urls": url, "username": "relay-user", "credential": "relay-password"}
+        response = Mock(status_code=200, json=Mock(return_value=[
+            {"urls": "stun:stun.relay.metered.ca:80"},
+            {**credential, "apiKey": "metered-api-key"},
+            {**credential, "urls": "turns:global.relay.metered.ca.invalid:443?transport=tcp"},
+        ]))
+
+        with patch("app.rooms.meeting_turn.requests.get", return_value=response) as get, \
+                patch("app.rooms.meeting_turn.requests.post") as post:
+            self.assertFalse(self.connect_to(outsider, code)["ok"])
+            get.assert_not_called()
+            joined = self.connect_to(member, code)
+            post.assert_not_called()
+
+        self.assertTrue(joined["ok"], joined)
+        self.assertEqual(joined["iceServers"], [
+            {"urls": "stun:stun.l.google.com:19302"},
+            {**credential, "urls": [url]},
+        ])
+        get.assert_called_once_with(
+            "https://compose-fixture.metered.live/api/v1/turn/credentials",
+            params={"apiKey": "metered-api-key"},
+            timeout=(1.5, 2.5),
+            allow_redirects=False,
+        )
+
+    def test_metered_rejects_a_domain_outside_the_provider(self):
+        self.app.config.update(
+            MEETING_METERED_TURN_DOMAIN="compose-fixture.metered.live.invalid",
+            MEETING_METERED_TURN_API_KEY="metered-api-key",
+        )
+        code = self.start()
+        member = self.call_socket(2)
+        with patch("app.rooms.meeting_turn.requests.get") as get:
+            joined = self.connect_to(member, code)
+            get.assert_not_called()
+        self.assertTrue(joined["ok"], joined)
+        self.assertEqual(joined["iceServers"], [{"urls": "stun:stun.l.google.com:19302"}])
+
     def test_start_and_end_invalidate_the_room_workspace(self):
         watcher = socketio.test_client(self.app, flask_test_client=self.client,
                                        auth={'csrfToken': self.headers()['X-CSRFToken']})
