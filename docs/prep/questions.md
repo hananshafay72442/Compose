@@ -6,11 +6,20 @@
 
 ### What is Compose?
 
-It's a workspace for student groups and project teams. A room gives the group one place to discuss work, share files, edit documents, track deadlines and hold meetings.
+Compose gives a team a room for a project from the first draft to the final demo. Say our demo is on Friday. We can share the script in the room, meet to decide what needs changing, and assign the fixes. Anyone who opens the room the next morning can find the draft and see what they need to do.
 
-### Who is it for, and what problem does it solve?
+### Why use Compose?
 
-Students and small teams often keep their group chat, files and deadlines in separate places. In Compose, a discussion can stay in the same room as the document, task or deadline it refers to.
+- **Work together on different schedules.** I can finish my section tonight and leave a comment about what needs checking. You can review it in the morning and reply before I'm online. The group can keep moving even when nobody's free at the same time.
+- **Find the work a conversation refers to.** If someone says “check the second section,” they can share the actual document in the chat. A teammate catching up can open the draft from the discussion.
+- **Make the next step clear.** After the group agrees to revise the slides, it can assign the revision as a task and post the presentation deadline in the room. People can see who is doing the work and when the group needs it.
+- **Switch to a live call when it helps.** If a design question is taking several messages to explain, the team can start a meeting in the room and sketch it on the room whiteboard. Room members with board access can open the saved sketch later.
+
+[Workspace tools](../features/workspaces.md) · [Room meetings](../features/meetings.md)
+
+### Who would get the most out of Compose?
+
+A team that needs to pick work up from each other. A lab group can collect references and review a report across different class schedules. A software project team can share a design, assign the implementation and review it together when everyone is free.
 
 ### What is the difference between a project room and a university room?
 
@@ -22,7 +31,7 @@ Socket.IO signals changes in rooms and coordinates meeting connections. WebRTC c
 
 ### What are the two meeting whiteboards for?
 
-Use the meeting whiteboard for scratch work. It disappears when the meeting ends, and a server restart also clears it. The room whiteboard keeps saved work under the room's usual permissions. [Meeting storage](../features/meetings.md#what-survives-a-restart)
+Use the meeting board to sketch something while you talk. If the sketch needs to be there for someone who missed the call, put it on the room whiteboard. The meeting board clears when the call ends or the server restarts. The room board keeps saved work. [Meeting storage](../features/meetings.md#what-survives-a-restart)
 
 ### Does marking an assignment done submit it to the university?
 
@@ -30,7 +39,7 @@ No. It records completion in Compose. The official university platform determine
 
 ### How did you test it?
 
-We have backend regression tests, frontend tests and a collaboration suite. They cover cases such as room isolation, duplicate writes, login protection and concurrent document edits. Real devices, live provider delivery and load have separate checks. [Testing](../testing/README.md)
+One chat test retries a text send with the same ID and checks that both responses point to one saved message. A meeting test removes a member during the call and checks that Compose disconnects them. The document tests simulate two people typing at once and check that both edits survive. For real camera permissions, push delivery and latency under load, we use separate browser, device and capacity checks. [Chat tests](../../backend/tests/test_messaging.py) · [Meeting tests](../../backend/tests/test_room_meetings.py) · [Document tests](../../collaboration/document-editing.test.mjs) · [Testing guide](../testing/README.md)
 
 ## Security and privacy
 
@@ -70,11 +79,11 @@ Personal settings, subscriptions and the account are removed. Some room content 
 
 ### If someone double-clicks Send, will a message appear twice?
 
-For the same text-send request ID, the server returns the existing message. The database keeps that ID unique for the sender and conversation, so concurrent copies of the request cannot create two messages. Two distinct request IDs represent two sends. The attachment endpoint does not use that text-send ID. [Message service](../../backend/app/messaging/services.py) · [Database constraint](../../backend/app/models/messaging.py)
+For a normal double-click on text Send, the first click clears the draft. If the same request reaches the server twice, the database only allows one message for that request ID, sender and conversation. Two separate sends with the same wording get different IDs and can both appear. File uploads follow their own path. [Chat composer](../../frontend/src/features/messaging/components/MessageInput.jsx) · [Message service](../../backend/app/messaging/services.py)
 
 ### What if the server saves the message but the connection drops before the response?
 
-The browser cannot tell from the timeout alone whether the save succeeded. Check the conversation or retry the same logical text send with its original request ID. The server returns the saved message if it already exists. [Message service](../../backend/app/messaging/services.py)
+A timeout can mean the server saved the message and the reply never reached the browser. If the chat shows **Send failed**, use **Retry** on that message. Compose reuses the original request ID, so the server can return the saved message or save it if the first request never went through. [Retry button](../../frontend/src/features/messaging/components/MessageList.jsx) · [Message service](../../backend/app/messaging/services.py)
 
 ### Two people press Start meeting at the same time. Who wins?
 
