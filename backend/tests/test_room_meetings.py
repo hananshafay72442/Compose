@@ -1,5 +1,8 @@
 import unittest
+from unittest.mock import Mock, patch
 from uuid import uuid4
+
+import requests
 
 import test_messaging as fixtures
 from app.extensions import db, socketio
@@ -46,6 +49,60 @@ class RoomMeetingsTest(unittest.TestCase):
 
     def connect_to(self, connection, code):
         return self.emit(connection, 'join', {'token': self.token, 'id': code, 'clientKey': connection.meeting_client_key})
+
+    def test_cloudflare_turn_issues_browser_credentials_after_admission(self):
+        self.app.config.update(
+            MEETING_CLOUDFLARE_TURN_KEY_ID="key-id",
+            MEETING_CLOUDFLARE_TURN_KEY_SECRET="key-secret",
+        )
+        code = self.start()
+        outsider = self.call_socket(3)
+        member = self.call_socket(2)
+        relay = {
+            "urls": ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"],
+            "username": "temporary-user",
+            "credential": "temporary-credential",
+        }
+
+        def issue_credentials(*args, **kwargs):
+            self.assertFalse(db.session().in_transaction())
+            return Mock(status_code=201, json=Mock(return_value={
+                "iceServers": [
+                    {"urls": ["stun:stun.cloudflare.com:3478"]},
+                    {**relay, "urls": relay["urls"] + ["turn:unexpected.example:443"], "secret": "key-secret"},
+                ],
+            }))
+
+        with patch("app.rooms.meeting_turn.requests.post", side_effect=issue_credentials) as post:
+            self.assertFalse(self.connect_to(outsider, code)["ok"])
+            post.assert_not_called()
+            joined = self.connect_to(member, code)
+            self.assertTrue(joined["ok"], joined)
+            self.assertEqual(joined["iceServers"], [{"urls": "stun:stun.l.google.com:19302"}, relay])
+            post.assert_called_once_with(
+                "https://rtc.live.cloudflare.com/v1/turn/keys/key-id/credentials/generate-ice-servers",
+                headers={"Authorization": "Bearer key-secret"},
+                json={"ttl": 9 * 3600},
+                timeout=(1.5, 2.5),
+                allow_redirects=False,
+            )
+
+    def test_cloudflare_failure_keeps_existing_turn_fallback(self):
+        self.app.config.update(
+            MEETING_CLOUDFLARE_TURN_KEY_ID="key-id",
+            MEETING_CLOUDFLARE_TURN_KEY_SECRET="key-secret",
+            MEETING_TURN_URLS="turn:relay.example:3478",
+            MEETING_TURN_SECRET="shared-secret",
+        )
+        code = self.start()
+        member = self.call_socket(2)
+        with patch("app.rooms.meeting_turn.requests.post", side_effect=requests.Timeout):
+            joined = self.connect_to(member, code)
+        self.assertTrue(joined["ok"], joined)
+        self.assertEqual(joined["iceServers"][0], {"urls": "stun:stun.l.google.com:19302"})
+        self.assertEqual(joined["iceServers"][1]["urls"], ["turn:relay.example:3478"])
+        self.assertTrue(joined["iceServers"][1]["username"].endswith(":2"))
+        self.assertTrue(joined["iceServers"][1]["credential"])
 
     def test_start_and_end_invalidate_the_room_workspace(self):
         watcher = socketio.test_client(self.app, flask_test_client=self.client,

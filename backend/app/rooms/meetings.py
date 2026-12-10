@@ -12,6 +12,7 @@ from flask import current_app, request
 from flask_socketio import join_room
 
 from . import rooms_bp
+from .meeting_turn import cloudflare_turn_servers
 from .permissions import MODERATORS, RoomAccessError, require_room
 from .whiteboards import find_board
 from .permission_policy import is_suspended
@@ -227,11 +228,13 @@ def ice_servers(user_id):
     servers = [{"urls": current_app.config.get("MEETING_STUN_URL") or "stun:stun.l.google.com:19302"}]
     urls = current_app.config.get("MEETING_TURN_URLS", "").split()
     secret = current_app.config.get("MEETING_TURN_SECRET")
+    ttl = int(LIFETIME.total_seconds()) + 3600
     if urls and secret:
-        expires = int(datetime.now(timezone.utc).timestamp() + LIFETIME.total_seconds() + 3600)
+        expires = int(datetime.now(timezone.utc).timestamp()) + ttl
         username = f"{expires}:{user_id}"
         credential = base64.b64encode(hmac.digest(secret.encode(), username.encode(), hashlib.sha1)).decode()
         servers.append({"urls": urls, "username": username, "credential": credential})
+    servers.extend(cloudflare_turn_servers(ttl))
     return servers
 
 
@@ -261,6 +264,7 @@ def join(payload):
     meeting = db.session.get(RoomMeeting, room.id)
     if not meeting or meeting.code != code or meeting.expires_at <= now():
         raise RoomAccessError("This meeting has ended.", 404)
+    user_id = member.user_id
     user = session_user()
     sid = request.sid
     with state_lock:
@@ -270,22 +274,29 @@ def join(payload):
             if sweeper is None and not current_app.testing:
                 sweeper = socketio.start_background_task(expire_calls)
         for peer, participant in list(call.people.items()):
-            if peer != sid and participant.user_id == member.user_id and participant.client_key == client_key:
+            if peer != sid and participant.user_id == user_id and participant.client_key == client_key:
                 remove_connection(peer)
         if sid not in call.people and len(call.people) >= PARTICIPANT_LIMIT:
             raise RoomAccessError(f"This meeting has reached its {PARTICIPANT_LIMIT}-person limit.", 409)
         if connections.get(sid) is not call:
             remove_connection(sid)
-            participant = Participant(member.user_id, user.name, client_key, user.avatar)
+            participant = Participant(user_id, user.name, client_key, user.avatar)
             call.people[sid] = participant
             connections[sid] = call
             join_room(call.channel)
             socketio.emit("meeting:person", participant.public(sid), namespace=NAMESPACE,
                           to=call.channel, skip_sid=sid)
+
+    # Admission is complete. Release the room row and call locks before requesting credentials.
+    db.session.rollback()
+    servers = ice_servers(user_id)
+    with state_lock:
+        if connections.get(sid) is not call or call.expires_at <= now():
+            raise RoomAccessError("This meeting is no longer available.", 409)
         socketio.emit("board:available", {}, namespace=NAMESPACE, to=sid)
         return {"self": sid, "people": [person.public(peer) for peer, person in call.people.items()],
                 "messages": list(call.messages), "presentation": call.presentation,
-                "iceServers": ice_servers(member.user_id)}
+                "iceServers": servers}
 
 
 def in_call(cost):
