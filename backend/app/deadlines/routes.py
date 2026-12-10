@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import deadlines_bp
 from ..extensions import db
-from ..models.deadlines import RoomDeadline, DeadlineCompletion, completed_for
+from ..models.deadlines import RoomDeadline, DeadlineCompletion, completed_for, due_since_join
 from ..models.messaging import utc_now
 from ..notifications.room_alerts import invalidate, publication_alerts
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
@@ -20,11 +20,11 @@ def load_completions(rows, user_id):
     ids = [row.id for row in rows]
     done = dict(db.session.execute(select(DeadlineCompletion.deadline_id, DeadlineCompletion.completed_at).where(
         DeadlineCompletion.user_id == user_id, DeadlineCompletion.deadline_id.in_(ids))).all()) if ids else {}
-    from ..moellim.sharing import university_completions
+    from ..moellim.sharing import matching_deadline, university_completions
     done.update(university_completions(ids, user_id))
     from ..moellim.models import MoodleActivity, UniversityRoomDeadline
     submitted = set(db.session.scalars(select(UniversityRoomDeadline.deadline_id)
-        .join(MoodleActivity, MoodleActivity.origin_key == UniversityRoomDeadline.source_key)
+        .join(MoodleActivity, matching_deadline())
         .where(UniversityRoomDeadline.deadline_id.in_(ids), MoodleActivity.user_id == user_id,
                MoodleActivity.submitted_at.is_not(None)))) if ids else set()
     for row in rows:
@@ -168,7 +168,8 @@ def list_deadlines(room_id):
             raise ValueError()
     except ValueError:
         raise RoomAccessError('Invalid deadline page.') from None
-    query = select(RoomDeadline).where(RoomDeadline.room_id == room.id)
+    from ..moellim.sharing import room_deadlines_for
+    query = room_deadlines_for(member.user_id, room.id)
     done = or_(RoomDeadline.completed_at.is_not(None), completed_for(member.user_id))
     query = query.where(done if completed == 'true' else ~done)
     rows = db.session.scalars(query.order_by(RoomDeadline.due_at, RoomDeadline.id).offset(offset).limit(limit + 1)).all()
@@ -196,7 +197,7 @@ def create_deadline(room_id):
 def get_deadline(room_id, deadline_id):
     room, member, role = require_room(room_id=room_id)
     row = db.session.get(RoomDeadline, deadline_id) if 0 < deadline_id <= 2147483647 else None
-    if row is None or row.room_id != room.id:
+    if row is None or row.room_id != room.id or not due_since_join(row, member):
         raise RoomAccessError("Deadline not found.", 404)
     return deadline_data(row, member.user_id, role)
 
@@ -224,7 +225,7 @@ def delete_deadline(room_id, deadline_id):
 def complete_personal(room_id, deadline_id):
     room, member, role = require_room(room_id=room_id)
     deadline = db.session.get(RoomDeadline, deadline_id)
-    if not deadline or deadline.room_id != room.id:
+    if not deadline or deadline.room_id != room.id or not due_since_join(deadline, member):
         raise RoomAccessError('Deadline not found.', 404)
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or type(data.get('completed')) is not bool:

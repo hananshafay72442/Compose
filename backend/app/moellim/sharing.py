@@ -1,7 +1,9 @@
 """Explicit course-to-room sharing; tokens and submissions remain private."""
-from sqlalchemy import select, exists
+from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy.orm import aliased
 from . import moellim_bp
 from .models import MoodleConnection, MoodleActivity, UniversityRoomLink, UniversityRoomDeadline
+from .deadline_identity import module_link_key
 from ..account import current_user, payload
 from ..extensions import db
 from ..models import Room, RoomMember, RoomDeadline
@@ -15,13 +17,64 @@ def origin_key(connection, source_key):
     return hashlib.sha256(f"{connection.provider}:{connection.site_url or base_url()}:{source_key}".encode()).hexdigest()
 
 
+def matching_deadline(activity=MoodleActivity):
+    return or_(and_(UniversityRoomDeadline.link_key.is_not(None),
+                    UniversityRoomDeadline.link_key == activity.link_key),
+               UniversityRoomDeadline.source_key == activity.origin_key)
+
+
 def without_personal_copies(query, user_id):
     # Prefer the student’s own university copy, including personalized due dates.
-    duplicate = select(UniversityRoomDeadline.id).join(MoodleActivity,
-        MoodleActivity.origin_key == UniversityRoomDeadline.source_key).where(
+    duplicate = select(UniversityRoomDeadline.id).join(MoodleActivity, matching_deadline()).where(
         UniversityRoomDeadline.deadline_id == RoomDeadline.id,
-        MoodleActivity.user_id == user_id).correlate(RoomDeadline)
+        MoodleActivity.user_id == user_id, MoodleActivity.due_at.is_not(None)).correlate(RoomDeadline)
     return query.where(~exists(duplicate))
+
+
+def ranked_deadline_ids(query, identity, model, *order):
+    # Ordinary deadlines have no university identity and retain their own row.
+    rank = func.row_number().over(
+        partition_by=(identity, case((identity.is_(None), model.id))),
+        order_by=(*order, model.due_at, model.id))
+    copies = query.with_only_columns(model.id.label('id'), rank.label('copy_number')).subquery()
+    return select(copies.c.id).where(copies.c.copy_number == 1)
+
+
+def room_deadlines_for(user_id, room_id=None, *, prefer_personal=False):
+    from ..models.deadlines import completed_for
+
+    query = select(RoomDeadline).join(RoomMember, RoomMember.room_id == RoomDeadline.room_id).where(
+        RoomMember.user_id == user_id, RoomDeadline.due_at >= RoomMember.joined_at)
+    if room_id is not None:
+        query = query.where(RoomDeadline.room_id == room_id)
+    if prefer_personal:
+        query = without_personal_copies(query, user_id)
+    query = query.outerjoin(UniversityRoomDeadline, UniversityRoomDeadline.deadline_id == RoomDeadline.id)
+    identity = func.coalesce(UniversityRoomDeadline.link_key, UniversityRoomDeadline.source_key)
+    done = or_(RoomDeadline.completed_at.is_not(None), completed_for(user_id))
+    ids = ranked_deadline_ids(query, identity, RoomDeadline, case((done, 0), else_=1))
+    return select(RoomDeadline).where(RoomDeadline.id.in_(ids))
+
+
+def visible_activities(user_id):
+    # Web sync can confirm submissions for assignments discovered through a
+    # room. Such copies are visible while at least one matching room is eligible.
+    eligible_room = (select(UniversityRoomDeadline.id)
+        .join(RoomDeadline, RoomDeadline.id == UniversityRoomDeadline.deadline_id)
+        .join(RoomMember, RoomMember.room_id == RoomDeadline.room_id)
+        .where(matching_deadline(), RoomMember.user_id == user_id,
+               RoomDeadline.due_at >= RoomMember.joined_at).correlate(MoodleActivity))
+    return select(MoodleActivity).where(MoodleActivity.user_id == user_id,
+        or_(~MoodleActivity.source_key.startswith('shared:'), exists(eligible_room)))
+
+
+def personal_deadlines_for(user_id):
+    query = visible_activities(user_id).where(MoodleActivity.due_at.is_not(None))
+    identity = func.coalesce(MoodleActivity.link_key, MoodleActivity.origin_key)
+    shared = case((MoodleActivity.source_key.startswith('shared:'), 1), else_=0)
+    submitted = case((MoodleActivity.submitted_at.is_not(None), 0), else_=1)
+    ids = ranked_deadline_ids(query, identity, MoodleActivity, submitted, shared)
+    return select(MoodleActivity).where(MoodleActivity.id.in_(ids))
 
 
 def share_deadlines(user_id, activities, connection):
@@ -37,7 +90,13 @@ def share_deadlines(user_id, activities, connection):
             if (link.course != '*' and item['course'] != link.course) or not item.get('due_at') or item['kind'] == 'course':
                 continue
             key = origin_key(connection, item['source_key'])
-            mapping = db.session.scalar(select(UniversityRoomDeadline).where(UniversityRoomDeadline.room_id == room.id, UniversityRoomDeadline.source_key == key))
+            link_key = module_link_key(item['url'], item['kind'])
+            matches = UniversityRoomDeadline.source_key == key
+            if link_key:
+                matches = or_(matches, UniversityRoomDeadline.link_key == link_key)
+            mapping = db.session.scalar(select(UniversityRoomDeadline)
+                .where(UniversityRoomDeadline.room_id == room.id, matches)
+                .order_by(UniversityRoomDeadline.id).limit(1))
             deadline = db.session.get(RoomDeadline, mapping.deadline_id) if mapping else None
             fresh = deadline is None
             if fresh:
@@ -47,14 +106,17 @@ def share_deadlines(user_id, activities, connection):
                 if mapping:
                     mapping.deadline_id = deadline.id
                 else:
-                    db.session.add(UniversityRoomDeadline(room_id=room.id, source_key=key, deadline_id=deadline.id))
+                    mapping = UniversityRoomDeadline(room_id=room.id, source_key=key, deadline_id=deadline.id)
+                    db.session.add(mapping)
+            mapping.link_key = link_key
             changed = not fresh and deadline.due_at != item['due_at']
             deadline.title = (connection.provider.capitalize() + ' · ' + item['title'])[:150]
             # Share only the task and its public course context, never personal submission data.
             deadline.description = f"University · {connection.provider.capitalize()} · {item['course']}\n{item['url']}"[:3000]
             deadline.due_at = item['due_at']
             if fresh or changed:
-                for uid in db.session.scalars(select(RoomMember.user_id).where(RoomMember.room_id == room.id)):
+                for uid in db.session.scalars(select(RoomMember.user_id).where(
+                        RoomMember.room_id == room.id, RoomMember.joined_at <= deadline.due_at)):
                     recipients.add(uid)
                     enqueue(room.id, uid, f"university:{deadline.id}:{deadline.due_at.isoformat()}", 'assignment',
                             'university', 'University deadline: ' + deadline.title, {'kind': 'deadline', 'id': deadline.id})
@@ -118,16 +180,17 @@ def disconnect_room(link_id):
 
 
 def matching_activity(deadline_id, user_id):
-    return db.session.scalar(select(MoodleActivity).join(UniversityRoomDeadline,
-        UniversityRoomDeadline.source_key == MoodleActivity.origin_key).where(
-        UniversityRoomDeadline.deadline_id == deadline_id, MoodleActivity.user_id == user_id))
+    return db.session.scalar(select(MoodleActivity).join(UniversityRoomDeadline, matching_deadline()).where(
+        UniversityRoomDeadline.deadline_id == deadline_id, MoodleActivity.user_id == user_id)
+        .order_by(MoodleActivity.submitted_at.is_(None), MoodleActivity.source_key.startswith('shared:'),
+                  MoodleActivity.due_at.is_(None), MoodleActivity.due_at, MoodleActivity.id).limit(1))
 
 
 def university_completions(deadline_ids, user_id):
-    rows = db.session.execute(select(UniversityRoomDeadline.deadline_id, MoodleActivity.completed_at)
-        .join(MoodleActivity, MoodleActivity.origin_key == UniversityRoomDeadline.source_key)
+    rows = db.session.execute(select(UniversityRoomDeadline.deadline_id, func.max(MoodleActivity.completed_at))
+        .join(MoodleActivity, matching_deadline())
         .where(UniversityRoomDeadline.deadline_id.in_(deadline_ids), MoodleActivity.user_id == user_id,
-               MoodleActivity.completed_at.is_not(None))).all() if deadline_ids else []
+               MoodleActivity.completed_at.is_not(None)).group_by(UniversityRoomDeadline.deadline_id)).all() if deadline_ids else []
     return dict(rows)
 
 
@@ -136,4 +199,4 @@ def clear_linked_completions(activity, user_id):
     db.session.execute(db.delete(DeadlineCompletion).where(
         DeadlineCompletion.user_id == user_id,
         DeadlineCompletion.deadline_id.in_(select(UniversityRoomDeadline.deadline_id).where(
-            UniversityRoomDeadline.source_key == activity.origin_key))))
+            matching_deadline(activity)))))

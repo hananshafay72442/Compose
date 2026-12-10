@@ -11,7 +11,7 @@ from ..models.announcements import Announcements
 from ..models.deadlines import RoomDeadline, completed_for
 from ..models.events import RoomEvent
 from ..moellim.models import MoodleActivity
-from ..moellim.sharing import without_personal_copies
+from ..moellim.sharing import personal_deadlines_for, room_deadlines_for
 from ..moellim import deadline_data as moodle_deadline_data
 from ..models.messaging import utc_now
 from ..rooms.permissions import RoomAccessError, MODERATORS
@@ -68,7 +68,8 @@ def overview():
     events = db.session.execute(visible(RoomEvent)
         .where(RoomEvent.cancelled_at.is_(None), RoomEvent.starts_at >= now)
         .order_by(RoomEvent.starts_at, RoomEvent.id).limit(PREVIEW_LIMIT)).all()
-    deadlines = db.session.execute(without_personal_copies(visible(RoomDeadline), user.id)
+    deadlines = db.session.execute(room_deadlines_for(user.id, prefer_personal=True)
+        .join(Room, RoomDeadline.room_id == Room.id).add_columns(Room)
         .where(RoomDeadline.completed_at.is_(None), ~completed_for(user.id))
         .order_by(RoomDeadline.due_at, RoomDeadline.id).limit(PREVIEW_LIMIT)).all()
     room_count = db.session.scalar(select(func.count()).select_from(RoomMember)
@@ -83,8 +84,8 @@ def overview():
                     'durationMinutes': row.duration_minutes} for row, room in events],
         'deadlines': sorted([{**room_item(row, room), 'dueAt': timestamp(row.due_at), 'dueDate': row.due_date.isoformat() if row.due_date else None,
                        'overdue': row.due_at < now} for row, room in deadlines] +
-                       [moodle_deadline_data(row) for row in db.session.scalars(select(MoodleActivity).where(
-                           MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None), MoodleActivity.completed_at.is_(None))
+                       [moodle_deadline_data(row) for row in db.session.scalars(personal_deadlines_for(user.id)
+                           .where(MoodleActivity.completed_at.is_(None))
                            .order_by(MoodleActivity.due_at, MoodleActivity.id).limit(PREVIEW_LIMIT))],
                        key=lambda item: (item['dueAt'], str(item['id'])))[:PREVIEW_LIMIT],
     }
@@ -114,18 +115,15 @@ def deadlines():
     if room_id is not None and room_id not in rooms:
         raise RoomAccessError('Room not found, or you have not joined it yet.', 404)
     ids = [room_id] if room_id is not None else list(rooms)
-    query = select(RoomDeadline).where(RoomDeadline.room_id.in_(ids))
+    query = room_deadlines_for(user.id, room_id, prefer_personal=source == 'all' and room_id is None)
     done = or_(RoomDeadline.completed_at.is_not(None), completed_for(user.id))
     query = query.where(done if completed == 'true' else ~done)
-    if source == 'all' and room_id is None:
-        query = without_personal_copies(query, user.id)
     if source == 'moellim':
         query = query.where(literal(False))
     room_query = query.with_only_columns(literal('room').label('source'), RoomDeadline.id.label('id'),
                                          RoomDeadline.due_at.label('due_at'))
-    moodle_query = select(literal('moellim').label('source'), MoodleActivity.id.label('id'),
-                          MoodleActivity.due_at.label('due_at')).where(
-        MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None))
+    moodle_query = personal_deadlines_for(user.id).with_only_columns(
+        literal('moellim').label('source'), MoodleActivity.id.label('id'), MoodleActivity.due_at.label('due_at'))
     moodle_query = moodle_query.where(MoodleActivity.completed_at.is_not(None) if completed == 'true' else MoodleActivity.completed_at.is_(None))
     if room_id is not None or source == 'room':
         moodle_query = moodle_query.where(literal(False))

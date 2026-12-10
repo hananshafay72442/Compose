@@ -16,7 +16,7 @@ def date_arg(name):
 
 @rooms_bp.get('/<token>/search')
 def search(token):
-    room,_,_=require_room(token=token)
+    room,member,_=require_room(token=token)
     term=request.args.get('q','').strip()[:200]
     topic=request.args.get('topic','').strip()[:100]
     kind=request.args.get('kind','all')
@@ -29,13 +29,14 @@ def search(token):
         offset=int(request.args.get('offset',0))
         if not 0<=offset<=1000 or (aid is not None and not 0<aid<=2147483647): raise ValueError()
     except ValueError: raise RoomAccessError('Invalid search filter.') from None
+    from ..moellim.sharing import room_deadlines_for
     specs=[
       ('document',RoomDocument,select(RoomDocument).where(RoomDocument.room_id==room.id),RoomDocument.author_id,RoomDocument.created_at,[RoomDocument.title,RoomDocument.search_text],[RoomDocument.topic]),
       ('resource',Resource,select(Resource).outerjoin(ResourceFolder,Resource.folder_id==ResourceFolder.id).where(Resource.room_id==room.id,Resource.status=='published'),Resource.author_id,Resource.created_at,[Resource.title,Resource.description,Resource.content,cast(Resource.tags,String)],[ResourceFolder.name,cast(Resource.tags,String)]),
       ('message',RoomMessage,select(RoomMessage).join(RoomGroup,RoomMessage.group_id==RoomGroup.id).where(RoomMessage.room_id==room.id,RoomMessage.deleted_at.is_(None),RoomMessage.review_status=='published'),RoomMessage.sender_id,RoomMessage.created_at,[RoomMessage.body],[RoomGroup.name]),
       ('file',MessageAttachment,select(MessageAttachment).join(RoomMessage).join(RoomGroup,RoomMessage.group_id==RoomGroup.id).where(RoomMessage.room_id==room.id,RoomMessage.deleted_at.is_(None),RoomMessage.review_status=='published'),RoomMessage.sender_id,RoomMessage.created_at,[MessageAttachment.original_name,RoomMessage.body],[RoomGroup.name]),
       ('task',RoomTask,select(RoomTask).where(RoomTask.room_id==room.id),RoomTask.creator_id,RoomTask.created_at,[RoomTask.title,RoomTask.description],[RoomTask.category]),
-      ('deadline',RoomDeadline,select(RoomDeadline).where(RoomDeadline.room_id==room.id),RoomDeadline.creator_id,RoomDeadline.created_at,[RoomDeadline.title,RoomDeadline.description],[]),
+      ('deadline',RoomDeadline,room_deadlines_for(member.user_id, room.id),RoomDeadline.creator_id,RoomDeadline.created_at,[RoomDeadline.title,RoomDeadline.description],[]),
       ('video-note',Note,select(Note).join(Recording).where(Recording.room_id==room.id,Note.parent_id.is_(None)),Note.author_id,Note.created_at,[Note.title,Note.content],[Recording.title]),
       ('announcement',Announcements,select(Announcements).where(Announcements.room_id==room.id),Announcements.creator_id,Announcements.created_at,[Announcements.title,Announcements.announcement],[])]
     if kind not in ('all',*(s[0] for s in specs)): raise RoomAccessError('Invalid content type.')

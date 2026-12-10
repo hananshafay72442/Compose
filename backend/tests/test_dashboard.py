@@ -87,6 +87,7 @@ class DashboardTest(unittest.TestCase):
             self.assertEqual(data[key][0]['roomToken'], self.token)
 
     def test_excludes_past_cancelled_and_completed_but_keeps_overdue_work(self):
+        db.session.get(RoomMember, (self.room_id, 1)).joined_at = self.now - timedelta(days=3)
         db.session.add_all([
             RoomEvent(room_id=self.room_id, creator_id=1, title='Past', starts_at=self.now-timedelta(days=1)),
             RoomEvent(room_id=self.room_id, creator_id=1, title='Cancelled', starts_at=self.now+timedelta(hours=1), cancelled_at=self.now),
