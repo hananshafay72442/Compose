@@ -768,8 +768,9 @@ button.pushpin[aria-disabled='true'] { cursor: default; }
     .pinButtonDetail { display: none; }
 }
 
-@container (max-width: 360px) {
-    .bottomOverlay { gap: 5px; }
+@container (max-width: 400px) {
+    .bottomOverlay { flex-wrap: wrap; gap: 5px; }
+    .viewControls { margin-inline-start: auto; }
     .appearanceSwitch button, .viewControls button { padding-inline: 6px; }
     .appearanceSwitch button::before { display: none; }
 }

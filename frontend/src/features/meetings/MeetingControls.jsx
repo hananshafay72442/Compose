@@ -3,6 +3,10 @@ import { RoomIcon } from '../rooms/RoomIdentity';
 import styles from './Meeting.module.css';
 
 const controlPaths = {
+    pin: 'm15 3 6 6-3 1-3 3v3l-1 1-3-3-6 6m4-10-3-3 1-1h3l3-3 1-1Z',
+    unpin: 'm13 5 2-2 6 6-3 1-2 2m-1 3v1l-1 1-3-3-6 6m4-10-3-3 1-1h1M3 3l18 18',
+    expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
+    collapse: 'M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5',
     microphone: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-3 0h6',
     camera: 'M3 6h12v12H3zM15 10l6-4v12l-6-4',
     swap: 'M7 7h2l1.4-2h3.2L15 7h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM15 12a3 3 0 0 0-5.1-2.1L8.5 11m0-2v2h2m-1.5 1a3 3 0 0 0 5.1 2.1l1.4-1.1m0 2v-2h-2',
