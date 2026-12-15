@@ -3,6 +3,7 @@ import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from alembic.script import ScriptDirectory
 from flask_migrate import upgrade
 from sqlalchemy import inspect, text
 
@@ -49,7 +50,7 @@ class UniversityMeetingsMigrationTest(unittest.TestCase):
 
                     upgrade(directory=self.migrations)
                     self.assertEqual(db.session.scalars(text('SELECT version_num FROM alembic_version')).all(),
-                                     ['2f4c1e90ab63'])
+                                     [ScriptDirectory(self.migrations).get_current_head()])
                     self.assertIn('room_meetings', inspect(db.engine).get_table_names())
                     if original == 'e18b3c41f902':
                         connection = db.session.get(MoodleConnection, user.id)

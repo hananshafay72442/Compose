@@ -25,7 +25,7 @@ Both upload paths check format signatures or Office ZIP structure, size and text
 - Use **Tasks** to assign and track work.
 - **Whiteboard** supports shared drawing with room permissions and persistent actions.
 - **Video Workbench** brings YouTube recordings together with timestamped notes and related discussion/tasks.
-- **Resource Library** holds nested folders, notes, links, files, bookmarks, search and copy/move/delete operations. Moderation can hold uploads pending approval.
+- **Resource Library** supports nested folders, notes, links, files, bookmarks, search and copy/move/delete operations. It defaults to **Name A–Z**, with pinned resources first and numbered titles in natural order (`Lecture 2.pdf` before `Lecture 10.pdf`). Click a PDF card to open it in a new browser tab or choose **Download** to save a copy. Moderation can hold uploads pending approval.
 - **Contribution Pulse** shows recorded contributions and streaks by room timezone. Counts describe participation, not quality or grades. Historical work is not automatically reconstructed.
 
 Room owners and admins can connect a repository for GitHub contributions. See the [GitHub App guide](../operations/github-app.md) for setup and the [meeting guide](meetings.md) for live calls and board options.

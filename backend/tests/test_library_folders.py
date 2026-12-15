@@ -50,7 +50,7 @@ class LibraryFoldersTest(unittest.TestCase):
         for number in range(53):
             db.session.add(Resource(room_id=self.room_id, author_id=1, title=f'Recent {number}', kind='note', content='Other', tags=[]))
         db.session.commit()
-        self.assertNotIn(target['id'], [row['id'] for row in self.listing()['resources']])
+        self.assertNotIn(target['id'], [row['id'] for row in self.listing(sort='newest')['resources']])
         for term in ('lecture', 'trees', 'revision'):
             result = self.listing(q=term)
             self.assertEqual([row['id'] for row in result['resources']], [target['id']])
@@ -68,6 +68,27 @@ class LibraryFoldersTest(unittest.TestCase):
         self.assertEqual(len(combined), 54)
         self.assertEqual(len(set(combined)), 54)
         self.assertIsNone(second['nextOffset'])
+
+    def test_default_name_order_compares_every_number_before_pagination(self):
+        self.folder('Week 10')
+        self.folder('Week 2')
+        titles = ['2.pdf', '10.pdf', 'Chapter 2 part 3', 'chapter 2 part 12', 'Chapter 10 part 1']
+        titles.extend(f'Lecture {number}.pdf' for number in range(1, 54))
+        for title in reversed(titles):
+            db.session.add(Resource(room_id=self.room_id, author_id=1, title=title, kind='note', content='Study notes'))
+        db.session.commit()
+        pinned = self.resource('Z syllabus', pinned=True)
+        first = self.listing()
+        self.assertEqual([folder['name'] for folder in first['folders']], ['Week 2', 'Week 10'])
+        self.assertEqual(first['resources'][0]['id'], pinned['id'])
+        self.assertEqual(first['nextOffset'], 50)
+        second = self.listing(sort='name', offset=first['nextOffset'])
+        self.assertEqual([row['title'] for row in first['resources'][1:] + second['resources']], titles)
+        self.assertIsNone(second['nextOffset'])
+
+        renamed = first['resources'][2]['id']
+        self.assertEqual(self.write(f'{self.base}/resources/{renamed}', {'title': '1.pdf'}, 'PATCH').status_code, 200)
+        self.assertEqual(self.listing()['resources'][1]['id'], renamed)
 
     def test_filters_sort_pagination_bookmarks_and_counts(self):
         folder = self.folder('Notes').json['id']
@@ -122,6 +143,8 @@ class LibraryFoldersTest(unittest.TestCase):
         db.session.commit()
         upgrade(directory=self.migrations)
         self.assertEqual(db.session.scalar(select(Resource).where(Resource.title == 'Existing note')).folder_id, ident)
+        self.resource('Another note', ident)
+        self.assertEqual([row['title'] for row in self.listing(folder=ident)['resources']], ['Another note', 'Existing note'])
         old = db.session.scalar(select(ResourceFolder).where(ResourceFolder.name == 'Existing'))
         self.assertIsNone(old.parent_id)
         self.assertEqual(old.description, 'Keep me')

@@ -13,6 +13,7 @@ from .work_sources import validate_source, resolve_source
 from ..extensions import db
 from ..contributions import credit
 from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, User
+from ..models.library import library_name_key
 from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
 from ..notifications.room_alerts import enqueue, invalidate
 
@@ -35,6 +36,10 @@ def get_resource(room, member, role, rid):
         raise RoomAccessError('Resource not found.',404)
     return row
 
+def is_library_pdf(row):
+    return (row.kind == 'file' and row.mime_type == FILE_TYPES['pdf']
+            and (row.file_name or '').lower().endswith('.pdf'))
+
 def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
     if authors is not None:
         author_name=authors.get(row.author_id,'Deleted account')
@@ -46,12 +51,14 @@ def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
         if source_key not in sources: sources[source_key]=resolve_source(room,row.source)
         linked=sources[source_key]
     else: linked=resolve_source(room,row.source)
+    download_url = f'/api/room/{room.token}/resources/{row.id}/file' if row.file_name and row.file_id and row.status != 'rejected' else None
     return {'id':row.id,'title':row.title,'description':row.description,'kind':row.kind,
             'content':row.content,'folderId':row.folder_id,'tags':row.tags,'version':row.version,
             'pinned':row.pinned,'status':row.status,'reason':row.reason,'author':author_name,
             'authorId':row.author_id,'createdAt':row.created_at.isoformat()+'Z',
             'source':linked,'fileName':row.file_name,'size':row.size_bytes,
-            'downloadUrl':f'/api/room/{room.token}/resources/{row.id}/file' if row.file_name and row.status!='rejected' else None,
+            'downloadUrl':download_url,
+            'previewUrl':f'{download_url}?preview=1' if download_url and is_library_pdf(row) else None,
             'bookmarked':row.id in bookmarks if bookmarks is not None else db.session.get(ResourceBookmark,(row.id,member.user_id)) is not None,
             'canEdit':not room.archived_at and (row.author_id==member.user_id or role in MODERATORS)}
 
@@ -128,7 +135,7 @@ def resources(token):
         query = query.where(Resource.status == status)
     elif status != 'all':
         raise RoomAccessError('Choose a resource status.')
-    order = request.args.get('sort', 'newest')
+    order = request.args.get('sort', 'name')
     if order not in ('newest', 'oldest', 'name'):
         raise RoomAccessError('Choose a sort order.')
     try:
@@ -138,10 +145,11 @@ def resources(token):
     except ValueError:
         raise RoomAccessError('Invalid page.') from None
     total = db.session.scalar(select(func.count()).select_from(query.subquery()))
-    ordering = (func.lower(Resource.title).asc(), Resource.id.asc()) if order == 'name' else (
+    ordering = (Resource.title_key.asc(), Resource.id.asc()) if order == 'name' else (
         Resource.id.asc() if order == 'oldest' else Resource.id.desc(),)
     rows = db.session.scalars(query.order_by(Resource.pinned.desc(), *ordering).offset(offset).limit(51)).all()
-    folders = db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id == room.id).order_by(ResourceFolder.name)).all()
+    folders = db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id == room.id)).all()
+    folders.sort(key=lambda folder: (library_name_key(folder.name), folder.id))
     counts = dict(db.session.execute(accessible.with_only_columns(Resource.folder_id, func.count()).group_by(Resource.folder_id)).all())
     page=rows[:50]
     authors=dict(db.session.execute(select(User.id,User.name).where(User.id.in_({r.author_id for r in page if r.author_id}))).all()) if page else {}
@@ -297,6 +305,9 @@ def resource_file(token,rid):
     room,member,role=require_room(token=token)
     row=get_resource(room,member,role,rid)
     if not row.file_name or not row.file_id or row.status=='rejected': raise RoomAccessError('File not available.',404)
+    preview = request.args.get('preview') == '1'
+    if preview and not is_library_pdf(row):
+        raise RoomAccessError('PDF preview not available.', 404)
     # Keep at most 1 MiB in the spool; release the DB cursor before serving a slow client.
     data=SpooledTemporaryFile(max_size=1024*1024,mode='w+b')
     try:
@@ -308,7 +319,7 @@ def resource_file(token,rid):
         size=row.size_bytes
         filename,mime=row.file_name,row.mime_type
         data.seek(0)
-        response=send_file(data,as_attachment=True,download_name=filename,mimetype=mime,conditional=False)
+        response=send_file(data,as_attachment=not preview,download_name=filename,mimetype=mime,conditional=False)
         response.content_length=size
         response.headers['Cache-Control']='private, no-store'
         response.headers['X-Content-Type-Options']='nosniff'

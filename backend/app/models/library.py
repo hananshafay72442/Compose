@@ -1,9 +1,21 @@
+import re
 from datetime import datetime
 from sqlalchemy import Index, DateTime, ForeignKey, String, Text, JSON, LargeBinary, UniqueConstraint
 from sqlalchemy.dialects import mysql
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 from ..extensions import db
 from .messaging import utc_now
+
+
+def library_name_key(title):
+    """Compare each number by significant digit count, then by its digits."""
+    def number(match):
+        digits = str(int(match[0]))
+        # Titles are limited to 150 characters, so three places cover every run.
+        return f'{len(digits):03d}{digits}'
+
+    return re.sub(r'\d+', number, title.casefold())
+
 
 class ResourceFolder(db.Model):
     __tablename__ = 'resource_folders'
@@ -40,6 +52,7 @@ class Resource(db.Model):
     author_id: Mapped[int | None] = mapped_column(ForeignKey('users.id',ondelete='SET NULL'))
     folder_id: Mapped[int | None] = mapped_column(ForeignKey('resource_folders.id',ondelete='SET NULL'))
     title: Mapped[str] = mapped_column(String(150))
+    title_key: Mapped[str] = mapped_column(String(600), server_default='')
     description: Mapped[str] = mapped_column(Text,default='')
     kind: Mapped[str] = mapped_column(String(12))
     content: Mapped[str] = mapped_column(Text,default='')
@@ -55,6 +68,11 @@ class Resource(db.Model):
     size_bytes: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime,default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime,default=utc_now,onupdate=utc_now)
+
+    @validates('title')
+    def set_title_key(self, _key, title):
+        self.title_key = library_name_key(title)
+        return title
 
 class ResourceChunk(db.Model):
     __tablename__ = 'resource_chunks'

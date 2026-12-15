@@ -11,6 +11,36 @@ class LibrarySearchAdminTest(unittest.TestCase):
     write=fixtures.MessagingTest.write
     settings=fixtures.MessagingTest.settings
 
+    def test_pdf_preview_is_inline_and_respects_file_access(self):
+        self.settings(requireUploadApproval=True)
+        self.sign_in(2)
+        content = b'%PDF-1.7\n%%EOF'
+        upload = self.client.post(self.base + '/resources', data={
+            'metadata': json.dumps({'kind': 'file', 'title': 'Lecture notes'}),
+            'file': (io.BytesIO(content), 'Lecture 2.PDF'),
+        }, headers=self.headers(), content_type='multipart/form-data')
+        self.assertEqual(upload.status_code, 201, upload.json)
+        row = upload.json
+        preview = row['previewUrl']
+        self.assertTrue(preview)
+        for url, disposition in [(preview, 'inline'), (row['downloadUrl'], 'attachment')]:
+            with self.client.get(url) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data, content)
+                self.assertEqual(response.mimetype, 'application/pdf')
+                self.assertEqual(response.headers['Content-Disposition'].split(';')[0], disposition)
+                self.assertTrue(response.cache_control.no_store)
+                self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
+        self.sign_in(3)
+        self.assertEqual(self.client.get(preview).status_code, 404)
+        self.sign_in(4)
+        review = self.write(f"{self.base}/resources/{row['id']}/review",
+                            {'decision': 'reject', 'reason': 'Wrong file'}, 'PATCH')
+        self.assertEqual(review.status_code, 200)
+        self.assertIsNone(review.json['previewUrl'])
+        self.assertIsNone(review.json['downloadUrl'])
+        self.assertEqual(self.client.get(preview).status_code, 404)
+
     def test_library_approval_search_and_file_privacy(self):
         self.settings(requireUploadApproval=True)
         self.sign_in(2)
@@ -20,6 +50,8 @@ class LibrarySearchAdminTest(unittest.TestCase):
         self.assertEqual(created.status_code,201,created.json)
         row=created.json
         self.assertEqual(row['status'],'pending')
+        self.assertIsNone(row['previewUrl'])
+        self.assertEqual(self.client.get(row['downloadUrl'] + '?preview=1').status_code, 404)
         self.assertEqual(self.client.get(row['downloadUrl']).data,b'private')
         self.sign_in(3)
         self.assertEqual(self.client.get(row['downloadUrl']).status_code,404)

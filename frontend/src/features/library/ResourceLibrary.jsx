@@ -1,7 +1,8 @@
 import LibraryLoading from './LibraryLoading';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { generatePath, Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
+import { routePaths } from '../../app/routePaths';
 import LibraryIcon, { FolderPicture, ResourcePicture } from './LibraryIcon';
 import { FolderEditor, ResourceAddDialog, ResourceEditor, ResourceReview } from './LibraryDialogs';
 import { folderLocation, folderTrail } from './libraryFolders';
@@ -28,7 +29,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const [focused, setFocused] = useState(null);
     const [query, setQuery] = useState(''), [search, setSearch] = useState('');
     const [filter, setFilter] = useState(params.get('review') === 'pending' ? 'pending' : 'all');
-    const [kind, setKind] = useState('all'), [sort, setSort] = useState('newest');
+    const [kind, setKind] = useState('all'), [sort, setSort] = useState('name');
     const [editor, setEditor] = useState(null), [folderEditor, setFolderEditor] = useState(null), [review, setReview] = useState(null);
     const [busy, setBusy] = useState(false), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
     const [selectionMode, setSelectionMode] = useState(false), [selection, setSelection] = useState([]);
@@ -56,7 +57,8 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const visibleFolders = globalFilters[filter] ? [] : folders.filter(folder => searching
         ? `${folderLocation(folder.id, folders)} ${folder.description}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
         : (folder.parentId || null) === folderId);
-    visibleFolders.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'oldest' ? a.id - b.id : b.id - a.id);
+    // The API already supplies folders in the same natural order as resource titles.
+    if (sort !== 'name') visibleFolders.sort((a, b) => sort === 'oldest' ? a.id - b.id : b.id - a.id);
     const resources = data?.resources || [];
     const rows = linkedResource && !searching && kind === 'all' && filter === 'all' && linkedResource.folderId === folderId && !resources.some(row => row.id === linkedResource.id)
         ? [linkedResource, ...resources] : resources;
@@ -217,7 +219,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         {!missingFolder && <section className={styles.resources} data-dragging={dragging} {...dropHandlers} aria-labelledby={`${folderHintId}-resources`}>
             <div className={styles.sectionHeading}><h2 id={`${folderHintId}-resources`}>{searching ? 'Search results' : filter === 'saved' ? 'Bookmarks' : filter === 'pending' ? 'Awaiting approval' : filter === 'rejected' ? 'Rejected' : 'Contents'}{data && <span>{data.total + visibleFolders.length}</span>}</h2>
                 <div className={styles.viewControls}>
-                    <LibraryPicker label="Sort library items" value={sort} options={[{value:'newest',label:'Newest first'},{value:'oldest',label:'Oldest first'},{value:'name',label:'Name A–Z'}]} onChange={setSort} />
+                    <LibraryPicker label="Sort library items" value={sort} options={[{value:'name',label:'Name A–Z'},{value:'newest',label:'Newest first'},{value:'oldest',label:'Oldest first'}]} onChange={setSort} />
                     <LibraryPicker label="Library layout" icon={layout === 'list' ? 'list' : 'grid'} value={layout} options={[{value:'grid',label:'Compact grid',icon:'grid',description:'Two columns on mobile; more on desktop'},{value:'large',label:'Large grid',icon:'largeGrid',description:'One column on mobile; larger desktop cards'},{value:'list',label:'List',icon:'list',description:'One item per row'}]} onChange={changeLayout} />
                 </div>
             </div>
@@ -246,7 +248,14 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 {rows.map(resource => <article key={`resource-${resource.id}`} id={`library-resource-${resource.id}`} data-highlighted={resource.id === focus} data-selected={isSelected(itemData('resource', resource))} data-selecting={selectionMode} className={styles.resourceCard} onContextMenu={event => openMenu(event, itemData('resource', resource))}>
                 <div className={styles.resourceHead}>{selectionMode && <label className={styles.resourceCheckbox}><input type="checkbox" aria-label={`Select resource ${resource.title}`} checked={isSelected(itemData('resource', resource))} onChange={() => toggleSelected(itemData('resource', resource))} /></label>}<span className={styles.resourceIcon}><ResourcePicture resource={resource} /></span><div className={styles.resourceTitle}>
                     <div className={styles.resourceMeta}><span>{resource.source?.kind === 'document' ? 'Live document' : resource.kind === 'file' ? resource.fileName?.split('.').at(-1)?.toUpperCase() || 'File' : kindLabels[resource.kind]}</span>{resource.kind === 'file' && <span>{fileSize(resource.size)}</span>}{resource.source?.kind !== 'document' && <span>Version {resource.version}</span>}{resource.pinned && <span><LibraryIcon name="pin" size={12} />Pinned</span>}{resource.status !== 'published' && <span className={styles.status} data-status={resource.status}>{statusLabels[resource.status]}</span>}</div>
-                    <h3>{resource.title}</h3><p>{resource.author} <span aria-hidden="true">·</span> <time dateTime={resource.createdAt}>{new Date(resource.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></p>
+                    <h3>{resource.previewUrl && !selectionMode
+                        ? <a className={styles.pdfOpen} target="_blank" rel="noopener noreferrer"
+                            href={navigator.pdfViewerEnabled ? resource.previewUrl : generatePath(routePaths.resourcePdf, { token: room.token, resourceId: String(resource.id) })}
+                            aria-label={`Open ${resource.title} as PDF in a new tab`} title="Open PDF in a new tab">
+                            {resource.title}<LibraryIcon name="external" size={13} />
+                        </a>
+                        : resource.title}</h3>
+                    <p>{resource.author} <span aria-hidden="true">·</span> <time dateTime={resource.createdAt}>{new Date(resource.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></p>
                 </div>
                 {resource.status === 'published' && <button type="button" className={styles.bookmark} disabled={busy} aria-label={`${resource.bookmarked ? 'Remove bookmark from' : 'Bookmark'} ${resource.title}`} aria-pressed={resource.bookmarked}
                     onClick={() => perform(() => api(`${root}/resources/${resource.id}/bookmark`, { method: 'PUT', body: { bookmarked: !resource.bookmarked } }))}><LibraryIcon name="bookmark" /></button>}
