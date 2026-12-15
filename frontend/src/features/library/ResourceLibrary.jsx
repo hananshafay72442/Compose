@@ -1,8 +1,7 @@
 import LibraryLoading from './LibraryLoading';
 import { useEffect, useId, useRef, useState } from 'react';
-import { generatePath, Link, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
-import { routePaths } from '../../app/routePaths';
 import LibraryIcon, { FolderPicture, ResourcePicture } from './LibraryIcon';
 import { FolderEditor, ResourceAddDialog, ResourceEditor, ResourceReview } from './LibraryDialogs';
 import { folderLocation, folderTrail } from './libraryFolders';
@@ -249,8 +248,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 <div className={styles.resourceHead}>{selectionMode && <label className={styles.resourceCheckbox}><input type="checkbox" aria-label={`Select resource ${resource.title}`} checked={isSelected(itemData('resource', resource))} onChange={() => toggleSelected(itemData('resource', resource))} /></label>}<span className={styles.resourceIcon}><ResourcePicture resource={resource} /></span><div className={styles.resourceTitle}>
                     <div className={styles.resourceMeta}><span>{resource.source?.kind === 'document' ? 'Live document' : resource.kind === 'file' ? resource.fileName?.split('.').at(-1)?.toUpperCase() || 'File' : kindLabels[resource.kind]}</span>{resource.kind === 'file' && <span>{fileSize(resource.size)}</span>}{resource.source?.kind !== 'document' && <span>Version {resource.version}</span>}{resource.pinned && <span><LibraryIcon name="pin" size={12} />Pinned</span>}{resource.status !== 'published' && <span className={styles.status} data-status={resource.status}>{statusLabels[resource.status]}</span>}</div>
                     <h3>{resource.previewUrl && !selectionMode
-                        ? <a className={styles.pdfOpen} target="_blank" rel="noopener noreferrer"
-                            href={navigator.pdfViewerEnabled ? resource.previewUrl : generatePath(routePaths.resourcePdf, { token: room.token, resourceId: String(resource.id) })}
+                        ? <a className={styles.pdfOpen} href={resource.previewUrl} target="_blank" rel="noopener noreferrer"
                             aria-label={`Open ${resource.title} as PDF in a new tab`} title="Open PDF in a new tab">
                             {resource.title}<LibraryIcon name="external" size={13} />
                         </a>

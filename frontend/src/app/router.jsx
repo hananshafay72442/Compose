@@ -3,7 +3,6 @@ import { createBrowserRouter, redirect, Outlet } from 'react-router';
 import ConnectionErrorGate from './ConnectionErrorGate';
 import { finishStartup, waitForStartup } from './finishStartup.js';
 import { routePaths } from './routePaths';
-import { api } from '../api';
 import { getUser } from '../features/auth/authApi';
 
 
@@ -47,17 +46,6 @@ const routes = [
     { path: routePaths.admin, loader: requireAdmin, lazy: async () => ({ Component: (await import('../pages/admin/SupportAdminPage.jsx')).default }) },
     { path: routePaths.adminProfile, loader: requireAdmin, lazy: async () => ({ Component: (await import('../pages/admin/AdminProfilePage.jsx')).default }) },
     { path: routePaths.adminSupport, loader: () => redirect('/admin') },
-    {
-        path: routePaths.resourcePdf,
-        loader: async ({ params, request }) => {
-            const { token, resourceId } = params;
-            if (!/^\d+$/.test(resourceId)) throw new Response(null, { status: 404 });
-            const resource = await api(`/room/${encodeURIComponent(token)}/resources/${resourceId}`, { signal: request.signal });
-            if (!resource.previewUrl) throw new Response(null, { status: 404 });
-            return resource;
-        },
-        lazy: async () => ({ Component: (await import('../features/library/PdfReader')).default }),
-    },
 
     {
         path: routePaths.dashboard,

@@ -20,7 +20,6 @@ export const routePaths = {
     newRoom: '/dashboard/rooms/new',
     joinRoom: '/dashboard/rooms/join',
     room: '/dashboard/rooms/:token',
-    resourcePdf: '/dashboard/rooms/:token/resources/:resourceId/pdf',
     notifications: '/dashboard/notifications',
     university: '/dashboard/university',
     moellim: '/dashboard/moellim',
