@@ -6,7 +6,7 @@ import styles from './MobileDashboard.module.css';
 
 export default function MobileDashboard({ data, error, zone, firstName, retry, children }) {
     const today = new Intl.DateTimeFormat('en', {
-        weekday: 'long', day: 'numeric', month: 'long', timeZone: zone,
+        weekday: 'long', day: 'numeric', month: 'short', timeZone: zone,
     }).format(data?.asOf ? new Date(data.asOf) : new Date());
     const announcement = data?.announcements?.[0];
 
@@ -14,8 +14,8 @@ export default function MobileDashboard({ data, error, zone, firstName, retry, c
         <header className={styles.welcome}>
             <div className={styles.welcomeMain}>
                 <div className={styles.welcomeCopy}>
+                    <h1>Hello, <bdi>{firstName}</bdi></h1>
                     <p>{today}</p>
-                    <h1>Welcome back, <span>{firstName}.</span></h1>
                 </div>
                 <MobileWelcomeArt className={styles.welcomeArt} />
             </div>

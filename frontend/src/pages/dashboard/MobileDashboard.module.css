@@ -10,50 +10,78 @@
 
 .welcome {
     display: grid;
-    gap: 15px;
-    padding: clamp(13px, 4vw, 22px);
-    border: 1px solid var(--accent-border);
-    border-radius: 21px;
-    background:
-        radial-gradient(ellipse at 88% 22%, var(--accent-highlight), transparent 65%),
-        linear-gradient(140deg, var(--surface), var(--accent-soft));
+    container-type: inline-size;
+    gap: 12px;
+    min-width: 0;
 }
 
 .welcomeMain {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(88px, 44%);
-    align-items: center;
-    gap: 5px;
-    min-height: 112px;
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--brand-base) 16%, var(--surface));
 }
-.welcomeCopy { min-width: 0; }
-.welcome p { margin-bottom: 7px; color: var(--text-secondary); font-size: .78rem; font-weight: 750; }
+
+/* Keep the greeting above the hills even when a name or date wraps. */
+.welcomeCopy {
+    display: grid;
+    align-content: center;
+    gap: 6px;
+    width: 56%;
+    min-height: 33.34cqw;
+    padding: 5.5cqw 0 11cqw 5.5cqw;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
 .welcome h1 {
     margin: 0;
-    font-size: clamp(1.25rem, 5.35vw, 1.75rem);
-    line-height: 1.25;
-    font-weight: 750;
-    letter-spacing: -.035em;
-    overflow-wrap: anywhere;
+    font: 800 clamp(1.45rem, 7.45cqw, 2.25rem)/1.15 var(--font-body);
+    letter-spacing: -.04em;
 }
-.welcome h1 span {
-    display: block;
-    margin-top: 1px;
-    color: var(--accent-strong);
-    font-size: clamp(1.8rem, 8.5vw, 3rem);
-    line-height: 1.08;
-    font-weight: 850;
-    letter-spacing: -.06em;
+
+.welcome p {
+    margin: 0;
+    color: var(--text-label);
+    font: 600 clamp(.8125rem, 3.8cqw, 1rem)/1.4 var(--font-body);
 }
+
 .welcomeArt {
-    --welcome-art-paper: color-mix(in srgb, var(--surface) 84%, white);
-    --welcome-art-base: color-mix(in srgb, var(--accent-selection) 86%, var(--brand-base));
+    --ridge: color-mix(in srgb, var(--brand-base) 30%, var(--surface));
+    --hill: color-mix(in srgb, var(--brand-base) 55%, var(--surface));
+    --trees: color-mix(in srgb, var(--brand-top) 70%, #414573);
+    --ink: color-mix(in srgb, var(--brand-spine) 66%, #202139);
+    --wall: #fff8eb;
+    --shade: color-mix(in srgb, var(--brand-base) 38%, #ffeded);
+    --sun: #ffbc68;
+    --cloud: #fff;
+    --birds: var(--ink);
+    position: absolute;
+    inset: auto 0 0;
     display: block;
     width: 100%;
-    height: auto;
-    min-width: 0;
-    max-width: 218px;
-    justify-self: end;
+    pointer-events: none;
+}
+
+:global([data-theme='dark']) .welcomeArt {
+    --ridge: color-mix(in srgb, var(--brand-base) 20%, var(--surface));
+    --hill: color-mix(in srgb, var(--brand-base) 36%, var(--surface));
+    --trees: color-mix(in srgb, var(--brand-top) 50%, #191d34);
+    --ink: #16182e;
+    --wall: color-mix(in srgb, var(--brand-base) 36%, #fff4df);
+    --shade: color-mix(in srgb, var(--brand-base) 70%, var(--surface));
+    --sun: #fff0c7;
+    --cloud: color-mix(in srgb, var(--brand-base) 60%, var(--surface));
+    --birds: var(--wall);
+}
+
+/* Large text needs the full width for both the greeting and the actions. */
+@container (width < 17.5rem) {
+    .welcomeCopy {
+        width: 100%;
+        padding: 5.5cqw 5.5cqw 33cqw;
+    }
+    .welcome .welcomeActions { grid-template-columns: 1fr; }
 }
 
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
