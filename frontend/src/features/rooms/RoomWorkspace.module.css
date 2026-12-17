@@ -134,11 +134,13 @@
 .toolGrid a strong { font: 650 .96rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .toolGrid a small { color: var(--text-secondary); font-size: .78rem; line-height: 1.35; }
 .content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.workspace[data-view='videos']:has(:global(.wb-library[data-video-detail])) .roomMain {
+    padding-block-start: clamp(12px, 1vw, 18px);
+}
 .workspace[data-view='videos']:has(:global(.wb-review-layout)) .content {
     overflow-anchor: none;
 }
 .workspace[data-view='videos']:has(:global(.wb-review-layout.is-cinema)) .content {
-    container-type: size;
     overflow-x: hidden;
     scrollbar-gutter: auto;
 }

@@ -22,8 +22,7 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [cinemaWidth, setCinemaWidth] = useState(null);
-  const cinemaMode = cinemaWidth !== null;
+  const [cinemaMode, setCinemaMode] = useState(false);
 
   const recording = initialRecording;
   const [notes, setNotes] = useState([]);
@@ -95,7 +94,7 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
 
   return (
     <div className="video-workbench">
-      <div className={`wb-review-layout${cinemaMode ? " is-cinema" : ""}`} style={cinemaMode ? { "--wb-cinema-media-width": `${cinemaWidth}px` } : undefined}>
+      <div className={`wb-review-layout${cinemaMode ? " is-cinema" : ""}`}>
         <div className="wb-review-media">
           <VideoPlayer
             playerRef={playerRef}
@@ -105,7 +104,7 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
             activeNoteIds={activeNoteIds}
             recording={recording}
             cinemaMode={cinemaMode}
-            onToggleCinema={setCinemaWidth}
+            onToggleCinema={() => setCinemaMode(enabled => !enabled)}
             onTime={setCurrentTime}
             onDuration={setDuration}
             onSeek={handleSeek}

@@ -142,12 +142,6 @@ export default function VideoPlayer({
     }
   }
 
-  function toggleCinema() {
-    // Measure the compact player so cinema can enlarge it proportionally.
-    const width = stageRef.current?.getBoundingClientRect().width;
-    if (cinemaMode || width > 0) onToggleCinema(cinemaMode ? null : width);
-  }
-
   return (
     <section className="wb-review-player" aria-label="Video player">
       {error && <p className="wb-inline-error" role="alert">{error}</p>}
@@ -214,7 +208,7 @@ export default function VideoPlayer({
             onRate={value => playerRef.current?.setPlaybackRate(value)}
             onTogglePlay={togglePlay}
             onToggleMute={toggleMute}
-            onToggleCinema={toggleCinema}
+            onToggleCinema={onToggleCinema}
             onToggleFull={toggleFullscreen}
           />
         </div>

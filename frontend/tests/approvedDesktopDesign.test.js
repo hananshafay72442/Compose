@@ -63,31 +63,30 @@ test('video review keeps the Compose seek bar and clickable timestamped annotati
     assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
 });
 
-test('cinema mode grows the picture within the room while preserving room scrolling', () => {
+test('both video views leave room below the navigation and cinema uses the full room width', () => {
     const room = read('features/rooms/RoomWorkspace.module.css');
-    const player = read('features/video-workbench/VideoPlayer.jsx');
     const workbench = read('features/video-workbench/Workbench.jsx');
     const css = read('features/video-workbench/workbench.css');
+    assert.match(room, /data-view='videos'\]:has\(:global\(\.wb-library\[data-video-detail\]\)\) \.roomMain\s*\{\s*padding-block-start:/);
     assert.match(room, /data-view='videos'\]:has\(:global\(\.wb-review-layout\.is-cinema\)\)[^{}]*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
-    assert.match(workbench, /const \[cinemaWidth, setCinemaWidth\] = useState\(null\)/);
-    assert.match(player, /stageRef\.current\?\.getBoundingClientRect\(\)\.width/);
+    assert.match(workbench, /const \[cinemaMode, setCinemaMode\] = useState\(false\)/);
     assert.match(css, /\.wb-library\[data-desktop-video\]\[data-video-detail\]\s*\{[^}]*max-width: none;[^}]*padding: 0 0/);
-    assert.match(css, /padding-block-start: var\(--wb-cinema-top-gap\)/);
-    assert.match(css, /calc\(var\(--wb-cinema-media-width\) \* 1\.12\)/);
-    assert.match(css, /100cqh - var\(--wb-cinema-top-gap, 0px\) - var\(--wb-player-controls-height\)/);
-    assert.match(css, /\.wb-review-layout\.is-cinema[^{}]*\.wb-video-frame[^{}]*\.wb-control-deck[^{}]*\{\s*width: var\(--wb-cinema-picture-width\);\s*margin-inline: auto;/);
+    assert.match(css, /\.wb-video-frame\s*\{[^}]*width: 100%;[^}]*aspect-ratio: 16 \/ 9/);
+    assert.doesNotMatch(css, /--wb-cinema-(?:media|picture)-width/);
     assert.match(css, /\.wb-review-layout\s*\{[^}]*position: relative/);
     assert.doesNotMatch(css, /\.wb-library \.wb-notes-list\s*\{[^}]*overflow(?:-y)?:\s*(?:auto|scroll)\b/);
 });
 
-test('video control auto-hide fades the buttons without collapsing the player', () => {
+test('video control auto-hide fades buttons, timeline, and markers together without collapsing the player', () => {
     const css = read('features/video-workbench/workbench.css');
     const controls = read('features/video-workbench/ControlBar.jsx');
-    const idleControls = css.match(/\.wb-control-deck\[data-playing\]:where\([^{}]*\.wb-playback-row\s*\{([^}]+)\}/)?.[1];
+    const idleControls = css.match(/\.wb-control-deck\[data-playing\]:where\(:not\(\[data-touch-active\], :has\(:focus-visible\)\)\)\s*\{([^}]+)\}/)?.[1];
     assert.ok(idleControls);
     assert.match(idleControls, /opacity: 0/);
     assert.doesNotMatch(idleControls, /grid-template-rows|height:|display:/);
     assert.match(controls, /className="wb-player-track"[\s\S]*className="wb-playback-row"/);
+    assert.match(css, /(?:^|\n)\.wb-control-deck\s*\{[^}]*background: transparent;[^}]*transition: opacity/);
+    assert.match(css, /\.wb-player-stage\[data-preview\] \.wb-control-deck\s*\{\s*position: absolute;/);
 });
 
 test('room creation preview uses real draft values and sends chosen avatar',()=>{
