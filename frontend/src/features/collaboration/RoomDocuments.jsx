@@ -1,17 +1,20 @@
+import EquationEditor from '../equations/EquationEditor';
+import {editRange,equationShortcut} from '../equations/equationText';
 import Skeleton, { SkeletonBar } from '../../components/Skeleton';
 import {useEffect,useLayoutEffect,useState,useRef,useCallback,useMemo,useId} from 'react';
 import {useSearchParams} from 'react-router';
 import {api,apiRequest} from '../../api';
 import Modal from '../../components/Modal';
 import Icon from './DocumentIcon';
-import DocumentBlock,{RenderBlock,parseTable} from './DocumentBlock';
+import DocumentBlock,{RenderBlock} from './DocumentBlock';
+import {printDocument} from './printDocument';
 import {blockTypes} from './documentTypes';
 import DocumentReview from './DocumentReview';
 import useDocumentCollaboration from './useDocumentCollaboration';
 import styles from './Documents.module.css';
 import DocumentFormatTools from './DocumentFormatTools';
-import {canonicalBlock,richKind,formattedRuns,markActive,splitLines,selectionValue} from './documentFormatting';
-import {selectionOffsets,selectedText,appendRuns,setOffsets} from './richDocumentText';
+import {canonicalBlock,richKind,formattedRuns,markActive,selectionValue} from './documentFormatting';
+import {selectionOffsets,selectedText,setOffsets} from './richDocumentText';
 
 const templates=[['blank','Blank document','Start with a clean page.'],['proposal','Project proposal','Problem, objectives and scope.'],['minutes','Meeting minutes','Agenda, decisions and actions.'],['study','Study notes','Concepts, questions and notes.'],['report','Report','Introduction, findings and conclusion.']];
 const canonical=blocks=>JSON.stringify(blocks.map(canonicalBlock));
@@ -30,6 +33,7 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
   const route=useRef(id),dirty=useRef(false),review=useRef(null),insert=useRef(null),exportMenu=useRef(null),pollNow=useRef(null);
   const insertId=useId(),exportId=useId();
   const formatMenu=useRef(null), selectionRef=useRef(null);
+  const [equation,setEquation]=useState(null), restoreEquation=useRef(null);
   const [selection,setSelection]=useState(null);
   const readOnly=Boolean(room.archived), current=data?.id===id?data:null;
   const collab=useDocumentCollaboration(endpoint,id);
@@ -102,6 +106,59 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
   const selectedRange=selection?.id===activeBlock&&selection.end>selection.start?selection:null;
   const formatActive=activeRow?{list:activeRow.kind==='list',[activeRow.align||'left']:true,...(selectedRange?{...Object.fromEntries(['bold','italic','underline'].map(mark=>[mark,markActive(formattedRuns(activeRow),selectedRange.start,selectedRange.end,mark)])),...Object.fromEntries(['fontSize','color','highlight'].map(mark=>[mark,selectionValue(formattedRuns(activeRow),selectedRange.start,selectedRange.end,mark)]))}: {})}:{};
   const formatDisabled=!editable||!activeRow||!richKind(activeRow.kind);
+  function openEquation(block=activeRow,range,reopen=false,anchor=null){
+    if(!editable)return;
+    insert.current?.hidePopover();
+    const target=block || blocks.find(row=>richKind(row.kind));
+    if(target?.kind==='table'){
+      const section=document.getElementById('document-block-'+target.id);
+      const cell=section?.querySelector('.eq-cell:focus-within') || section?.querySelector('.eq-cell');
+      cell?.querySelector('button')?.click();
+      return;
+    }
+    if(!target||!richKind(target.kind)){
+      setEquation({initial:editRange('',{start:0,end:0}),documentId:id});
+      return;
+    }
+    const editor=document.getElementById('document-block-'+target.id)?.querySelector('[data-document-input]');
+    const saved=selectionRef.current;
+    const at=range || selectionOffsets(editor) || (saved?.id===target.id?saved:null)
+      || {start:target.text.length,end:target.text.length};
+    const initial=editRange(target.text,at,reopen);
+    const apply=collab.equation(target.id,initial);
+    if(!apply)return;
+    activate(target.id);
+    setEquation({initial:{...initial,anchor},apply,blockId:target.id,documentId:id});
+  }
+  function finishEquation(raw){
+    let blockId=equation.blockId;
+    let point;
+    if(raw!==undefined){
+      if(!editable)return 'Wait for the document to reconnect, then try again.';
+      if(equation.apply){
+        point=equation.apply(raw);
+        if(typeof point==='string')return point;
+      }else{
+        if(blocks.length>=200)return 'This document has reached 200 sections.';
+        if(new TextEncoder().encode([...blocks.map(b=>b.text),raw].join('\n')).length>60000)return 'The document would exceed its size limit.';
+        blockId=collab.add('paragraph',activeBlock,raw);
+        if(!blockId)return 'This document is read only.';
+        activate(blockId);
+        point=raw.length;
+      }
+    }
+    restoreEquation.current={blockId,start:point??equation.initial.start,end:point??equation.initial.end};
+    setEquation(null);
+  }
+  useEffect(()=>{
+    if(equation||!restoreEquation.current)return;
+    const {blockId,start,end}=restoreEquation.current;
+    restoreEquation.current=null;
+    const field=document.getElementById('document-block-'+blockId)?.querySelector('[data-document-input]');
+    if(!field?.isContentEditable)return;
+    field.focus();
+    setOffsets(field,start,end);
+  },[equation]);
   function jump(blockId){document.getElementById(`document-block-${blockId}`)?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});activate(blockId);}
   function showTools(next='review'){setTab(next);setSidebar(true);if(matchMedia('(max-width:1099px)').matches)requestAnimationFrame(()=>review.current?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));}
   function comment(blockId,quote='',parentId){
@@ -114,8 +171,13 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
   function add(kind){if(!editable)return;if(blocks.length>=200){setError('This document has reached 200 sections. Create another document to continue.');return;}const next=collab.add(kind,activeBlock);if(next)activate(next);insert.current?.hidePopover();}
   function duplicate(block){if(blocks.length>=200){setError('This document has reached 200 sections. Create another document to continue.');return;}const next=collab.add(block.kind,block.id,block);if(next)activate(next);}
   async function sharing(){setError('');setFolders(null);setDialog({type:'share',folderId:''});try{const result=await api(`/room/${encodeURIComponent(room.token)}/resources?folder=root`);setFolders(result.folders);}catch(error){setError(error.message);}}
-  async function download(){exportMenu.current?.hidePopover();const result=await action(async()=>{const response=await apiRequest(`${endpoint}/export.docx`);const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`${current.title.replace(/[\\/:*?"<>|]/g,'').slice(0,140)||'Document'}.docx`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return true;});if(result)setNotice('Word document downloaded. The live version stays in Compose.');}
-  function print(){exportMenu.current?.hidePopover();const popup=window.open('','_blank');if(!popup){setError('Allow popups to print this document.');return;}popup.opener=null;const doc=popup.document;doc.title=current.title;const style=doc.createElement('style');style.textContent='body{font:11pt Arial,sans-serif;max-width:760px;margin:30px auto;padding:20px;color:#111}h1{font-size:24pt}h2{font-size:17pt}p,li{white-space:pre-wrap;line-height:1.5}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:8px}@media print{body{margin:0;padding:0}span{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';doc.head.append(style);const title=doc.createElement('h1');title.textContent=current.title;doc.body.append(title);if(current.topic){const topic=doc.createElement('p');topic.textContent=current.topic;doc.body.append(topic);}for(const block of blocks){if(block.kind==='table'){const table=doc.createElement('table');for(const [i,values]of parseTable(block.text).entries()){const row=table.insertRow();for(const value of values){const cell=doc.createElement(i?'td':'th');cell.textContent=value;row.append(cell);}}doc.body.append(table);}else if(block.kind==='list'){const list=doc.createElement('ul');for(const line of splitLines(block).filter(line=>line.length)){const item=doc.createElement('li');appendRuns(item,line);list.append(item);}list.style.textAlign=block.align||'left';doc.body.append(list);}else{const p=doc.createElement(block.kind==='heading'?'h2':'p');appendRuns(p,formattedRuns(block));p.style.textAlign=block.align||'left';doc.body.append(p);}}popup.focus();popup.print();}
+  async function download(){exportMenu.current?.hidePopover();const result=await action(async()=>{const response=await apiRequest(`${endpoint}/export.docx`);let blob=await response.blob();
+    if(blocks.some(block=>/[⁅\\]/.test(block.text))){
+      const {wordEquations}=await import('../equations/wordExport.js');
+      blob=await wordEquations(blob);
+    }
+    const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`${current.title.replace(/[\\/:*?"<>|]/g,'').slice(0,140)||'Document'}.docx`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return true;});if(result)setNotice('Word document downloaded. The live version stays in Compose.');}
+  function print(){exportMenu.current?.hidePopover();const popup=window.open('','_blank');if(!popup){setError('Allow popups to print this document.');return;}printDocument(popup,current,blocks);}
   async function previewCheckpoint(row){const result=await action(()=>api(`${endpoint}/checkpoints/${row.id}`));if(result)setDialog({type:'version',snapshot:result});}
   async function restore(snapshot){if(!window.confirm('Restore this checkpoint for everyone? A recovery checkpoint of the current saved document is created first.'))return;setRestoring(true);const result=await action(()=>api(`${endpoint}/checkpoints/${snapshot.id}/restore`,{method:'POST',body:{revision:current.revision}}));if(result){if(result.restoreBlocks)collab.replace(result.restoreBlocks);setDialog(null);setNotice('Checkpoint restored. A recovery copy is in History.');}setRestoring(false);}
   async function submit(event){event.preventDefault();const values=dialog;let result;
@@ -151,22 +213,33 @@ export default function RoomDocuments({room,revision,libraryNavigation}) {
     {current&&<><header className={styles.documentHeader}><div className={styles.breadcrumb}><button type="button" className={styles.textButton} onClick={()=>open(0)}><Icon name="back"/>Documents</button><span>/</span><span>Live document</span></div><span className={styles.mobileSync} aria-hidden="true"><i data-state={!online||!collab.ready?'offline':unsaved?'saving':'saved'}/>{status}</span></header>
       {readOnly&&<p className={styles.notice}>This room is archived. You can read, review history and export the saved document.</p>}
       <div className={styles.editorLayout} data-sidebar={sidebar}><div className={styles.editorColumn} onKeyDown={event=>{
+        if(editable&&equationShortcut(event)){
+          event.preventDefault();
+          openEquation(undefined,undefined,event.shiftKey);
+          return;
+        }
         if(!editable||event.defaultPrevented||event.nativeEvent?.isComposing||event.altKey||!(event.ctrlKey||event.metaKey))return;
         const key=event.key.toLowerCase();
         if(key!=='z'&&key!=='y')return;
         event.preventDefault();
         if(key==='y'||event.shiftKey)collab.redo();else collab.undo();
       }}><div className={styles.toolbar} role="toolbar" aria-label="Document editing tools">
-        <div className={styles.toolGroup}><button type="button" className={styles.insertButton} popoverTarget={insertId} disabled={!editable}><Icon name="plus"/>Insert<Icon name="down"/></button><div id={insertId} ref={insert} popover="auto" className={styles.insertMenu} onToggle={event=>{if((event.newState||event.nativeEvent?.newState)==='open'){const r=event.target.previousElementSibling.getBoundingClientRect();insert.current.style.left=Math.max(8,Math.min(r.left,innerWidth-208))+'px';insert.current.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-300))+'px';}}}>{blockTypes.map(([kind,label])=><button type="button" key={kind} onClick={()=>add(kind)}><Icon name={kind}/>{label}</button>)}</div>{activeBlock&&<select aria-label="Active section type" disabled={!editable} value={blocks.find(b=>b.id===activeBlock)?.kind||'paragraph'} onChange={event=>collab.kind(activeBlock,event.target.value)}>{blockTypes.map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select>}</div>
-        <DocumentFormatTools disabled={formatDisabled} selection={selectedRange} active={formatActive} onCommand={(command,value)=>applyFormat(command,activeBlock,null,value)}/>
+        <div className={styles.toolGroup}><button type="button" className={styles.insertButton} popoverTarget={insertId} disabled={!editable}><Icon name="plus"/>Insert<Icon name="down"/></button><div id={insertId} ref={insert} popover="auto" className={styles.insertMenu} onToggle={event=>{if((event.newState||event.nativeEvent?.newState)==='open'){const r=event.target.previousElementSibling.getBoundingClientRect();insert.current.style.left=Math.max(8,Math.min(r.left,innerWidth-208))+'px';insert.current.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-300))+'px';}}}>{blockTypes.map(([kind,label])=><button type="button" key={kind} onClick={()=>add(kind)}><Icon name={kind}/>{label}</button>)}<button type="button" onClick={()=>openEquation()}><Icon name="equation"/>Equation</button></div>{activeBlock&&<select aria-label="Active section type" disabled={!editable} value={blocks.find(b=>b.id===activeBlock)?.kind||'paragraph'} onChange={event=>collab.kind(activeBlock,event.target.value)}>{blockTypes.map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select>}</div>
+        <DocumentFormatTools disabled={formatDisabled} selection={selectedRange} active={formatActive} onCommand={(command,value)=>applyFormat(command,activeBlock,null,value)}>
+          <div className={styles.formatGroup}><div className={styles.formatButtons}>
+            <button type="button" title="Insert equation (Alt + =)" aria-label="Insert equation" aria-keyshortcuts="Alt+=" disabled={!editable}
+              onMouseDown={event=>event.preventDefault()} onClick={()=>openEquation()}><Icon name="equation"/></button>
+          </div></div>
+        </DocumentFormatTools>
         <div className={styles.ribbonDocumentControls} aria-label="Document actions and status"><div className={styles.documentMeta}><span className={styles.syncStatus} data-state={!online||!collab.ready?'offline':unsaved?'saving':'saved'} role="status"><i/>{status}</span><span>Revision {current.revision}</span></div><div className={styles.people} aria-label="People in this document">{collab.people.slice(0,5).map(person=><button type="button" key={person.id} className={styles.avatar} title={`${person.name}${person.blockId?' · Go to their section':''}`} aria-label={`${person.name}${person.blockId?' · Go to their section':''}`} onClick={()=>person.blockId&&jump(person.blockId)}>{initials(person.name)}</button>)}{collab.people.length>5&&<span className={styles.avatar}>+{collab.people.length-5}</span>}<small>{collab.people.length?`${collab.people.length} here`:'Waiting for live connection'}</small></div><div className={`${styles.toolGroup} ${styles.reviewTools}`}><button type="button" className={styles.iconButton} title={unsaved?'Wait for changes to save before commenting':'Comment on selected text or active section'} aria-label="Add a review comment" disabled={readOnly||busy||unsaved||!blocks.length} onClick={()=>comment()}><Icon name="comment"/></button><button type="button" className={styles.reviewToggle} aria-pressed={sidebar} onClick={()=>{if(sidebar)setSidebar(false);else showTools(tab);}}><Icon name="outline"/>Review{comments.length>0&&<small>{comments.length}</small>}</button></div><div className={styles.headerActions}>{!readOnly&&<button type="button" className={styles.primary} aria-label="Share live document to library" disabled={busy} onClick={sharing}><Icon name="share"/><span className={styles.desktopLabel}>Share to library</span><span className={styles.mobileLabel}>Share</span></button>}<button type="button" className={styles.secondary} disabled={busy||unsaved} title={unsaved?'Wait until changes are saved':'Download or print a copy'} popoverTarget={exportId}><Icon name="download"/>Export<Icon name="down"/></button><div id={exportId} ref={exportMenu} popover="auto" className={styles.exportMenu} onToggle={event=>{if((event.newState||event.nativeEvent?.newState)==='open'){const r=event.target.previousElementSibling.getBoundingClientRect();exportMenu.current.style.left=Math.max(8,Math.min(r.right-225,innerWidth-233))+'px';exportMenu.current.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-130))+'px';}}}><button type="button" onClick={download}><Icon name="document"/><span>Word document<small>Download .docx</small></span></button><button type="button" onClick={print}><Icon name="print"/><span>Print / Save PDF</span></button></div>{!readOnly&&<button type="button" className={styles.iconButton} aria-label="Rename document or change topic" title="Document details" onClick={()=>{setError('');setDialog({type:'metadata',title:current.title,topic:current.topic,revision:current.revision});}}><Icon name="edit"/></button>}</div></div>
       </div>
       <div ref={formatMenu} popover="auto" className={styles.formatMenu}><DocumentFormatTools context disabled={formatDisabled} selection={selectedRange} active={formatActive} onCommand={(command,value)=>applyFormat(command,activeBlock,null,value)}/></div>
-      <div className={styles.paper}><div className={styles.paperTitle}><h1>{current.title}</h1>{current.topic&&<p>{current.topic}</p>}</div>{blocks.map((block,index)=><DocumentBlock key={block.id} block={block} index={index} active={active===block.id} editable={editable} bind={collab.bind} onActivate={activate} onKind={collab.kind} onDuplicate={duplicate} onRemove={row=>{if(!row.text||window.confirm('Remove this section for everyone? You can undo your change.'))collab.remove(row.id);}} onComment={comment} onSelection={rememberSelection} onContext={contextFormat} onFormat={applyFormat} onTableChange={collab.setText} people={collab.people.filter(p=>p.id!==room.userId&&p.blockId===block.id)} comments={comments.filter(c=>c.blockId===block.id).length}/>)}{!blocks.length&&<p className={styles.blankPage}>Insert a section to start writing.</p>}{!readOnly&&<button type="button" className={styles.addSection} disabled={!editable} onClick={()=>add('paragraph')}><Icon name="plus"/>Add a section</button>}</div><footer className={styles.editorFooter}><span>{words.toLocaleString()} word{words===1?'':'s'} · {blocks.length} section{blocks.length===1?'':'s'}</span><span>{readOnly?'Read only':'Edits save automatically'}</span></footer></div>
+      <div className={styles.paper}><div className={styles.paperTitle}><h1>{current.title}</h1>{current.topic&&<p>{current.topic}</p>}</div>{blocks.map((block,index)=><DocumentBlock key={block.id} block={block} index={index} active={active===block.id} editable={editable} bind={collab.bind} onActivate={activate} onKind={collab.kind} onDuplicate={duplicate} onRemove={row=>{if(!row.text||window.confirm('Remove this section for everyone? You can undo your change.'))collab.remove(row.id);}} onComment={comment} onSelection={rememberSelection} onContext={contextFormat} onFormat={applyFormat} onEquation={openEquation} onTableChange={collab.setText} people={collab.people.filter(p=>p.id!==room.userId&&p.blockId===block.id)} comments={comments.filter(c=>c.blockId===block.id).length}/>)}{!blocks.length&&<p className={styles.blankPage}>Insert a section to start writing.</p>}{!readOnly&&<button type="button" className={styles.addSection} disabled={!editable} onClick={()=>add('paragraph')}><Icon name="plus"/>Add a section</button>}</div><footer className={styles.editorFooter}><span>{words.toLocaleString()} word{words===1?'':'s'} · {blocks.length} section{blocks.length===1?'':'s'}</span><span>{readOnly?'Read only':'Edits save automatically'}</span></footer></div>
       {sidebar&&<div className={styles.reviewSlot} ref={review}><DocumentReview tab={tab} onTab={setTab} filter={commentFilter} onFilter={setCommentFilter} document={current} blocks={blocks} room={room} busy={busy||unsaved} readOnly={readOnly} canRestore={canRestore} onComment={comment} onResolve={thread=>action(()=>api(`${endpoint}/comments/${thread.id}`,{method:'PATCH',body:{resolved:!thread.resolved}}))} onCheckpoint={()=>setDialog({type:'checkpoint',name:''})} onPreview={previewCheckpoint} onJump={jump} onClose={()=>setSidebar(false)}/></div>}</div>
     </>}
     {error&&!dialog&&<div className={styles.error} role="alert">{error}<button type="button" className={styles.textButton} disabled={busy} onClick={()=>{setError('');if(id)pollNow.current?.();else loadList();}}>Retry</button></div>}
     {notice&&<div className={styles.notice} role="status"><span>{notice}</span><button type="button" className={styles.iconButton} aria-label="Dismiss document notice" onClick={()=>setNotice('')}><Icon name="close"/></button></div>}
+    {equation&&current&&equation.documentId===id&&<EquationEditor initial={equation.initial} onClose={()=>finishEquation()} onApply={finishEquation}/>}
     {dialog&&<Modal title={{create:'Create a document',metadata:'Document details',checkpoint:'Save a checkpoint',comment:dialog.parentId?'Reply to comment':'Review comment',share:'Share live document to library',version:'Checkpoint preview'}[dialog.type]} busy={busy} focusField={dialog.type!=='version'} onClose={closeDialog}>
       {dialog.type==='version'?<div className={styles.versionPreview}><p className={styles.sideNote}>{dialog.snapshot.name} · {new Date(dialog.snapshot.createdAt).toLocaleString()}</p><h3>{dialog.snapshot.title}</h3>{dialog.snapshot.topic&&<p>{dialog.snapshot.topic}</p>}<div className={styles.versionContent}>{dialog.snapshot.blocks.map(b=><RenderBlock block={b} key={b.id}/>)}</div>{error&&<p className={styles.error} role="alert">{error}</p>}<div className={styles.formActions}><button type="button" className={styles.secondary} onClick={()=>setDialog(null)}>Close preview</button>{canRestore&&!readOnly&&<button type="button" className={styles.primary} disabled={busy||unsaved||!collab.ready} onClick={()=>restore(dialog.snapshot)}><Icon name="history"/>Restore checkpoint</button>}</div></div>
       :<form className={styles.form} onSubmit={submit}>

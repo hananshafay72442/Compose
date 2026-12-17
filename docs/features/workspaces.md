@@ -20,6 +20,8 @@ Both upload paths check format signatures or Office ZIP structure, size and text
 
 ## Shared tools
 
+[Write equations in Video Workbench and Live Documents](equations.md) with **Alt + =**, UnicodeMath or LaTeX.
+
 - **Documents** offer templates, live editing, comments, named checkpoints and restoration. Verify that changes are saved before closing or restoring.
 - **Visual Board** pins references and ideas for a room.
 - Use **Tasks** to assign and track work.

@@ -1,32 +1,21 @@
 import {applyTextChange,mapPoint} from './documentText.js';
 import {formattedRuns,projectedRuns,runStyle,splitLines} from './documentFormatting.js';
 
-export function selectionOffsets(field) {
-  if (!field) return null;
-  if (field.tagName === 'TEXTAREA') return {start:field.selectionStart,end:field.selectionEnd};
-  const selection=field.ownerDocument.getSelection();
-  if (!selection?.rangeCount) return null;
-  const range=selection.getRangeAt(0);
-  if (!field.contains(range.startContainer)||!field.contains(range.endContainer))return null;
-  const prefix=field.ownerDocument.createRange();
-  prefix.selectNodeContents(field);prefix.setEnd(range.startContainer,range.startOffset);
-  const start=prefix.toString().length;
-  prefix.setEnd(range.endContainer,range.endOffset);
-  return {start,end:prefix.toString().length};
-}
-export function setOffsets(field,start,end=start) {
-  const doc=field.ownerDocument,walker=doc.createTreeWalker(field,4);
-  const nodes=[];let node;while((node=walker.nextNode()))nodes.push(node);
-  function point(offset){for(const n of nodes){if(offset<=n.length)return[n,Math.max(0,offset)];offset-=n.length;}return nodes.length?[nodes.at(-1),nodes.at(-1).length]:[field,0];}
-  const range=doc.createRange();range.setStart(...point(start));range.setEnd(...point(end));
-  const selection=doc.getSelection();selection.removeAllRanges();selection.addRange(range);
-}
-export function selectedText(field) {
-  const range=selectionOffsets(field);
-  return range?(field.tagName==='TEXTAREA'?field.value:field.textContent).slice(range.start,range.end):'';
-}
+import {copyEquation,fieldText,selectionOffsets,setOffsets} from '../equations/editorDom.js';
+import {equationRuns,pastedText} from '../equations/equationText.js';
+import {paintEquation} from '../equations/math.js';
+export {selectionOffsets,setOffsets,selectedText} from '../equations/editorDom.js';
+
 export function appendRuns(parent,runs) {
-  for(const run of runs){const span=parent.ownerDocument.createElement('span');Object.assign(span.style,runStyle(run));span.textContent=run.text;parent.append(span);}
+  const pending=[];
+  for(const run of equationRuns(runs)){
+    const span=parent.ownerDocument.createElement('span');
+    Object.assign(span.style,runStyle(run));
+    if(run.equation) pending.push(paintEquation(span,run.equation));
+    else span.textContent=run.text;
+    parent.append(span);
+  }
+  return pending;
 }
 export function bindRichText(field,text,doc,origin,undo) {
   let previous=text.toString(),composing=false,remote=[],local=false;
@@ -40,6 +29,7 @@ export function bindRichText(field,text,doc,origin,undo) {
         appendRuns(wrapper,line);field.append(wrapper);
       });
     }else appendRuns(field,formattedRuns(block));
+    if(block.text.endsWith('\n'))field.append(field.ownerDocument.createElement('br'));
     field.dataset.empty=String(text.length===0);
     if(range && field===field.ownerDocument.activeElement)setOffsets(field,range.start,range.end);
   };
@@ -53,7 +43,7 @@ export function bindRichText(field,text,doc,origin,undo) {
   }
   function commit() {
     if(composing)return;
-    const selection=selectionOffsets(field),next=field.textContent;
+    const selection=selectionOffsets(field),next=fieldText(field);
     if(next.length>12000){previous=text.toString();paint(selection);remote=[];return;}
     local=true;let caret;
     try{doc.transact(()=>{caret=applyTextChange(text,previous,next,remote);},origin);}finally{local=false;}
@@ -72,7 +62,7 @@ export function bindRichText(field,text,doc,origin,undo) {
     else if(event.inputType==='historyUndo'||event.inputType==='historyRedo'){event.preventDefault();event.inputType==='historyUndo'?undo.undo():undo.redo();}
     else if(event.inputType?.startsWith('format')||event.inputType==='insertFromDrop'||event.inputType==='insertFromPaste'){event.preventDefault();}
   }
-  const paste=event=>{event.preventDefault();insert(event.clipboardData.getData('text/plain'));};
+  const paste=event=>{event.preventDefault();insert(pastedText(event.clipboardData.getData('text/plain')));};
   const drop=event=>event.preventDefault();
   const begin=()=>{composing=true;remote=[];};
   const finish=()=>{composing=false;commit();};
@@ -82,7 +72,8 @@ export function bindRichText(field,text,doc,origin,undo) {
       if(key==='z'||key==='y'){event.preventDefault();key==='y'||event.shiftKey?undo.redo():undo.undo();}
     }
   }
-  const handlers={beforeinput:before,input:commit,paste,drop,compositionstart:begin,compositionend:finish,keydown:keyboard};
+  function copy(event){if(copyEquation(event,field)&&event.type==='cut')insert('');}
+  const handlers={copy,cut:copy,beforeinput:before,input:commit,paste,drop,compositionstart:begin,compositionend:finish,keydown:keyboard};
   text.observe(observe);Object.entries(handlers).forEach(([name,fn])=>field.addEventListener(name,fn));
   return ()=>{if(composing)finish();text.unobserve(observe);Object.entries(handlers).forEach(([name,fn])=>field.removeEventListener(name,fn));};
 }

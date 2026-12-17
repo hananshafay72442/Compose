@@ -89,6 +89,24 @@ class RoomToolsTest(unittest.TestCase):
         self.assertEqual(self.write(root + '/replies', {'content': 'No access'}).status_code, 403)
         self.assertEqual(self.client.get(self.video + f'/recordings/{recording}/notes').status_code, 200)
 
+    def test_equation_sources_survive_note_reply_and_edit(self):
+        recording = self.share().json['recording']['id']
+        path = self.video + f'/recordings/{recording}/notes'
+        body = r'Rate ⁅a/2⁆ and ⁅\matrix(a&b @Member&d)⁆'
+        note = self.write(path, {'content': body, 'time': 30}).json['note']
+        self.assertEqual(note['content'], body)
+        self.assertNotIn('Member', note['mentions'])
+        root = self.video + f"/notes/{note['id']}"
+        tex = r'Answer \(\frac{a}{\sqrt{2}}\)'
+        self.assertEqual(self.write(root + '/replies', {'content': tex}).status_code, 201)
+        self.assertEqual(self.write(root, {'content': body + ' @Member'}, 'PATCH').status_code, 200)
+        self.sign_in(2)
+        row = self.client.get(path).json['notes'][0]
+        self.assertEqual(row['content'], body + ' @Member')
+        self.assertEqual(row['mentions'], ['Member'])
+        self.assertEqual(row['replies'][0]['content'], tex)
+        self.assertEqual(self.write(root, {'content': 'other'}, 'PATCH').status_code, 403)
+
     def test_video_validation_csrf_and_version_separation(self):
         self.assertEqual(self.client.post(self.video + '/recordings/resolve', json={}).status_code, 400)
         for data in ({'source_url': 'https://evil.example/watch?v=dQw4w9WgXcQ'}, {'version': 1.2}, {'external_id': 'wrong'}, {'version': 2**40}):

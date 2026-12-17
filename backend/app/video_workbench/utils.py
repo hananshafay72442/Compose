@@ -13,6 +13,14 @@ from ..rooms.permissions import RoomAccessError as ApiError
 MENTION_RE = re.compile(r"(?<![\w@])@([A-Za-z0-9_.-]{1,60})")
 
 
+# UnicodeMath uses @ for a new matrix or equation-array row. It is not a
+# notification, even if the next cell happens to contain a member's name.
+EQUATION_RE = re.compile(
+    r"⁅⁅[^\r\n⁅⁆]{1,2048}⁆⁆|⁅[^\r\n⁅⁆]{1,2048}⁆"
+    r"|\\\([^\r\n]{1,2048}?\\\)|\\\[[^\r\n]{1,2048}?\\\]"
+)
+
+
 def json_body() -> dict[str, Any]:
     """Return a JSON object body or raise a 400 ApiError."""
     data = request.get_json(silent=True)
@@ -106,7 +114,7 @@ def extract_mentions(text: str, extra: Any = None) -> list[str]:
                 if name and name not in names:
                     names.append(name)
 
-    for match in MENTION_RE.finditer(text or ""):
+    for match in MENTION_RE.finditer(EQUATION_RE.sub(" ", text or "")):
         name = match.group(1)
         if name not in names:
             names.append(name)

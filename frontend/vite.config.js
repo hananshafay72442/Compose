@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { startupMarkup } from './src/app/startupMarkup.js'
 
 export default defineConfig({
+  build: { license: { fileName: 'assets/third-party-licenses.txt' } },
   plugins: [react(), {
     name: 'compose-startup-splash',
     transformIndexHtml: {
@@ -17,6 +18,11 @@ export default defineConfig({
   }, {
     name: 'compose-route-paths',
     generateBundle() {
+      // Vite's main bundle notice excludes the math worker and font assets.
+      const notices = ['unicodemathml', 'temml', '@fontsource/stix-two-math'].map(name =>
+        name + '\n' + readFileSync(new URL('./node_modules/' + name + '/LICENSE', import.meta.url), 'utf8')
+      )
+      this.emitFile({ type:'asset', fileName:'assets/equation-licenses.txt', source:notices.join('\n\n') })
       const offline = readFileSync(new URL('./src/pages/errors/offline.html', import.meta.url), 'utf8');
       const css = ['./src/styles/tokens.css', './src/styles/palettes.css', './src/pages/errors/ErrorPage.module.css'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
       const logo = readFileSync(new URL('./public/compose-fold.svg', import.meta.url), 'utf8');

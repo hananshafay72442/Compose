@@ -1,0 +1,43 @@
+// Each structure has a separate editable form in both input languages.
+export const structures = [
+  ['Fraction', 'a⁄b', '(□)/(□)', '\\frac{□}{□}'],
+  ['Power', 'xⁿ', '□^(□)', '□^{□}'],
+  ['Subscript', 'xᵢ', '□_(□)', '□_{□}'],
+  ['Square root', '√x', '\\sqrt(□)', '\\sqrt{□}'],
+  ['Nth root', 'ⁿ√x', '\\sqrt(□&□)', '\\sqrt[□]{□}'],
+  ['Integral', '∫', '\\int_□^□ □ dx', '\\int_{□}^{□} □\\,dx'],
+  ['Sum', '∑', '\\sum_(i=□)^□ □', '\\sum_{i=□}^{□} □'],
+  ['Product', '∏', '\\prod_(i=□)^□ □', '\\prod_{i=□}^{□} □'],
+  ['Limit', 'lim', 'lim_(□→□) □', '\\lim_{□\\to □} □'],
+  ['Brackets', '(x)', '(□)', '\\left(□\\right)'],
+  ['Absolute value', '|x|', '|□|', '\\left|□\\right|'],
+  ['Sine', 'sin', 'sin(□)', '\\sin(□)'],
+  ['Logarithm', 'log', 'log_(□) (□)', '\\log_{□}(□)'],
+  ['Vector', 'v⃗', '(□)\\vec', '\\vec{□}'],
+  ['Accent', 'x̂', '(□)\\hat', '\\hat{□}'],
+  ['Overbar', 'x̅', '\\overbar(□)', '\\overline{□}'],
+  ['Overbrace', '⏞', '\\overbrace(□)', '\\overbrace{□}'],
+  ['Box', '⊡', '\\rect(□)', '\\boxed{□}'],
+  ['Matrix', '[⋯]', '[\\matrix(□&□@□&□)]', '\\begin{bmatrix}□&□\\\\□&□\\end{bmatrix}'],
+  ['Binomial coefficient', 'ⁿCᵣ', '(□¦□)', '\\binom{□}{□}'],
+  ['Piecewise function', '{⋯', '\\cases(□&□@□&□)', '\\begin{cases}□&□\\\\□&□\\end{cases}'],
+  ['Double integral', '∬', '\\iint_□ □ dx dy', '\\iint_{□} □\\,dx\\,dy'],
+  ['Derivative', 'd⁄dx', 'd/(d□) □', '\\frac{d}{d□} □'],
+  ['Cosine', 'cos', 'cos(□)', '\\cos(□)'],
+  ['Tangent', 'tan', 'tan(□)', '\\tan(□)'],
+  ['Natural logarithm', 'ln', 'ln(□)', '\\ln(□)'],
+  ['Underline', 'x̲', '\\underbar(□)', '\\underline{□}'],
+  ['Text', 'Ab', '"□"', '\\text{□}'],
+  ['Square brackets', '[x]', '[□]', '\\left[□\\right]'],
+  ['Aligned equations', '≡', '\\eqarray(□&=□@□&=□)', '\\begin{aligned}□&=□\\\\□&=□\\end{aligned}'],
+];
+
+export const symbols = Array.from('±∓×÷⋅∞≈≠≡≤≥∝∈∉⊂⊆∩∪∅∀∃∂∇→↔⇒⇔°∠⊥∥αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ');
+export const formulas = [
+  ['Quadratic formula', 'x=(-b±\\sqrt(b^2-4ac))/(2a)', 'x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}'],
+  ['Pythagorean theorem', 'a^2+b^2=c^2', 'a^2+b^2=c^2'],
+  ['Binomial square', '(a+b)^2=a^2+2ab+b^2', '(a+b)^2=a^2+2ab+b^2'],
+  ['Euler’s identity', 'e^(iπ)+1=0', 'e^{i\\pi}+1=0'],
+  ['Power rule', 'd/dx x^n=nx^(n-1)', '\\frac{d}{dx}x^n=nx^{n-1}'],
+  ['Trigonometric identity', 'sin^2 θ+cos^2 θ=1', '\\sin^2\\theta+\\cos^2\\theta=1'],
+];

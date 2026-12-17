@@ -1,3 +1,5 @@
+import EquationField from "../equations/EquationField";
+import MathText from "../equations/MathText";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 import WorkSourcePicker from "../rooms/WorkSourcePicker";
@@ -50,6 +52,7 @@ export default function NoteCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [draft, setDraft] = useState(null);
   const [showReply, setShowReply] = useState(false);
   const [replyText, setReplyText] = useState("");
 
@@ -155,6 +158,39 @@ export default function NoteCard({
     );
   }
 
+  function body(item, editable, reply=false) {
+    if (draft?.id !== item.id || !editable) {
+      return <p className={reply ? "wb-reply-body" : "wb-note-body"}>
+        <MathText text={item.content} renderText={text => <MentionText text={text}/>}/>
+      </p>;
+    }
+    const changed = draft.original !== item.content;
+    return (
+      <form className="wb-inline-form" onSubmit={event => {
+        event.preventDefault();
+        if (!changed && draft.content.trim()) {
+          run(() => api.updateNote(item.id, {content:draft.content.trim()}), () => setDraft(null));
+        }
+      }}>
+        <EquationField label={reply ? "Edit reply" : "Edit note"} value={draft.content}
+          onChange={content => setDraft({...draft, content})} disabled={busy}/>
+        {changed && <p role="alert">This post changed. Copy your changes before reopening it.</p>}
+        <div className="wb-inline-row">
+          <button type="button" className="wb-text-button" onClick={() => setDraft(null)} disabled={busy}>Cancel</button>
+          <button type="submit" className="wb-button wb-button-primary" disabled={busy || changed || !draft.content.trim()}>Save</button>
+        </div>
+      </form>
+    );
+  }
+  function editButton(item, editable) {
+    if (!editable || draft) return null;
+    return <button type="button" className="wb-text-button" disabled={busy}
+      onClick={() => setDraft({id:item.id, original:item.content, content:item.content})}>
+      {item.id === note.id ? "Edit" : "Edit reply"}
+    </button>;
+  }
+  const canEditReply = reply => canDiscuss && (admin || reply.author_id === userId);
+
   const externalHref =
     note.document?.id && /^https?:\/\//i.test(note.document.id)
       ? note.document.id
@@ -203,9 +239,7 @@ export default function NoteCard({
       </header>
 
       {note.title && <h3 className="wb-note-title">{note.title}</h3>}
-      <p className="wb-note-body">
-        <MentionText text={note.content} />
-      </p>
+      {body(note, canEdit)}
 
       {note.document && (
         <div className="wb-linked-doc">
@@ -270,10 +304,9 @@ export default function NoteCard({
                 <div className="wb-reply-head">
                   <strong>{reply.author}</strong>
                   <span>{shortDate(reply.created_at)}</span>
+                  {editButton(reply, canEditReply(reply))}
                 </div>
-                <p className="wb-reply-body">
-                  <MentionText text={reply.content} />
-                </p>
+                {body(reply, canEditReply(reply), true)}
               </div>
             </div>
           ))}
@@ -281,6 +314,7 @@ export default function NoteCard({
       )}
 
       <div className="wb-note-actions">
+        {editButton(note, canEdit)}
         <button
           type="button"
           className="wb-text-button"
@@ -320,14 +354,8 @@ export default function NoteCard({
           <div className="wb-inline-row">
             <span className="wb-hint">Replying at {formatTime(note.time)}</span>
           </div>
-          <textarea
-            value={replyText}
-            onChange={(event) => setReplyText(event.target.value)}
-            placeholder="Write a reply…"
-            aria-label="Reply"
-            rows={2}
-            maxLength={10000}
-          />
+          <EquationField label="Reply" value={replyText} onChange={setReplyText}
+            placeholder="Write a reply…" disabled={busy}/>
           <button
             type="submit"
             className="wb-button wb-button-primary wb-button-small"

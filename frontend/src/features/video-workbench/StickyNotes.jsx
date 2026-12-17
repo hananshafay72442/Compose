@@ -1,3 +1,4 @@
+import EquationField from "../equations/EquationField";
 import { useState } from "react";
 import { useVideo } from "./VideoContext";
 import { formatTime } from "./utils/time";
@@ -104,17 +105,13 @@ export default function StickyNotes({
           />
         </label>
 
-        <label className="wb-field">
-          <span>{values.kind === "question" ? "Your question" : "Your note"}</span>
-          <textarea
-            name="content"
-            value={values.content}
-            onChange={handleChange}
-            placeholder={values.kind === "question" ? "Ask about this moment…" : "Write a note about this moment…"}
-            rows={3}
-            maxLength={10000}
-          />
-        </label>
+        <EquationField
+          label={values.kind === "question" ? "Your question" : "Your note"}
+          value={values.content}
+          onChange={content => setValues(current => ({ ...current, content }))}
+          placeholder={values.kind === "question" ? "Ask about this moment…" : "Write a note about this moment…"}
+          disabled={busy}
+        />
 
         {error && (
           <p className="wb-inline-error" role="alert">

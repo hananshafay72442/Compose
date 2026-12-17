@@ -1,6 +1,8 @@
 import AddIcon from '../../components/icons/AddIcon';
 
 const paths = {
+ equation:<path d="M19 7V4H5l8 8-8 8h14v-3"/>,
+
  document:<><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>,
  back:<path d="m14 6-6 6 6 6"/>, down:<path d="m7 10 5 5 5-5"/>,
  undo:<><path d="m8 5-5 5 5 5"/><path d="M3 10h10a7 7 0 0 1 7 7"/></>, redo:<><path d="m16 5 5 5-5 5"/><path d="M21 10H11a7 7 0 0 0-7 7"/></>,

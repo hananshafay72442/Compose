@@ -1598,3 +1598,6 @@ html:root body .wb-review-search-field[data-search-field] input[type="search"] {
     min-height: 44px;
   }
 }
+.wb-reply > div { min-width:0; flex:1; }
+.wb-inline-form,.wb-note { min-width:0; }
+.wb-library .eq-field-head > span { font-size:11px; text-transform:none; letter-spacing:0; font-weight:600; }

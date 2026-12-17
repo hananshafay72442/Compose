@@ -1,3 +1,4 @@
+import {anchorEquation} from './documentEquation.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import {retryCollaborationTicket} from './collaborationRetry.js';
@@ -61,6 +62,8 @@ export default function useDocumentCollaboration(endpoint, id) {
     if(!block||l.readOnly)return;
     const text=block.get('text'),next=String(value??''),previous=text.toString();
     if(previous===next)return;
+    const full=l.array.toArray().map(row=>row===block?next:row.get('text').toString()).join('\n');
+    if(new TextEncoder().encode(full).length>60000)return 'The document would exceed its size limit.';
     let start=0,tail=0;
     while(start<previous.length&&start<next.length&&previous[start]===next[start])start++;
     while(tail<previous.length-start&&tail<next.length-start&&previous[previous.length-1-tail]===next[next.length-1-tail])tail++;
@@ -110,7 +113,13 @@ export default function useDocumentCollaboration(endpoint, id) {
       else if(command==='list')block.set('kind',block.get('kind')==='list'?'paragraph':'list');
     },l.origin);l.undo.stopCapturing();
   },[]);
+  const equation = useCallback((id,range) => {
+    const current=live.current;
+    if(!current)return null;
+    const apply=anchorEquation(current,id,range);
+    return apply && (value=>live.current===current?apply(value):'The document has changed. Please reopen the equation.');
+  },[]);
   const undo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.undo();},[]);
   const redo = useCallback(()=>{const l=live.current;if(l&&!l.readOnly)l.undo.redo();},[]);
-  return {...(id&&state.endpoint===endpoint?state:empty),bind,focus,setText,add,remove,kind,replace,format,undo,redo};
+  return {...(id&&state.endpoint===endpoint?state:empty),bind,focus,setText,add,remove,kind,replace,format,equation,undo,redo};
 }
