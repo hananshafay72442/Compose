@@ -57,6 +57,19 @@ class DeadlineStagesTest(unittest.TestCase):
             self.assertEqual(deliver_room_push(now=tick, sender=lambda **kw:sent.append(kw)), expected)
         self.assertEqual(len(sent), 3)
 
+    def test_event_gets_advance_notices_but_no_deadline_reached_alert(self):
+        row = self.prepare()
+        row.is_event = True
+        db.session.commit()
+        sent = []
+        for minutes in [15, 0, -30]:
+            tick = row.due_at - timedelta(minutes=minutes)
+            generate_offline_deadlines(tick)
+            deliver_room_push(now=tick, sender=lambda **kw: sent.append(kw))
+        self.assertTrue(sent)
+        self.assertTrue(all('Event reminder' in item['data'] for item in sent))
+        self.assertFalse(db.session.scalar(select(RoomAlert).where(RoomAlert.kind == 'due_now')))
+
     def test_extra_alerts_can_be_disabled_and_matching_times_do_not_duplicate(self):
         row = self.prepare(15)
         tick = row.due_at - timedelta(minutes=15)

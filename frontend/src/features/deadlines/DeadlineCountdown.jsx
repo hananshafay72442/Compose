@@ -2,6 +2,7 @@ import { deadlineCountdown, deadlineLabels } from './deadlinePresentation';
 import styles from './DeadlineCountdown.module.css';
 
 export default function DeadlineCountdown({ remaining, state, dateOnly = false, daysRemaining = 0 }) {
+    if (state === 'past') return <span className={styles.status}>{deadlineLabels.past}</span>;
     if (state === 'overdue' || state === 'completed') {
         return <span className={styles.status}>
             <svg viewBox="0 0 16 16" aria-hidden="true">

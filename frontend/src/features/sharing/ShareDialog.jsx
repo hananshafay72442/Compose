@@ -4,6 +4,7 @@ import { api } from '../../api';
 import LibraryIcon from '../library/LibraryIcon';
 import { timeZone } from '../events/eventTime';
 import { folderTrail } from '../library/libraryFolders';
+import DeadlineOptions from '../deadlines/DeadlineOptions';
 import styles from './ShareDialog.module.css';
 
 const labels = { library: 'library', announcement: 'announcement', deadline: 'deadline' };
@@ -13,7 +14,7 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
     const [folder, setFolder] = useState(null), [query, setQuery] = useState(''), [search, setSearch] = useState('');
     const [snapshot, setSnapshot] = useState(null), [version, setVersion] = useState(0);
     const [busy, setBusy] = useState(false), [paging, setPaging] = useState(false), [error, setError] = useState('');
-    const [values, setValues] = useState({ title: '', announcement: '', description: '', dueAt: '', dueDate: '', dateOnly: false });
+    const [values, setValues] = useState({ title: '', announcement: '', description: '', dueAt: '', dueDate: '', dateOnly: false, isEvent: false });
     const [caption, setCaption] = useState(draft);
     const requestId = useRef(null);
     const root = `/room/${encodeURIComponent(room.token)}`;
@@ -61,6 +62,7 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
                 if (initialKind === 'announcement') create.announcement = values.announcement.trim();
                 else {
                     create.description = values.description.trim();
+                    create.isEvent = values.isEvent;
                     if (values.dateOnly) {
                         if (!values.dueDate) throw new Error('Choose a due date.');
                         create.dueDate = values.dueDate;
@@ -100,15 +102,12 @@ export default function ShareDialog({ room, groups = [], group, initialKind = 'l
             {mode === 'create' && <fieldset disabled={busy} className={styles.fields}>
                 <label>Title<input autoFocus required maxLength={150} value={values.title} onChange={event => change('title', event.target.value)} /></label>
                 {initialKind === 'announcement' ? <label>Announcement<textarea required rows={4} maxLength={10000} value={values.announcement} onChange={event => change('announcement', event.target.value)} /></label> : <>
-                    <label className={styles.dateOnlyToggle}>
-                        <input type="checkbox" checked={values.dateOnly} onChange={event => change('dateOnly', event.target.checked)} />
-                        <span>Date only (all day)</span>
-                    </label>
+                    <DeadlineOptions values={values} onChange={change} disabled={busy} />
                     {values.dateOnly ? <>
                         <label>Date<input type="date" required value={values.dueDate} onChange={event => change('dueDate', event.target.value)} /></label>
                         <p className={styles.hint}>Reminder at 9 AM in {timeZone()}. No specific due time.</p>
                     </> : <>
-                        <label>Due date and time<input type="datetime-local" required value={values.dueAt} onChange={event => change('dueAt', event.target.value)} /></label>
+                        <label>{values.isEvent ? 'Event date and time' : 'Due date and time'}<input type="datetime-local" required value={values.dueAt} onChange={event => change('dueAt', event.target.value)} /></label>
                         <p className={styles.hint}>Times use your device’s time zone.</p>
                     </>}
                     <label>Description<textarea rows={3} maxLength={3000} value={values.description} onChange={event => change('description', event.target.value)} /></label>

@@ -92,7 +92,7 @@ def source_data(token, kind, row):
         path, title = f"view=tasks&task={row.id}", row.title
     extra = {}
     if kind == 'resource': extra = {'resourceKind': row.kind, 'fileName': row.file_name, 'size': row.size_bytes}
-    if kind == 'deadline': extra = {'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None}
+    if kind == 'deadline': extra = {'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None, 'isEvent': row.is_event}
     return {"kind": kind, "id": row.id, "title": title[:150], "url": root + path, **extra}
 
 

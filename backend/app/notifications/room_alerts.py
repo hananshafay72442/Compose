@@ -39,7 +39,7 @@ def invalidate(users):
 
 def generate_deadline_alerts(user, now=None):
     now = now or utc_now()
-    from ..models.deadlines import completed_for
+    from ..models.deadlines import active_for
     from .deadline_schedule import stages
     settings = db.session.get(UserSettings, user)
     for model, kind in ((RoomDeadline, 'deadline'), (RoomTask, 'task')):
@@ -61,8 +61,7 @@ def generate_deadline_alerts(user, now=None):
             if kind == 'deadline':
                 from ..moellim.sharing import without_personal_copies
                 query = without_personal_copies(query, user).where(
-                    RoomDeadline.due_at >= RoomMember.joined_at, RoomDeadline.completed_at.is_(None),
-                    ~completed_for(user))
+                    RoomDeadline.due_at >= RoomMember.joined_at, active_for(user, now))
             else:
                 query = query.where(RoomTask.assignee_id == user, RoomTask.status != 'completed')
             rows = list(db.session.scalars(query))
@@ -131,6 +130,7 @@ def alert_data(row, room):
     from ..rooms.work_sources import resolve_source
 
     source = row.source
+    kind = row.kind
     root = f"/dashboard/rooms/{room.token}"
     chat = chat_alert_data(row, room) if source["kind"] == "message" else None
     if chat:
@@ -150,7 +150,9 @@ def alert_data(row, room):
     else:
         original = resolve_source(room, source)
         url = original["url"] if original else root
-    return {**({"chat": chat} if chat else {}), "id": -row.id, "title": row.title, "kind": row.kind, "url": url,
+        if original and original.get('isEvent'):
+            kind = 'event_created' if kind == 'deadline_created' else 'event_reminder'
+    return {**({"chat": chat} if chat else {}), "id": -row.id, "title": row.title, "kind": kind, "url": url,
             "roomName": room.room_name, "groupKey": f"{room.id}:{row.group_key}",
             "read": row.read_at is not None, "createdAt": row.created_at.isoformat() + "Z"}
 

@@ -10,6 +10,7 @@ const key = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2,
 
 
 const kinds = [['deadline', 'Room deadlines'], ['university', 'University'], ['task', 'Tasks'], ['event', 'Events']];
+const calendarKind = item => item.isEvent ? 'event' : item.kind;
 
 function CalendarEntriesLoading({ agenda = false }) {
     const entries = <ul className={styles.entries}>{[73, 61].map(width => <li key={width} className={styles.entryLoading}>
@@ -80,7 +81,7 @@ export default function PersonalCalendar() {
         };
     }, [month, zone, retry]);
     const loaded = state?.month === month && state?.zone === zone ? state : null;
-    const items = (loaded?.items || []).filter(item => !hidden.includes(item.kind) && (roomFilter === 'all' || String(item.roomId) === roomFilter) && (completed || !item.completed));
+    const items = (loaded?.items || []).filter(item => !hidden.includes(calendarKind(item)) && (roomFilter === 'all' || String(item.roomId) === roomFilter) && (completed || !item.completed));
     const byDay = new Map();
     for (const item of items) {
         const date = item.dueDate || dayKey(item.at);
@@ -91,7 +92,7 @@ export default function PersonalCalendar() {
     const selectedDate = selection?.startsWith(month + '-') ? selection : month === today.slice(0, 7) ? today : month + '-01';
     const selectedTitle = new Date(selectedDate + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'full' });
     function move(by) { setMonth(key(new Date(year, number - 1 + by, 1)).slice(0, 7)); }
-    const renderItems = rows => <ul className={styles.entries}>{rows.map(item => <li key={item.kind + item.id} data-completed={item.completed} data-kind={item.kind}>
+    const renderItems = rows => <ul className={styles.entries}>{rows.map(item => <li key={item.kind + item.id} data-completed={item.completed} data-kind={calendarKind(item)}>
         <Link to={item.url}><time dateTime={item.dueDate || item.at}>{item.dueDate ? 'All day' : clock.format(new Date(item.at))}</time><span><strong>{item.title}</strong>{item.kind === 'event' && item.description && <small>{item.description}</small>}<small>{item.sourceName || item.category}{item.completed ? ' · Completed' : ''}</small></span></Link>
     </li>)}</ul>;
     return <section className={styles.page} aria-label="Personal calendar">
@@ -157,7 +158,7 @@ export default function PersonalCalendar() {
                     onClick={() => setSelection(date)}>
                     <span className={styles.date}>{day}</span>
                     <span className={styles.lines} aria-hidden="true">
-                        {rows.slice(0, 4).map(item => <span key={item.kind + item.id} data-kind={item.kind} data-completed={item.completed} />)}
+                        {rows.slice(0, 4).map(item => <span key={item.kind + item.id} data-kind={calendarKind(item)} data-completed={item.completed} />)}
                         {rows.length > 4 && <span className={styles.overflow} />}
                     </span>
                 </button>;

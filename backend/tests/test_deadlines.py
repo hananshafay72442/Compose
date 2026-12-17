@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 from flask_migrate import downgrade, upgrade
@@ -25,6 +26,42 @@ class DeadlinesTest(unittest.TestCase):
     def create(self, **extra):
         return self.write(self.url, {'title': 'Submit report', 'description': 'Final PDF',
                                     'dueAt': self.due.isoformat(), **extra})
+
+    def test_event_expires_without_completing_or_displacing_normal_deadlines(self):
+        event = self.create(title='Guest lecture', isEvent=True).json
+        normal = self.create().json
+        self.assertFalse(normal['isEvent'])
+        path = f'{self.url}/{event["id"]}'
+        self.assertTrue(self.write(path, {'title': 'Talk'}, 'PATCH').json['isEvent'])
+        self.assertEqual(self.write(path, {'isEvent': 1}, 'PATCH').status_code, 400)
+        self.assertTrue(next(row for row in self.client.get('/api/dashboard/overview').json['deadlines']
+                             if row['id'] == event['id'])['isEvent'])
+        now = self.due.replace(tzinfo=None)
+        with patch('app.deadlines.routes.utc_now', return_value=now), \
+             patch('app.dashboard.utc_now', return_value=now), \
+             patch('app.events.routes.utc_now', return_value=now):
+            for url in (self.url, '/api/dashboard/deadlines', '/api/dashboard/overview'):
+                self.assertEqual([d['id'] for d in self.client.get(url).json['deadlines']], [normal['id']])
+            for url in (self.url, '/api/dashboard/deadlines'):
+                past, = self.client.get(url + '?completed=true').json['deadlines']
+                self.assertEqual(past['id'], event['id'])
+                self.assertFalse(past['completed'])
+                self.assertIsNone(past['completedAt'])
+            self.assertEqual([d['id'] for d in self.client.get('/api/events/schedule').json['items']], [normal['id']])
+            calendar = self.client.get('/api/calendar/personal?month=' + now.strftime('%Y-%m')).json['items']
+            self.assertEqual([i['title'] for i in calendar if i['isEvent']], ['Talk'])
+            self.assertFalse(self.write(path, {'isEvent': False}, 'PATCH').json['isEvent'])
+            self.assertEqual(len(self.client.get(self.url).json['deadlines']), 2)
+
+    def test_event_option_is_independent_of_all_day(self):
+        event = self.create(isEvent=True, dueAt=None, dueDate=self.due.date().isoformat(), dueTimezone='Asia/Karachi').json
+        self.assertTrue(event['isEvent'])
+        end = datetime.fromisoformat(event['dueAt'][:-1])
+        self.assertEqual(end.hour, 18)
+        with patch('app.deadlines.routes.utc_now', return_value=end - timedelta(hours=1)):
+            self.assertEqual(len(self.client.get(self.url).json['deadlines']), 1)
+        with patch('app.deadlines.routes.utc_now', return_value=end):
+            self.assertEqual(self.client.get(self.url).json['deadlines'], [])
 
     def test_independent_storage_and_persistence(self):
         event = self.write('/api/events', {'roomToken': self.token, 'title': 'Meeting',

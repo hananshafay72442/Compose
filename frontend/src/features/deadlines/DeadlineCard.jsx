@@ -54,7 +54,7 @@ export default function DeadlineCard({ row, timing, state, daysRemaining, groupe
     }, [focused]);
     const { provider, name } = deadlineSource(row);
     const canEdit = !readOnly && row.canEdit;
-    const canComplete = !readOnly && row.canComplete;
+    const canComplete = !readOnly && row.canComplete && state !== 'past';
     const expandable = Boolean(row.description);
     const Card = expandable ? 'details' : 'div';
     const Summary = expandable ? 'summary' : 'div';
@@ -83,6 +83,7 @@ export default function DeadlineCard({ row, timing, state, daysRemaining, groupe
                 <Summary className={styles.cardSummary}>
                     <span className={styles.itemContent}>
                         <strong>{row.title}</strong>
+                        {row.isEvent && state !== 'past' && <span className={styles.eventLabel}>Event</span>}
                         {row.submitted && <span className={styles.submitted}>Submitted on university platform</span>}
                         {global && (provider || name) && <span className={styles.origin}>
                             <span>{provider && <><b>{provider}</b>{name && ' · '}</>}{name}</span>
@@ -116,7 +117,7 @@ export default function DeadlineCard({ row, timing, state, daysRemaining, groupe
             {canComplete && <button type="button" role="menuitem" onClick={() => action(() => onComplete(row))}>{row.completed ? 'Reopen for me' : 'Mark done for me'}</button>}
             {canEdit && <>
                 <button type="button" role="menuitem" onClick={() => action(() => onEdit(row))}>Edit deadline</button>
-                <button type="button" role="menuitem" onClick={() => action(() => onCompleteRoom(row))}>{row.roomCompleted ? 'Reopen for room' : 'Complete for room'}</button>
+                {state !== 'past' && <button type="button" role="menuitem" onClick={() => action(() => onCompleteRoom(row))}>{row.roomCompleted ? 'Reopen for room' : 'Complete for room'}</button>}
             </>}
             {row.url && <a role="menuitem" href={row.url} target="_blank" rel="noreferrer" onClick={() => close(true)}>Open university platform ↗</a>}
             <Link role="menuitem" to="/dashboard/calendar" onClick={() => close(false)}>Open calendar</Link>

@@ -5,6 +5,7 @@ const formatters = new Map();
 
 export const deadlineLabels = {
     overdue: 'Overdue',
+    past: 'Past event',
     today: 'Today',
     tomorrow: 'Tomorrow',
     upcoming: 'Coming up',
@@ -73,9 +74,9 @@ export function deadlineDaysRemaining(due, today) {
     return Math.max(0, Math.round((due.day - today) / day));
 }
 
-export function deadlineState(due, today, now, completed) {
+export function deadlineState(due, today, now, completed, isEvent = false) {
     if (completed) return 'completed';
-    if (due.timestamp <= now) return 'overdue';
+    if (due.timestamp <= now) return isEvent ? 'past' : 'overdue';
     if (due.day === today) return 'today';
     return due.day === today + day ? 'tomorrow' : 'upcoming';
 }

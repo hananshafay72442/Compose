@@ -10,6 +10,7 @@ import AddIcon from '../../components/icons/AddIcon';
 import DeadlineIllustration from './DeadlineIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCard from './DeadlineCard';
+import DeadlineOptions from './DeadlineOptions';
 import countdownStyles from './DeadlineCountdown.module.css';
 
 export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false, university = false }) {
@@ -25,7 +26,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     const [completed, setCompleted] = useState(false);
     const [error, setError] = useState('');
     const [editor, setEditor] = useState(() => startCreating && !readOnly ? {} : null);
-    const [values, setValues] = useState({ title: '', description: '', dueAt: '', dueDate: '', dateOnly: false, roomId: '' });
+    const [values, setValues] = useState({ title: '', description: '', dueAt: '', dueDate: '', dateOnly: false, isEvent: false, roomId: '' });
     const [busy, setBusy] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const revision = useRef(0);
@@ -76,7 +77,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
     }, [compact, focusedId, root, global]);
 
     function openEditor(row = {}) {
-        setValues({ title: row.title || '', description: row.description || '',
+        setValues({ title: row.title || '', description: row.description || '', isEvent: Boolean(row.isEvent),
             dueDate: row.dueDate || '', dateOnly: Boolean(row.dueDate), dueAt: row.dueAt ? localDateTime(row.dueAt) : '', roomId: String(row.roomId || selectedRoom || data?.rooms?.find(r => r.canCreate)?.id || roomId || '') });
         setEditor(row);
         setError('');
@@ -113,7 +114,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         event.preventDefault();
         const title = values.title.trim();
         if (!title) { setError('A deadline title is required.'); return; }
-        const body = { title, description: values.description.trim() };
+        const body = { title, description: values.description.trim(), isEvent: values.isEvent };
         if (values.dateOnly) {
             if (!values.dueDate) { setError('Choose a date.'); return; }
             if (!editor.id || values.dueDate !== editor.dueDate) {
@@ -159,10 +160,11 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         return {
             row,
             timing,
-            state: deadlineState(timing, today, now, row.completed),
+            state: deadlineState(timing, today, now, row.completed, row.isEvent),
             daysRemaining: row.dueDate ? deadlineDaysRemaining(timing, today) : undefined,
         };
-    });
+    }).filter(({ state, row }) => completed || state !== 'past' || row.id === linked?.id);
+    if (completed) visibleEntries.sort((a, b) => Number(a.state === 'past') - Number(b.state === 'past'));
     return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''} ${university ? styles.universityPanel : ''}`} aria-label={university ? 'Course activity deadlines' : 'Deadlines'}>
         <div className={`${styles.heading} ${global && !compact && !university ? styles.pageHeading : ''}`}>
             <div>
@@ -193,7 +195,7 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
             <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>
             <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
         </div>}
-        {global && completed && <p className={styles.statusNote}>Your completed deadlines appear here. Marking university work done in Compose does not submit it to your university.</p>}
+        {global && completed && <p className={styles.statusNote}>{!university && 'Completed deadlines and past events appear here. '}Marking university work done in Compose does not submit it to your university.</p>}
 
 
         {editor && !readOnly && (editor.id || data?.canCreate) && <Modal id={`deadline-dialog-${roomId}`} title={editor.id ? 'Edit deadline' : 'New deadline'}
@@ -205,11 +207,11 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                         maxLength={150} required disabled={busy} placeholder="e.g. Submit project report" /></label>
                     <label>Details<textarea name="description" rows={3} value={values.description}
                         onChange={change} maxLength={3000} disabled={busy} placeholder="Optional instructions" /></label>
-                    <label className={styles.dateOnlyToggle}><input type="checkbox" checked={values.dateOnly} disabled={busy}
-                        onChange={event => setValues(current => ({ ...current, dateOnly: event.target.checked }))} /> Date only (all day)</label>
+                    <DeadlineOptions values={values} disabled={busy}
+                        onChange={(name, value) => setValues(current => ({ ...current, [name]: value }))} />
                     {values.dateOnly ? <label>Date<input name="dueDate" type="date" value={values.dueDate}
                         onChange={change} required disabled={busy} /><small>Reminder at 9 AM in {timeZone()}. No specific due time.</small></label>
-                        : <label>Due date and time<input name="dueAt" type="datetime-local" value={values.dueAt}
+                        : <label>{values.isEvent ? 'Event date and time' : 'Due date and time'}<input name="dueAt" type="datetime-local" value={values.dueAt}
                         onChange={change} required disabled={busy} /><small>Entered in {timeZone()}. Added to your personal calendar.</small></label>}
                     {error && <p role="alert" className={styles.error}>{error}</p>}
                     <div className={styles.formActions}>
@@ -226,14 +228,14 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         {error && !editor && <p role="alert" className={styles.error}>{error} <button
             type="button" className={styles.textButton} disabled={busy} onClick={() => load()}>Retry</button></p>}
         {!data && !error && <DeadlineRowsLoading count={compact ? 2 : 3} grouped={global && !compact} showSource={global} />}
-        {data && data.deadlines.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : university ? 'You’re all caught up' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{university ? completed ? 'Finished course work will appear here.' : 'New course deadlines will appear after your next sync.' : completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && !university && <Link to="/dashboard/university">Open University</Link>}</div>}
+        {data && visibleEntries.length === 0 && <div className={styles.empty}><strong>{completed ? 'No completed deadlines yet' : university ? 'You’re all caught up' : source !== 'all' || selectedRoom ? 'No deadlines in this view' : 'Nothing due right now'}</strong><p>{university ? completed ? 'Finished course work will appear here.' : 'New course deadlines will appear after your next sync.' : completed ? 'Room deadlines you finish will be listed here.' : global ? 'Try another source or check your latest university sync.' : 'Room deadlines will appear here.'}</p>{global && !university && <Link to="/dashboard/university">Open University</Link>}</div>}
 
         <div className={styles.list}>
             {visibleEntries.map(({ row, timing, state, daysRemaining }, index) => {
                 const grouped = global && !compact;
                 const showGroup = grouped && visibleEntries[index - 1]?.state !== state;
                 return <Fragment key={row.id}>
-                    {showGroup && <h2 className={`${styles.groupHeading} ${countdownStyles.tone}`} data-state={state}>{deadlineLabels[state]}</h2>}
+                    {showGroup && <h2 className={`${styles.groupHeading} ${countdownStyles.tone}`} data-state={state}>{state === 'past' ? 'Past events' : deadlineLabels[state]}</h2>}
                     <DeadlineCard row={row} timing={timing} state={state} daysRemaining={daysRemaining} grouped={grouped} global={global}
                         readOnly={readOnly} busy={busy} now={now} focused={String(row.id) === focusedId}
                         onEdit={openEditor} onRemove={remove}

@@ -31,10 +31,10 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
     const when = isDeadline ? item.dueAt : item.createdAt;
     const timing = useMemo(() => isDeadline ? deadlineDate(when, zone, item.dueDate) : null, [isDeadline, when, zone, item.dueDate]);
     const today = deadlineDay(now, zone);
-    const state = timing ? deadlineState(timing, today, now, item.completed) : null;
+    const state = timing ? deadlineState(timing, today, now, item.completed, item.isEvent) : null;
     const daysRemaining = timing && item.dueDate ? deadlineDaysRemaining(timing, today) : undefined;
     const { provider, name } = isDeadline ? deadlineSource(item) : { provider: 'Room update', name: item.roomName };
-    const source = [provider || 'Room deadline', name].filter(Boolean).join(' · ');
+    const source = [item.isEvent ? 'Event' : provider || 'Room deadline', name].filter(Boolean).join(' · ');
 
     return <>
         <span className={styles.sourceLabel}>{source}</span>
@@ -56,14 +56,18 @@ function ActivitySummary({ item, kind, zone, now, decorative = false }) {
     </>;
 }
 
-function ActivitySection({ title, subtitle, kind, items = [], loading, empty, zone, mobile = false }) {
+function ActivitySection({ title, subtitle, kind, items: allItems = [], loading, empty, zone, mobile = false }) {
+    const now = useDeadlineClock(kind === 'deadlines' && allItems.length > 0);
+    const items = useMemo(() => {
+        const active = allItems.filter(row => !row.isEvent || Date.parse(row.dueAt) > now);
+        return active.length === allItems.length ? allItems : active;
+    }, [allItems, now]);
     const [selectedId, setSelectedId] = useState(null);
     const [dragOffset, setDragOffset] = useState(0);
     const [settleFrom, setSettleFrom] = useState(null);
     const selectedIndex = items.findIndex(item => item.id === selectedId);
     const index = selectedIndex < 0 ? 0 : selectedIndex;
     const item = items[index];
-    const now = useDeadlineClock(kind === 'deadlines' && Boolean(item));
     const gestureArea = useRef(null);
     const viewport = useRef(null);
     const pointer = useRef(null);

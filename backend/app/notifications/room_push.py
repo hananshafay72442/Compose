@@ -72,6 +72,8 @@ def delivery_window(alert, sub, now):
         if alert.event_key!=f"{alert.kind}:{source['kind']}:{row.id}:{row.due_at.isoformat()}":
             return None
         if model is RoomDeadline:
+            if row.is_event and row.due_at <= now:
+                return None
             from ..models.deadlines import DeadlineCompletion
             from .deadline_schedule import window
             from ..moellim.sharing import matching_activity
@@ -134,12 +136,15 @@ def push_content(alert, room):
         if kind == 'task' and alert.kind == 'due':
             label = 'Task reminder'
         settings = db.session.get(UserSettings, alert.user_id)
-        if kind == 'deadline' and item.due_date and alert.kind == 'due_now':
+        is_event = kind == 'deadline' and item.is_event
+        if is_event:
+            label = 'New event' if alert.kind == 'deadline_created' else 'Event reminder'
+        elif kind == 'deadline' and item.due_date and alert.kind == 'due_now':
             label = 'Today’s deadline'
         due = item.due_date.strftime('%d %b %Y') + ' · All day' if kind == 'deadline' and item.due_date else due_label(item.due_at, settings)
         body = preview(item.title, 150)
         if due:
-            body += '\nDue: ' + due
+            body += ('\n' if is_event else '\nDue: ') + due
     elif kind == 'announcement':
         item = db.session.get(Announcements, item_id)
         if not item or item.room_id != room.id:

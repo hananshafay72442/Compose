@@ -14,6 +14,7 @@ const numericId = id => Number(String(id).replace('moodle-', '')) || 0;
 const order = (a, b) => Number(Boolean(b.actionRequired)) - Number(Boolean(a.actionRequired)) || b.createdAt.localeCompare(a.createdAt) || Math.abs(numericId(b.id)) - Math.abs(numericId(a.id));
 const labels = {hour: 'Room reminder', personal: 'Your reminder', message: 'New message', mention: 'Mention', reply: 'Reply',
     announcement: 'New announcement', deadline_created: 'New deadline', meeting: 'Meeting',
+    event_created: 'New event', event_reminder: 'Event reminder',
     moodle: 'University activity', approval: 'Review decision', assignment: 'Task assignment', due: 'Due soon', due15: 'Due in 15 minutes', due_now: 'Deadline reached', account: 'Account security'};
 
 function isOpenConversation(url, location) {

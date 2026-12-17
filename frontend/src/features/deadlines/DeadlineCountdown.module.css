@@ -9,6 +9,7 @@
 .tone[data-state='upcoming'] { --deadline-ink: #543ca0; }
 .tone[data-state='overdue'] { --deadline-ink: var(--error); }
 .tone[data-state='completed'] { --deadline-ink: var(--success); }
+.tone[data-state='past'] { --deadline-ink: var(--text-secondary); }
 :global(:root[data-theme='dark']) .tone[data-state='today'] { --deadline-ink: #ffc58d; }
 :global(:root[data-theme='dark']) .tone[data-state='tomorrow'] { --deadline-ink: #95ded1; }
 :global(:root[data-theme='dark']) .tone[data-state='upcoming'] { --deadline-ink: #ccbbff; }

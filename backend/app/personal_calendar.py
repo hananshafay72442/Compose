@@ -52,7 +52,7 @@ def calendar_items(user_id, start=None, end=None):
     def add(row, kind, at, completed, url, room=None, due_date=None, description=''):
         result.append(dict(id=row.id, kind=kind, title=row.title, at=at.isoformat() + 'Z',
             dueDate=due_date.isoformat() if due_date else None, completed=completed,
-            category=getattr(row, 'category', kind), url=url,
+            category=getattr(row, 'category', kind), url=url, isEvent=kind == 'event' or getattr(row, 'is_event', False),
             sourceName=room.room_name if room else getattr(row, 'course', 'University'),
             description=description, roomId=room.id if room else None,
             endAt=(at + timedelta(minutes=row.duration_minutes)).isoformat() + 'Z' if kind == 'event' else None))

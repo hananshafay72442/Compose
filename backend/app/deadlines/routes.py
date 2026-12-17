@@ -3,12 +3,12 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import request
-from sqlalchemy import select, or_
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from . import deadlines_bp
 from ..extensions import db
-from ..models.deadlines import RoomDeadline, DeadlineCompletion, completed_for, due_since_join
+from ..models.deadlines import RoomDeadline, DeadlineCompletion, active_for, due_since_join
 from ..models.messaging import utc_now
 from ..notifications.room_alerts import invalidate, publication_alerts
 from ..rooms.permissions import MODERATORS, RoomAccessError, require_room
@@ -57,7 +57,7 @@ def deadline_data(row, user_id, role):
     completed_at = row.completed_at or personal
     return {
         'canComplete': row.completed_at is None and not getattr(row, '_university_submitted', False), 'url': url,
-        'id': row.id, 'roomId': row.room_id, 'title': row.title,
+        'id': row.id, 'roomId': row.room_id, 'title': row.title, 'isEvent': row.is_event,
         'description': row.description, 'dueDate': row.due_date.isoformat() if row.due_date else None,
         'dueTimezone': row.due_timezone, 'dueAt': row.due_at.isoformat() + 'Z',
         'completed': completed_at is not None, 'roomCompleted': row.completed_at is not None,
@@ -74,9 +74,9 @@ def payload():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise RoomAccessError('Send a JSON object.')
-    allowed = {'title', 'description', 'dueAt', 'dueDate', 'dueTimezone', 'completed'}
+    allowed = {'title', 'description', 'dueAt', 'dueDate', 'dueTimezone', 'completed', 'isEvent'}
     if not data or set(data) - allowed:
-        raise RoomAccessError('Send title, description, dueAt, or completed fields only.')
+        raise RoomAccessError('Send valid deadline fields only.')
     return data
 
 
@@ -122,6 +122,10 @@ def validate(data, existing=None):
         if (existing is None or due != existing.due_at) and not utc_now() < due <= utc_now() + timedelta(days=366 * 5):
             raise RoomAccessError('Choose a future due date within five years.')
         values.update(due_at=due, due_date=None, due_timezone=None)
+    if 'isEvent' in data:
+        if type(data['isEvent']) is not bool:
+            raise RoomAccessError('Event must be true or false.')
+        values['is_event'] = data['isEvent']
     if 'completed' in data:
         if type(data['completed']) is not bool:
             raise RoomAccessError('Completed must be true or false.')
@@ -170,8 +174,8 @@ def list_deadlines(room_id):
         raise RoomAccessError('Invalid deadline page.') from None
     from ..moellim.sharing import room_deadlines_for
     query = room_deadlines_for(member.user_id, room.id)
-    done = or_(RoomDeadline.completed_at.is_not(None), completed_for(member.user_id))
-    query = query.where(done if completed == 'true' else ~done)
+    active = active_for(member.user_id, utc_now())
+    query = query.where(~active if completed == 'true' else active)
     rows = db.session.scalars(query.order_by(RoomDeadline.due_at, RoomDeadline.id).offset(offset).limit(limit + 1)).all()
     load_completions(rows, member.user_id)
     return {'deadlines': [deadline_data(row, member.user_id, role) for row in rows[:limit]],

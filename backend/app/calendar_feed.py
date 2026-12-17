@@ -126,11 +126,12 @@ def feed(key):
         for row in rows:
             completed = (row.completed_at is not None or row._completion_status[1] is not None) if kind == 'deadline' else row.status == 'completed'
             title = ('[Completed] ' if completed else '') + row.title
+            label = 'Event' if kind == 'deadline' and row.is_event else kind.capitalize()
             lines.extend(['BEGIN:VEVENT', f'UID:{kind}-{row.id}@{host}', 'DTSTAMP:' + now,
                           'DTSTART:' + stamp(row.due_at),
                           'DTEND:' + stamp(row.due_at + timedelta(minutes=5)),
                           'SUMMARY:' + escape(title),
-                          'DESCRIPTION:' + escape(('Deadline' if kind == 'deadline' else 'Task') + ' in ' + room.room_name + '. Open Compose for details.'),
+                          'DESCRIPTION:' + escape(label + ' in ' + room.room_name + '. Open Compose for details.'),
                           f'URL:{origin()}/dashboard/rooms/{room.token}?view={kind}s&{kind}={row.id}',
                           'TRANSP:TRANSPARENT', 'END:VEVENT'])
     lines.append('END:VCALENDAR')
