@@ -314,6 +314,7 @@ def resolve_report(token, report_id):
     message = report.message
     if decision == "remove":
         message.deleted_at = message.deleted_at or utc_now()
+        message.pinned_at = None
         db.session.execute(db.update(RoomReport).where(
             RoomReport.message_id == message.id, RoomReport.status == "pending").values(status="removed"))
     else:

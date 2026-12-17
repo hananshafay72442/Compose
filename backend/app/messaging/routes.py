@@ -3,11 +3,12 @@ import re
 from datetime import timedelta
 from flask import request
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 
 from . import messaging_bp
 from .events import changed
 from .file_rules import MAX_FILE_BYTES, discard_file, download_attachment, save_file_message, upload_directory
-from .services import MessagingError, message_context, message_query, save_text, validate_body
+from .services import MessagingError, message_context, message_query, published_messages, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
 from ..rooms.work_sources import resolve_source, resolve_sources, validate_source
@@ -45,6 +46,47 @@ EDIT_WINDOW = timedelta(minutes=15)
 REACTIONS = ("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 ROOT = "/rooms/<int:room_id>/groups/<int:group_id>/messages"
+PIN_LIMIT = 3
+
+
+def pinned_query(room_id, group_id):
+    return (published_messages(room_id, group_id).where(RoomMessage.pinned_at.is_not(None))
+            .order_by(RoomMessage.pinned_at.desc(), RoomMessage.id.desc()).limit(PIN_LIMIT))
+
+
+def pin_previews(room, group_id):
+    rows = db.session.scalars(pinned_query(room.id, group_id).options(
+        joinedload(RoomMessage.sender), joinedload(RoomMessage.attachment))).all()
+    sources = resolve_sources(room, (row.work_source for row in rows if row.kind == 'share'))
+    previews = []
+    for row in rows:
+        text = row.body
+        if not text and row.attachment:
+            text = row.attachment.original_name
+        if not text and row.work_source:
+            text = sources.get((row.work_source['kind'], row.work_source['id']), {}).get('title')
+        previews.append({'id': row.id, 'senderName': row.sender.name, 'text': (text or 'Shared item')[:240]})
+    return previews
+
+
+@messaging_bp.put(ROOT + "/<int:message_id>/pin")
+def pin_message(room_id, group_id, message_id):
+    room, _, _, _ = require_group(room_id, group_id, writing=True)
+    pinned = payload().get('pinned')
+    if type(pinned) is not bool:
+        raise MessagingError('Pinned must be true or false.')
+    # Group writes hold the room lock. Use current reads for concurrent pin requests.
+    row = db.session.scalar(published_messages(room_id, group_id).where(
+        RoomMessage.id == message_id).with_for_update()) if 0 < message_id <= 2147483647 else None
+    if row is None:
+        raise MessagingError('Message not found.', 404)
+    if pinned != (row.pinned_at is not None):
+        if pinned and len(db.session.scalars(pinned_query(room_id, group_id).with_for_update()).all()) >= PIN_LIMIT:
+            raise MessagingError('This chat already has 3 pins. Unpin a message first.', 409)
+        row.pinned_at = utc_now() if pinned else None
+        db.session.commit()
+        changed(room_id, group_id, notify_workspace=False)
+    return {'pins': pin_previews(room, group_id)}
 
 
 @messaging_bp.get(ROOT)
@@ -58,7 +100,10 @@ def history(room_id, group_id):
         query = query.where(RoomMessage.id < int(before))
     rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(51)).all()
     sources = resolve_sources(room, (row.work_source for row in rows[:50]))
-    return {"messages": [discussion_data(room, row, member.user_id, sources) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+    result = {"messages": [discussion_data(room, row, member.user_id, sources) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+    if before is None:
+        result['pins'] = pin_previews(room, group_id)
+    return result
 
 
 def discussion_data(room, row, user_id, sources=None):
@@ -244,6 +289,7 @@ def delete(room_id, group_id, message_id):
         reason = reason_text(data, "Removed by a room moderator.")
         record_action(room_id, member.user_id, "message.remove", "message", message_id, reason)
     message.deleted_at = utc_now()
+    message.pinned_at = None
     db.session.execute(db.update(RoomReport).where(
         RoomReport.message_id == message_id, RoomReport.status == "pending").values(status="removed"))
     db.session.commit()

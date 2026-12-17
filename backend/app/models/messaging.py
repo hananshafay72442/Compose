@@ -15,6 +15,7 @@ class RoomMessage(db.Model):
     __tablename__ = "room_messages"
     __table_args__ = (
         Index("ix_room_messages_group_id_id", "group_id", "id"),
+        Index("ix_room_messages_group_pin", "group_id", "pinned_at"),
         Index("ix_messages_room_review_group","room_id","review_status","deleted_at","group_id","id"),
         UniqueConstraint("group_id", "sender_id", "client_id", name="uq_room_messages_client_id"),
     )
@@ -28,6 +29,7 @@ class RoomMessage(db.Model):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     forwarded: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     edited_at: Mapped[datetime | None] = mapped_column(DateTime)
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     review_status: Mapped[str] = mapped_column(String(12), default="published", server_default="published")
     review_reason: Mapped[str | None] = mapped_column(String(500))

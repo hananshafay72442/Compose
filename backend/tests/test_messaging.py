@@ -370,6 +370,43 @@ class MessagingTest(unittest.TestCase):
         self.sign_in(1)
         self.assertEqual(self.write(self.root + '/' + str(admin_message['id']), method='DELETE').status_code, 200)
 
+    def test_pins_are_shared_limited_reversible_and_live(self):
+        ids = [self.send(str(i)).json['id'] for i in range(4)]
+        def pin(index, value=True):
+            return self.write(f'{self.root}/{ids[index]}/pin', {'pinned': value}, 'PUT')
+        self.sign_in(2)
+        for i in range(3):
+            self.assertEqual(len(pin(i).json['pins']), i + 1)
+        self.assertEqual(len(pin(0).json['pins']), 3)
+        self.assertEqual(pin(3).status_code, 409)
+        self.assertEqual(pin(0, 'false').status_code, 400)
+        self.sign_in(1)
+        self.assertEqual({p['id'] for p in self.client.get(self.root).json['pins']}, set(ids[:3]))
+        self.write(f'{self.root}/{ids[1]}', {'body': 'Updated text'}, 'PATCH')
+        self.assertIn('Updated text', [p['text'] for p in self.client.get(self.root).json['pins']])
+        self.assertEqual(len(pin(0, False).json['pins']), 2)
+        self.assertEqual(len(pin(3).json['pins']), 3)
+        self.write(f'{self.root}/{ids[1]}', method='DELETE')
+        self.assertEqual({p['id'] for p in pin(0).json['pins']}, {ids[0], ids[2], ids[3]})
+        self.sign_in(3)
+        self.assertEqual(pin(0, False).status_code, 404)
+
+    def test_pins_require_group_write_access_and_respect_visibility(self):
+        group = self.write(self.base + '/groups', {'name': 'Other'}).json
+        root = f"/api/rooms/{self.room_id}/groups/{group['id']}/messages"
+        message_id = self.send(root=root).json['id']
+        path = f'{root}/{message_id}/pin'
+        self.assertEqual(self.write(f'{self.root}/{message_id}/pin', {'pinned': True}, 'PUT').status_code, 404)
+        self.assertEqual(self.write(path, {'pinned': True}, 'PUT').status_code, 200)
+        self.assertEqual(self.client.get(self.root).json['pins'], [])
+        self.write(self.base + '/members/2', {'canMessage': False}, 'PATCH')
+        self.sign_in(2)
+        self.assertEqual(self.write(path, {'pinned': False}, 'PUT').status_code, 403)
+        self.assertEqual(len(self.client.get(root).json['pins']), 1)
+        db.session.get(RoomMessage, message_id).review_status = 'pending'
+        db.session.commit()
+        self.assertEqual(self.client.get(root).json['pins'], [])
+
     def test_history_pagination_and_validation(self):
         for number in range(55):
             self.assertEqual(self.send(str(number)).status_code, 201)
@@ -378,6 +415,10 @@ class MessagingTest(unittest.TestCase):
         self.assertTrue(recent['hasMore'])
         older = self.client.get(self.root + '?before=' + str(recent['messages'][0]['id'])).json
         self.assertEqual(len(older['messages']), 5)
+        first_id = older['messages'][0]['id']
+        self.write(f'{self.root}/{first_id}/pin', {'pinned': True}, 'PUT')
+        self.assertEqual(self.client.get(self.root).json['pins'][0]['id'], first_id)
+        self.assertNotIn('pins', older)
         self.assertFalse(older['hasMore'])
         for before in ('no', '0', '-1', '99999999999999999999'):
             self.assertEqual(self.client.get(self.root + '?before=' + before).status_code, 400)

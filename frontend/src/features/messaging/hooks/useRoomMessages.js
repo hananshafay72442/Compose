@@ -21,6 +21,8 @@ function getOutbox(key) {
 export function useRoomMessages(roomId, groupId, userId, onActivity) {
   const api = useMemo(() => messagingApi(roomId, groupId), [roomId, groupId]);
   const [messages, setMessages] = useState([]);
+  const [pins, setPins] = useState([]);
+  const [pinning, setPinning] = useState(false);
   const outbox = useMemo(() => getOutbox(`${userId}:${roomId}:${groupId}`), [userId, roomId, groupId]);
   const pending = useSyncExternalStore(outbox.subscribe, outbox.snapshot, outbox.snapshot);
   const setPending = outbox.update;
@@ -57,9 +59,11 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
         // Re-fetch loaded pages so deletions and missed updates are reconciled too.
         let before;
         let rows = [];
+        let previews = [];
         let more = false;
         for (let page = 0; page < pages.current; page += 1) {
           const result = await api.history(controller.signal, before);
+          if (page === 0) previews = result.pins || [];
           rows = [...result.messages, ...rows];
           more = result.hasMore;
           if (!more || !result.messages.length) break;
@@ -67,6 +71,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
         }
         if (!stopped && version === revision.current) {
           setMessages(rows);
+          setPins(previews);
           const delivered = new Set(rows.map(message => message.clientId));
           setPending(items => items.filter(item => !delivered.has(item.clientId) && !(item.state === 'sent' && item.acknowledgedAt <= started)));
           setHasMore(more);
@@ -74,7 +79,10 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
         }
       } catch (err) {
         if (controller.signal.aborted) return;
-        if (err.status === 401 || err.status === 404) setMessages([]);
+        if ([401, 403, 404].includes(err.status)) {
+          setMessages([]);
+          setPins([]);
+        }
         setError(err.message);
       } finally {
         fetching = false;
@@ -132,6 +140,22 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
     }
   }
 
+  async function pinMessage(id, pinned) {
+    if (pinning) return;
+    setActionError('');
+    setPinning(true);
+    try {
+      const result = await api.pin(id, pinned);
+      if (!active.current) return;
+      revision.current += 1;
+      setPins(result.pins);
+    } catch (err) {
+      if (active.current) setActionError(err.message);
+    } finally {
+      if (active.current) setPinning(false);
+    }
+  }
+
   async function deleteMessage(id, reason) {
     setActionError('');
     try {
@@ -146,6 +170,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       }));
       if (active.current) {
         revision.current += 1;
+        setPins(items => items.filter(pin => pin.id !== id));
         setMessages(items => items.filter(item => item.id !== id).map(item => item.replyTo?.id === id
           ? { ...item, replyTo: { ...item.replyTo, deleted: true, body: null, attachmentName: null } } : item));
       }
@@ -204,9 +229,11 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
   const visibleMessages = [...new Map([...pending.filter(item => item.state === 'sent').map(item => item.message), ...messages]
     .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id);
   return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), loading, error, actionError, actionNotice, uploading, hasMore, loadingOlder,
+    pins, pinning, pinMessage, clearActionError: () => setActionError(''),
     receiveMessage: addMessage, sendMessage, deleteMessage, reportMessage, uploadFile, downloadFile, loadOlder,
     replaceMessage(item) {
       revision.current += 1;
+      if (item.body) setPins(items => items.map(pin => pin.id === item.id ? { ...pin, text: item.body.slice(0, 240) } : pin));
       setMessages(current => current.map(message => message.id === item.id ? item : message));
     } };
 }

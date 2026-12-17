@@ -8,6 +8,7 @@ import SelectedMessagesDialog from './components/SelectedMessagesDialog';
 import MessageInput from './components/MessageInput';
 import MessageList from './components/MessageList';
 import MessageContextMenu from './components/MessageContextMenu';
+import PinnedMessages from './components/PinnedMessages';
 import { EditMessageDialog, ForwardMessageDialog, SearchMessagesDialog } from './components/ChatDialogs';
 import { useRoomMessages } from './hooks/useRoomMessages';
 import { useAccount } from '../account/AccountContext';
@@ -87,6 +88,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   }
 
   function focusMessage(id) {
+    chat.clearActionError();
     setJumpRequest(current => current + 1);
     setSearch(false);
     setDiscussionError('');
@@ -157,6 +159,8 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
         <button type="button" className="rm-search-button" aria-label="Search this group" title="Search this group"
           onClick={() => setSearch(true)}><RoomIcon name="search" size={19} /></button>
       </header>
+      {chat.pins.length > 0 && <PinnedMessages key={chat.pins.map(pin => pin.id).join('-')}
+        pins={chat.pins} onJump={focusMessage} />}
       {chat.error && <p className="rm-error" role="alert">{chat.error}</p>}
       {chat.actionError && <p className="rm-error" role="alert">{chat.actionError}</p>}
       {notice && <p className="rm-notice" role="status">{notice} <button type="button" onClick={() => setNotice('')} aria-label="Dismiss message notice">×</button></p>}
@@ -190,6 +194,8 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
         canReport={!room.archived && menu.message.senderId !== room.userId}
         canReply={canInteract} onClose={closeMenu} onReply={reply}
+        onPin={canInteract ? chat.pinMessage : undefined} pinning={chat.pinning}
+        pinned={chat.pins.some(pin => pin.id === menu.message.id)}
         onSelect={message => { setSelection([message.id]); setReplyTo(null); }}
         onEdit={canEdit ? setEditing : undefined} onReact={canInteract ? react : undefined}
         onCopy={copy} onForward={canInteract && groups.length > 1 ? setForwarding : undefined}

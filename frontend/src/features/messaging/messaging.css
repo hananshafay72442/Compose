@@ -16,6 +16,26 @@
 .room-messaging :focus-visible { outline: 2px solid var(--message-focus); outline-offset: 2px; }
 .rm-header { display: flex; flex: none; align-items: center; gap: 8px; min-height: 60px; padding: 7px 20px; }
 .rm-chat-heading { flex: 1; min-width: 0; margin: 0; }
+.rm-pins {
+  display:flex; flex:none; align-items:center; min-width:0; padding:3px clamp(8px, 2vw, 18px);
+  background:var(--surface); border-top:1px solid var(--border);
+}
+.rm-pins button {
+  display:flex; align-items:center; justify-content:center; min-height:44px; min-width:44px;
+  border:0; background:transparent; border-radius:var(--radius-control); color:var(--text-muted);
+}
+.rm-pins button:hover { background:var(--accent-soft); color:var(--accent-strong); }
+.rm-pins svg { flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.rm-pins .rm-pin-jump { flex:1; min-width:0; justify-content:flex-start; gap:10px; padding:4px 8px; color:var(--accent-strong); text-align:left; }
+.rm-pin-copy { display:grid; min-width:0; gap:2px; line-height:1.35; }
+.rm-pin-copy > * { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rm-pin-copy strong { font-size:.75rem; font-weight:750; }
+.rm-pin-copy span { color:var(--text); font-size:.8125rem; }
+.rm-pins .rm-pin-next { font-size:.75rem; font-variant-numeric:tabular-nums; font-weight:700; gap:4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .rm-pin-copy { animation:rm-pin-enter .18s ease-out; }
+  @keyframes rm-pin-enter { from { opacity:.4; transform:translateY(2px); } }
+}
 .room-messaging .rm-group-info, .rm-back {
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%;
   padding: 2px 9px 2px 2px; border: 0; border-radius: var(--radius-control);

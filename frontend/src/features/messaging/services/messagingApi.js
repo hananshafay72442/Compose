@@ -6,6 +6,9 @@ export function messagingApi(roomId, groupId) {
     async history(signal, before) {
       return (await roomRequest(root + (before ? `?before=${before}` : ''), { signal })).json();
     },
+    async pin(messageId, pinned) {
+      return (await roomRequest(`${root}/${messageId}/pin`, { method: 'PUT', body: { pinned } })).json();
+    },
     async send(body, clientId, context = {}) {
       return (await roomRequest(root, { method: 'POST', body: { body, clientId, replyToId: context.replyToId || null, mentionIds: context.mentionIds || [] } })).json();
     },

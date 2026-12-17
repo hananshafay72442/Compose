@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 const reactions = [['👍', 'Like'], ['❤️', 'Love'], ['😂', 'Laugh'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🙏', 'Thanks']];
 
-export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink, onEdit, onCopy, onReact, onForward, onSelect }) {
+export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink, onEdit, onCopy, onReact, onForward, onSelect, onPin, pinned, pinning }) {
   const ref = useRef(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -52,6 +52,8 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
         onClick={() => { onReact(menu.message, emoji); onClose(); }}>{emoji}</button>)}</div>}
     <div className="rm-message-menu" role="menu" aria-label="Message actions">
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
+    {onPin && <button type="button" role="menuitem" disabled={pinning}
+      onClick={() => { onPin(menu.message.id, !pinned); onClose(); }}>{pinned ? 'Unpin message' : 'Pin message'}</button>}
     {onEdit && <button type="button" role="menuitem" onClick={() => { onEdit(menu.message); onClose(); }}>Edit</button>}
     {(menu.message.body || menu.message.source?.title) && <button type="button" role="menuitem" onClick={() => { onCopy(menu.message.body || menu.message.source.title); onClose(); }}>Copy text</button>}
     {onForward && ['text', 'share'].includes(menu.message.kind) && <button type="button" role="menuitem"
