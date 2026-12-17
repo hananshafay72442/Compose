@@ -63,7 +63,7 @@ test('video review keeps the Compose seek bar and clickable timestamped annotati
     assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
 });
 
-test('both video views leave room below the navigation and cinema uses the full room width', () => {
+test('both video views leave room below the navigation and the cinema stage spans the room', () => {
     const room = read('features/rooms/RoomWorkspace.module.css');
     const workbench = read('features/video-workbench/Workbench.jsx');
     const css = read('features/video-workbench/workbench.css');
@@ -75,6 +75,26 @@ test('both video views leave room below the navigation and cinema uses the full 
     assert.doesNotMatch(css, /--wb-cinema-(?:media|picture)-width/);
     assert.match(css, /\.wb-review-layout\s*\{[^}]*position: relative/);
     assert.doesNotMatch(css, /\.wb-library \.wb-notes-list\s*\{[^}]*overflow(?:-y)?:\s*(?:auto|scroll)\b/);
+});
+
+test('cinema fits the full picture and the actual control rows in the visible room', () => {
+    const room = read('features/rooms/RoomWorkspace.module.css');
+    const css = read('features/video-workbench/workbench.css');
+    const player = read('features/video-workbench/VideoPlayer.jsx');
+    assert.match(room, /\.wb-review-layout\.is-cinema\)\) \.content\s*\{[^}]*container-type: size/);
+    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen\)\s*\{[^}]*flex-direction: column;[^}]*max-height: 100cqh/);
+    assert.match(css, /\.is-cinema [^{]*:is\(\.wb-video-frame, \.wb-video-preview\)\s*\{[^}]*flex: 0 1 calc\(100cqw \* 9 \/ 16\);[^}]*width: auto;[^}]*min-height: 0/);
+    assert.match(css, /\n\.wb-control-deck\s*\{[^}]*flex: none/);
+    assert.match(player, /if \(cinemaMode\)[^}]*scrollIntoView\(\{ block: "start"[^}]*container: "nearest"/);
+});
+
+test('the player surround stays black and cinema marker previews fit within the controls', () => {
+    const css = read('features/video-workbench/workbench.css');
+    const controls = read('features/video-workbench/ControlBar.jsx');
+    assert.match(css, /--wb-player-surface: var\(--video-black\);/);
+    assert.match(css, /--wb-player-accent: color-mix\([^;]*var\(--accent\)/);
+    assert.match(controls, /className="wb-playback-row"[\s\S]*?\{cinemaMode && markerPreview\}[\s\S]*?className="wb-playback-end"/);
+    assert.match(css, /\.wb-cinema-marker-preview > \*\s*\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
 });
 
 test('video control auto-hide fades buttons, timeline, and markers together without collapsing the player', () => {

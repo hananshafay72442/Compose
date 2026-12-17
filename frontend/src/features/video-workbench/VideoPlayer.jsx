@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Youtube from "react-youtube";
 
 import ControlBar from "./ControlBar";
@@ -45,6 +45,13 @@ export default function VideoPlayer({
   const [rate, setRate] = useState(1);
   const [rates, setRates] = useState([1]);
   const canStart = allowedVideo !== videoId;
+
+  useLayoutEffect(() => {
+    // The cinema button can be reached after scrolling down in the regular view.
+    if (cinemaMode) {
+      stageRef.current?.scrollIntoView({ block: "start", behavior: "instant", container: "nearest" });
+    }
+  }, [cinemaMode]);
 
   useEffect(() => {
     if (!videoId || allowedVideo !== videoId) return undefined;

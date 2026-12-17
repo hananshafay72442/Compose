@@ -57,6 +57,19 @@ export default function ControlBar({
     touchTimer.current = setTimeout(() => setTouchActive(false), 1200);
   }
 
+  const markerPreview = hovered && !isFullscreen && (
+    <div
+      id={tooltipId}
+      className={cinemaMode ? "wb-cinema-marker-preview" : "wb-player-marker-tooltip"}
+      role="tooltip"
+      style={{ "--marker-position": `${percent(hovered.time)}%` }}
+    >
+      <strong>{hovered.title || (hovered.kind === "question" ? "Question" : "Note")}</strong>
+      <p>{hovered.content}</p>
+      <small>{formatTime(hovered.time)} · {hovered.author}</small>
+    </div>
+  );
+
   return (
     <div className="wb-control-deck" data-playing={isPlaying || undefined} data-touch-active={touchActive || undefined} onPointerDown={revealOnTouch}>
       <div className="wb-player-track" style={{ "--seek-progress": `${percent(position)}%` }}>
@@ -96,18 +109,7 @@ export default function ControlBar({
             />
           ))}
         </div>
-        {hovered && !isFullscreen && (
-          <div
-            id={tooltipId}
-            className="wb-player-marker-tooltip"
-            role="tooltip"
-            style={{ "--marker-position": `${percent(hovered.time)}%` }}
-          >
-            <strong>{hovered.title || (hovered.kind === "question" ? "Question" : "Note")}</strong>
-            <p>{hovered.content}</p>
-            <small>{formatTime(hovered.time)} · {hovered.author}</small>
-          </div>
-        )}
+        {!cinemaMode && markerPreview}
       </div>
       <div className="wb-playback-row">
         <IconButton icon={isPlaying ? "pause" : "play"} label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} disabled={!ready && !canStart} />
@@ -115,6 +117,7 @@ export default function ControlBar({
         <IconButton icon="forward" label="Forward 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position + 10))} />
         <span className="wb-playback-time"><strong>{formatTime(position)}</strong> / {formatTime(total)}</span>
 
+        {cinemaMode && markerPreview}
         <div className="wb-playback-end">
           <div className="wb-playback-volume">
             <IconButton icon={isMuted ? "mute" : "volume"} label={isMuted ? "Unmute" : "Mute"} onClick={onToggleMute} disabled={!ready} />

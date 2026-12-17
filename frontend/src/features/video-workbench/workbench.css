@@ -1031,7 +1031,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 .wb-library[data-desktop-video] .wb-review-loading .wb-library-select { display:none; }
 @media(min-width:801px) { .wb-desktop-library-loading { display:grid; gap:14px; } .wb-review-loading-compact { display:none; } .wb-desktop-library-loading .wb-video-card-preview { min-height:0; } }
 
-/* Review layout. Cinema fills the room width with the 16:9 player. */
+/* Review layout. The cinema stage spans the room below its navigation. */
 .wb-library[data-desktop-video][data-video-detail] {
   --wb-review-inset: clamp(12px, 2vw, 24px);
   max-width: none;
@@ -1083,7 +1083,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 .wb-player-stage {
   --wb-player-accent: color-mix(in srgb, var(--accent) 68%, white);
   --wb-player-ink: #f7f8fa;
-  --wb-player-surface: color-mix(in srgb, var(--video-black) 84%, var(--accent));
+  --wb-player-surface: var(--video-black);
   --wb-player-track-height: 22px;
   --wb-player-button-height: 32px;
   --wb-player-row-padding: 4px;
@@ -1099,6 +1099,22 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 .wb-review-layout.is-cinema .wb-player-stage {
   border-radius: 0;
+}
+
+/* Fit the picture and the actual control rows in the room's scrollport.
+   Only the picture shrinks, keeping its 16:9 ratio even on short screens. */
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) {
+  display: flex;
+  flex-direction: column;
+  max-height: 100cqh;
+}
+
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview) {
+  flex: 0 1 calc(100cqw * 9 / 16);
+  align-self: center;
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
 }
 
 .wb-review-player :is(.wb-video-frame, .wb-video-preview) {
@@ -1120,6 +1136,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-control-deck {
+  flex: none;
   padding: 0 clamp(12px, 1.55cqw, 22px);
   background: transparent;
   transition: opacity 180ms ease var(--wb-hide-delay, 0s);
@@ -1267,6 +1284,32 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 .wb-player-marker-tooltip small {
   color: var(--text-muted);
+}
+
+/* In cinema the timeline can sit at the viewport bottom. Use the free
+   space between controls instead of opening a tooltip below the player. */
+.wb-cinema-marker-preview {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wb-cinema-marker-preview > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wb-cinema-marker-preview small {
+  order: -1;
+  flex-shrink: 0;
+  max-width: 35%;
+  color: var(--wb-player-accent);
 }
 
 .wb-control-deck[data-playing]:where(:not([data-touch-active], :has(:focus-visible))) {
