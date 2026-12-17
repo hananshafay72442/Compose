@@ -137,6 +137,9 @@
 .workspace[data-view='videos']:has(:global(.wb-library[data-video-detail])) .roomMain {
     padding-block-start: clamp(12px, 1vw, 18px);
 }
+.workspace[data-view='videos']:has(:global(.wb-review-layout.is-cinema)) .roomMain {
+    padding-block-start: 0;
+}
 .workspace[data-view='videos']:has(:global(.wb-review-layout)) .content {
     overflow-anchor: none;
 }

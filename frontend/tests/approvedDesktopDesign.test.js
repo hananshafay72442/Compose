@@ -63,11 +63,12 @@ test('video review keeps the Compose seek bar and clickable timestamped annotati
     assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
 });
 
-test('both video views leave room below the navigation and the cinema stage spans the room', () => {
+test('only the default video view leaves a gap below navigation and cinema spans the room', () => {
     const room = read('features/rooms/RoomWorkspace.module.css');
     const workbench = read('features/video-workbench/Workbench.jsx');
     const css = read('features/video-workbench/workbench.css');
     assert.match(room, /data-view='videos'\]:has\(:global\(\.wb-library\[data-video-detail\]\)\) \.roomMain\s*\{\s*padding-block-start:/);
+    assert.match(room, /\.wb-review-layout\.is-cinema\)\) \.roomMain\s*\{\s*padding-block-start: 0;/);
     assert.match(room, /data-view='videos'\]:has\(:global\(\.wb-review-layout\.is-cinema\)\)[^{}]*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
     assert.match(workbench, /const \[cinemaMode, setCinemaMode\] = useState\(false\)/);
     assert.match(css, /\.wb-library\[data-desktop-video\]\[data-video-detail\]\s*\{[^}]*max-width: none;[^}]*padding: 0 0/);
@@ -82,8 +83,8 @@ test('cinema fits the full picture and the actual control rows in the visible ro
     const css = read('features/video-workbench/workbench.css');
     const player = read('features/video-workbench/VideoPlayer.jsx');
     assert.match(room, /\.wb-review-layout\.is-cinema\)\) \.content\s*\{[^}]*container-type: size/);
-    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen\)\s*\{[^}]*flex-direction: column;[^}]*max-height: 100cqh/);
-    assert.match(css, /\.is-cinema [^{]*:is\(\.wb-video-frame, \.wb-video-preview\)\s*\{[^}]*flex: 0 1 calc\(100cqw \* 9 \/ 16\);[^}]*width: auto;[^}]*min-height: 0/);
+    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen\)\s*\{[^}]*flex-direction: column;[^}]*max-height: 94cqh/);
+    assert.match(css, /\.is-cinema [^{]*:is\(\.wb-video-frame, \.wb-video-preview\)\s*\{[^}]*flex: 0 1 calc\(96cqw \* 9 \/ 16\);[^}]*width: auto;[^}]*min-height: 0/);
     assert.match(css, /\n\.wb-control-deck\s*\{[^}]*flex: none/);
     assert.match(player, /if \(cinemaMode\)[^}]*scrollIntoView\(\{ block: "start"[^}]*container: "nearest"/);
 });

@@ -1101,16 +1101,16 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   border-radius: 0;
 }
 
-/* Fit the picture and the actual control rows in the room's scrollport.
+/* Leave a little room for the heading below the full-width cinema stage.
    Only the picture shrinks, keeping its 16:9 ratio even on short screens. */
 .wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) {
   display: flex;
   flex-direction: column;
-  max-height: 100cqh;
+  max-height: 94cqh;
 }
 
 .wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview) {
-  flex: 0 1 calc(100cqw * 9 / 16);
+  flex: 0 1 calc(96cqw * 9 / 16);
   align-self: center;
   width: auto;
   max-width: 100%;
