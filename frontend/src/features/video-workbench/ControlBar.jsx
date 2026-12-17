@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { formatTime } from "./utils/time";
 
 const icons = {
@@ -13,14 +13,16 @@ const icons = {
   exit: <path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" />,
 };
 
-function IconButton({ icon, label, title = label, pressed, onClick, disabled }) {
+function IconButton({ icon, label, title = label, shortcut, pressed, onClick, disabled }) {
+  const hint = { ArrowLeft: "←", ArrowRight: "→" }[shortcut] || shortcut;
   return (
     <button
       className="wb-playback-button"
       type="button"
       aria-label={label}
+      aria-keyshortcuts={shortcut}
       aria-pressed={pressed}
-      title={title}
+      title={hint ? `${title} (${hint})` : title}
       disabled={disabled}
       onClick={onClick}
     >
@@ -33,13 +35,11 @@ function IconButton({ icon, label, title = label, pressed, onClick, disabled }) 
 
 export default function ControlBar({
   notes, currentTime, duration, activeNoteIds, ready, canStart, isPlaying, isMuted,
-  isFullscreen, cinemaMode, volume, rate, rates, onSeek, onVolume, onRate,
+  isFullscreen, cinemaMode, controlsActive, volume, rate, rates, onSeek, onVolume, onRate,
   onTogglePlay, onToggleMute, onToggleCinema, onToggleFull,
 }) {
   const [hoveredId, setHoveredId] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
-  const [touchActive, setTouchActive] = useState(false);
-  const touchTimer = useRef(null);
   const tooltipId = useId();
   const total = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const clampTime = time => Math.min(total, Math.max(0, Number(time) || 0));
@@ -47,15 +47,6 @@ export default function ControlBar({
   const percent = time => total > 0 ? 100 * clampTime(time) / total : 0;
   const activeIds = new Set(activeNoteIds);
   const hovered = ready && total > 0 && notes.find(note => note.id === (focusedId ?? hoveredId));
-
-  useEffect(() => () => clearTimeout(touchTimer.current), []);
-
-  function revealOnTouch(event) {
-    if (event.pointerType === "mouse") return;
-    setTouchActive(true);
-    clearTimeout(touchTimer.current);
-    touchTimer.current = setTimeout(() => setTouchActive(false), 1200);
-  }
 
   const markerPreview = hovered && !isFullscreen && (
     <div
@@ -71,7 +62,7 @@ export default function ControlBar({
   );
 
   return (
-    <div className="wb-control-deck" data-playing={isPlaying || undefined} data-touch-active={touchActive || undefined} onPointerDown={revealOnTouch}>
+    <div className="wb-control-deck" data-playing={isPlaying || undefined} data-controls-active={controlsActive || undefined}>
       <div className="wb-player-track" style={{ "--seek-progress": `${percent(position)}%` }}>
         <input
           type="range"
@@ -112,9 +103,9 @@ export default function ControlBar({
         {!cinemaMode && markerPreview}
       </div>
       <div className="wb-playback-row">
-        <IconButton icon={isPlaying ? "pause" : "play"} label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} disabled={!ready && !canStart} />
-        <IconButton icon="back" label="Back 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position - 10))} />
-        <IconButton icon="forward" label="Forward 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position + 10))} />
+        <IconButton icon={isPlaying ? "pause" : "play"} label={isPlaying ? "Pause" : "Play"} shortcut="Space" onClick={onTogglePlay} disabled={!ready && !canStart} />
+        <IconButton icon="back" label="Back 10 seconds" shortcut="ArrowLeft" disabled={!ready || !total} onClick={() => onSeek(clampTime(position - 10))} />
+        <IconButton icon="forward" label="Forward 10 seconds" shortcut="ArrowRight" disabled={!ready || !total} onClick={() => onSeek(clampTime(position + 10))} />
         <span className="wb-playback-time"><strong>{formatTime(position)}</strong> / {formatTime(total)}</span>
 
         {cinemaMode && markerPreview}
@@ -126,8 +117,8 @@ export default function ControlBar({
           <select className="wb-playback-button wb-playback-rate" aria-label="Playback speed" title="Playback speed" value={rate} disabled={!ready} onChange={event => onRate(Number(event.target.value))}>
             {rates.map(value => <option key={value} value={value}>{value}×</option>)}
           </select>
-          {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
-          <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} onClick={onToggleFull} />
+          {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" shortcut="T" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
+          <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} shortcut="F" onClick={onToggleFull} />
         </div>
       </div>
     </div>

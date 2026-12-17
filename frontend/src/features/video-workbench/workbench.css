@@ -1103,13 +1103,13 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 /* Leave a little room for the heading below the full-width cinema stage.
    Only the picture shrinks, keeping its 16:9 ratio even on short screens. */
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) {
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) {
   display: flex;
   flex-direction: column;
   max-height: 94cqh;
 }
 
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview) {
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) :is(.wb-video-frame, .wb-video-preview) {
   flex: 0 1 calc(96cqw * 9 / 16);
   align-self: center;
   width: auto;
@@ -1122,13 +1122,25 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   overflow: hidden;
 }
 
-.wb-player-stage:fullscreen {
+.wb-player-stage[popover] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.wb-player-stage:is(:fullscreen, [popover]) {
   display: flex;
   flex-direction: column;
   background: var(--video-black);
 }
 
-.wb-player-stage:fullscreen :is(.wb-video-frame, .wb-video-preview) {
+.wb-player-stage:is(:fullscreen, [popover]) :is(.wb-video-frame, .wb-video-preview) {
   flex: 1;
   min-height: 0;
   aspect-ratio: auto;
@@ -1139,7 +1151,17 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   flex: none;
   padding: 0 clamp(12px, 1.55cqw, 22px);
   background: transparent;
-  transition: opacity 180ms ease var(--wb-hide-delay, 0s);
+  transition: opacity 180ms ease;
+}
+
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) .wb-control-deck {
+  /* Allow the buttons to fit even in an unusually short landscape window. */
+  width: min(100%, max(460px, var(--wb-picture-width, 100%)));
+  margin-inline: auto;
+}
+
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) .wb-video-frame + .wb-control-deck {
+  padding-inline: 0;
 }
 
 /* Only the Compose thumbnail can have custom controls drawn over it. */
@@ -1156,6 +1178,9 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-player-track {
+  --wb-thumb-size: 12px;
+  --wb-rail-height: 4px;
+  --wb-seek-padding: 0px;
   position: relative;
   display: grid;
   align-items: center;
@@ -1164,54 +1189,53 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 .wb-player-markers {
   position: absolute;
-  inset: 0 6px;
+  inset: 0 calc(var(--wb-thumb-size) / 2);
   pointer-events: none;
 }
 
+/* The thumb travels between half-thumb insets. Use that same span for
+   the painted line and timestamp buttons, including at 0% and 100%. */
 .wb-seek-range {
+  --wb-rail: linear-gradient(
+    to right,
+    var(--wb-player-accent) var(--seek-progress),
+    #ffffff4d var(--seek-progress)
+  ) center / calc(100% - var(--wb-thumb-size)) 4px no-repeat var(--wb-rail-base, transparent);
   appearance: none;
   width: 100%;
   height: var(--wb-player-track-height);
   margin: 0;
+  padding: 0 0 var(--wb-seek-padding);
+  border: 0;
   background: transparent;
   cursor: pointer;
 }
 
 .wb-seek-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--wb-player-accent) var(--seek-progress),
-    #ffffff4d var(--seek-progress)
-  );
+  height: var(--wb-rail-height);
+  background: var(--wb-rail);
 }
 
 .wb-seek-range::-moz-range-track {
-  height: 4px;
-  border-radius: 999px;
-  background: #ffffff4d;
-}
-
-.wb-seek-range::-moz-range-progress {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--wb-player-accent);
+  height: var(--wb-rail-height);
+  background: var(--wb-rail);
 }
 
 .wb-seek-range::-webkit-slider-thumb {
   appearance: none;
-  width: 12px;
-  height: 12px;
-  margin-top: -4px;
+  box-sizing: border-box;
+  width: var(--wb-thumb-size);
+  height: var(--wb-thumb-size);
+  margin-top: calc((var(--wb-rail-height) - var(--wb-thumb-size)) / 2);
   border: 2px solid var(--wb-player-accent);
   border-radius: 50%;
   background: var(--wb-player-ink);
 }
 
 .wb-seek-range::-moz-range-thumb {
-  width: 8px;
-  height: 8px;
+  box-sizing: border-box;
+  width: var(--wb-thumb-size);
+  height: var(--wb-thumb-size);
   border: 2px solid var(--wb-player-accent);
   border-radius: 50%;
   background: var(--wb-player-ink);
@@ -1232,7 +1256,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 .wb-player-marker::before {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--wb-seek-padding);
   width: 10px;
   height: 10px;
   margin: auto;
@@ -1259,30 +1283,13 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   scale: 1.2;
 }
 
-/* Keep the whole seek target clickable, but draw its 4px line at the
-   picture edge. The thumb and annotation markers stay below the iframe. */
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) .wb-video-frame + .wb-control-deck .wb-player-track {
-  overflow-y: clip;
-
-  .wb-seek-range {
-    padding-block-end: calc(var(--wb-player-track-height) - 4px);
-  }
-
-  .wb-seek-range::-webkit-slider-thumb {
-    margin-top: 0;
-  }
-
-  .wb-seek-range::-moz-range-thumb {
-    translate: 0 4px;
-  }
-
-  .wb-player-marker::before {
-    margin-top: 2px;
-  }
-
-  .wb-player-marker[data-kind="question"]::before {
-    margin-top: 5px;
-  }
+/* The cinema rail starts at the picture edge. Leave room for the whole
+   thumb and rotated question markers around the same 4px centerline.
+   Only their paint moves. The seek and marker hit areas keep full height. */
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) .wb-video-frame + .wb-control-deck .wb-player-track {
+  --wb-rail-height: 16px;
+  --wb-rail-base: #ffffff12;
+  --wb-seek-padding: calc(var(--wb-player-track-height) - var(--wb-rail-height));
 }
 
 .wb-player-marker-tooltip {
@@ -1338,19 +1345,17 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   color: var(--wb-player-accent);
 }
 
-.wb-control-deck[data-playing]:where(:not([data-touch-active], :has(:focus-visible))) {
+.wb-control-deck[data-playing]:where(:not([data-controls-active], [data-input-mode="keyboard"] :has(:focus-visible))) {
   opacity: 0;
-  --wb-hide-delay: 2.5s;
 }
 
-.wb-control-deck[data-playing]:where(:not([data-touch-active], :has(:focus-visible))) :is(.wb-player-track, .wb-player-marker, .wb-playback-row) {
+.wb-control-deck[data-playing]:where(:not([data-controls-active], [data-input-mode="keyboard"] :has(:focus-visible))) :is(.wb-player-track, .wb-player-marker, .wb-playback-row) {
   pointer-events: none;
 }
 
 @media (hover: hover) {
   .wb-control-deck[data-playing]:hover {
     opacity: 1;
-    --wb-hide-delay: 0s;
   }
 
   .wb-control-deck[data-playing]:hover :is(.wb-player-track, .wb-player-marker, .wb-playback-row) {
@@ -1360,7 +1365,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 @media (prefers-reduced-motion: reduce) {
   .video-workbench .wb-control-deck {
-    transition: opacity 0s var(--wb-hide-delay, 0s) !important;
+    transition: none !important;
   }
 }
 
