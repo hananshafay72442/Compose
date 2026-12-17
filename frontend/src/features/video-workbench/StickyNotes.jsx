@@ -61,9 +61,8 @@ export default function StickyNotes({
     <section className="wb-card wb-composer" aria-labelledby="wb-composer-title">
       <div className="wb-card-head">
         <div>
-          <p className="wb-eyebrow">Add to the discussion</p>
           <h2 id="wb-composer-title">
-            {values.kind === "question" ? "Ask at this moment" : "Leave a note"}
+            {values.kind === "question" ? "Ask at this moment" : "Add a note"}
           </h2>
         </div>
         <span className="wb-time-chip" title="Timestamp attached to this note">
@@ -78,16 +77,17 @@ export default function StickyNotes({
       )}
 
       <form className="wb-form" onSubmit={handleSubmit}>
-        <div className="wb-field-row">
-
-          <label className="wb-field">
-            <span>Post as</span>
-            <select name="kind" value={values.kind} onChange={handleChange}>
-              <option value="note">Note</option>
-              <option value="question">Question</option>
-            </select>
+        <fieldset className="wb-post-type">
+          <legend className="wb-sr-only">Post as</legend>
+          <label>
+            <input type="radio" name="kind" value="note" checked={values.kind === "note"} onChange={handleChange} />
+            <span>Note</span>
           </label>
-        </div>
+          <label>
+            <input type="radio" name="kind" value="question" checked={values.kind === "question"} onChange={handleChange} />
+            <span>Question</span>
+          </label>
+        </fieldset>
 
         <label className="wb-field">
           <span>Title (optional)</span>
@@ -107,8 +107,8 @@ export default function StickyNotes({
             name="content"
             value={values.content}
             onChange={handleChange}
-            placeholder="Explain or ask something about this moment. Use @name to mention a teammate."
-            rows={4}
+            placeholder={values.kind === "question" ? "Ask about this moment…" : "Write a note about this moment…"}
+            rows={3}
             maxLength={10000}
           />
         </label>
@@ -120,7 +120,7 @@ export default function StickyNotes({
         )}
 
         <div className="wb-composer-foot">
-          <span className="wb-hint">@mentions are highlighted in the thread.</span>
+          <span className="wb-hint">Use @name to mention someone</span>
           <button
             className="wb-button wb-button-primary"
             type="submit"

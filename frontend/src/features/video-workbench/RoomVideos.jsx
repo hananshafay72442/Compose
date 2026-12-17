@@ -90,7 +90,7 @@ function VideoLibrary({ room, currentUser }) {
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined}>
+  return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined} data-video-detail={detail || undefined}>
     <div className="wb-card-head wb-library-heading">
       {desktop ? <div>
         <h2 ref={headingRef} tabIndex={-1}>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import NoteCard from "./NoteCard";
 import Timeline from "./Timeline";
 
@@ -45,6 +45,8 @@ export default function NotesPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError,setRefreshError]=useState("");
   const listRef = useRef(null);
+  const filterId = useId();
+  const [showFilters, setShowFilters] = useState(false);
 
   const authors = useMemo(
     () => Array.from(new Set(flattenAuthors(notes).filter(Boolean))).sort(),
@@ -79,8 +81,14 @@ export default function NotesPanel({
     const element = listRef.current.querySelector(
       `[data-note-id="${firstActive}"]`
     );
-    if (element) {
-      element.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const list = listRef.current;
+    if (element && list.scrollHeight > list.clientHeight) {
+      const viewport = list.getBoundingClientRect();
+      const note = element.getBoundingClientRect();
+      const offset = note.top < viewport.top
+        ? note.top - viewport.top
+        : Math.max(0, note.bottom - viewport.bottom);
+      if (offset) list.scrollTop += offset;
     }
     // activeKey intentionally tracks additions/removals of active notes.
   }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,39 +115,53 @@ export default function NotesPanel({
     <aside className="wb-card wb-notes-panel" aria-labelledby="wb-notes-title">
       <div className="wb-card-head">
         <div>
-          <p className="wb-eyebrow">Shared panel</p>
           <h2 id="wb-notes-title">Notes &amp; discussion</h2>
+          <p className="wb-hint" aria-live="polite">
+            {notes.length} {notes.length === 1 ? "thread" : "threads"}
+          </p>
         </div>
         <button
           type="button"
-          className="wb-button wb-button-ghost wb-button-small"
+          className="wb-icon-button"
+          aria-label={refreshing ? "Refreshing notes" : "Refresh notes"}
+          title="Refresh notes"
           onClick={handleRefresh}
           disabled={!hasRecording || refreshing || loading}
         >
-          {refreshing ? "Refreshing…" : "Refresh"}
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 5v6h-6m6 0a8 8 0 1 0-2 7" />
+          </svg>
         </button>
       </div>
 
       {refreshError&&<p className="wb-inline-error" role="alert">{refreshError}</p>}
-      <div className="wb-notes-summary" aria-live="polite">
-        <span>
-          {notes.length} {notes.length === 1 ? "thread" : "threads"}
-        </span>
-        <span>{openCount} open</span>
-        <span>{notes.length - openCount} resolved</span>
-      </div>
-
-      <div className="wb-filters" role="search">
-        <label className="wb-field wb-search-field">
-          <span>Search notes</span>
+      <div className="wb-review-search" role="search">
+        <label className="wb-field">
+          <span className="wb-sr-only">Search notes</span>
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search text, author or title"
+            placeholder="Search notes"
           />
         </label>
+        <button
+          type="button"
+          className="wb-icon-button"
+          aria-label="Filter notes"
+          aria-expanded={showFilters}
+          aria-controls={filterId}
+          data-active={authorFilter !== "all" || statusFilter !== "all" || undefined}
+          title="Filter notes"
+          onClick={() => setShowFilters(open => !open)}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h6m4 0h6M4 17h10m4 0h2" /><circle cx="12" cy="7" r="2" /><circle cx="16" cy="17" r="2" />
+          </svg>
+        </button>
+      </div>
 
+      <div id={filterId} className="wb-filters" hidden={!showFilters}>
         <label className="wb-field">
           <span>Author</span>
           <select
@@ -147,14 +169,9 @@ export default function NotesPanel({
             onChange={(event) => setAuthorFilter(event.target.value)}
           >
             <option value="all">All authors</option>
-            {authors.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
+            {authors.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>
-
         <label className="wb-field">
           <span>Status</span>
           <select
@@ -162,17 +179,12 @@ export default function NotesPanel({
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="all">All threads</option>
-            <option value="open">Open</option>
-            <option value="resolved">Resolved</option>
+            <option value="open">Open ({openCount})</option>
+            <option value="resolved">Resolved ({notes.length - openCount})</option>
           </select>
         </label>
-
         {filtersActive && (
-          <button
-            type="button"
-            className="wb-text-button wb-clear-filters"
-            onClick={clearFilters}
-          >
+          <button type="button" className="wb-text-button wb-clear-filters" onClick={clearFilters}>
             Clear filters
           </button>
         )}
@@ -204,8 +216,7 @@ export default function NotesPanel({
           <div className="wb-empty">
             <strong>No notes yet</strong>
             <p>
-              Pause at an important moment and add the first note or question
-              from the composer.
+              Add a note or question at the current timestamp.
             </p>
           </div>
         )}

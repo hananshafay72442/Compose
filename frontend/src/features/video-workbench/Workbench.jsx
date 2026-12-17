@@ -22,6 +22,7 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [cinemaMode, setCinemaMode] = useState(false);
 
   const recording = initialRecording;
   const [notes, setNotes] = useState([]);
@@ -88,41 +89,44 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
         </div>
       )}
 
-      <div className="wb-layout">
-        <section className="wb-column" aria-label="Video and note composer">
-          <VideoPlayer
-            playerRef={playerRef}
+      <div className={`wb-review-layout${cinemaMode ? " is-cinema" : ""}`}>
+        <VideoPlayer
+          playerRef={playerRef}
+          currentTime={currentTime}
+          recording={recording}
+          cinemaMode={cinemaMode}
+          onToggleCinema={() => setCinemaMode(enabled => !enabled)}
+          onTime={setCurrentTime}
+          onDuration={setDuration}
+        />
+
+        <div className="wb-review-rail" data-can-discuss={canDiscuss || undefined}>
+          <NotesPanel
             notes={notes}
+            loading={loading}
+            hasRecording={Boolean(recording)}
             currentTime={currentTime}
             duration={duration}
             activeNoteIds={activeNoteIds}
-            recording={recording}
-            onTime={setCurrentTime}
-            onDuration={setDuration}
-            onSeek={handleSeek}
-          />
-
-          {canDiscuss ? <StickyNotes
-            currentTime={currentTime}
-            recordingId={recording?.id}
             author={author}
             onAuthorChange={handleAuthorChange}
-            onNoteAdded={refreshNotes}
-          /> : <p className="wb-hint">You can watch and read notes. Discussion is restricted by room settings.</p>}
-        </section>
+            onSeek={handleSeek}
+            onRefresh={refreshNotes}
+          />
 
-        <NotesPanel
-          notes={notes}
-          loading={loading}
-          hasRecording={Boolean(recording)}
-          currentTime={currentTime}
-          duration={duration}
-          activeNoteIds={activeNoteIds}
-          author={author}
-          onAuthorChange={handleAuthorChange}
-          onSeek={handleSeek}
-          onRefresh={refreshNotes}
-        />
+          {canDiscuss ? (
+            <StickyNotes
+              currentTime={currentTime}
+              recordingId={recording?.id}
+              author={author}
+              onNoteAdded={refreshNotes}
+            />
+          ) : (
+            <p className="wb-hint wb-discussion-restricted">
+              You can watch and read notes. Discussion is restricted by room settings.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
