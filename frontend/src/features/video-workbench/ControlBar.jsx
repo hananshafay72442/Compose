@@ -109,26 +109,22 @@ export default function ControlBar({
           </div>
         )}
       </div>
-      <div className="wb-playback-collapse">
-        <div className="wb-playback-clip">
-          <div className="wb-playback-row">
-            <IconButton icon={isPlaying ? "pause" : "play"} label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} disabled={!ready && !canStart} />
-            <IconButton icon="back" label="Back 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position - 10))} />
-            <IconButton icon="forward" label="Forward 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position + 10))} />
-            <span className="wb-playback-time"><strong>{formatTime(position)}</strong> / {formatTime(total)}</span>
+      <div className="wb-playback-row">
+        <IconButton icon={isPlaying ? "pause" : "play"} label={isPlaying ? "Pause" : "Play"} onClick={onTogglePlay} disabled={!ready && !canStart} />
+        <IconButton icon="back" label="Back 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position - 10))} />
+        <IconButton icon="forward" label="Forward 10 seconds" disabled={!ready || !total} onClick={() => onSeek(clampTime(position + 10))} />
+        <span className="wb-playback-time"><strong>{formatTime(position)}</strong> / {formatTime(total)}</span>
 
-            <div className="wb-playback-end">
-              <div className="wb-playback-volume">
-                <IconButton icon={isMuted ? "mute" : "volume"} label={isMuted ? "Unmute" : "Mute"} onClick={onToggleMute} disabled={!ready} />
-                <input className="wb-volume-range" type="range" min="0" max="100" value={isMuted ? 0 : volume} aria-label="Volume" disabled={!ready} onChange={event => onVolume(Number(event.target.value))} />
-              </div>
-              <select className="wb-playback-button wb-playback-rate" aria-label="Playback speed" title="Playback speed" value={rate} disabled={!ready} onChange={event => onRate(Number(event.target.value))}>
-                {rates.map(value => <option key={value} value={value}>{value}×</option>)}
-              </select>
-              {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
-              <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} onClick={onToggleFull} />
-            </div>
+        <div className="wb-playback-end">
+          <div className="wb-playback-volume">
+            <IconButton icon={isMuted ? "mute" : "volume"} label={isMuted ? "Unmute" : "Mute"} onClick={onToggleMute} disabled={!ready} />
+            <input className="wb-volume-range" type="range" min="0" max="100" value={isMuted ? 0 : volume} aria-label="Volume" disabled={!ready} onChange={event => onVolume(Number(event.target.value))} />
           </div>
+          <select className="wb-playback-button wb-playback-rate" aria-label="Playback speed" title="Playback speed" value={rate} disabled={!ready} onChange={event => onRate(Number(event.target.value))}>
+            {rates.map(value => <option key={value} value={value}>{value}×</option>)}
+          </select>
+          {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
+          <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} onClick={onToggleFull} />
         </div>
       </div>
     </div>

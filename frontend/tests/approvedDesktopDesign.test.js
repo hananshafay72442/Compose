@@ -63,7 +63,7 @@ test('video review keeps the Compose seek bar and clickable timestamped annotati
     assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
 });
 
-test('cinema mode expands the stage while preserving media width and room scrolling', () => {
+test('cinema mode grows the picture within the room while preserving room scrolling', () => {
     const room = read('features/rooms/RoomWorkspace.module.css');
     const player = read('features/video-workbench/VideoPlayer.jsx');
     const workbench = read('features/video-workbench/Workbench.jsx');
@@ -72,9 +72,22 @@ test('cinema mode expands the stage while preserving media width and room scroll
     assert.match(workbench, /const \[cinemaWidth, setCinemaWidth\] = useState\(null\)/);
     assert.match(player, /stageRef\.current\?\.getBoundingClientRect\(\)\.width/);
     assert.match(css, /\.wb-library\[data-desktop-video\]\[data-video-detail\]\s*\{[^}]*max-width: none;[^}]*padding: 0 0/);
-    assert.match(css, /\.wb-review-layout\.is-cinema[^{}]*\.wb-video-frame[^{}]*\{\s*width: min\(100%, var\(--wb-cinema-media-width\)\);\s*margin-inline: auto;/);
+    assert.match(css, /padding-block-start: var\(--wb-cinema-top-gap\)/);
+    assert.match(css, /calc\(var\(--wb-cinema-media-width\) \* 1\.12\)/);
+    assert.match(css, /100cqh - var\(--wb-cinema-top-gap, 0px\) - var\(--wb-player-controls-height\)/);
+    assert.match(css, /\.wb-review-layout\.is-cinema[^{}]*\.wb-video-frame[^{}]*\.wb-control-deck[^{}]*\{\s*width: var\(--wb-cinema-picture-width\);\s*margin-inline: auto;/);
     assert.match(css, /\.wb-review-layout\s*\{[^}]*position: relative/);
     assert.doesNotMatch(css, /\.wb-library \.wb-notes-list\s*\{[^}]*overflow(?:-y)?:\s*(?:auto|scroll)\b/);
+});
+
+test('video control auto-hide fades the buttons without collapsing the player', () => {
+    const css = read('features/video-workbench/workbench.css');
+    const controls = read('features/video-workbench/ControlBar.jsx');
+    const idleControls = css.match(/\.wb-control-deck\[data-playing\]:where\([^{}]*\.wb-playback-row\s*\{([^}]+)\}/)?.[1];
+    assert.ok(idleControls);
+    assert.match(idleControls, /opacity: 0/);
+    assert.doesNotMatch(idleControls, /grid-template-rows|height:|display:/);
+    assert.match(controls, /className="wb-player-track"[\s\S]*className="wb-playback-row"/);
 });
 
 test('room creation preview uses real draft values and sends chosen avatar',()=>{

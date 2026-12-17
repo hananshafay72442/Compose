@@ -143,7 +143,7 @@ export default function VideoPlayer({
   }
 
   function toggleCinema() {
-    // Keep the picture's current scale when the surrounding stage expands.
+    // Measure the compact player so cinema can enlarge it proportionally.
     const width = stageRef.current?.getBoundingClientRect().width;
     if (cinemaMode || width > 0) onToggleCinema(cinemaMode ? null : width);
   }

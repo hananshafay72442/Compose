@@ -138,6 +138,7 @@
     overflow-anchor: none;
 }
 .workspace[data-view='videos']:has(:global(.wb-review-layout.is-cinema)) .content {
+    container-type: size;
     overflow-x: hidden;
     scrollbar-gutter: auto;
 }

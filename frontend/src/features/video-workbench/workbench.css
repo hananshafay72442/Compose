@@ -1031,7 +1031,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 .wb-library[data-desktop-video] .wb-review-loading .wb-library-select { display:none; }
 @media(min-width:801px) { .wb-desktop-library-loading { display:grid; gap:14px; } .wb-review-loading-compact { display:none; } .wb-desktop-library-loading .wb-video-card-preview { min-height:0; } }
 
-/* Review layout. Cinema uses the same player and discussion at full width. */
+/* Review layout. Cinema enlarges the picture within the full-width stage. */
 .wb-library[data-desktop-video][data-video-detail] {
   --wb-review-inset: clamp(12px, 2vw, 24px);
   max-width: none;
@@ -1044,6 +1044,11 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   gap: clamp(14px, 2cqw, 22px);
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
+}
+
+.wb-library[data-video-detail] .wb-review-layout.is-cinema {
+  --wb-cinema-top-gap: clamp(12px, 1vw, 18px);
+  padding-block-start: var(--wb-cinema-top-gap);
 }
 
 .wb-review-media,
@@ -1084,6 +1089,10 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   --wb-player-accent: color-mix(in srgb, var(--accent) 68%, white);
   --wb-player-ink: #f7f8fa;
   --wb-player-surface: color-mix(in srgb, var(--video-black) 84%, var(--accent));
+  --wb-player-track-height: 22px;
+  --wb-player-button-height: 32px;
+  --wb-player-row-padding: 4px;
+  --wb-player-controls-height: calc(var(--wb-player-track-height) + var(--wb-player-button-height) + 2 * var(--wb-player-row-padding));
   position: relative;
   color: var(--wb-player-ink);
 }
@@ -1094,12 +1103,20 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-review-layout.is-cinema .wb-player-stage {
+  --wb-cinema-picture-width: min(
+    100%,
+    calc(var(--wb-cinema-media-width) * 1.12),
+    max(
+      var(--wb-cinema-media-width),
+      calc((100cqh - var(--wb-cinema-top-gap, 0px) - var(--wb-player-controls-height)) * 16 / 9)
+    )
+  );
   background: var(--wb-player-surface);
   border-radius: 0;
 }
 
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview) {
-  width: min(100%, var(--wb-cinema-media-width));
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview, .wb-control-deck) {
+  width: var(--wb-cinema-picture-width);
   margin-inline: auto;
 }
 
@@ -1147,7 +1164,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   position: relative;
   display: grid;
   align-items: center;
-  height: 22px;
+  height: var(--wb-player-track-height);
 }
 
 .wb-player-markers {
@@ -1159,7 +1176,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 .wb-seek-range {
   appearance: none;
   width: 100%;
-  height: 22px;
+  height: var(--wb-player-track-height);
   margin: 0;
   background: transparent;
   cursor: pointer;
@@ -1274,36 +1291,23 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   color: var(--text-muted);
 }
 
-.wb-playback-collapse {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition: grid-template-rows 180ms ease, opacity 180ms ease;
-  transition-delay: var(--wb-hide-delay, 0s);
-}
-
-.wb-playback-clip {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.wb-control-deck[data-playing]:where(:not([data-touch-active], :has(:focus-visible))) .wb-playback-collapse {
-  grid-template-rows: 0fr;
+.wb-control-deck[data-playing]:where(:not([data-touch-active], :has(:focus-visible))) .wb-playback-row {
   opacity: 0;
+  pointer-events: none;
   --wb-hide-delay: 2.5s;
 }
 
 @media (hover: hover) {
-  .wb-control-deck[data-playing]:hover .wb-playback-collapse {
-    grid-template-rows: 1fr;
+  .wb-control-deck[data-playing]:hover .wb-playback-row {
     opacity: 1;
+    pointer-events: auto;
     --wb-hide-delay: 0s;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .video-workbench .wb-playback-collapse {
-    transition: grid-template-rows 0s var(--wb-hide-delay, 0s), opacity 0s var(--wb-hide-delay, 0s) !important;
+  .video-workbench .wb-playback-row {
+    transition: opacity 0s var(--wb-hide-delay, 0s) !important;
   }
 }
 
@@ -1316,7 +1320,8 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-playback-row {
-  padding: 2px 2px 7px;
+  padding: var(--wb-player-row-padding) 2px;
+  transition: opacity 180ms ease var(--wb-hide-delay, 0s);
 }
 
 .wb-playback-end {
@@ -1327,7 +1332,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   display: inline-grid;
   place-items: center;
   min-width: 32px;
-  min-height: 32px;
+  min-height: var(--wb-player-button-height);
   padding: 3px 5px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -1396,9 +1401,9 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 @media (pointer: coarse) {
-  .wb-player-track,
-  .wb-seek-range {
-    height: 32px;
+  .wb-player-stage {
+    --wb-player-track-height: 32px;
+    --wb-player-button-height: 44px;
   }
 
   .wb-player-marker {
@@ -1407,7 +1412,6 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
   .wb-player-stage .wb-playback-button {
     min-width: 40px;
-    min-height: 44px;
   }
 }
 
