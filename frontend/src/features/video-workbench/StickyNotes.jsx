@@ -66,6 +66,9 @@ export default function StickyNotes({
           </h2>
         </div>
         <span className="wb-time-chip" title="Timestamp attached to this note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3 2" />
+          </svg>
           {formatTime(currentTime)}
         </span>
       </div>
@@ -96,7 +99,7 @@ export default function StickyNotes({
             type="text"
             value={values.title}
             onChange={handleChange}
-            placeholder="Short summary"
+            placeholder="Give your note a title"
             maxLength={200}
           />
         </label>
@@ -124,11 +127,12 @@ export default function StickyNotes({
           <button
             className="wb-button wb-button-primary"
             type="submit"
+            title={`Post ${values.kind} at ${formatTime(currentTime)}`}
             disabled={busy || !recordingId}
           >
             {busy
               ? "Posting…"
-              : `Post ${values.kind} at ${formatTime(currentTime)}`}
+              : `Post ${values.kind}`}
           </button>
         </div>
       </form>

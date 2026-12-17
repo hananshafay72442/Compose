@@ -1,15 +1,18 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Youtube from "react-youtube";
 
+import ControlBar from "./ControlBar";
 import VideoThumbnail from "./VideoThumbnail";
 
-// YouTube draws and hides its playback controls inside the embedded player.
+// Compose keeps its annotated timeline next to the embedded player.
 const opts = {
   width: "100%",
   height: "100%",
   playerVars: {
     autoplay: 1,
-    controls: 1,
+    controls: 0,
+    fs: 0,
+    disablekb: 1,
     rel: 0,
     playsinline: 1,
   },
@@ -18,17 +21,30 @@ const opts = {
 export default function VideoPlayer({
   playerRef,
   currentTime,
+  duration,
+  notes,
+  activeNoteIds,
   recording,
   cinemaMode,
   onToggleCinema,
   onTime,
   onDuration,
+  onSeek,
 }) {
   const privacyId = useId();
+  const stageRef = useRef(null);
   const videoId = recording.external_id;
   const title = recording.title || "Shared YouTube video";
   const [allowedVideo, setAllowedVideo] = useState(null);
   const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [volume, setVolume] = useState(100);
+  const [rate, setRate] = useState(1);
+  const [rates, setRates] = useState([1]);
+  const canStart = allowedVideo !== videoId;
 
   useEffect(() => {
     if (!videoId || allowedVideo !== videoId) return undefined;
@@ -42,22 +58,88 @@ export default function VideoPlayer({
     };
   }, [allowedVideo, videoId, playerRef, onTime]);
 
+  useEffect(() => {
+    function syncFullscreen() {
+      setIsFullscreen(Boolean(stageRef.current && document.fullscreenElement === stageRef.current));
+    }
+
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
   function onPlayerReady(event) {
     playerRef.current = event.target;
     const length = event.target.getDuration();
     onDuration(length);
+    setVolume(event.target.getVolume());
+    setIsMuted(event.target.isMuted());
+    const supportedRates = event.target.getAvailablePlaybackRates();
+    setRates(supportedRates?.length ? supportedRates : [1]);
+    setRate(event.target.getPlaybackRate());
+    setReady(true);
     if (currentTime > 0) {
       event.target.seekTo(length ? Math.min(currentTime, length) : currentTime, true);
     }
   }
 
   function onStateChange(event) {
+    setIsPlaying(event.data === 1);
     onDuration(event.target.getDuration());
   }
 
   function onPlayerError() {
     playerRef.current = null;
+    setReady(false);
+    setIsPlaying(false);
     setError("This video can't be played (private or embedding is blocked).");
+  }
+
+  function togglePlay() {
+    if (canStart) {
+      setAllowedVideo(videoId);
+      return;
+    }
+    const player = playerRef.current;
+    if (!player) return;
+    if (isPlaying) player.pauseVideo();
+    else player.playVideo();
+  }
+
+  function toggleMute() {
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.isMuted() || volume === 0) {
+      player.unMute();
+      if (volume === 0) {
+        player.setVolume(50);
+        setVolume(50);
+      }
+      setIsMuted(false);
+    } else {
+      player.mute();
+      setIsMuted(true);
+    }
+  }
+
+  function changeVolume(value) {
+    const player = playerRef.current;
+    if (!player) return;
+    player.setVolume(value);
+    setVolume(value);
+    if (value > 0 && player.isMuted()) {
+      player.unMute();
+      setIsMuted(false);
+    }
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === stageRef.current) await document.exitFullscreen();
+      else if (stageRef.current?.requestFullscreen) await stageRef.current.requestFullscreen();
+      else setError("Fullscreen is unavailable in this browser.");
+    } catch {
+      setError("Fullscreen could not be opened. You can keep watching here.");
+    }
   }
 
   return (
@@ -65,23 +147,7 @@ export default function VideoPlayer({
       {error && <p className="wb-inline-error" role="alert">{error}</p>}
 
       {videoId ? (
-        <>
-          <div className="wb-player-tools">
-            <button
-              type="button"
-              className="wb-icon-button wb-cinema-button"
-              aria-label="Cinema mode"
-              aria-pressed={cinemaMode}
-              title={cinemaMode ? "Exit cinema mode" : "Cinema mode"}
-              onClick={onToggleCinema}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <rect x="3" y="6" width="18" height="12" rx="1.5" />
-                <path d="M4 9h16M4 15h16" opacity=".5" />
-              </svg>
-            </button>
-          </div>
-
+        <div className="wb-player-stage" ref={stageRef}>
           {allowedVideo !== videoId ? (
             <div className="wb-video-preview">
               <VideoThumbnail recordingId={recording.id} />
@@ -118,11 +184,34 @@ export default function VideoPlayer({
                 iframeClassName="wb-youtube-frame"
                 onReady={onPlayerReady}
                 onStateChange={onStateChange}
+                onPlaybackRateChange={event => setRate(event.data)}
                 onError={onPlayerError}
               />
             </div>
           )}
-        </>
+          <ControlBar
+            notes={notes}
+            currentTime={currentTime}
+            duration={duration}
+            activeNoteIds={activeNoteIds}
+            ready={ready}
+            canStart={canStart}
+            isPlaying={isPlaying}
+            isMuted={isMuted || volume === 0}
+            isFullscreen={isFullscreen}
+            cinemaMode={cinemaMode}
+            volume={volume}
+            rate={rate}
+            rates={rates}
+            onSeek={onSeek}
+            onVolume={changeVolume}
+            onRate={value => playerRef.current?.setPlaybackRate(value)}
+            onTogglePlay={togglePlay}
+            onToggleMute={toggleMute}
+            onToggleCinema={onToggleCinema}
+            onToggleFull={toggleFullscreen}
+          />
+        </div>
       ) : <p className="wb-hint">Video unavailable.</p>}
     </section>
   );

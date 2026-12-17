@@ -136,7 +136,10 @@ export default function NotesPanel({
 
       {refreshError&&<p className="wb-inline-error" role="alert">{refreshError}</p>}
       <div className="wb-review-search" role="search">
-        <label className="wb-field">
+        <label className="wb-review-search-field" data-search-field>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="5.8" /><path d="m15 15 4.2 4.2" />
+          </svg>
           <span className="wb-sr-only">Search notes</span>
           <input
             type="search"
@@ -190,13 +193,13 @@ export default function NotesPanel({
         )}
       </div>
 
-      <Timeline
+      {visibleNotes.length > 0 && <Timeline
         notes={visibleNotes}
         duration={duration}
         currentTime={currentTime}
         activeNoteIds={activeNoteIds}
         onSeek={onSeek}
-      />
+      />}
 
       <div className="wb-notes-list" ref={listRef}>
         {!hasRecording && (
@@ -213,7 +216,12 @@ export default function NotesPanel({
         )}
 
         {hasRecording && !loading && notes.length === 0 && (
-          <div className="wb-empty">
+          <div className="wb-empty wb-discussion-empty">
+            <span className="wb-discussion-empty-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 15H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2zM10 19h6l4 2v-2a2 2 0 0 0 2-2V9M6 9h7m-7 3h4" />
+              </svg>
+            </span>
             <strong>No notes yet</strong>
             <p>
               Add a note or question at the current timestamp.

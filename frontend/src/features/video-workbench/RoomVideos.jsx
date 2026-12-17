@@ -120,7 +120,7 @@ function VideoLibrary({ room, currentUser }) {
       </> : <>
         {!desktop && <label className="wb-field wb-library-select"><span>Shared YouTube video</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} (Version {item.version})</option>)}</select></label>}
         {desktop && !selected && <p role="status" className="wb-hint">This video is unavailable or still loading.</p>}
-        {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
+        {selected && <Workbench key={selected.id} initialRecording={selected} initialCinemaMode={desktop} currentUser={currentUser}
           focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}
       </>}
     </>}

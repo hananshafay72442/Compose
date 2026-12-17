@@ -52,6 +52,20 @@ test('video library shows thumbnails and starts the YouTube player on play',()=>
     assert.match(player,/autoplay: 1/);
 });
 
+test('video review keeps the Compose seek bar and clickable timestamped annotations', () => {
+    const library = read('features/video-workbench/RoomVideos.jsx');
+    const player = read('features/video-workbench/VideoPlayer.jsx');
+    const controls = read('features/video-workbench/ControlBar.jsx');
+    const workbench = read('features/video-workbench/Workbench.jsx');
+    assert.match(library, /initialCinemaMode=\{desktop\}/);
+    assert.match(workbench, /useState\(initialCinemaMode\)/);
+    assert.match(player, /controls:\s*0/);
+    assert.match(player, /<ControlBar[\s\S]*?notes=\{notes\}[\s\S]*?onSeek=\{onSeek\}/);
+    assert.match(controls, /aria-label="Playback position"/);
+    assert.match(controls, /data-kind=\{note.kind\}[\s\S]*?onClick=\{\(\) => onSeek\(note.time\)\}/);
+    assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
+});
+
 test('room creation preview uses real draft values and sends chosen avatar',()=>{
     const page=read('features/rooms/RoomCreate.jsx'),api=read('features/rooms/roomApi.js');
     assert.match(page,/aria-label="Room preview"/);

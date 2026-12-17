@@ -16,13 +16,13 @@ import "./workbench.css";
  *   - the current playback time so matching notes can be highlighted,
  *   - the member name used for new notes and replies.
  */
-export default function Workbench({ initialRecording, currentUser = null, focusedNote = null }) {
+export default function Workbench({ initialRecording, initialCinemaMode = false, currentUser = null, focusedNote = null }) {
   const { api, canDiscuss, revision } = useVideo();
   const playerRef = useRef(null);
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [cinemaMode, setCinemaMode] = useState(false);
+  const [cinemaMode, setCinemaMode] = useState(initialCinemaMode);
 
   const recording = initialRecording;
   const [notes, setNotes] = useState([]);
@@ -93,11 +93,15 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
         <VideoPlayer
           playerRef={playerRef}
           currentTime={currentTime}
+          duration={duration}
+          notes={notes}
+          activeNoteIds={activeNoteIds}
           recording={recording}
           cinemaMode={cinemaMode}
           onToggleCinema={() => setCinemaMode(enabled => !enabled)}
           onTime={setCurrentTime}
           onDuration={setDuration}
+          onSeek={handleSeek}
         />
 
         <div className="wb-review-rail" data-can-discuss={canDiscuss || undefined}>
