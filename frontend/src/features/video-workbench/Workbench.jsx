@@ -16,13 +16,14 @@ import "./workbench.css";
  *   - the current playback time so matching notes can be highlighted,
  *   - the member name used for new notes and replies.
  */
-export default function Workbench({ initialRecording, initialCinemaMode = false, currentUser = null, focusedNote = null }) {
+export default function Workbench({ initialRecording, currentUser = null, focusedNote = null, reviewHeading = null }) {
   const { api, canDiscuss, revision } = useVideo();
   const playerRef = useRef(null);
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [cinemaMode, setCinemaMode] = useState(initialCinemaMode);
+  const [cinemaWidth, setCinemaWidth] = useState(null);
+  const cinemaMode = cinemaWidth !== null;
 
   const recording = initialRecording;
   const [notes, setNotes] = useState([]);
@@ -77,8 +78,9 @@ export default function Workbench({ initialRecording, initialCinemaMode = false,
 
   const linked = focusedNote ? allNotes.find(note => note.id === focusedNote) : null;
 
-  return (
-    <div className="video-workbench">
+  const details = (reviewHeading || linked || error) && (
+    <div className="wb-review-heading">
+      {reviewHeading}
       {linked && <button className="wb-text-button wb-linked-note" type="button" onClick={() => {
         handleSeek(linked.time);
         document.querySelector(`[data-note-id="${linked.id}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -88,21 +90,28 @@ export default function Workbench({ initialRecording, initialCinemaMode = false,
           <strong>Could not reach the workbench API.</strong> {error}
         </div>
       )}
+    </div>
+  );
 
-      <div className={`wb-review-layout${cinemaMode ? " is-cinema" : ""}`}>
-        <VideoPlayer
-          playerRef={playerRef}
-          currentTime={currentTime}
-          duration={duration}
-          notes={notes}
-          activeNoteIds={activeNoteIds}
-          recording={recording}
-          cinemaMode={cinemaMode}
-          onToggleCinema={() => setCinemaMode(enabled => !enabled)}
-          onTime={setCurrentTime}
-          onDuration={setDuration}
-          onSeek={handleSeek}
-        />
+  return (
+    <div className="video-workbench">
+      <div className={`wb-review-layout${cinemaMode ? " is-cinema" : ""}`} style={cinemaMode ? { "--wb-cinema-media-width": `${cinemaWidth}px` } : undefined}>
+        <div className="wb-review-media">
+          <VideoPlayer
+            playerRef={playerRef}
+            currentTime={currentTime}
+            duration={duration}
+            notes={notes}
+            activeNoteIds={activeNoteIds}
+            recording={recording}
+            cinemaMode={cinemaMode}
+            onToggleCinema={setCinemaWidth}
+            onTime={setCurrentTime}
+            onDuration={setDuration}
+            onSeek={handleSeek}
+          />
+          {details}
+        </div>
 
         <div className="wb-review-rail" data-can-discuss={canDiscuss || undefined}>
           <NotesPanel

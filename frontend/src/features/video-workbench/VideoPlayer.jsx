@@ -142,12 +142,18 @@ export default function VideoPlayer({
     }
   }
 
+  function toggleCinema() {
+    // Keep the picture's current scale when the surrounding stage expands.
+    const width = stageRef.current?.getBoundingClientRect().width;
+    if (cinemaMode || width > 0) onToggleCinema(cinemaMode ? null : width);
+  }
+
   return (
     <section className="wb-review-player" aria-label="Video player">
       {error && <p className="wb-inline-error" role="alert">{error}</p>}
 
       {videoId ? (
-        <div className="wb-player-stage" ref={stageRef}>
+        <div className="wb-player-stage" ref={stageRef} data-preview={canStart || undefined}>
           {allowedVideo !== videoId ? (
             <div className="wb-video-preview">
               <VideoThumbnail recordingId={recording.id} />
@@ -208,7 +214,7 @@ export default function VideoPlayer({
             onRate={value => playerRef.current?.setPlaybackRate(value)}
             onTogglePlay={togglePlay}
             onToggleMute={toggleMute}
-            onToggleCinema={onToggleCinema}
+            onToggleCinema={toggleCinema}
             onToggleFull={toggleFullscreen}
           />
         </div>

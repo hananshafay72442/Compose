@@ -933,7 +933,7 @@
 
 /* Phase 2: a restrained, room-themed review workspace and media control deck. */
 .wb-library{container-type:inline-size;min-width:0}.wb-library>.wb-card-head{margin-bottom:14px;align-items:center}.wb-library>.wb-load-form{padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);gap:10px}.wb-library-select{margin:14px 0}.wb-library .wb-layout{grid-template-columns:minmax(0,1fr);gap:12px}.wb-library .wb-column{gap:12px}.wb-library .wb-card{padding:12px;box-shadow:none;border-radius:12px}.wb-library .wb-card-head{margin-bottom:10px}.wb-library .wb-card-head h2{font-size:15px}.wb-library .wb-field>span{font-size:11px;letter-spacing:0;text-transform:none;font-weight:600}.wb-library .wb-field input,.wb-library .wb-field select,.wb-library .wb-field textarea{padding:8px 10px;background:var(--surface-soft)}.wb-library .wb-button{font-size:12px;box-shadow:none}.wb-library .wb-player-card{overflow:visible}.wb-library .wb-video-shell{margin:0;border:0;border-radius:9px;overflow:hidden}.wb-library .wb-notes-panel{min-width:0;position:static;max-height:none}.wb-library .wb-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;margin-bottom:10px}.wb-library .wb-notes-list{gap:7px;padding:1px;overflow:visible}.wb-library .wb-note{padding:10px;border-width:1px;border-radius:9px;box-shadow:none;background:var(--surface)}.wb-library .wb-note.is-active{box-shadow:inset 3px 0 var(--accent);background:var(--workbench-note-active)}.wb-library .wb-avatar{width:28px;height:28px;flex-basis:28px;font-size:11px}.wb-library .wb-note-head{gap:7px}.wb-library .wb-note-author-line strong{font-size:12px}.wb-library .wb-note-title{font-size:13px;margin-top:7px!important}.wb-library .wb-note-body{font-size:12px;line-height:1.55}.wb-library .wb-note-actions{gap:10px;margin-top:8px;padding-top:7px}.wb-library .wb-text-button{font-size:11px}.wb-library .wb-time-button{border-radius:5px;background:var(--accent-soft);color:var(--accent-strong);font-size:11px}.wb-library .wb-form{gap:9px}.wb-library .wb-composer textarea{min-height:80px}.wb-library .wb-empty{padding:16px 10px}.wb-library .wb-timeline-wrap{margin:4px 4px 10px}
-@container (min-width:850px){.wb-library .wb-layout{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}.wb-library .wb-notes-panel{position:sticky;top:10px;max-height:min(83vh,960px)}.wb-library .wb-notes-list{overflow-y:auto;min-height:0}.wb-library .wb-note{flex:none}}
+@container (min-width:850px){.wb-library .wb-layout{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}.wb-library .wb-layout .wb-notes-panel{position:sticky;top:10px;max-height:min(83vh,960px)}.wb-library .wb-layout .wb-notes-list{overflow-y:auto;min-height:0}.wb-library .wb-note{flex:none}}
 @container (max-width:520px){.wb-library .wb-load-form{grid-template-columns:1fr}}
 @media(pointer:coarse){.wb-library .wb-note-actions button{min-height:36px}.wb-library .wb-time-button{min-height:34px}}
 
@@ -1033,22 +1033,46 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 /* Review layout. Cinema uses the same player and discussion at full width. */
 .wb-library[data-desktop-video][data-video-detail] {
-  max-width: 1488px;
-}
-
-.wb-library[data-desktop-video][data-video-detail] .wb-review-loading .wb-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.wb-library[data-desktop-video][data-video-detail] .wb-review-loading :is(.wb-player-card, .wb-notes-panel) {
-  grid-area: auto;
+  --wb-review-inset: clamp(12px, 2vw, 24px);
+  max-width: none;
+  padding: 0 0 var(--wb-review-inset);
 }
 
 .wb-review-layout {
+  position: relative;
   display: grid;
   gap: clamp(14px, 2cqw, 22px);
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
+}
+
+.wb-review-media,
+.wb-review-heading {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wb-review-media {
+  gap: 14px;
+}
+
+.wb-library[data-video-detail] .wb-review-heading .wb-library-heading,
+.wb-review-heading .wb-linked-note {
+  margin: 0;
+}
+
+.wb-review-heading .wb-linked-note {
+  justify-self: start;
+}
+
+.wb-library[data-video-detail] .wb-review-heading,
+.wb-library[data-video-detail] .wb-review-layout.is-cinema > .wb-review-rail {
+  margin-inline: var(--wb-review-inset);
+}
+
+.wb-library[data-video-detail] .wb-review-layout:not(.is-cinema) > .wb-review-rail {
+  margin-inline-end: var(--wb-review-inset);
 }
 
 .wb-review-player {
@@ -1060,7 +1084,23 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   --wb-player-accent: color-mix(in srgb, var(--accent) 68%, white);
   --wb-player-ink: #f7f8fa;
   --wb-player-surface: color-mix(in srgb, var(--video-black) 84%, var(--accent));
+  position: relative;
   color: var(--wb-player-ink);
+}
+
+.wb-player-stage[data-preview] {
+  overflow: clip;
+  border-radius: var(--radius-md);
+}
+
+.wb-review-layout.is-cinema .wb-player-stage {
+  background: var(--wb-player-surface);
+  border-radius: 0;
+}
+
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview) {
+  width: min(100%, var(--wb-cinema-media-width));
+  margin-inline: auto;
 }
 
 .wb-review-player :is(.wb-video-frame, .wb-video-preview) {
@@ -1086,9 +1126,21 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   border-radius: 0 0 var(--radius-md) var(--radius-md);
   background: linear-gradient(
     to bottom,
-    var(--wb-player-surface),
-    color-mix(in srgb, var(--wb-player-surface) 48%, var(--video-black))
+    color-mix(in srgb, var(--wb-player-surface) 76%, transparent),
+    color-mix(in srgb, var(--wb-player-surface) 92%, transparent)
   );
+}
+
+.wb-player-stage[data-preview] .wb-control-deck {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding-block-start: 8px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--wb-player-surface) 88%, transparent));
+}
+
+.wb-library[data-video-detail] .wb-review-layout.is-cinema :is(.wb-video-frame, .wb-video-preview, .wb-control-deck) {
+  border-radius: 0;
 }
 
 .wb-player-track {
@@ -1375,6 +1427,14 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   display: none;
 }
 
+.wb-review-player .wb-preview-privacy summary {
+  inset: 8px 8px auto auto;
+}
+
+.wb-review-player .wb-preview-privacy-copy {
+  inset: 56px 8px auto auto;
+}
+
 .wb-review-player .wb-preview-play span {
   width: clamp(48px, 9cqw, 72px);
   height: clamp(48px, 9cqw, 72px);
@@ -1580,11 +1640,6 @@ html:root body .wb-review-search-field[data-search-field] input[type="search"] {
     border-top: 0;
     border-left: 1px solid var(--border);
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  }
-
-  .wb-library .wb-review-rail .wb-notes-list {
-    max-height: min(33dvh, 330px);
-    overflow-y: auto;
   }
 
   .wb-review-layout.is-cinema .wb-review-search {

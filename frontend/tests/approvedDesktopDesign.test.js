@@ -53,17 +53,28 @@ test('video library shows thumbnails and starts the YouTube player on play',()=>
 });
 
 test('video review keeps the Compose seek bar and clickable timestamped annotations', () => {
-    const library = read('features/video-workbench/RoomVideos.jsx');
     const player = read('features/video-workbench/VideoPlayer.jsx');
     const controls = read('features/video-workbench/ControlBar.jsx');
     const workbench = read('features/video-workbench/Workbench.jsx');
-    assert.match(library, /initialCinemaMode=\{desktop\}/);
-    assert.match(workbench, /useState\(initialCinemaMode\)/);
     assert.match(player, /controls:\s*0/);
     assert.match(player, /<ControlBar[\s\S]*?notes=\{notes\}[\s\S]*?onSeek=\{onSeek\}/);
     assert.match(controls, /aria-label="Playback position"/);
     assert.match(controls, /data-kind=\{note.kind\}[\s\S]*?onClick=\{\(\) => onSeek\(note.time\)\}/);
     assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
+});
+
+test('cinema mode expands the stage while preserving media width and room scrolling', () => {
+    const room = read('features/rooms/RoomWorkspace.module.css');
+    const player = read('features/video-workbench/VideoPlayer.jsx');
+    const workbench = read('features/video-workbench/Workbench.jsx');
+    const css = read('features/video-workbench/workbench.css');
+    assert.match(room, /data-view='videos'\]:has\(:global\(\.wb-review-layout\.is-cinema\)\)[^{}]*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+    assert.match(workbench, /const \[cinemaWidth, setCinemaWidth\] = useState\(null\)/);
+    assert.match(player, /stageRef\.current\?\.getBoundingClientRect\(\)\.width/);
+    assert.match(css, /\.wb-library\[data-desktop-video\]\[data-video-detail\]\s*\{[^}]*max-width: none;[^}]*padding: 0 0/);
+    assert.match(css, /\.wb-review-layout\.is-cinema[^{}]*\.wb-video-frame[^{}]*\{\s*width: min\(100%, var\(--wb-cinema-media-width\)\);\s*margin-inline: auto;/);
+    assert.match(css, /\.wb-review-layout\s*\{[^}]*position: relative/);
+    assert.doesNotMatch(css, /\.wb-library \.wb-notes-list\s*\{[^}]*overflow(?:-y)?:\s*(?:auto|scroll)\b/);
 });
 
 test('room creation preview uses real draft values and sends chosen avatar',()=>{

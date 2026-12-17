@@ -125,7 +125,7 @@ export default function ControlBar({
               <select className="wb-playback-button wb-playback-rate" aria-label="Playback speed" title="Playback speed" value={rate} disabled={!ready} onChange={event => onRate(Number(event.target.value))}>
                 {rates.map(value => <option key={value} value={value}>{value}×</option>)}
               </select>
-              <IconButton icon="cinema" label="Cinema mode" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />
+              {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
               <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} onClick={onToggleFull} />
             </div>
           </div>

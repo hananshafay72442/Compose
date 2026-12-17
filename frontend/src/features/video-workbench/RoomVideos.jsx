@@ -90,8 +90,7 @@ function VideoLibrary({ room, currentUser }) {
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined} data-video-detail={detail || undefined}>
-    <div className="wb-card-head wb-library-heading">
+  const heading = <div className="wb-card-head wb-library-heading">
       {desktop ? <div>
         <h2 ref={headingRef} tabIndex={-1}>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2>
         <p className="wb-hint">{detail ? 'Review a shared YouTube video and its timestamped notes.' : 'Review YouTube videos and capture timestamped notes.'}</p>
@@ -101,7 +100,11 @@ function VideoLibrary({ room, currentUser }) {
           <path d="M19 12H5m7-7-7 7 7 7" />
         </svg>
         Back to videos
-      </button> : desktop && canShare ? <button type="button" className="wb-button wb-button-primary" aria-expanded={showShare} onClick={()=>setShowShare(value=>!value)}>{showShare?'Cancel':'Add YouTube video'}</button> : recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>
+      </button> : desktop && canShare ? <button type="button" className="wb-button wb-button-primary" aria-expanded={showShare} onClick={()=>setShowShare(value=>!value)}>{showShare?'Cancel':'Add YouTube video'}</button> : recordings && <span className="wb-version-pill">{recordings.length} shared</span>}</div>;
+  const showReviewHeading = detail && Boolean(recordings && selected);
+
+  return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined} data-video-detail={detail || undefined}>
+    {!showReviewHeading && heading}
     {canShare && (!desktop || showShare && !detail) ? <form className="wb-load-form" onSubmit={share}>
       <label className="wb-field wb-load-link"><span>YouTube link</span><input type="url" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" maxLength={1000} disabled={busy} /></label>
       <label className="wb-field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Sprint review" maxLength={255} disabled={busy} /></label>
@@ -120,7 +123,8 @@ function VideoLibrary({ room, currentUser }) {
       </> : <>
         {!desktop && <label className="wb-field wb-library-select"><span>Shared YouTube video</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{available.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} (Version {item.version})</option>)}</select></label>}
         {desktop && !selected && <p role="status" className="wb-hint">This video is unavailable or still loading.</p>}
-        {selected && <Workbench key={selected.id} initialRecording={selected} initialCinemaMode={desktop} currentUser={currentUser}
+        {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
+          reviewHeading={showReviewHeading ? heading : null}
           focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}
       </>}
     </>}

@@ -219,6 +219,7 @@ function RoomWorkspace({ token }) {
     }, [workspace, legacyEntry, params, view, group, navigate]);
 
     const meetingId = view === 'meeting' && /^[0-9a-f]{32}$/.test(params.get('meeting') ?? '') ? params.get('meeting') : null;
+    const videoRecordingId = view === 'videos' ? params.get('recording') : null;
     const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
     const loadingView = requested === 'chat' && params.has('group') ? 'chat' : requested === 'board' ? 'board' : view;
     const sidebarView = documentOpen ? 'live-document' : view;
@@ -249,7 +250,7 @@ function RoomWorkspace({ token }) {
 
     useEffect(() => {
         if (content.current) content.current.scrollTop = 0;
-    }, [view, group?.id]);
+    }, [view, group?.id, videoRecordingId]);
 
     function roomUrl(next, id) {
         const search = new URLSearchParams(params);
