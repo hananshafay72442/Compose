@@ -152,11 +152,15 @@
 }
 .actionMenu :is(button,a):is(:hover,:focus-visible) { background:var(--accent-soft); outline:0; }
 .actionMenu .destructive { color:var(--error); border-top:1px solid var(--border); border-radius:0 0 6px 6px; margin-top:4px; }
+@container (width > 600px) {
+    .card[data-all-day=false] .dueDate { min-inline-size:9rem; }
+}
 @container(max-width:600px) {
     .cardRow { grid-template-columns:minmax(0,1fr) 36px; gap:2px; padding:10px 6px; }
     .cardSummary { grid-template-columns:minmax(0,1fr); gap:9px; padding:4px; }
     .schedule { grid-column:1; justify-content:flex-start; gap:12px; }
     .dueDate { justify-items:start; }
+    .card[data-all-day=false] .dueDate { flex:1 1 5rem; text-wrap:balance; }
     .when { text-align:start; }
     .card[data-all-day=true] .when { justify-content:flex-start; }
     .card[data-all-day=true] .cardSummary { gap:4px; }

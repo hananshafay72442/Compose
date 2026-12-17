@@ -38,7 +38,7 @@ function formatsFor(zone) {
     if (!formatters.has(zone)) {
         formatters.set(zone, {
             calendar: new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }),
-            date: new Intl.DateTimeFormat('en', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric' }),
+            date: new Intl.DateTimeFormat('en', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }),
             time: new Intl.DateTimeFormat('en', { timeZone: zone, hour: 'numeric', minute: '2-digit', hour12: true }),
         });
     }
@@ -53,11 +53,11 @@ export function deadlineDay(value, zone) {
 // Calendar groups follow the selected time zone. Time remaining uses elapsed time.
 export function deadlineDate(value, zone, dateOnly) {
     const due = new Date(value);
-    const formats = formatsFor(zone);
+    const formats = formatsFor(dateOnly ? 'UTC' : zone);
     if (dateOnly) {
         const day = new Date(dateOnly + 'T12:00:00Z');
         return {
-            date: new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(day),
+            date: formats.date.format(day),
             time: 'All day',
             day: Date.parse(dateOnly + 'T00:00:00Z'), timestamp: due.getTime(),
         };
