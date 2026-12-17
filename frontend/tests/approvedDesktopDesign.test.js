@@ -98,6 +98,14 @@ test('the player surround stays black and cinema marker previews fit within the 
     assert.match(css, /\.wb-cinema-marker-preview > \*\s*\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
 });
 
+test('cinema aligns the seek line to the bottom of the picture without shrinking seek targets', () => {
+    const css = read('features/video-workbench/workbench.css');
+    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen\) \.wb-video-frame \+ \.wb-control-deck \.wb-player-track\s*\{[^}]*overflow-y: clip/);
+    assert.match(css, /\.wb-seek-range\s*\{[^}]*height: var\(--wb-player-track-height\)/);
+    assert.match(css, /padding-block-end: calc\(var\(--wb-player-track-height\) - 4px\)/);
+    assert.match(css, /\.wb-player-marker\s*\{[^}]*height: 100%/);
+});
+
 test('video control auto-hide fades buttons, timeline, and markers together without collapsing the player', () => {
     const css = read('features/video-workbench/workbench.css');
     const controls = read('features/video-workbench/ControlBar.jsx');

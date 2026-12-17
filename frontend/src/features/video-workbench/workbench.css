@@ -1259,6 +1259,32 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   scale: 1.2;
 }
 
+/* Keep the whole seek target clickable, but draw its 4px line at the
+   picture edge. The thumb and annotation markers stay below the iframe. */
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) .wb-video-frame + .wb-control-deck .wb-player-track {
+  overflow-y: clip;
+
+  .wb-seek-range {
+    padding-block-end: calc(var(--wb-player-track-height) - 4px);
+  }
+
+  .wb-seek-range::-webkit-slider-thumb {
+    margin-top: 0;
+  }
+
+  .wb-seek-range::-moz-range-thumb {
+    translate: 0 4px;
+  }
+
+  .wb-player-marker::before {
+    margin-top: 2px;
+  }
+
+  .wb-player-marker[data-kind="question"]::before {
+    margin-top: 5px;
+  }
+}
+
 .wb-player-marker-tooltip {
   position: absolute;
   z-index: 2;
