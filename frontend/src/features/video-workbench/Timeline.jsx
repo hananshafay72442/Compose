@@ -1,3 +1,5 @@
+import { useId, useState } from "react";
+import MarkerPreview from "./MarkerPreview";
 import { formatTime } from "./utils/time";
 
 /**
@@ -11,6 +13,10 @@ export default function Timeline({
   activeNoteIds = [],
   onSeek,
 }) {
+  const [hoveredId, setHoveredId] = useState(null);
+  const [focusedId, setFocusedId] = useState(null);
+  const tooltipId = useId();
+  const preview = notes.find(note => note.id === (hoveredId ?? focusedId));
   if (!duration) return null;
 
   const percent = (time) =>
@@ -18,7 +24,11 @@ export default function Timeline({
 
   return (
     <div className="wb-timeline-wrap">
-      <div className="wb-timeline" aria-label="Note timeline">
+      <div className="wb-timeline" aria-label="Note timeline"
+        onPointerLeave={() => setHoveredId(null)}
+        onKeyDown={event => {
+          if (event.key === "Escape") { setFocusedId(null); setHoveredId(null); }
+        }}>
         <div
           className="wb-timeline-fill"
           style={{ width: `${percent(currentTime)}%` }}
@@ -33,11 +43,20 @@ export default function Timeline({
               className={`wb-timeline-marker${isActive ? " is-active" : ""}`}
               style={{ left: `${percent(note.time)}%` }}
               onClick={() => onSeek(note.time)}
-              title={`${note.title || "Note"} · ${formatTime(note.time)}`}
+              aria-describedby={preview?.id === note.id ? tooltipId : undefined}
+              onPointerEnter={() => setHoveredId(note.id)}
+              onPointerLeave={event => {
+                if (!event.relatedTarget?.closest?.('[role="tooltip"]')) setHoveredId(null);
+              }}
+              onFocus={event => {
+                if (event.currentTarget.matches(":focus-visible")) setFocusedId(note.id);
+              }}
+              onBlur={() => setFocusedId(null)}
               aria-label={`Jump to note at ${formatTime(note.time)}`}
             />
           );
         })}
+        {preview && <MarkerPreview id={tooltipId} note={preview} percent={percent(preview.time)} />}
       </div>
       <div className="wb-timeline-labels" aria-hidden="true">
         <span>0:00</span>

@@ -44,7 +44,8 @@ test('video library shows thumbnails and starts the YouTube player on play',()=>
     const library=read('features/video-workbench/RoomVideos.jsx'),player=read('features/video-workbench/VideoPlayer.jsx');
     assert.match(library,/getYoutubeId\(link\.trim\(\)\)/);
     assert.match(library,/Add YouTube video/);
-    assert.match(library,/desktop \? available\?\.find\(item=>item\.id===linkedId\)/);
+    assert.match(library,/desktop \|\| linkedId \? recordings\?\.find\(item => item\.id === linkedId\)/);
+    assert.match(library,/unavailableId === linkedId && !selected/);
     assert.match(library,/next\.delete\('recording'\)/);
     assert.match(library,/<VideoThumbnail recordingId=\{item\.id\} lazy/);
     assert.match(player,/onClick=\{\(\) => setAllowedVideo\(videoId\)\}/);
@@ -92,9 +93,13 @@ test('cinema fits the full picture and the actual control rows in the visible ro
 test('the player surround stays black and cinema marker previews fit within the controls', () => {
     const css = read('features/video-workbench/workbench.css');
     const controls = read('features/video-workbench/ControlBar.jsx');
+    assert.match(controls, /const compact = cinemaMode \|\| isFullscreen/);
+    assert.match(controls, /<MarkerPreview id=\{tooltipId\}/);
+    assert.match(read('features/video-workbench/Timeline.jsx'), /<MarkerPreview id=\{tooltipId\}/);
+    assert.match(read('features/video-workbench/MarkerPreview.jsx'), /<MathText text=\{noteText\(note\.content\)\}/);
     assert.match(css, /--wb-player-surface: var\(--video-black\);/);
     assert.match(css, /--wb-player-accent: color-mix\([^;]*var\(--accent\)/);
-    assert.match(controls, /className="wb-playback-row"[\s\S]*?\{cinemaMode && markerPreview\}[\s\S]*?className="wb-playback-end"/);
+    assert.match(controls, /className="wb-playback-row"[\s\S]*?\{compact && markerPreview\}[\s\S]*?className="wb-playback-end"/);
     assert.match(css, /\.wb-cinema-marker-preview > \*\s*\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
 });
 

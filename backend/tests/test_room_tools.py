@@ -63,6 +63,67 @@ class RoomToolsTest(unittest.TestCase):
         self.settings(videoSharingMode='disabled')
         self.assertEqual(self.share().status_code, 403)
 
+    def test_delete_video_requires_admin_and_only_removes_the_chosen_version(self):
+        from app.models.video_workbench import Note, Task
+
+        self.settings(videoSharingMode='all')
+        other = self.share(version=2).json['recording']['id']
+        self.sign_in(2)
+        recording = self.share().json['recording']['id']
+        path = self.video + f'/recordings/{recording}'
+        note = self.write(path + '/notes', {'content': 'Review', 'time': 4}).json['note']
+        root = self.video + f"/notes/{note['id']}"
+        self.write(root + '/replies', {'content': 'Reply'})
+        self.write(root + '/task', {'title': 'Check'})
+        self.assertEqual(self.write(path, {'admin': True}, 'DELETE').status_code, 403)
+        self.assertEqual(self.client.get(path).status_code, 200)
+        self.sign_in(3)
+        self.assertEqual(self.write(path, method='DELETE').status_code, 404)
+        another_room = self.write('/api/room', {'roomName': 'Other'}).json['token']
+        foreign = f'/api/room/{another_room}/video/recordings/{recording}'
+        self.assertEqual(self.write(foreign, method='DELETE').status_code, 404)
+        self.sign_in(4)
+        self.assertEqual(self.client.delete(path).status_code, 400)
+        self.assertEqual(self.write(path, method='DELETE').status_code, 200)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(Note.query.count(), 0)
+        self.assertEqual(Task.query.count(), 0)
+        self.assertEqual(self.client.get(self.video + f'/recordings/{other}').status_code, 200)
+        self.sign_in(1)
+        room = db.session.get(fixtures.Room, self.room_id)
+        room.archived_at = fixtures.utc_now()
+        db.session.commit()
+        self.assertEqual(self.write(self.video + f'/recordings/{other}', method='DELETE').status_code, 403)
+
+    def test_group_video_share_resolves_live_workbench_version_and_checks_permissions(self):
+        recording = self.share(version=3, title='Green’s theorem').json['recording']['id']
+        source = {'kind': 'video', 'id': recording}
+        def post(path):
+            return self.write(path + '/share', {'clientId': str(uuid4()), 'source': source})
+
+        other = self.write('/api/room', {'roomName': 'Another room'}).json['token']
+        workspace = self.client.get(f'/api/room/{other}/workspace').json
+        self.assertEqual(post(f"/api/rooms/{workspace['room']['id']}/groups/{workspace['groups'][0]['id']}/messages").status_code, 404)
+        group = self.write(self.base + '/groups', {'name': 'Class'}).json['id']
+        messages = f'/api/rooms/{self.room_id}/groups/{group}/messages'
+        self.sign_in(2)
+        self.assertEqual(post(messages).status_code, 403)
+        self.sign_in(1)
+        self.settings(videoSharingMode='all', messagingMode='admins')
+        self.sign_in(2)
+        self.assertEqual(post(messages).status_code, 403)
+        self.sign_in(1)
+        self.settings(messagingMode='all')
+        self.sign_in(2)
+        result = post(messages)
+        self.assertEqual(result.status_code, 201, result.json)
+        self.assertEqual(result.json['source'], {**source, 'version': 3, 'title': 'Green’s theorem',
+            'url': f'/dashboard/rooms/{self.token}?view=videos&recording={recording}'})
+        self.sign_in(1)
+        self.assertEqual(self.write(self.video + f'/recordings/{recording}', method='DELETE').status_code, 200)
+        self.assertIsNone(self.client.get(messages).json['messages'][0]['source'])
+        self.assertEqual(post(messages).status_code, 404)
+
     def test_timestamped_notes_replies_tasks_and_identity(self):
         recording = self.share().json['recording']['id']
         self.sign_in(2)

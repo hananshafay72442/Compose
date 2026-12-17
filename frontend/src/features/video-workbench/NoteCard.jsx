@@ -1,5 +1,6 @@
 import EquationField from "../equations/EquationField";
 import MathText from "../equations/MathText";
+import { noteText } from "./utils/noteText";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 import WorkSourcePicker from "../rooms/WorkSourcePicker";
@@ -161,7 +162,7 @@ export default function NoteCard({
   function body(item, editable, reply=false) {
     if (draft?.id !== item.id || !editable) {
       return <p className={reply ? "wb-reply-body" : "wb-note-body"}>
-        <MathText text={item.content} renderText={text => <MentionText text={text}/>}/>
+        <MathText text={noteText(item.content)} renderText={text => <MentionText text={text}/>}/>
       </p>;
     }
     const changed = draft.original !== item.content;
@@ -238,7 +239,7 @@ export default function NoteCard({
         </button>
       </header>
 
-      {note.title && <h3 className="wb-note-title">{note.title}</h3>}
+      {note.title && <h3 className="wb-note-title"><MathText text={note.title}/></h3>}
       {body(note, canEdit)}
 
       {note.document && (

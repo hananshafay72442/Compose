@@ -24,6 +24,8 @@ return {
 
   getRecording: (recordingId) => request(`/api/recordings/${recordingId}`),
 
+  deleteRecording: (recordingId) => request(`/recordings/${recordingId}`, { method: "DELETE" }),
+
   thumbnailUrl: (recordingId) => `/api${root}/recordings/${recordingId}/thumbnail`,
 
   getRecordingNotes: (recordingId, filters = {}) =>

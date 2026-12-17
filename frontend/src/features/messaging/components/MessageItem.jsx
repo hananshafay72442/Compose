@@ -7,6 +7,10 @@ import LibraryIcon from '../../library/LibraryIcon';
 import { useAccount } from '../../account/AccountContext';
 import { formatEventTime } from '../../events/eventTime';
 
+const shareDestinations = {
+  resource: 'library', folder: 'library', announcement: 'announcements', deadline: 'deadlines', video: 'Video Workbench',
+};
+
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 export default function MessageItem({ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact, selection, onSelect, selectionDisabled, idPrefix = 'message' }) {
@@ -97,8 +101,8 @@ export default function MessageItem({ message, userId, currentUserName, currentU
         <MessageText body={message.body} mentions={message.mentions} userId={userId} />
         {message.kind === 'share' ? message.source?.url ? <Link className="rm-share-card" to={message.source.url}>
           <span className="rm-share-icon"><LibraryIcon name={message.source.kind === 'resource' ? message.source.resourceKind || 'file' : message.source.kind} size={24} /></span>
-          <span><small>{message.source.kind === 'resource' ? 'Library resource' : message.source.kind}</small><strong>{message.source.title}</strong>
-          {message.source.dueAt && <time dateTime={message.source.dueAt}>Due {formatEventTime(message.source.dueAt, account?.settings?.timezone)}</time>}<small>Open in {message.source.kind === 'folder' || message.source.kind === 'resource' ? 'library' : message.source.kind === 'announcement' ? 'announcements' : 'deadlines'}</small></span>
+          <span><small>{message.source.kind === 'video' ? `Video · Version ${message.source.version}` : message.source.kind === 'resource' ? 'Library resource' : message.source.kind}</small><strong>{message.source.title}</strong>
+          {message.source.dueAt && <time dateTime={message.source.dueAt}>Due {formatEventTime(message.source.dueAt, account?.settings?.timezone)}</time>}<small>Open in {shareDestinations[message.source.kind] || 'room'}</small></span>
           <LibraryIcon name="chevron" size={16} /></Link> : <div className="rm-share-unavailable">This shared item is no longer available.</div>
           : message.source?.url && <Link className="rm-work-link" to={message.source.url}>Linked work · {message.source.title}</Link>}
       </div>

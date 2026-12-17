@@ -6,12 +6,13 @@ from .services import message_client_id, message_context, validate_body
 from .events import changed
 from ..extensions import db
 from ..models import Resource, ResourceFolder, RoomMessage, Announcements, RoomDeadline
+from ..rooms.permission_policy import room_permission
 from ..rooms.permissions import require_group, require_room, RoomAccessError
 from ..rooms.work_sources import validate_source, source_data
 from ..rooms.moderation_services import record_action
 from ..notifications.room_alerts import invalidate, message_alerts
 
-KINDS = ('folder', 'resource', 'announcement', 'deadline')
+KINDS = ('folder', 'resource', 'announcement', 'deadline', 'video')
 
 
 def create_item(room, member, role, values):
@@ -48,7 +49,9 @@ def save_share(room, group_id, member, role, data, forwarded=False):
     else:
         source = data.get('source')
     if not isinstance(source, dict) or source.get('kind') not in KINDS:
-        raise RoomAccessError('Choose a library item, announcement or deadline.')
+        raise RoomAccessError('Choose a library item, announcement, deadline or Workbench video.')
+    if source['kind'] == 'video' and not room_permission(room, role, 'share_videos', member=member):
+        raise RoomAccessError('Your room permissions do not allow sharing videos.', 403)
     source = validate_source(room, source)
     row = RoomMessage(room_id=room.id, group_id=group_id, sender_id=member.user_id, kind='share', body=caption,
         work_source=source, client_id=client_id, forwarded=forwarded, **context)

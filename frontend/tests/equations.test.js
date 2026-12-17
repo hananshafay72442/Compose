@@ -67,3 +67,20 @@ test('paste recognizes standalone LaTeX without converting prices or ordinary pa
   assert.equal(pastedText('Now $5, previously $7'),'Now $5, previously $7');
   assert.equal(pastedText('https://example.org/a/2'),'https://example.org/a/2');
 });
+
+test('video marker and card text preserve mixed notes and render multiline Green’s theorem', async () => {
+  const {noteText} = await import('../src/features/video-workbench/utils/noteText.js');
+  const note = String.raw`Area ⁅a/2⁆
+\[
+  \boxed{\oint\limits_{C} \left(M\,dx + N\,dy\right) =
+    \iint\limits_{R} \left(\frac{\partial N}{\partial x} - \frac{\partial M}{\partial y}\right)\,dA}
+\]
+See also \[x^2\]`;
+  const runs = equationRuns([{text:noteText(note)}]);
+  const math = runs.filter(run => run.equation).map(run => convert(run.equation));
+  assert.equal(math.length,3);
+  assert.match(math[0], /<mfrac>/);
+  assert.match(math[1], /∮.*∬.*<mfrac>/);
+  assert.match(math[2], /<msup>/);
+  assert.equal(noteText('Price is $5. Meet at 2:00.'), 'Price is $5. Meet at 2:00.');
+});

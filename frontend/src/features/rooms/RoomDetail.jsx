@@ -372,7 +372,7 @@ function RoomWorkspace({ token }) {
                             : view === 'board' ? <RoomWhiteboard room={room} revision={pinRevision} />
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
-                            : view === 'videos' ? <RoomVideos room={room} currentUser={workspace.members.find(member => member.id === room.userId)} />
+                            : view === 'videos' ? <RoomVideos room={room} groups={workspace.groups} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}
                                 backTo={fromChats ? '/dashboard/chats' : roomUrl(chatBackView)}
                                 backLabel={fromRoomOverview && !fromChats ? 'Back to room overview' : undefined} onGroupInfo={() => setDialog('group')} groupInfoOpen={dialog === 'group'} onWorkspaceChange={refreshActivity} />

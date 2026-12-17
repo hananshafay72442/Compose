@@ -144,6 +144,14 @@ def get_recording(recording_id: int):
     return jsonify({"recording": recording_to_dict(g.video_recording)})
 
 
+@bp.delete("/recordings/<int:recording_id>")
+def delete_recording(recording_id: int):
+    # Only this version owns the notes, replies and tasks removed by the cascade.
+    db.session.delete(g.video_recording)
+    db.session.commit()
+    return jsonify({"deleted": recording_id})
+
+
 @bp.get("/recordings/<int:recording_id>/thumbnail")
 def get_recording_thumbnail(recording_id: int):
     video_id = g.video_recording.external_id

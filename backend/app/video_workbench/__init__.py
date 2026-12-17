@@ -33,7 +33,10 @@ def authorize():
         raise RoomAccessError("Recording, note or task not found.", 404)
     g.video_recording = recording
     if request.method not in {"GET", "HEAD"}:
-        if request.endpoint.endswith("resolve_recording"):
+        if request.endpoint.endswith(".delete_recording"):
+            if role not in MODERATORS:
+                raise RoomAccessError("Only room admins can delete videos.", 403)
+        elif request.endpoint.endswith("resolve_recording"):
             if not room_permission(room, role, "share_videos", member=member):
                 raise RoomAccessError("Video sharing is restricted to room admins or paused.", 403)
         elif not room_permission(room, role, "restricted_messages", member=member):

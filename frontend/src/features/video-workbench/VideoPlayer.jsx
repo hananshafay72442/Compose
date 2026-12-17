@@ -45,6 +45,7 @@ export default function VideoPlayer({
   const [controlsActive, setControlsActive] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [buffered, setBuffered] = useState(0);
   const [volume, setVolume] = useState(100);
   const [rate, setRate] = useState(1);
   const [rates, setRates] = useState([1]);
@@ -95,6 +96,8 @@ export default function VideoPlayer({
     const timer = setInterval(() => {
       const player = playerRef.current;
       if (player?.getCurrentTime) onTime(player.getCurrentTime());
+      const loaded = player?.getVideoLoadedFraction?.();
+      if (Number.isFinite(loaded)) setBuffered(Math.min(1, Math.max(0, loaded)));
     }, 250);
     return () => {
       clearInterval(timer);
@@ -296,6 +299,7 @@ export default function VideoPlayer({
             isMuted={isMuted || volume === 0}
             isFullscreen={isFullscreen}
             cinemaMode={cinemaMode}
+            buffered={buffered}
             volume={volume}
             rate={rate}
             rates={rates}

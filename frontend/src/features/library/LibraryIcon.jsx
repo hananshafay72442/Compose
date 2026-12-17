@@ -9,6 +9,7 @@ const paths = {
     select: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 3 3 5-6" /></>,
     rename: <><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14v6Z" /></>,
     announcement: <><path d="m4 9 13-5v16L4 15V9Zm0 0H2v6h2m3 1 2 5h3l-2-4M21 8v8" /></>,
+    video: <><rect x="2" y="5" width="20" height="14" rx="3" /><path d="m10 9 5 3-5 3Z" fill="currentColor" /></>,
     deadline: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5" /></>,
     more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
     copy: <><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V3H3v13h5" /></>,

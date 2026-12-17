@@ -25,7 +25,7 @@ def work_query(room, kind):
         model = Note
         query = select(model).join(Recording).where(Recording.room_id == room.id, model.parent_id.is_(None))
     else:
-        model = {"task": RoomTask, "pin": VisualPin, "deadline": RoomDeadline, "announcement": Announcements, "document": RoomDocument}.get(kind)
+        model = {"video": Recording, "task": RoomTask, "pin": VisualPin, "deadline": RoomDeadline, "announcement": Announcements, "document": RoomDocument}.get(kind)
         if model is None:
             return None
         query = select(model).where(model.room_id == room.id)
@@ -80,6 +80,8 @@ def source_data(token, kind, row):
     elif kind == "file":
         path = f"view=chat&group={row.message.group_id}&message={row.message_id}"
         title = row.original_name
+    elif kind == "video":
+        path, title = f"view=videos&recording={row.id}", row.title or "Workbench video"
     elif kind == "video-note":
         path, title = f"view=videos&recording={row.recording_id}&note={row.id}", row.title or "Video note"
     elif kind == "pin":
@@ -91,6 +93,7 @@ def source_data(token, kind, row):
     else:
         path, title = f"view=tasks&task={row.id}", row.title
     extra = {}
+    if kind == 'video': extra = {'version': row.version}
     if kind == 'resource': extra = {'resourceKind': row.kind, 'fileName': row.file_name, 'size': row.size_bytes}
     if kind == 'deadline': extra = {'dueAt': row.due_at.isoformat() + 'Z', 'completed': row.completed_at is not None, 'isEvent': row.is_event}
     return {"kind": kind, "id": row.id, "title": title[:150], "url": root + path, **extra}
