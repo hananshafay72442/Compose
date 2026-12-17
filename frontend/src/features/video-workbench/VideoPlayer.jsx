@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import Youtube from "react-youtube";
 
 import ControlBar from "./ControlBar";
 import VideoThumbnail from "./VideoThumbnail";
-import { runPlayerShortcut } from "./utils/shortcuts";
+import { bindPlayerShortcuts } from "./utils/shortcuts";
+import { nextRate, playbackRates } from "./utils/speed";
 
 // Compose keeps its annotated timeline next to the embedded player.
 const opts = {
@@ -49,6 +50,7 @@ export default function VideoPlayer({
   const [volume, setVolume] = useState(100);
   const [rate, setRate] = useState(1);
   const [rates, setRates] = useState([1]);
+  const [boosting, setBoosting] = useState(false);
   const canStart = allowedVideo !== videoId;
 
   const revealControls = useCallback(() => {
@@ -57,16 +59,52 @@ export default function VideoPlayer({
     idleTimer.current = setTimeout(() => setControlsActive(false), 2500);
   }, []);
 
-  useEffect(() => {
-    function onKeyDown(event) {
-      if (runPlayerShortcut(event, stageRef.current)) revealControls();
+  const performShortcut = useEffectEvent(action => {
+    const player = playerRef.current;
+    if (action === "boost") {
+      if (!isPlaying || !player) return null;
+      const previous = player.getPlaybackRate();
+      const fast = rates.findLast(value => value > previous && value <= 2);
+      if (!fast) return null;
+      player.setPlaybackRate(fast);
+      setBoosting(true);
+      revealControls();
+      return () => {
+        if (playerRef.current === player) player.setPlaybackRate(previous);
+        setBoosting(false);
+      };
     }
-    document.addEventListener("keydown", onKeyDown);
+
+    if (action === "fullscreen") toggleFullscreen();
+    else if (action === "cinema" && !isFullscreen) onToggleCinema();
+    else if (action === "play" && (canStart || ready)) togglePlay();
+    else if (!ready || !player) return false;
+    else if (action === "mute") toggleMute();
+    else if (action === "louder" || action === "quieter") {
+      changeVolume(Math.max(0, Math.min(100, volume + (action === "louder" ? 5 : -5))));
+    } else if (action === "slower" || action === "faster") {
+      const next = nextRate(rates, rate, action === "faster" ? 1 : -1);
+      if (next) player.setPlaybackRate(next);
+    } else if (typeof action === "number" && duration > 0) {
+      onSeek(duration * action);
+    } else {
+      const offset = { back10: -10, forward10: 10, back5: -5, forward5: 5 }[action];
+      if (!offset || !duration) return false;
+      onSeek(currentTime + offset);
+    }
+    revealControls();
+    return true;
+  });
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const unbind = bindPlayerShortcuts(stage, action => performShortcut(action));
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      unbind();
       clearTimeout(idleTimer.current);
     };
-  }, [revealControls]);
+  }, [videoId]);
 
   // Cinema can be limited by either the room width or the available height.
   // Follow the rendered picture, leaving the black side areas free of controls.
@@ -74,7 +112,11 @@ export default function VideoPlayer({
     const stage = stageRef.current;
     const picture = pictureRef.current;
     if (!cinemaMode || !picture || isFullscreen) return;
-    const syncWidth = () => stage.style.setProperty("--wb-picture-width", `${picture.offsetWidth}px`);
+    const syncWidth = () => {
+      // Opening the speed panel must not move the gear away from the pointer.
+      if (stage.querySelector(".wb-speed-panel") && stage.style.getPropertyValue("--wb-picture-width")) return;
+      stage.style.setProperty("--wb-picture-width", `${picture.offsetWidth}px`);
+    };
     syncWidth();
     const observer = new ResizeObserver(syncWidth);
     observer.observe(picture);
@@ -132,8 +174,7 @@ export default function VideoPlayer({
     onDuration(length);
     setVolume(event.target.getVolume());
     setIsMuted(event.target.isMuted());
-    const supportedRates = event.target.getAvailablePlaybackRates();
-    setRates(supportedRates?.length ? supportedRates : [1]);
+    setRates(playbackRates(event.target.getAvailablePlaybackRates()));
     setRate(event.target.getPlaybackRate());
     setReady(true);
     if (currentTime > 0) {
@@ -295,7 +336,8 @@ export default function VideoPlayer({
             ready={ready}
             canStart={canStart}
             isPlaying={isPlaying}
-            controlsActive={controlsActive}
+            controlsActive={controlsActive || boosting}
+            boosting={boosting}
             isMuted={isMuted || volume === 0}
             isFullscreen={isFullscreen}
             cinemaMode={cinemaMode}

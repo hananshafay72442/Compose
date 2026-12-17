@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runPlayerShortcut } from '../src/features/video-workbench/utils/shortcuts.js';
+import { bindPlayerShortcuts, playerShortcut } from '../src/features/video-workbench/utils/shortcuts.js';
+import { nextRate, playbackRates, speedPresets } from '../src/features/video-workbench/utils/speed.js';
 
-function press(key, options = {}) {
+function shortcut(key, options = {}) {
     const body = { closest: () => null };
     const stage = {
         ownerDocument: {
@@ -11,47 +12,111 @@ function press(key, options = {}) {
             querySelector: () => options.dialog,
         },
         contains: () => Boolean(options.inside),
-        querySelector: selector => {
-            if (options.disabled) return null;
-            assert.match(selector, /:enabled$/);
-            return { click() { clicked = selector.match(/aria-keyshortcuts="([^"]+)"/)[1]; } };
-        },
     };
-    let clicked = null;
-    let prevented = false;
-    const event = { key, target: body, preventDefault() { prevented = true; }, ...options };
-    const handled = runPlayerShortcut(event, stage);
-    assert.equal(prevented, handled);
-    return { handled, clicked };
+    return playerShortcut({ key, target: body, ...options }, stage);
 }
 
-test('player shortcuts activate the corresponding control and prevent native scrolling', () => {
-    for (const [key, shortcut] of Object.entries({
-        f: 'F', F: 'F', t: 'T', T: 'T', ' ': 'Space', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight',
-    })) {
-        assert.deepEqual(press(key), { handled: true, clicked: shortcut });
-    }
-    assert.equal(press('ArrowLeft', { repeat: true }).clicked, 'ArrowLeft');
-    for (const key of ['f', 't', ' ']) {
-        assert.deepEqual(press(key, { repeat: true }), { handled: true, clicked: null });
-    }
+test('player shortcuts distinguish five-second arrows, ten-second skips, speed, volume and positions', () => {
+    for (const [key, action] of Object.entries({
+        f: 'fullscreen', F: 'fullscreen', t: 'cinema', T: 'cinema', ' ': 'space',
+        k: 'play', MediaPlayPause: 'play', m: 'mute', M: 'mute', ArrowLeft: 'back5', ArrowRight: 'forward5',
+        j: 'back10', l: 'forward10', ArrowUp: 'louder', ArrowDown: 'quieter', Home: 0, End: 1,
+    })) assert.equal(shortcut(key), action);
+    assert.equal(shortcut('<', { shiftKey: true }), 'slower');
+    assert.equal(shortcut('>', { shiftKey: true }), 'faster');
+    for (let i = 0; i <= 9; i++) assert.equal(shortcut(String(i)), i / 10);
 });
 
 test('typing, native controls, dialogs and browser shortcuts leave playback alone', () => {
     for (const options of [
-        { target: {} }, // Any focus outside the player, including the notes panel.
+        { target: {} },
         { inside: true, target: { isContentEditable: true } },
         { inside: true, target: { closest: selector => selector.includes('select') } },
         { ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true },
-        { defaultPrevented: true }, { dialog: true }, { disabled: true },
+        { defaultPrevented: true }, { dialog: true },
     ]) {
-        for (const key of ['f', 't', ' ', 'ArrowLeft', 'ArrowRight']) {
-            assert.deepEqual(press(key, options), { handled: false, clicked: null });
+        for (const key of ['f', 't', ' ', 'm', 'k', 'j', 'l', '0', '>', 'Home', 'ArrowLeft', 'ArrowRight']) {
+            assert.equal(shortcut(key, options), null);
         }
     }
-    assert.equal(press('ArrowRight', { shiftKey: true }).handled, false);
-    assert.equal(press('Enter').handled, false);
+    assert.equal(shortcut('ArrowRight', { shiftKey: true }), null);
+    assert.equal(shortcut('Enter'), null);
     const button = { closest: selector => selector === 'button' };
-    assert.equal(press(' ', { inside: true, target: button, mode: 'keyboard' }).handled, false);
-    assert.equal(press(' ', { inside: true, target: button, mode: 'pointer' }).clicked, 'Space');
+    assert.equal(shortcut(' ', { inside: true, target: button, mode: 'keyboard' }), null);
+    assert.equal(shortcut(' ', { inside: true, target: button, mode: 'pointer' }), 'space');
+});
+
+function keyboard(context) {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    const doc = new EventTarget();
+    doc.defaultView = new EventTarget();
+    doc.closest = doc.querySelector = () => null;
+    const stage = { ownerDocument: doc, contains: element => element === doc };
+    const actions = [];
+    const unbind = bindPlayerShortcuts(stage, action => {
+        actions.push(action);
+        if (action === 'boost') return () => actions.push('restored');
+        return action !== 'mute';
+    });
+    context.after(unbind);
+    function send(type, key = ' ', repeat = false) {
+        const event = Object.assign(new Event(type, { cancelable: true }), { key, repeat });
+        doc.dispatchEvent(event);
+        return event.defaultPrevented;
+    }
+    return { doc, send, actions, unbind };
+}
+
+test('Space taps toggle once, holds restore the original rate without pausing', context => {
+    const { send, actions } = keyboard(context);
+    assert.ok(send('keydown'));
+    context.mock.timers.tick(100);
+    assert.ok(send('keyup'));
+    assert.deepEqual(actions, ['play']);
+    send('keydown');
+    context.mock.timers.tick(500);
+    send('keydown', ' ', true);
+    assert.deepEqual(actions, ['play', 'boost']);
+    assert.ok(send('keyup'));
+    assert.deepEqual(actions, ['play', 'boost', 'restored']);
+});
+
+test('losing focus, hiding the page and unmounting release held keys', context => {
+    const { doc, send, actions, unbind } = keyboard(context);
+    send('keydown');
+    doc.defaultView.dispatchEvent(new Event('blur'));
+    context.mock.timers.tick(500);
+    assert.deepEqual(actions, []);
+    for (const cancel of [
+        () => doc.defaultView.dispatchEvent(new Event('blur')),
+        () => doc.dispatchEvent(new Event('visibilitychange')),
+        unbind,
+    ]) {
+        send('keydown');
+        context.mock.timers.tick(500);
+        cancel();
+        send('keyup');
+        assert.deepEqual(actions.splice(0), ['boost', 'restored']);
+    }
+    assert.equal(send('keydown', 'k'), false);
+});
+
+test('repeat seeks and volume changes, ignore repeated toggles and retain disabled controls', context => {
+    const { send, actions } = keyboard(context);
+    assert.equal(send('keydown', 'm'), false);
+    assert.ok(send('keydown', 'ArrowLeft', true));
+    assert.ok(send('keydown', 'ArrowUp', true));
+    assert.ok(send('keydown', 'k', true));
+    assert.deepEqual(actions, ['mute', 'back5', 'louder']);
+});
+
+test('speed controls use only supported steps and keep normal speed available', () => {
+    assert.deepEqual(playbackRates([]), [1]);
+    const steps = playbackRates([1.25, 0.5, 2, 0, 1.25, NaN, 0.25, 1.5, 1.75]);
+    assert.deepEqual(steps, [0.25, 0.5, 1, 1.25, 1.5, 1.75, 2]);
+    assert.deepEqual(speedPresets(steps), [0.5, 1, 1.25, 1.5, 2]);
+    assert.deepEqual(speedPresets([...steps, 3]), [1, 1.25, 1.5, 2, 3]);
+    assert.equal(nextRate(steps, 1, -1), 0.5);
+    assert.equal(nextRate(steps, 1, 1), 1.25);
+    assert.equal(nextRate(steps, 2, 1), undefined);
 });
