@@ -10,6 +10,7 @@ import { roomSocket } from './roomSocket';
 import RoomSettings from './RoomSettings';
 import RoomDataError from './RoomDataError';
 import LazyPanel from '../../components/LazyPanel';
+import SidebarIcon from '../../components/icons/SidebarIcon';
 import NotificationBell from '../notifications/NotificationBell';
 import { GlobalSearchButton } from '../search/GlobalSearch';
 import styles from './RoomWorkspace.module.css';
@@ -339,7 +340,7 @@ function RoomWorkspace({ token }) {
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
                     aria-label={sidebarLabel} title={sidebarLabel} aria-controls="room-sidebar" aria-expanded={sidebarOpen}
                     onClick={() => setSidebar({ view: sidebarView, open: !sidebarOpen })}>
-                    <RoomIcon name="sidebar" size={22} />
+                    <SidebarIcon />
                 </button>
                 <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" aria-controls="room-info-panel"
                     aria-expanded={infoOpen && dialog !== 'group'} aria-label={`Room info for ${room.roomName}`} onClick={() => setDialog('members')}>
