@@ -1,5 +1,38 @@
 import { elementBounds, selectableElements } from '../canvas/drawing.js';
 
+const pointCounts = {
+  line: [2, 2], arrow: [2, 2], rectangle: [2, 2], ellipse: [2, 2],
+  polygon: [3, 16], polyline: [2, 16], text: [1, 1],
+};
+
+function markFromLegacyRow(row) {
+  const [tool, x, y, a, b, color] = row;
+  return tool === 'text'
+    ? { tool, text: a, color: b, points: [{ x, y }] }
+    : { tool, color, points: [{ x, y }, { x: a, y: b }] };
+}
+
+export function readGeneratedDrawing(shapes) {
+  const unusable = 'The drawing server returned unusable shapes. Try again.';
+  if (!Array.isArray(shapes) || !shapes.length || shapes.length > 32) throw new Error(unusable);
+
+  // A running Flask process can still return the earlier coordinate rows after a frontend update.
+  const legacy = shapes.some(Array.isArray);
+  const marks = shapes.map(shape => {
+    const mark = Array.isArray(shape) ? markFromLegacyRow(shape) : shape;
+    if (!mark || !Object.hasOwn(pointCounts, mark.tool)) throw new Error(unusable);
+    const [min, max] = pointCounts[mark.tool];
+    if (!Array.isArray(mark.points) || mark.points.length < min || mark.points.length > max
+      || mark.points.some(point => !Number.isFinite(point?.x) || !Number.isFinite(point?.y))
+      || typeof mark.color !== 'string'
+      || (mark.tool === 'text' && typeof mark.text !== 'string')) {
+      throw new Error(unusable);
+    }
+    return mark;
+  });
+  return { marks, legacy };
+}
+
 // Camera coordinates are in CSS pixels. Leave room for the toolbar, chat and zoom controls.
 export function placeSketch(marks, { camera, elements }, width, height, panelWidth, local) {
   const { zoom, x, y } = camera;

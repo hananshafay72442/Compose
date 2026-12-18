@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLocal, localMarks } from '../src/features/whiteboard/assistant/local.js';
-import { placeSketch } from '../src/features/whiteboard/assistant/plan.js';
+import { placeSketch, readGeneratedDrawing } from '../src/features/whiteboard/assistant/plan.js';
 import { elementBounds, selectableElements } from '../src/features/whiteboard/canvas/drawing.js';
 
 test('whole words, common plurals and colors resolve locally', () => {
@@ -35,4 +35,26 @@ test('simple filled shapes stay local and placement keeps their fill', () => {
   assert.equal(marks[1].fill, undefined);
   const sketch = placeSketch(marks, {camera: {x: 0, y: 0, zoom: 1}, elements: []}, 1200, 720, 350, true);
   assert.equal(sketch.parts[0].fill, '#3568cf');
+});
+
+test('a website sketch from the previous backend can still be placed', () => {
+  const drawing = readGeneratedDrawing([
+    ['rectangle', 40, 40, 560, 88, '#263966'],
+    ['text', 55, 53, 'Navigation', '#263966'],
+  ]);
+  const sketch = placeSketch(drawing.marks, {camera: {x: 0, y: 0, zoom: 1}, elements: []}, 1200, 720, 350, false);
+  assert.equal(drawing.legacy, true);
+  assert.ok(Number.isFinite(sketch.parts[0].points[1].x));
+  assert.equal(sketch.parts[1].text, 'Navigation');
+});
+
+test('new drawing data keeps its fills and incomplete marks get a readable error', () => {
+  const shape = {
+    tool: 'rectangle', color: '#263966', fill: '#DCE7FF',
+    points: [{x: 40, y: 40}, {x: 560, y: 88}],
+  };
+  assert.deepEqual(readGeneratedDrawing([shape]), {marks: [shape], legacy: false});
+  for (const shapes of [undefined, [], [{...shape, points: [undefined]}], [['line', 0, 0]]]) {
+    assert.throws(() => readGeneratedDrawing(shapes), /returned unusable shapes/);
+  }
 });

@@ -3,7 +3,7 @@ import { api } from '../../../api.js';
 import { newActionKey } from '../canvas/drawing.js';
 import { useBoard } from '../context/BoardContext.jsx';
 import { localMarks, parseLocal } from './local.js';
-import { placeSketch } from './plan.js';
+import { placeSketch, readGeneratedDrawing } from './plan.js';
 import styles from './DrawChat.module.css';
 
 function Spark() {
@@ -71,12 +71,13 @@ export default function DrawChat({ endpoint, meetingSocket }) {
       const items = parseLocal(text);
       const local = items.length > 0;
       let marks;
+      let legacy = false;
       if (local) {
         marks = localMarks(items);
       } else {
         setBusy(true);
         const data = await api(endpoint, { method: 'POST', body: { prompt: text }, signal: request.signal });
-        marks = data.shapes;
+        ({ marks, legacy } = readGeneratedDrawing(data?.shapes));
       }
       if (request.signal.aborted) return;
       const current = latest.current;
@@ -85,7 +86,9 @@ export default function DrawChat({ endpoint, meetingSocket }) {
       const compact = width < 740 || height < 450;
       const sketch = placeSketch(marks, current, width, height, compact ? 0 : panel.current.offsetWidth + 20, local);
       current.commit(newActionKey(), sketch);
-      add({ text: local ? 'Drawn locally · No AI used' : 'Drawn with Groq' });
+      let reply = local ? 'Drawn locally · No AI used' : 'Drawn with Groq';
+      if (legacy) reply += ' · Restart the updated backend to enable AI fills.';
+      add({ text: reply });
       if (compact) setOpen(false);
     } catch (error) {
       if (!request.signal.aborted) add({ text: error.message, error: true });
