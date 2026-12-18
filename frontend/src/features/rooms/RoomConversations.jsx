@@ -19,33 +19,35 @@ function Search({ label, value, onChange }) {
     </label>;
 }
 
-export default function RoomConversations({ groups, selected, userId, groupUrl, onNew, children }) {
+export default function RoomConversations({ groups, selected, userId, groupUrl, onNew, compact, children }) {
     const [search, setSearch] = useState('');
-    const visible = groups.filter(group => matches(group.name, search))
+    const visible = groups.filter(group => compact || matches(group.name, search))
         .sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
-    return <aside className={styles.groups} id="room-sidebar" aria-label="Room sidebar">
-        {children}
-        <div className={styles.groupHeading}>
-            <h2>Conversations <span aria-label={`${groups.length} groups`}>{groups.length}</span></h2>
+
+    return <aside className={styles.groups} id="room-sidebar" aria-label="Room sidebar" data-compact={compact || undefined}>
+        {(!compact || onNew) && <div className={styles.groupHeading}>
+            {!compact && <h2>Conversations <span aria-label={`${groups.length} groups`}>{groups.length}</span></h2>}
             {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
                 title="New group"><RoomIcon name="add" /></button>}
-        </div>
-        <Search label="Search groups" value={search} onChange={setSearch} />
+        </div>}
+        {!compact && <Search label="Search groups" value={search} onChange={setSearch} />}
         <nav ref={trackConversationScroll} className={styles.conversationList} aria-label="Choose a group">
             {visible.map(group => {
                 const last = group.lastMessage;
                 const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}`;
                 return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset
+                    aria-label={compact ? group.name : undefined} title={compact ? group.name : undefined}
                     aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
                     <RoomMark name={group.name} id={group.id} />
-                    <span className={styles.groupText}>
+                    {!compact && <span className={styles.groupText}>
                         <strong className={styles.groupName}>{group.name}</strong>
                         {last && <span className={styles.groupPreview}>{preview}</span>}
-                    </span>
+                    </span>}
                 </Link>;
             })}
-            {visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
+            {!compact && visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
         </nav>
+        {children}
     </aside>;
 }
 

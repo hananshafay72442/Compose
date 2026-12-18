@@ -6,8 +6,9 @@
 }
 .workspace :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .shell {
+    --room-groups-column: clamp(240px, var(--groups-width, clamp(248px, 24vw, 320px)), min(520px, 45vw));
     display: grid; flex: 1; min-height: 0; min-width: 0;
-    grid-template: auto minmax(0, 1fr) / clamp(240px, var(--groups-width, clamp(248px, 24vw, 320px)), min(520px, 45vw)) minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / var(--room-groups-column) minmax(0, 1fr);
 }
 .workspaceHeader {
     position: relative; z-index: 3; grid-column: 1 / -1;
@@ -99,7 +100,7 @@
     display: grid; gap: 4px; flex: none;
 }
 .workspaceNav {
-    margin-bottom: 12px; padding-block-end: 14px; border-bottom: 1px solid var(--border);
+    margin-block-start: 12px; padding-block-start: 14px; border-block-start: 1px solid var(--border);
 }
 .mobileNav, .mobileChats { display: none; }
 .workspaceNav a, .mobileNav a {
@@ -225,7 +226,7 @@
         width: 44px; height: 40px; border: none; border-radius: var(--radius-control);
         color: var(--accent-strong); background: var(--accent-highlight);
     }
-    .conversationList { margin-inline-end: -9px; scrollbar-gutter: stable; }
+    .conversationList { flex: 0 1 auto; margin-inline-end: -9px; scrollbar-gutter: stable; }
 }
 
 /* Animate the native thumb without changing the width of the list or its hit area. */
@@ -256,7 +257,7 @@
     .groups { padding-block: 6px; }
     .workspaceNav {
         grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 34dvh; overflow: auto;
-        padding-bottom: 6px; margin-bottom: 4px;
+        padding-block-start: 6px; margin-block-start: 4px;
     }
     .groups > .search { margin-block: 2px 5px; }
     .workspaceNav a { gap: 5px; padding-inline: 5px; font-size: .7rem; }
@@ -344,23 +345,41 @@
     .workspace[data-view='videos']:has(:global(.wb-review-layout.is-cinema)) :is(.groups, .desktopSidebarToggle) {
         display: none;
     }
-    .workspace[data-sidebar-open='false'] .shell {
-        grid-template-columns: 0 minmax(0, 1fr);
-    }
-    .workspace[data-sidebar-open='false'] .groups { visibility: hidden; overflow: hidden; }
     .shell[data-info-open='true'] {
         --room-groups-column: clamp(240px, var(--groups-width, clamp(248px, 24vw, 320px)), min(520px, 35vw));
         --room-info-column: clamp(300px, var(--room-info-width, clamp(320px, 28vw, 400px)), min(560px, 45vw, calc(100% - var(--room-groups-column) - 360px)));
         grid-template-columns: var(--room-groups-column) minmax(0, 1fr) var(--room-info-column);
     }
-    .workspace[data-sidebar-open='false'] .shell[data-info-open='true'] {
-        --room-groups-column: 0px;
-        grid-template-columns: var(--room-groups-column) minmax(0, 1fr) var(--room-info-column);
+    .workspace[data-sidebar-open='false'] .shell { --room-groups-column: 68px; }
+    .workspace[data-document-open='true'][data-sidebar-open='false'] .shell { --room-groups-column: 0px; }
+    .workspace[data-document-open='true'][data-sidebar-open='false'] .groups { visibility: hidden; overflow: hidden; }
+
+    .groups[data-compact] { padding-inline: 0; }
+    .groups[data-compact] .groupHeading { justify-content: center; }
+    .groups[data-compact] .addGroup { margin-inline: 0; }
+    .groups[data-compact] .conversationList {
+        justify-items: center; margin-inline: 0;
+        scrollbar-gutter: stable both-edges;
     }
+    .groups[data-compact] .conversationList:empty { display: none; }
+    .groups[data-compact] :is(.groupLink, .workspaceNav a) {
+        justify-content: center; width: 46px; min-height: 44px; padding: 0;
+    }
+    .groups[data-compact] .groupLink .roomMark { width: 36px; height: 36px; }
+    .groups[data-compact] .workspaceNav {
+        grid-template-columns: minmax(0, 1fr); justify-items: center;
+        max-height: none; margin-inline: 9px; overflow: visible;
+    }
+    .groups[data-compact] .workspaceNav a > span:last-child { display: none; }
+    .groups[data-compact] .workspaceNav svg { width: 20px; height: 20px; }
+}
+@media (min-width: 801px) and (max-height: 460px) {
+    .groups[data-compact] { overflow-y: auto; scrollbar-width: thin; }
+    .groups[data-compact] .conversationList { flex: none; overflow: visible; }
 }
 @media (min-width: 801px) and (max-width: 1100px) {
-    .shell[data-info-open='true'], .workspace[data-sidebar-open='false'] .shell[data-info-open='true'] { --room-groups-column: 0px; }
-    .shell[data-info-open='true'] .groups { visibility: hidden; overflow: hidden; }
+    .workspace[data-sidebar-open='true'] .shell[data-info-open='true'] { --room-groups-column: 0px; }
+    .workspace[data-sidebar-open='true'] .shell[data-info-open='true'] .groups { visibility: hidden; overflow: hidden; }
 }
 @media (max-width: 800px) {
     .desktopSidebarToggle { display: none; }

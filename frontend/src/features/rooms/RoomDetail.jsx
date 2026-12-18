@@ -48,16 +48,19 @@ const navigation = [
     ['tools', 'Tools', 'tools'],
 ];
 
-function RoomNavigation({ view, roomUrl, toolIsOpen, meetingLive, mobile = false }) {
+function RoomNavigation({ view, roomUrl, toolIsOpen, meetingLive, mobile = false, compact = false }) {
     return <nav className={mobile ? styles.mobileNav : styles.workspaceNav} aria-label="Room navigation"
         data-room-bottom-nav={mobile && view !== 'chat' ? '' : undefined}>
-        {navigation.filter(([id]) => mobile || id !== 'groups').map(([id, title, icon, shortTitle]) =>
-            <Link key={id} to={roomUrl(id)} aria-label={id === 'meeting' && meetingLive ? 'Meet, meeting is live' : title} preventScrollReset
-                data-meeting-live={id === 'meeting' && meetingLive ? 'true' : undefined}
+        {navigation.filter(([id]) => mobile || id !== 'groups').map(([id, title, icon, shortTitle]) => {
+            const live = id === 'meeting' && meetingLive;
+            const label = live ? 'Meet, meeting is live' : title;
+            return <Link key={id} to={roomUrl(id)} aria-label={label} title={compact ? label : undefined} preventScrollReset
+                data-meeting-live={live ? 'true' : undefined}
                 aria-current={view === id ? 'page' : id === 'tools' && toolIsOpen ? 'location' : undefined}>
                 <span className={styles.navIcon}><RoomIcon name={icon} size={18} /></span>
                 <span>{mobile ? shortTitle ?? title : title}</span>
-            </Link>)}
+            </Link>;
+        })}
     </nav>;
 }
 
@@ -95,7 +98,8 @@ function RoomWorkspace({ token }) {
     const { state: locationState } = useLocation();
     const navigate = useNavigate();
     const [dialog, setDialog] = useState(null);
-    const [sidebar, setSidebar] = useState(null);
+    const [sidebarPreference, setSidebarPreference] = useState(null);
+    const [documentSidebarOpen, setDocumentSidebarOpen] = useState(false);
     const workspaceRef = useRef(null);
     const content = useRef(null);
     const [pinRevision, setPinRevision] = useState(0);
@@ -226,15 +230,16 @@ function RoomWorkspace({ token }) {
     const videoRecordingId = view === 'videos' ? params.get('recording') : null;
     const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
     const loadingView = requested === 'chat' && params.has('group') ? 'chat' : requested === 'board' ? 'board' : view;
-    const sidebarView = documentOpen ? 'live-document' : view;
     const viewLabel = [...navigation, ...availableTools].find(([id]) => id === view)?.[1]
         || (view === 'settings' ? 'Room settings' : '');
     const fromRoomOverview = isMobile && locationState?.fromRoomOverview;
     const fromChats = isMobile && params.get('from') === 'chats';
     const chatBackView = fromRoomOverview ? 'overview' : 'groups';
     const roomFocus = Boolean(workspace ? view === 'chat' || documentOpen || meetingId : loadingView === 'chat' || meetingId);
-    const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
-    const sidebarLabel = sidebarOpen ? 'Hide sidebar' : 'Show sidebar';
+    const sidebarOpen = documentOpen ? documentSidebarOpen
+        : sidebarPreference ?? (view === 'chat' || navigation.some(([id]) => id === view));
+    const sidebarCompact = !isMobile && !documentOpen && !sidebarOpen;
+    const sidebarLabel = sidebarOpen ? (documentOpen ? 'Hide sidebar' : 'Collapse sidebar') : 'Expand sidebar';
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (room.effectivePermissions?.create_groups ?? (admin || room.settings.membersCanCreateGroups));
     const createDeadline = params.get('create') === '1';
@@ -339,7 +344,7 @@ function RoomWorkspace({ token }) {
                 </Link>
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
                     aria-label={sidebarLabel} title={sidebarLabel} aria-controls="room-sidebar" aria-expanded={sidebarOpen}
-                    onClick={() => setSidebar({ view: sidebarView, open: !sidebarOpen })}>
+                    onClick={() => documentOpen ? setDocumentSidebarOpen(open => !open) : setSidebarPreference(!sidebarOpen)}>
                     <SidebarIcon />
                 </button>
                 <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" aria-controls="room-info-panel"
@@ -364,9 +369,9 @@ function RoomWorkspace({ token }) {
                 </div>
             </header>
             <RoomConversations groups={workspace.groups} userId={room.userId}
-                selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)}
+                selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)} compact={sidebarCompact}
                 onNew={canCreate ? () => setDialog('new') : undefined}>
-                <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} meetingLive={!!workspace.meeting?.active} />
+                <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} meetingLive={!!workspace.meeting?.active} compact={sidebarCompact} />
                 <SidebarResizeHandle />
             </RoomConversations>
             <div className={styles.roomMain}>
