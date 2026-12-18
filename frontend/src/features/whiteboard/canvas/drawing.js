@@ -58,6 +58,10 @@ function lineWidth(element) {
 }
 
 function drawRawElement(ctx, element, cache = true, inkColor) {
+  if (element.tool === "sketch") {
+    for (const part of element.parts) drawRawElement(ctx, part, cache, inkColor);
+    return;
+  }
   const { points, tool, color } = element;
   if (!points?.length) return;
   ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
@@ -119,7 +123,7 @@ export function materializeElements(elements, cache = true) {
           object.masks.push({ element, x: -object.offset.x, y: -object.offset.y });
         }
       }
-    } else if (element.tool !== 'stroke-erase' && element.points?.length) {
+    } else if (element.tool !== 'stroke-erase' && (element.points?.length || element.tool === 'sketch')) {
       const object = { ...element, base: element, offset: { x: 0, y: 0 }, masks: [] };
       objects.push(object);
       if (element.id != null) byId.set(element.id, object);
@@ -193,6 +197,13 @@ export function elementBounds(element) {
     const box = elementBounds(element.base);
     return { left: box.left + element.offset.x, right: box.right + element.offset.x,
       top: box.top + element.offset.y, bottom: box.bottom + element.offset.y };
+  }
+  if (element.tool === "sketch" && !boundsCache.has(element)) {
+    const corners = element.parts.flatMap(part => {
+      const { left, top, right, bottom } = elementBounds(part);
+      return [{ x: left, y: top }, { x: right, y: bottom }];
+    });
+    boundsCache.set(element, getBounds(corners, 0));
   }
   if (!boundsCache.has(element)) {
     let points = element.tool === 'arrow'
