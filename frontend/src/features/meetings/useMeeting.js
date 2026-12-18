@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { roomSocket } from '../rooms/roomSocket';
 import { createPeerMedia } from './peerMedia';
 
+const SIGNAL_GRACE = 12_000;
 const OFF = { microphone: false, camera: false, sharing: false, hand: false };
 const CAMERA = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } };
 
@@ -81,7 +82,12 @@ export function useMeeting(token, id) {
         const pending = new Set();
         let current = { ...OFF };
         let media;
+        let mediaId;
+        let generation = 0;
+        let graceTimer;
+        const recoveries = new Map();
         let active = true;
+        let ended = false;
         let admitted = false;
         let started = false;
         let deviceRead = 0;
@@ -105,6 +111,7 @@ export function useMeeting(token, id) {
         }
 
         function stop(kind) {
+            cancelRecovery(kind);
             const track = local[kind];
             if (!track) return;
             delete local[kind];
@@ -139,14 +146,54 @@ export function useMeeting(token, id) {
             }));
         }
 
+        function cancelRecovery(kind) {
+            clearTimeout(recoveries.get(kind));
+            recoveries.delete(kind);
+        }
+
+        function recoverInput(kind, endedTrack, attempt = 0) {
+            if (!active || ended || local[kind] !== endedTrack) return;
+            if (kind === 'sharing' || pending.has(kind)) {
+                stop(kind);
+                return;
+            }
+            // Keep the toggle available to cancel recovery. Never reopen a
+            // screen share or silently substitute a different selected device.
+            const stillWanted = () => active && !ended && local[kind] === endedTrack && recoveries.has(kind);
+            const timer = setTimeout(async () => {
+                if (!stillWanted()) return;
+                try {
+                    const selection = preferences[kind];
+                    const track = await inputTrack(devices, kind, selection);
+                    if (!stillWanted()) {
+                        track.stop();
+                        return;
+                    }
+                    replaceTrack(kind, track);
+                    rememberInput(kind, selection, track);
+                    refreshDevices();
+                } catch (failure) {
+                    if (!stillWanted()) return;
+                    if (attempt < 2 && !['NotAllowedError', 'SecurityError'].includes(failure.name)) {
+                        recoverInput(kind, endedTrack, attempt + 1);
+                    } else {
+                        stop(kind);
+                        setError(mediaFailure(kind, failure));
+                    }
+                }
+            }, [350, 1000, 2500][attempt]);
+            recoveries.set(kind, timer);
+        }
+
         function replaceTrack(kind, track) {
+            cancelRecovery(kind);
             const old = local[kind];
             if (old) {
                 old.onended = null;
                 old.stop();
             }
             local[kind] = track;
-            track.onended = () => stop(kind);
+            track.onended = () => recoverInput(kind, track);
             current = { ...current, [kind]: true };
             syncMedia();
         }
@@ -159,7 +206,7 @@ export function useMeeting(token, id) {
 
         async function switchInput(kind, selection) {
             const old = local[kind];
-            if (!old || !admitted || pending.has(kind)) return;
+            if (!old || !admitted || pending.has(kind) || recoveries.has(kind)) return;
             setPending(kind, true);
             setError('');
             const { facingMode, deviceId } = old.getSettings();
@@ -228,7 +275,7 @@ export function useMeeting(token, id) {
         }
 
         function selectInput(kind, deviceId) {
-            if (!admitted || pending.has(kind)) return;
+            if (!admitted || pending.has(kind) || recoveries.has(kind)) return;
             const selection = deviceId ? { deviceId: { exact: deviceId } } : DEFAULT_INPUTS[kind];
             const track = local[kind];
             if (track && track.getSettings().deviceId !== deviceId) return switchInput(kind, selection);
@@ -286,15 +333,20 @@ export function useMeeting(token, id) {
         }
 
         function closePeers() {
+            clearTimeout(graceTimer);
+            graceTimer = undefined;
             media?.close();
             media = undefined;
-            admitted = false;
-            beforeJoin.length = 0;
+            mediaId = undefined;
             setStreams({});
             setPeerStates({});
         }
 
         function stopCall(message, retryable = false) {
+            ended = true;
+            admitted = false;
+            generation++;
+            beforeJoin.length = 0;
             closePeers();
             for (const kind of Object.keys(local)) stop(kind);
             socket.disconnect();
@@ -311,14 +363,19 @@ export function useMeeting(token, id) {
         };
 
         socket.on('connect', () => {
+            const attempt = ++generation;
             setConnection(started ? 'reconnecting' : 'connecting');
-            socket.timeout(8000).emit('meeting:join', { token, id, clientKey }, (timeout, result) => {
-                if (!active || !socket.connected) return;
+            socket.timeout(8000).emit('meeting:join', { token, id, clientKey, resumeId: mediaId }, (timeout, result) => {
+                if (!active || ended || !socket.connected || generation !== attempt) return;
                 if (timeout || !result?.ok) {
                     const retryable = Boolean(timeout || result?.status === 409);
                     stopCall(result?.error ?? 'Could not connect to the meeting. Try joining again.', retryable);
                     return;
                 }
+                clearTimeout(graceTimer);
+                graceTimer = undefined;
+                if (media && result.self !== mediaId) closePeers();
+                mediaId = result.self;
                 admitted = true;
                 started = true;
                 setSelf(result.self);
@@ -326,13 +383,17 @@ export function useMeeting(token, id) {
                 setMessages(result.messages);
                 setPresentation(result.presentation ?? null);
                 setBoardSocket(socket);
-                media = createPeerMedia({
+                media ??= createPeerMedia({
                     localId: result.self, iceServers: result.iceServers, tracks,
-                    signal: (to, data) => socket.connected && socket.emit('meeting:signal', { to, ...data }),
+                    signal: (to, data) => admitted && socket.connected && socket.emit('meeting:signal', { to, ...data }),
                     onMedia: (peer, stream) => setStreams(previous => ({ ...previous, [peer]: stream })),
                     onConnection: (peer, value) => setPeerStates(previous => ({ ...previous, [peer]: value })),
                 });
-                result.people.forEach(person => media.ensure(person.id));
+                const ids = new Set(result.people.map(person => person.id));
+                const keepPresent = previous => Object.fromEntries(Object.entries(previous).filter(([key]) => ids.has(key)));
+                setStreams(keepPresent);
+                setPeerStates(keepPresent);
+                media.reconcile(ids);
                 for (const handle of beforeJoin.splice(0)) handle();
                 syncStatus();
                 setConnection('connected');
@@ -341,7 +402,21 @@ export function useMeeting(token, id) {
             });
         });
         socket.on('disconnect', () => {
-            closePeers();
+            if (ended || !active) return;
+            ++generation;
+            admitted = false;
+            beforeJoin.length = 0;
+            if (!socket.active) {
+                stopCall('Disconnected from the meeting.', true);
+                return;
+            }
+            // Socket.IO can reconnect while the independent WebRTC links
+            // continue carrying media. Bound that window if access cannot be verified.
+            if (media && graceTimer === undefined) {
+                graceTimer = setTimeout(() => {
+                    stopCall('Meeting connection lost. Please join again.', true);
+                }, SIGNAL_GRACE);
+            }
             setConnection('reconnecting');
         });
         socket.on('connect_error', () => {
@@ -406,6 +481,7 @@ export function useMeeting(token, id) {
         socket.connect();
         return () => {
             active = false;
+            clearTimeout(graceTimer);
             controller.current = null;
             socket.removeAllListeners();
             socket.disconnect();

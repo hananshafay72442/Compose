@@ -25,6 +25,7 @@ from ..whiteboard.events import action_key, normalize
 
 NAMESPACE = "/meetings"
 PARTICIPANT_LIMIT = 8
+REJOIN_SECONDS = 12
 BOARD_ACTION_LIMIT = 800
 BOARD_POINT_LIMIT = 25_000
 LIFETIME = timedelta(hours=8)
@@ -40,6 +41,8 @@ class Participant:
     name: str
     client_key: str
     avatar: str | None
+    peer_id: str
+    interrupted: bool = False
     preview_at: float = 0
     hand: bool = False
     camera: bool = False
@@ -56,8 +59,9 @@ class Participant:
             raise RoomAccessError("Too many updates. Please wait a moment.", 429)
         self.tokens -= cost
 
-    def public(self, sid):
-        return {"id": sid, "userId": self.user_id, "name": self.name, "avatar": self.avatar,
+    def public(self):
+        return {"id": self.peer_id, "reconnecting": self.interrupted, "userId": self.user_id,
+                "name": self.name, "avatar": self.avatar,
                 "hand": self.hand, "camera": self.camera,
                 "microphone": self.microphone, "sharing": self.sharing}
 
@@ -97,16 +101,21 @@ def board_event(call, event, data, *, skip_sid=None):
     socketio.emit(f"board:{event}", data, namespace=NAMESPACE, to=call.board_channel, skip_sid=skip_sid)
 
 
+def detach_socket(call, sid):
+    socketio.server.leave_room(sid, call.channel, namespace=NAMESPACE)
+    socketio.server.leave_room(sid, call.board_channel, namespace=NAMESPACE)
+    board_event(call, "peer-left", {"peer": sid})
+
+
 def remove_connection(sid):
     call = connections.pop(sid, None)
     if call:
-        call.people.pop(sid, None)
-        socketio.server.leave_room(sid, call.channel, namespace=NAMESPACE)
-        socketio.server.leave_room(sid, call.board_channel, namespace=NAMESPACE)
-        board_event(call, "peer-left", {"peer": sid})
-        if call.presentation and call.presentation["presenter"] == sid:
+        person = call.people.pop(sid)
+        if not person.interrupted:
+            detach_socket(call, sid)
+        if call.presentation and call.presentation["presenter"] == person.peer_id:
             set_presentation(call, None)
-        emit(call, "left", sid)
+        emit(call, "left", person.peer_id)
 
 
 def set_presentation(call, presentation):
@@ -273,18 +282,29 @@ def join(payload):
             call = sessions[code] = Call(room.id, code, meeting.expires_at)
             if sweeper is None and not current_app.testing:
                 sweeper = socketio.start_background_task(expire_calls)
+        # Socket IDs change after a transport interruption. Only the original
+        # authenticated tab can resume the public ID used for WebRTC and pins.
+        resumed = None
         for peer, participant in list(call.people.items()):
-            if peer != sid and participant.user_id == user_id and participant.client_key == client_key:
+            if peer == sid or participant.user_id != user_id or participant.client_key != client_key:
+                continue
+            if payload.get("resumeId") != participant.peer_id:
                 remove_connection(peer)
+                continue
+            resumed = call.people.pop(peer)
+            connections.pop(peer, None)
+            if not resumed.interrupted:
+                detach_socket(call, peer)
+            resumed.interrupted = False
         if sid not in call.people and len(call.people) >= PARTICIPANT_LIMIT:
             raise RoomAccessError(f"This meeting has reached its {PARTICIPANT_LIMIT}-person limit.", 409)
         if connections.get(sid) is not call:
             remove_connection(sid)
-            participant = Participant(user_id, user.name, client_key, user.avatar)
+            participant = resumed or Participant(user_id, user.name, client_key, user.avatar, sid)
             call.people[sid] = participant
             connections[sid] = call
             join_room(call.channel)
-            socketio.emit("meeting:person", participant.public(sid), namespace=NAMESPACE,
+            socketio.emit("meeting:person", participant.public(), namespace=NAMESPACE,
                           to=call.channel, skip_sid=sid)
 
     # Admission is complete. Release the room row and call locks before requesting credentials.
@@ -294,7 +314,7 @@ def join(payload):
         if connections.get(sid) is not call or call.expires_at <= now():
             raise RoomAccessError("This meeting is no longer available.", 409)
         socketio.emit("board:available", {}, namespace=NAMESPACE, to=sid)
-        return {"self": sid, "people": [person.public(peer) for peer, person in call.people.items()],
+        return {"self": call.people[sid].peer_id, "people": [person.public() for person in call.people.values()],
                 "messages": list(call.messages), "presentation": call.presentation,
                 "iceServers": servers}
 
@@ -305,7 +325,7 @@ def in_call(cost):
         def wrapped(payload):
             with state_lock:
                 call = connections.get(request.sid)
-                if not call or call.expires_at <= now():
+                if not call or call.expires_at <= now() or call.people[request.sid].interrupted:
                     raise RoomAccessError("Join the meeting first.", 403)
                 person = call.people[request.sid]
                 person.consume(cost)
@@ -315,9 +335,13 @@ def in_call(cost):
 
 
 @in_call(1)
-def signal(call, _person, payload):
+def signal(call, person, payload):
     target = payload.get("to")
-    if not isinstance(target, str) or target == request.sid or target not in call.people:
+    if not isinstance(target, str) or target == person.peer_id:
+        return
+    recipient = next((sid for sid, peer in call.people.items()
+                      if peer.peer_id == target and not peer.interrupted), None)
+    if not recipient:
         return
     description = payload.get("description")
     candidate = payload.get("candidate")
@@ -338,7 +362,7 @@ def signal(call, _person, payload):
                                      "usernameFragment": username}}
     else:
         raise RoomAccessError("Invalid media update.")
-    emit(call, "signal", {"from": request.sid, **signal_data}, to=target)
+    emit(call, "signal", {"from": person.peer_id, **signal_data}, to=recipient)
 
 
 @in_call(4)
@@ -346,7 +370,7 @@ def status(call, person, payload):
     for key in ("hand", "camera", "microphone", "sharing"):
         if type(payload.get(key)) is bool:
             setattr(person, key, payload[key])
-    emit(call, "person", person.public(request.sid))
+    emit(call, "person", person.public())
 
 
 @in_call(10)
@@ -365,7 +389,7 @@ def chat(call, person, payload):
 def present(call, person, payload):
     view = payload.get("view")
     current = call.presentation
-    if current and current["presenter"] != request.sid:
+    if current and current["presenter"] != person.peer_id:
         raise RoomAccessError("Someone is already presenting a board.", 409)
     if view is None:
         if current:
@@ -381,7 +405,7 @@ def present(call, person, payload):
         if not room.whiteboard_enabled:
             raise RoomAccessError("Whiteboard is disabled in this room.", 403)
         board_id = find_board(room, payload.get("boardId")).id
-    set_presentation(call, {"id": token_hex(8), "presenter": request.sid, "name": person.name,
+    set_presentation(call, {"id": token_hex(8), "presenter": person.peer_id, "name": person.name,
                             "view": view, "boardId": board_id})
 
 
@@ -472,9 +496,25 @@ def clear_board(call, _person, payload):
     board_event(call, "cleared", {"generation": call.board_generation})
 
 
-def disconnect(*_args):
+def expire_interruption(sid, call):
+    socketio.sleep(REJOIN_SECONDS)
     with state_lock:
-        remove_connection(request.sid)
+        if connections.get(sid) is call and call.people[sid].interrupted:
+            remove_connection(sid)
+
+
+def disconnect(reason=None):
+    with state_lock:
+        sid = request.sid
+        call = connections.get(sid)
+        if call and reason in ("transport close", "transport error", "ping timeout"):
+            person = call.people[sid]
+            person.interrupted = True
+            board_event(call, "peer-left", {"peer": sid})
+            emit(call, "person", person.public())
+            socketio.start_background_task(expire_interruption, sid, call)
+        else:
+            remove_connection(sid)
 
 
 def register_meeting_events():

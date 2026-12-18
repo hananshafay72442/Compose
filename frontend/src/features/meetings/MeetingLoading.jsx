@@ -11,13 +11,6 @@ export function ParticipantLoadingTile() {
 
 export function MeetingLoading() {
     return <section className={styles.meeting} role="status" aria-label="Loading meeting" aria-busy="true">
-        <div className={styles.header} aria-hidden="true">
-            <div className={styles.identity}><SkeletonBar className={styles.meetingMark} width={42} height={42} /><SkeletonBar width={124} height={22} /></div>
-            <div className={styles.headerActions}><SkeletonBar width={44} height={44} shape="round" /><SkeletonBar width={68} height={44} shape="pill" /></div>
-        </div>
-        <div className={styles.tools} aria-hidden="true">
-            {[64, 108, 69].map(width => <SkeletonBar key={width} width={width} height={46} shape="control" />)}
-        </div>
         <div className={styles.body} aria-hidden="true">
             <div className={styles.tiles} data-count="1"><ParticipantLoadingTile /></div>
         </div>

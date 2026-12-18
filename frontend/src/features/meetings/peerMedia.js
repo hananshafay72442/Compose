@@ -1,5 +1,7 @@
 const CONNECTION_TIMEOUT = 15000;
 const DISCONNECT_GRACE = 3500;
+const MAX_RESTARTS = 3;
+const ANSWERER_TIMEOUT = CONNECTION_TIMEOUT * (MAX_RESTARTS + 1);
 
 export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, onConnection }) {
     const peers = new Map();
@@ -8,7 +10,11 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
         peer.queue = peer.queue.then(async () => {
             if (peer.pc.signalingState !== 'closed') await operation(peer.pc);
         }).catch(() => {
-            if (peer.pc.signalingState !== 'closed') onConnection(peer.id, 'failed');
+            if (peer.pc.signalingState === 'closed' || peer.pc.connectionState === 'connected') return;
+            if (localId < peer.id && peer.attempts < MAX_RESTARTS) {
+                onConnection(peer.id, 'disconnected');
+                watchConnection(peer, DISCONNECT_GRACE);
+            } else onConnection(peer.id, 'failed');
         });
     }
 
@@ -27,9 +33,10 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
     function recoverConnection(peer) {
         const { pc, id } = peer;
         if (pc.connectionState === 'connected' || pc.signalingState === 'closed') return;
-        if (localId < id && !peer.restarting && pc.remoteDescription && pc.signalingState === 'stable') {
-            // Only the original offerer retries, so two simultaneous ICE restarts cannot collide.
-            peer.restarting = true;
+        // Only the original offerer retries. Re-offer even when a previous
+        // answer was lost while the signaling socket was offline.
+        if (localId < id && peer.attempts < MAX_RESTARTS) {
+            peer.attempts++;
             onConnection(id, 'disconnected');
             offer(peer, { iceRestart: true });
             watchConnection(peer);
@@ -41,9 +48,9 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
     function ensure(id) {
         if (id === localId || peers.has(id) || typeof RTCPeerConnection === 'undefined') return peers.get(id);
         const pc = new RTCPeerConnection({ iceServers });
-        const peer = { id, pc, queue: Promise.resolve(), candidates: [], stream: new MediaStream() };
+        const peer = { id, pc, attempts: 0, queue: Promise.resolve(), candidates: [], stream: new MediaStream() };
         peers.set(id, peer);
-        watchConnection(peer, localId < id ? CONNECTION_TIMEOUT : CONNECTION_TIMEOUT * 2);
+        watchConnection(peer, localId < id ? CONNECTION_TIMEOUT : ANSWERER_TIMEOUT);
         pc.onicecandidate = ({ candidate }) => {
             if (candidate) signal(id, { candidate: candidate.toJSON() });
         };
@@ -53,13 +60,15 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
         };
         pc.onconnectionstatechange = () => {
             const state = pc.connectionState;
-            onConnection(id, state);
+            const retrying = state === 'failed' && (localId > id || peer.attempts < MAX_RESTARTS);
+            onConnection(id, retrying ? 'disconnected' : state);
             if (state === 'connected') {
                 clearTimeout(peer.timeout);
-                peer.restarting = false;
+                peer.attempts = 0;
             }
-            if (state === 'disconnected') watchConnection(peer, localId < id ? DISCONNECT_GRACE : CONNECTION_TIMEOUT * 2);
-            if (state === 'failed' && localId < id) recoverConnection(peer);
+            if (state === 'disconnected' || retrying) {
+                watchConnection(peer, localId < id ? DISCONNECT_GRACE : ANSWERER_TIMEOUT);
+            }
         };
         if (localId < id) {
             pc.addTransceiver('audio', { direction: 'sendrecv' });
@@ -74,6 +83,7 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
             await updateSenders(pc);
             const description = await pc.createOffer(options);
             await pc.setLocalDescription(description);
+            if (pc.signalingState === 'closed') return;
             signal(peer.id, { description: pc.localDescription.toJSON() });
         });
     }
@@ -94,15 +104,17 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
     }
 
     function receive({ from, description, candidate }) {
-        const peer = ensure(from);
+        const peer = peers.get(from);
         if (!peer) return;
         enqueue(peer, async pc => {
             if (description) {
+                if (description.type === 'answer' && pc.signalingState !== 'have-local-offer') return;
                 await pc.setRemoteDescription(description);
                 if (description.type === 'offer') {
                     for (const transceiver of pc.getTransceivers()) transceiver.direction = 'sendrecv';
                     await updateSenders(pc);
                     await pc.setLocalDescription(await pc.createAnswer());
+                    if (pc.signalingState === 'closed') return;
                     signal(from, { description: pc.localDescription.toJSON() });
                 }
                 for (const pending of peer.candidates.splice(0)) {
@@ -125,12 +137,25 @@ export function createPeerMedia({ iceServers, localId, signal, tracks, onMedia, 
         if (!peer) return;
         peers.delete(id);
         clearTimeout(peer.timeout);
+        peer.pc.onicecandidate = null;
+        peer.pc.ontrack = null;
         peer.pc.onconnectionstatechange = null;
         peer.pc.close();
     }
 
     return {
         ensure,
+        reconcile(ids) {
+            const present = new Set(ids);
+            for (const [id, peer] of peers) {
+                if (!present.has(id)) remove(id);
+                else if (peer.pc.connectionState !== 'connected') {
+                    peer.attempts = 0;
+                    watchConnection(peer, localId < id ? DISCONNECT_GRACE : ANSWERER_TIMEOUT);
+                }
+            }
+            present.forEach(ensure);
+        },
         receive,
         remove,
         update: () => peers.forEach(peer => enqueue(peer, updateSenders)),

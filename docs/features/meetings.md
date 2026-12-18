@@ -9,7 +9,9 @@ Starting a meeting creates an in-app alert for eligible room members. Device pus
 ## In the call
 
 - Join with camera and microphone off, then enable them when needed. The browser asks for permission. Where supported, choose the input device, switch cameras or share your screen.
-- Use meeting chat and raise your hand without leaving the call.
+- Start in the grid. Pin a tile or choose **More options** and **Speaker focus** to keep one person in view. Unpin to return to the grid. Participants, chat, meeting details and tools are on the bottom bar.
+- Raise your hand with the hand button or H in the call. Other participants hear a short chime once and see a hand on your tile. Lowering your hand or reconnecting does not repeat the sound. If your browser blocks audio, select **Enable call audio**.
+- A brief signaling interruption can reconnect the same tab for up to 12 seconds without tearing down healthy media. If your microphone or camera track ends unexpectedly, Compose tries to restore it up to three times. Turn the device off to cancel. Screen sharing always requires a fresh action.
 - Open the meeting whiteboard for temporary work. Present a room whiteboard where room access allows it. Visual Board and Tasks use normal room permissions and storage.
 
 ## What survives a restart

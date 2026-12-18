@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { createPeerMedia } from '../src/features/meetings/peerMedia.js';
 
-test('a stalled call retries once and waits for the matching ICE description', async context => {
+test('a stalled call bounds retries and waits for the matching ICE description', async context => {
     const originalPeer = globalThis.RTCPeerConnection;
     const originalStream = globalThis.MediaStream;
     globalThis.RTCPeerConnection = class {
@@ -59,6 +59,33 @@ test('a stalled call retries once and waits for the matching ICE description', a
     assert.deepEqual(pc.candidates, [candidate]);
     context.mock.timers.tick(15000);
     await setImmediate();
-    assert.equal(sent.length, 2);
-    assert.deepEqual(states, [['b', 'disconnected'], ['b', 'failed']]);
+    assert.equal(sent.length, 3);
+    // Even if the second answer is lost, make one final offer and stop.
+    context.mock.timers.tick(15000);
+    await setImmediate();
+    context.mock.timers.tick(15000);
+    await setImmediate();
+    assert.deepEqual(sent.map(([, { description }]) => description.sdp), ['initial', 'restart', 'restart', 'restart']);
+    assert.deepEqual(states.map(([, state]) => state), ['disconnected', 'disconnected', 'disconnected', 'failed']);
+
+    pc.connectionState = 'connected';
+    pc.onconnectionstatechange();
+    peer.reconcile(['a', 'b', 'c']);
+    await setImmediate();
+    assert.equal(peer.ensure('b').pc, pc);
+    assert.equal(sent.filter(([id]) => id === 'b').length, 4);
+    const other = peer.ensure('c').pc;
+    peer.reconcile(['a', 'b']);
+    assert.equal(other.signalingState, 'closed');
+    assert.notEqual(pc.signalingState, 'closed');
+
+    pc.connectionState = 'disconnected';
+    pc.onconnectionstatechange();
+    context.mock.timers.tick(3500);
+    await setImmediate();
+    assert.equal(sent.filter(([id]) => id === 'b').length, 5);
+    peer.close();
+    context.mock.timers.tick(60000);
+    await setImmediate();
+    assert.equal(sent.length, 6);
 });

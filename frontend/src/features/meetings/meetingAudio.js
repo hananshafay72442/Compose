@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { newlyRaised, playHandRaise } from './handRaise';
 
 export function playCallAudio(element, onBlocked) {
     const stream = element.srcObject;
@@ -13,7 +14,10 @@ export function playCallAudio(element, onBlocked) {
 const SPEECH_LEVEL = 0.018;
 const SPEECH_HOLD_MS = 220;
 
-export function useSpeaking(microphones) {
+export function useMeetingAudio(microphones, { people, self, connection }) {
+    const previousPeople = useRef(null);
+    const [chimeBlocked, setChimeBlocked] = useState(false);
+    const [announcement, setAnnouncement] = useState('');
     const context = useRef(null);
     const meters = useRef(new Map());
     const [speaking, setSpeaking] = useState(() => new Map());
@@ -31,6 +35,26 @@ export function useSpeaking(microphones) {
         const audio = getContext();
         if (audio && audio.state !== 'running') audio.resume().catch(() => {});
     }, [getContext]);
+
+    useEffect(() => {
+        if (connection !== 'connected') return;
+        // Warm the same audio context used by the voice meters, including
+        // calls where all microphones are initially muted.
+        const audio = getContext();
+        if (!audio) return;
+        const update = () => setChimeBlocked(audio.state === 'suspended');
+        audio.addEventListener('statechange', update);
+        update();
+        return () => audio.removeEventListener('statechange', update);
+    }, [connection, getContext]);
+
+    useEffect(() => {
+        const connected = connection === 'connected';
+        const raised = connected ? newlyRaised(previousPeople.current, people, self) : [];
+        previousPeople.current = connected ? people : null;
+        setAnnouncement(raised.map(person => person.name + ' raised a hand.').join(' '));
+        if (raised.length) playHandRaise(getContext());
+    }, [people, self, connection, getContext]);
 
     useEffect(() => {
         const active = meters.current;
@@ -93,5 +117,5 @@ export function useSpeaking(microphones) {
         };
     }, []);
 
-    return { speaking, resume };
+    return { speaking, resume, chimeBlocked, announcement };
 }

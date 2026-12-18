@@ -21,25 +21,31 @@ function ParticipantTile({ person, meeting, speaking, pinned, onPin, onFullscree
     const video = videoTrack(meeting, person);
     const micOn = mine ? meeting.status.microphone : person.microphone;
     const state = meeting.peerStates[person.id];
-    const fullscreenLabel = `Full screen: ${person.name}’s screen`;
+    const fullscreenLabel = 'Full screen for ' + person.name;
+    const unavailable = state === 'failed' || state === 'disconnected';
+    const reconnecting = person.reconnecting || state === 'disconnected';
 
-    return <article className={styles.tile} data-person={person.id} data-sharing={person.sharing}>
-        {video && <CallVideo track={video} visible={mine || person.camera || person.sharing} />}
+    return <article className={styles.tile} data-person={person.id} data-sharing={person.sharing} data-speaking={speaking}>
+        {video && <CallVideo track={video} visible={!unavailable && (mine || person.camera || person.sharing)} />}
         <CallAvatar person={person} speaking={speaking} />
+        {(unavailable || reconnecting) && <span className={styles.tileStatus} role="status">
+            {reconnecting ? 'Reconnecting…' : 'Media unavailable'}
+        </span>}
+        <div className={styles.tileIndicators}>
+            {person.hand && <span className={styles.handBadge} title="Hand raised" aria-label="Hand raised"><ControlIcon kind="hand" /></span>}
+            {!micOn ? <span title="Muted" aria-label="Muted"><ControlIcon kind="microphone" off /></span> :
+                speaking && <span className={styles.voiceBadge} title="Speaking" aria-label="Speaking"><ControlIcon kind="speaking" /></span>}
+        </div>
         <div className={styles.tileActions}>
             <PinParticipant person={person} pinned={pinned} onPin={onPin} />
-            {person.sharing && <button type="button" className={styles.tileButton} title={fullscreenLabel}
+            {(person.sharing || pinned) && <button type="button" className={styles.tileButton} title={fullscreenLabel}
                 aria-label={fullscreenLabel} onClick={() => onFullscreen(person.id)}>
                 <ControlIcon kind="expand" />
             </button>}
         </div>
         <div className={styles.tileLabel}>
-            <span>{person.name}</span>{mine && <span className={styles.selfTag}>You</span>}
-            {person.hand && <span title="Hand raised" aria-label="Hand raised"><ControlIcon kind="hand" /></span>}
-            {!micOn && <span title="Muted" aria-label="Muted"><ControlIcon kind="microphone" off /></span>}
+            <span>{mine ? 'You' : person.name}</span>
             {person.sharing && <span title="Sharing screen" aria-label="Sharing screen"><ControlIcon kind="sharing" /></span>}
-            {(state === 'failed' || state === 'disconnected') &&
-                <span className={styles.tileStatus}>{state === 'failed' ? 'Media unavailable' : 'Reconnecting media'}</span>}
         </div>
     </article>;
 }
@@ -48,7 +54,7 @@ export default function MeetingStage({ meeting, people, mainPerson, pinnedId, on
     const dialog = useRef(null);
     const fullscreenView = useRef(null);
     const [fullscreenId, setFullscreenId] = useState(null);
-    const fullscreenPerson = people.find(person => person.id === fullscreenId && person.sharing);
+    const fullscreenPerson = people.find(person => person.id === fullscreenId && (person.sharing || pinnedId === person.id));
     const fullscreenTrack = fullscreenPerson && videoTrack(meeting, fullscreenPerson);
     const focused = Boolean(mainPerson || toolOpen);
     const otherPeople = people.filter(person => person !== mainPerson);
@@ -92,7 +98,7 @@ export default function MeetingStage({ meeting, people, mainPerson, pinnedId, on
     }
 
     return <div className={styles.stage}>
-        <div className={styles.stageLayout} data-focused={focused} data-strip={focused && otherPeople.length > 0}>
+        <div className={styles.stageLayout} data-tool={toolOpen} data-focused={focused} data-strip={focused && otherPeople.length > 0}>
             <div className={styles.stageMain} hidden={!focused}>
                 {mainPerson && tile(mainPerson)}
                 {children}
@@ -104,11 +110,13 @@ export default function MeetingStage({ meeting, people, mainPerson, pinnedId, on
             </div>}
         </div>
         <dialog ref={dialog} className={styles.screenDialog} onClose={closeFullscreen}
-            aria-label={fullscreenPerson ? `${fullscreenPerson.name}’s shared screen` : 'Shared screen'}>
+            aria-label={fullscreenPerson?.name ?? 'Full screen'}>
             <div ref={fullscreenView} className={styles.fullscreenView}>
-                {fullscreenTrack && <CallVideo track={fullscreenTrack} visible />}
+                {fullscreenTrack && (fullscreenPerson.sharing || fullscreenPerson.camera)
+                    ? <CallVideo track={fullscreenTrack} visible />
+                    : fullscreenPerson && <CallAvatar person={fullscreenPerson} />}
                 <header className={styles.fullscreenHeader}>
-                    <span>{fullscreenPerson?.name} · Screen share</span>
+                    <span>{fullscreenPerson?.name}{fullscreenPerson?.sharing && ' is sharing a screen'}</span>
                     <button type="button" className={styles.tileButton} onClick={() => dialog.current.close()} aria-label="Exit full screen"
                         title="Exit full screen"><ControlIcon kind="collapse" /></button>
                 </header>

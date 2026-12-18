@@ -10,7 +10,7 @@ import RoomViewLoading, { BoardLoading } from '../rooms/RoomViewLoading';
 import MeetingControls, { ControlIcon, MeetingControl } from './MeetingControls';
 import { CallAudio } from './MeetingMedia';
 import MeetingStage, { PinParticipant } from './MeetingStage';
-import { playCallAudio, useSpeaking } from './meetingAudio';
+import { playCallAudio, useMeetingAudio } from './meetingAudio';
 import { useMeeting } from './useMeeting';
 import styles from './Meeting.module.css';
 
@@ -75,8 +75,9 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     const tab = selectedTab === 'saved' && !roomBoardEnabled ? 'call' : selectedTab;
     const presenting = !!presentation && presentation.presenter === meeting.self;
     const savedBoardId = Number(params.get('whiteboard')) || null;
-    const boardActive = tab === 'sketch' || tab === 'saved';
-    const toolsActive = tab === 'tasks' || tab === 'visual';
+    const [hiddenBoard, setHiddenBoard] = useState(null);
+    const [expanded, setExpanded] = useState(false);
+    const container = useRef(null);
     const [panel, setPanel] = useState(null);
     const sidebarId = useId();
     const presentationMenuId = useId();
@@ -111,7 +112,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         }
         return tracks;
     }, [meeting.people, meeting.self, meeting.localMedia.audio, meeting.streams]);
-    const { speaking, resume: resumeMeter } = useSpeaking(microphones);
+    const { speaking, resume: resumeMeter, announcement, chimeBlocked } = useMeetingAudio(microphones, meeting);
     const ready = meeting.connection === 'connected';
     const ended = meeting.connection === 'ended';
     const people = Object.values(meeting.people).map(person =>
@@ -125,12 +126,16 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     if (focus && !preferredPerson) setFocus(null);
     const mainPerson = tab === 'call' ? preferredPerson ??
         (!presentation ? screenPresenters.find(person => person.id !== meeting.self) ?? screenPresenters[0] : null) : null;
-    const stageTool = tab === 'call' ? (!mainPerson && presentation?.view) || null : tab;
+    const stageTool = tab === 'call' ? (!mainPerson && presentation?.id !== hiddenBoard && presentation?.view) || null : tab;
     const boardOnStage = stageTool === presentation?.view && (tab === 'call' || presenting) ? presentation : null;
     const [boardOpened, setBoardOpened] = useState(false);
     if (stageTool === 'sketch' && !boardOpened) setBoardOpened(true);
     const presentationCount = screenPresenters.length + Number(Boolean(presentation));
     const presentationLabel = sharingScreen || presenting ? 'You’re presenting' : 'Shared content';
+    const toolTitle = presentable[stageTool] ?? 'Tasks';
+    const presenter = meeting.people[boardOnStage?.presenter];
+    const spotlight = Boolean(mainPerson && !mainPerson.sharing && !panel && !presentationCount);
+    const panelTitle = panel === 'chat' ? 'Meeting chat' : panel === 'info' ? 'Meeting details' : `Participants (${people.length})`;
     const canPresent = view => !presentation || (presenting && view !== presentation.view);
     const canPresentBoard = Boolean(presentable[tab] && canPresent(tab));
     const presentBoardDisabled = !ready || presentationBusy || (tab === 'saved' && !savedBoardId);
@@ -144,6 +149,21 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         const timer = setTimeout(() => setCopied(false), 2000);
         return () => clearTimeout(timer);
     }, [copied]);
+
+    useEffect(() => {
+        const sync = () => setExpanded(document.fullscreenElement === container.current);
+        document.addEventListener('fullscreenchange', sync);
+        return () => document.removeEventListener('fullscreenchange', sync);
+    }, []);
+
+    async function toggleFullscreen() {
+        try {
+            if (expanded) await document.exitFullscreen();
+            else await container.current.requestFullscreen();
+        } catch {
+            setPresentationError('Full screen is unavailable in this browser.');
+        }
+    }
 
     async function end() {
         setBusy(true);
@@ -178,6 +198,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
 
     function selectPresentation(id) {
         presentationMenu.current?.hidePopover();
+        setHiddenBoard(null);
         setFocus(id ? { kind: 'screen', id } : null);
         openView('call');
     }
@@ -205,6 +226,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     }
 
     function openBoard(view) {
+        setHiddenBoard(null);
         openView(view);
         if (view !== 'saved' && ready && !presentationBusy && canPresent(view)) presentBoard(view);
     }
@@ -229,10 +251,17 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     }
 
     function chooseTool(view) {
-        if (view === 'sharing') meeting.toggle('sharing');
+        if (view === 'grid') {
+            setFocus(null);
+            setHiddenBoard(presentation?.id ?? null);
+            openView('call');
+        } else if (view === 'focus') {
+            const speaker = sorted.find(person => speaking.has(person.id)) ?? sorted[0];
+            if (speaker) togglePin(speaker.id);
+        } else if (view === 'sharing') meeting.toggle('sharing');
         else if (view === 'swap') meeting.switchCamera();
         else if (view === 'shortcuts') setShortcutsEnabled(enabled => !enabled);
-        else if (view === 'visual') return openBoard(view);
+        else if (presentable[view]) return openBoard(view);
         else return openView(view);
         setDialog(null);
     }
@@ -241,69 +270,67 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         blockedPlayers.forEach(element => playCallAudio(element, markPlaybackBlocked));
     }
 
-    return <section className={styles.meeting} aria-label="Room meeting" onClickCapture={resumeMeter} onKeyDownCapture={resumeMeter}>
-        <header className={styles.header}>
-            <div className={styles.identity}>
-                <span className={styles.meetingMark}><RoomIcon name="meeting" size={20} /></span>
-                <div className={styles.heading}>
-                    <h1>{room.roomName}</h1>
-                    {!ready && !ended && <span className={styles.connection} role="status">
-                        {meeting.connection === 'reconnecting' ? 'Reconnecting…' : 'Joining…'}
-                    </span>}
-                </div>
-            </div>
-            <div className={styles.headerActions}>
-                {!ended && <>
-                    {presentationCount > 0 && <MeetingControl kind="presentation" className={styles.presentationControl}
-                        label="Presentation controls" data-active popoverTarget={presentationMenuId} aria-haspopup="dialog">
-                        <ControlIcon kind="sharing" />
-                        <span className={styles.presentationLabel}>{presentationLabel}</span>
-                        {presentationCount > 1 && <span className={styles.presentationCount}>{presentationCount}</span>}
-                    </MeetingControl>}
-                    <span className={styles.srOnly} role="status">
-                        {presentationCount ? presentationLabel + (presentationCount > 1 ? `. ${presentationCount} presentations active.` : '.') : ''}
-                    </span>
-                    {presentationCount > 0 && <div ref={presentationMenu} id={presentationMenuId} popover="auto" role="dialog" tabIndex={-1}
-                        aria-labelledby={presentationMenuId + '-title'} className={styles.presentationMenu} onToggle={positionPresentationMenu}>
-                        <h2 id={presentationMenuId + '-title'}>Presentation controls</h2>
-                        {screenPresenters.map(person => <PresentationItem key={person.id} screen source="Screen share"
-                            title={person.id === meeting.self ? 'You’re presenting' : person.name}>
-                            {mainPerson?.id !== person.id && <button type="button" className={styles.presentationButton}
-                                aria-label={`View ${person.name}’s screen`}
-                                onClick={() => selectPresentation(person.id)}>View</button>}
-                            {person.id === meeting.self && <StopPresenting source="screen share" onClick={() => {
-                                presentationMenu.current?.hidePopover();
-                                meeting.toggle('sharing');
-                                shareControl.current?.focus({ preventScroll: true });
-                            }} />}
-                        </PresentationItem>)}
-                        {presentation && <PresentationItem title={presenting ? 'You’re presenting' : presentation.name + ' is presenting'}
-                            source={presentable[presentation.view]}>
-                            {!boardOnStage && <button type="button" className={styles.presentationButton}
-                                onClick={() => selectPresentation()}>View board</button>}
-                            {presenting && <StopPresenting source={presentable[presentation.view].toLowerCase()}
-                                disabled={!ready || presentationBusy} onClick={() => {
-                                    presentationMenu.current?.hidePopover();
-                                    presentBoard(null);
-                                }} />}
-                        </PresentationItem>}
-                    </div>}
-                    <MeetingControl kind="copy" label={copied ? 'Meeting link copied' : 'Copy meeting link'}
-                        className={styles.headerControl} data-active={copied} onClick={copyLink}>
-                        <RoomIcon name="link" size={19} />
-                    </MeetingControl>
-                    <span className={styles.srOnly} role="status">{copied ? 'Meeting link copied' : ''}</span>
-                    <MeetingControl kind="participants" label={(panel === 'people' ? 'Hide' : 'Show') + ' participants (' + people.length + ')'}
-                        className={styles.participantControl} aria-expanded={panel === 'people'} aria-controls={sidebarId}
-                        onClick={event => togglePanel('people', event.currentTarget)}>
-                        {people.length > 0 ? <span className={styles.participantAvatars} aria-hidden="true">
-                            {people.slice(0, 2).map(person => <ProfileAvatar key={person.id} avatar={person.avatar} name={person.name} />)}
-                        </span> : <RoomIcon name="people" size={19} />}
-                        <span className={styles.participantTotal}>{people.length}</span>
-                    </MeetingControl>
+    return <section className={styles.meeting} ref={container} data-spotlight={spotlight} aria-label="Room meeting"
+        onClickCapture={resumeMeter} onKeyDownCapture={resumeMeter}>
+        <span className={styles.srOnly} role="status">{announcement}</span>
+        {!ready && !ended && <span className={styles.connection} role="status">
+            {meeting.connection === 'reconnecting' ? 'Reconnecting…' : 'Joining…'}
+        </span>}
+        {!ended && (stageTool || presentationCount > 0 || expanded) && <header className={styles.header}>
+            <div className={styles.heading}>
+                {stageTool && <>
+                    {presenter && <ProfileAvatar avatar={presenter.avatar} name={presenter.name} />}
+                    {boardOnStage && <strong>{presenting ? 'You’re presenting' : boardOnStage.name + ' is presenting'}</strong>}
+                    <span>{toolTitle}</span>
                 </>}
             </div>
-        </header>
+            <div className={styles.headerActions}>
+                {stageTool && <button type="button" className={styles.backToCall} aria-label="Return to call" title="Return to call"
+                    onClick={() => chooseTool('grid')}><RoomIcon name="back" size={18} /><span>Call</span></button>}
+                {canPresentBoard && <button type="button" className={styles.presentBoard}
+                    aria-label="Present board to the meeting" title="Present board" disabled={presentBoardDisabled} onClick={() => presentBoard(tab)}>
+                    <ControlIcon kind="sharing" /> <span>Present board</span>
+                </button>}
+                {presentationCount > 0 && <MeetingControl kind="presentation" className={styles.presentationControl}
+                    label="Presentation controls" data-active popoverTarget={presentationMenuId} aria-haspopup="dialog">
+                    <ControlIcon kind="sharing" />
+                    <span className={styles.presentationLabel}>{presentationLabel}</span>
+                    {presentationCount > 1 && <span className={styles.presentationCount}>{presentationCount}</span>}
+                </MeetingControl>}
+                <span className={styles.srOnly} role="status">
+                    {presentationCount ? presentationLabel + (presentationCount > 1 ? `. ${presentationCount} presentations active.` : '.') : ''}
+                </span>
+                {presentationCount > 0 && <div ref={presentationMenu} id={presentationMenuId} popover="auto" role="dialog" tabIndex={-1}
+                    aria-labelledby={presentationMenuId + '-title'} className={styles.presentationMenu} onToggle={positionPresentationMenu}>
+                    <h2 id={presentationMenuId + '-title'}>Presentation controls</h2>
+                    {screenPresenters.map(person => <PresentationItem key={person.id} screen source="Screen share"
+                        title={person.id === meeting.self ? 'You’re presenting' : person.name}>
+                        {mainPerson?.id !== person.id && <button type="button" className={styles.presentationButton}
+                            aria-label={`View ${person.name}’s screen`}
+                            onClick={() => selectPresentation(person.id)}>View</button>}
+                        {person.id === meeting.self && <StopPresenting source="screen share" onClick={() => {
+                            presentationMenu.current?.hidePopover();
+                            meeting.toggle('sharing');
+                            shareControl.current?.focus({ preventScroll: true });
+                        }} />}
+                    </PresentationItem>)}
+                    {presentation && <PresentationItem title={presenting ? 'You’re presenting' : presentation.name + ' is presenting'}
+                        source={presentable[presentation.view]}>
+                        {!boardOnStage && <button type="button" className={styles.presentationButton}
+                            onClick={() => selectPresentation()}>View board</button>}
+                        {presenting && <StopPresenting source={presentable[presentation.view].toLowerCase()}
+                            disabled={!ready || presentationBusy} onClick={() => {
+                                presentationMenu.current?.hidePopover();
+                                presentBoard(null);
+                            }} />}
+                    </PresentationItem>}
+                </div>}
+                {(document.fullscreenEnabled || expanded) && <MeetingControl kind="fullscreen"
+                    label={expanded ? 'Exit full screen' : 'Full screen'} onClick={toggleFullscreen}>
+                    <ControlIcon kind={expanded ? 'collapse' : 'expand'} />
+                </MeetingControl>}
+            </div>
+        </header>}
         {link && <div className={styles.copyFallback}>
             <label>Meeting link <input value={link} readOnly onFocus={event => event.target.select()} /></label>
             <button type="button" onClick={() => setLink('')}>Close</button>
@@ -313,32 +340,11 @@ export default function Meeting({ token, meetingId, room, members, revision, can
             <Link className={styles.primary} to={backUrl}>Return to room</Link>
             {meeting.canRetry && <button type="button" onClick={meeting.reconnect}>Try joining again</button>}
         </div> : <>
-            <nav className={styles.tools} aria-label="Meeting view">
-                <button type="button" aria-pressed={tab === 'call'} onClick={() => openView('call')}>
-                    <RoomIcon name="meeting" size={18} /> <span>Call</span>
-                </button>
-                <button type="button" data-selected={boardActive} aria-haspopup={roomBoardEnabled ? 'dialog' : undefined}
-                    aria-pressed={roomBoardEnabled ? undefined : boardActive}
-                    disabled={!ready && !boardActive}
-                    onClick={() => roomBoardEnabled ? setDialog('whiteboard') : openBoard('sketch')}>
-                    <RoomIcon name="board" size={18} />
-                    <span>{!roomBoardEnabled && canPresent('sketch') ? 'Share whiteboard' : 'Whiteboard'}</span>
-                    {roomBoardEnabled && <RoomIcon name="down" size={13} />}
-                </button>
-                <button type="button" data-selected={toolsActive} aria-haspopup="dialog"
-                    disabled={!ready && !toolsActive} onClick={() => setDialog('tools')}>
-                    <RoomIcon name="tools" size={17} /> <span>Tools</span><RoomIcon name="down" size={13} />
-                </button>
-                {canPresentBoard && <button type="button" className={styles.presentBoard}
-                    aria-label="Present board to the meeting" disabled={presentBoardDisabled} onClick={() => presentBoard(tab)}>
-                    <ControlIcon kind="sharing" /> <span>Present board</span>
-                </button>}
-            </nav>
             {Object.entries(meeting.streams).map(([id, stream]) => {
                 const track = stream.getAudioTracks()[0];
                 return track && <CallAudio key={id} track={track} onBlocked={markPlaybackBlocked} />;
             })}
-            {blockedPlayers.size > 0 && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
+            {(blockedPlayers.size > 0 || chimeBlocked) && <div className={styles.playbackNotice}><button type="button" onClick={unmutePlayback}>Enable call audio</button></div>}
             {presentationError && <p className={styles.feedback} role="alert">{presentationError}</p>}
             <div ref={stageBody} className={styles.body} data-panel={!!panel}>
                 <MeetingStage meeting={meeting} people={sorted} mainPerson={mainPerson} pinnedId={pinnedId} onPin={togglePin}
@@ -360,9 +366,9 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                         </LazyPanel>
                     </div>}
                 </MeetingStage>
-                <aside className={styles.sidePanel} id={sidebarId} hidden={!panel} aria-label={panel === 'chat' ? 'Meeting chat' : 'Participants'}>
+                <aside className={styles.sidePanel} id={sidebarId} hidden={!panel} aria-label={panelTitle}>
                     <header>
-                        <h2>{panel === 'chat' ? 'Meeting chat' : `Participants (${people.length})`}</h2>
+                        <h2>{panelTitle}</h2>
                         <button className={styles.iconButton} type="button" onClick={closePanel} aria-label="Close meeting sidebar">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                                 <path d="m6 6 12 12M18 6 6 18" />
@@ -372,6 +378,13 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                     <div className={styles.panelContent} hidden={panel !== 'chat'}>
                         <MeetingChat messages={meeting.messages} userId={room.userId} ready={ready} send={meeting.send} open={panel === 'chat'} />
                     </div>
+                    {panel === 'info' && <div className={styles.details}>
+                        <strong>{room.roomName}</strong>
+                        <button type="button" onClick={copyLink}>
+                            <RoomIcon name="link" size={19} />{copied ? 'Meeting link copied' : 'Copy meeting link'}
+                        </button>
+                        <span className={styles.srOnly} role="status">{copied ? 'Meeting link copied' : ''}</span>
+                    </div>}
                     {panel === 'people' && <ul className={styles.people}>
                         {[...people].sort((a, b) => Number(b.hand) - Number(a.hand)).map(person =>
                             <li key={person.id}>
@@ -392,16 +405,20 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 </aside>
             </div>
             <MeetingControls meeting={meeting} ready={ready} sharingAvailable={sharingAvailable} shareControl={shareControl}
-                shortcutsEnabled={shortcutsEnabled && tab === 'call' && !stageTool} sidebarId={sidebarId} chatOpen={panel === 'chat'} unread={unread}
-                onChat={event => togglePanel('chat', event.currentTarget)}
+                shortcutsEnabled={shortcutsEnabled && tab === 'call' && !stageTool} sidebarId={sidebarId} panel={panel} unread={unread}
+                count={people.length} roomName={room.roomName} toolOpen={Boolean(stageTool)} onPanel={togglePanel}
+                onTools={() => setDialog('tools')} onMore={() => setDialog('more')}
                 onLeave={() => { setNotice(''); setDialog('leave'); }} />
-            {dialog === 'whiteboard' && <MeetingChoices title="Whiteboards" choices={boards.map(([view, name, description, icon]) =>
-                [view, view === 'sketch' && canPresent(view) ? 'Share meeting whiteboard' : name, description, icon])}
-                active={tab} onChoose={openBoard} onClose={() => setDialog(null)} />}
             {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={[
+                ...boards.filter(([view]) => view !== 'saved' || roomBoardEnabled).map(([view, name, description, icon]) =>
+                    [view, view === 'sketch' && canPresent(view) ? 'Share meeting whiteboard' : name, description, icon, !ready]),
                 ...tools.map(([view, name, description, icon]) => view === 'visual' && canPresent(view)
-                    ? [view, 'Share Visual Board', 'Show the room’s shared pins in the call.', icon]
+                    ? [view, 'Share Visual Board', 'Show the room’s shared pins in the call.', icon, !ready]
                     : [view, name, description, icon]),
+            ]} active={stageTool} onChoose={chooseTool} onClose={() => setDialog(null)} />}
+            {dialog === 'more' && <MeetingChoices title="More options" choices={[
+                ...(pinnedId || stageTool ? [['grid', 'Return to call', 'Clear your pin and return to the call.', 'meeting']] :
+                    [['focus', 'Speaker focus', 'Pin the current speaker. You can also pin any tile.', 'people', !people.length]]),
                 ...(sharingAvailable ? [['sharing', sharingScreen ? 'Stop screen sharing' : 'Share screen',
                     'Share a screen, window, or tab with the call.', 'sharing', !ready && !sharingScreen]] : []),
                 ...(meeting.canSwitchCamera ? [['swap', 'Switch camera', 'Use another camera on this device.',

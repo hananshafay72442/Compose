@@ -10,6 +10,7 @@ from app.models import PushSubscription, Room, RoomAlert, RoomAlertSetting, Room
 from app.models.messaging import utc_now
 from app.models.meetings import RoomMeeting
 from app.notifications.room_push import delivery_window, push_content
+from app.rooms import meetings
 from app.rooms.meetings import NAMESPACE, close_call
 
 
@@ -331,6 +332,59 @@ class RoomMeetingsTest(unittest.TestCase):
         self.assertEqual(self.board(new, 'join')['board']['elements'], [drawn['element']])
         self.assertFalse(self.board(new, 'history', generation=scope, key=key, active=False)['element']['active'])
         self.assertFalse(self.emit(old, 'chat', {'body': 'stale socket'})['ok'])
+
+    def test_interruption_preserves_hand_presentation_and_routes_to_new_socket(self):
+        code = self.start()
+        old, listener = self.call_socket(1), self.call_socket(2)
+        peer_id = self.connect_to(old, code)['self']
+        other_id = self.connect_to(listener, code)['self']
+        self.assertTrue(self.emit(old, 'status', {'hand': True, 'camera': True})['ok'])
+        self.assertTrue(self.emit(old, 'present', {'view': 'visual'})['ok'])
+        listener.get_received(NAMESPACE)
+        with patch.object(meetings, 'request', Mock(sid=peer_id)), patch.object(socketio, 'start_background_task') as timer:
+            meetings.disconnect('transport close')
+        self.assertTrue(meetings.connections[peer_id].people[peer_id].interrupted)
+        new = self.call_socket(1)
+        new.meeting_client_key = old.meeting_client_key
+        snapshot = self.emit(new, 'join', {'token': self.token, 'id': code, 'clientKey': new.meeting_client_key,
+                                          'resumeId': peer_id})
+        self.assertEqual(snapshot['self'], peer_id)
+        self.assertEqual(snapshot['presentation']['presenter'], peer_id)
+        self.assertEqual(len(snapshot['people']), 2)
+        person = next(p for p in snapshot['people'] if p['id'] == peer_id)
+        self.assertTrue(person['hand'] and person['camera'])
+        self.assertFalse(person['reconnecting'])
+        self.assertFalse(self.emit(old, 'status', {'hand': False})['ok'])
+        with patch.object(socketio, 'sleep'):
+            callback, *args = timer.call_args.args
+            callback(*args)
+        self.assertFalse(any(e['name'] == 'meeting:left' for e in listener.get_received(NAMESPACE)))
+        candidate = {'candidate': 'candidate:test', 'sdpMid': '0'}
+        new.get_received(NAMESPACE)
+        for source, target, sender, recipient in [(listener, peer_id, other_id, new), (new, other_id, peer_id, listener)]:
+            self.assertTrue(self.emit(source, 'signal', {'to': target, 'candidate': candidate})['ok'])
+            signal = next(e for e in recipient.get_received(NAMESPACE) if e['name'] == 'meeting:signal')
+            self.assertEqual(signal['args'][0]['from'], sender)
+        self.assertTrue(self.emit(new, 'present', {'view': None})['ok'])
+        new.disconnect(namespace=NAMESPACE)
+        left = next(e for e in listener.get_received(NAMESPACE) if e['name'] == 'meeting:left')
+        self.assertEqual(left['args'][0], peer_id)
+
+    def test_interruption_expires_and_cannot_be_claimed_by_another_user(self):
+        code = self.start()
+        owner, member = self.call_socket(1), self.call_socket(2)
+        peer_id = self.connect_to(owner, code)['self']
+        with patch.object(meetings, 'request', Mock(sid=peer_id)), patch.object(socketio, 'start_background_task') as timer:
+            meetings.disconnect('ping timeout')
+        snapshot = self.emit(member, 'join', {'token': self.token, 'id': code, 'clientKey': owner.meeting_client_key,
+                                             'resumeId': peer_id})
+        self.assertNotEqual(snapshot['self'], peer_id)
+        self.assertEqual(len(snapshot['people']), 2)
+        with patch.object(socketio, 'sleep'):
+            callback, *args = timer.call_args.args
+            callback(*args)
+        self.assertNotIn(peer_id, meetings.connections)
+        self.assertEqual(len(meetings.sessions[code].people), 1)
 
     def test_removal_and_archive_disconnect_attendees(self):
         code = self.start()
