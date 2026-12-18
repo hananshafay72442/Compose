@@ -12,12 +12,27 @@ from ..rooms.permissions import RoomAccessError, require_room
 from ..rooms.whiteboards import find_board, require_boards
 from ..rooms.workspace_routes import payload
 
-INSTRUCTIONS = """You draw whiteboard sketches. Return only JSON {"shapes":[...]}.
-Each shape is an array [tool,x1,y1,x2,y2,"#RRGGBB"]. Use line or arrow for endpoints,
-ellipse or rectangle for opposite bounding corners. For labels use ["text",x,y,"short label","#RRGGBB"].
-Canvas 600x400, origin top left, y increases downward. Use 1-32 shapes, clear outlines, dark
-contrasting colors on white. Keep labels under 32 characters, inside the canvas and separate.
-Represent diagrams with connected boxes and arrows. No code, prose or other tools."""
+INSTRUCTIONS = """Draw a recognizable whiteboard sketch of the user's request. Output only JSON {"shapes":[...]}.
+Use rows [tool,x1,y1,x2,y2,"#RRGGBB"]: line and arrow use endpoints, rectangle and ellipse use opposite corners.
+The arrowhead is at (x2,y2). Shapes have outlines only. Use ["text",x,y,"label","#RRGGBB"] for a short label
+with a top-left anchor. Canvas is 600x400, with x increasing right and y down. Keep a 30px margin.
+
+Objects: Center the subject and make it fill most of the canvas. Draw its silhouette and 2–4 features
+that make it recognizable. Join line segments at shared endpoints. Use ellipses for round details.
+Use a dark outline and up to two accent colors. Add text only when it helps explain the sketch.
+Diagrams: Arrange nodes in reading order with consistent spacing. Connect nodes at their borders and keep
+arrows out of labels. Use short labels under 24 characters and leave roughly 11px per character.
+For multi-object scenes, honor the requested positions and keep each object readable.
+
+Example for a sailboat:
+{"shapes":[["line",160,258,440,258,"#20304A"],["line",440,258,400,305,"#20304A"],
+["line",400,305,200,305,"#20304A"],["line",200,305,160,258,"#20304A"],
+["line",285,258,285,74,"#20304A"],["line",285,74,392,235,"#236CBA"],
+["line",392,235,285,235,"#236CBA"],["line",285,105,198,235,"#236CBA"],
+["line",198,235,285,235,"#236CBA"]]}
+
+Aim for 6–18 shapes for a simple sketch. Use at most 32. Before returning, check that the key features
+are present, related parts connect correctly, and every coordinate and label fits on the canvas."""
 TOOLS = ("line", "arrow", "rectangle", "ellipse", "text")
 budget = TokenBudget()
 
