@@ -165,6 +165,42 @@ class RoomMeetingsTest(unittest.TestCase):
         self.assertEqual(self.write(self.base + '/meeting/' + code, method='DELETE').status_code, 200)
         self.assertEqual(watcher.get_received()[-1]['name'], 'room:meeting')
 
+    def test_lobby_roster_counts_members_once_and_invalidates_on_changes(self):
+        watcher = socketio.test_client(self.app, flask_test_client=self.client,
+                                       auth={'csrfToken': self.headers()['X-CSRFToken']})
+        self.addCleanup(watcher.disconnect)
+        self.assertTrue(watcher.emit('room:join', {'token': self.token}, callback=True)['ok'])
+        code = self.start()
+        watcher.get_received()
+
+        def roster():
+            active = self.client.get(self.base + '/workspace').json['meeting']['active']
+            self.assertEqual(set(active), {'id', 'canEnd', 'participantIds'})
+            return active['participantIds']
+
+        def changes():
+            return [event['args'][0] for event in watcher.get_received() if event['name'] == 'room:meeting']
+
+        self.assertEqual(roster(), [])
+        owner, duplicate, member = self.call_socket(1), self.call_socket(1), self.call_socket(2)
+        self.assertTrue(self.connect_to(owner, code)['ok'])
+        self.assertEqual(changes(), [{'roster': True}])
+        self.assertTrue(self.connect_to(duplicate, code)['ok'])
+        self.assertEqual(changes(), [])
+        self.assertEqual(roster(), [1])
+        self.assertTrue(self.connect_to(member, code)['ok'])
+        self.assertEqual(roster(), [1, 2])
+        self.assertEqual(changes(), [{'roster': True}])
+        owner.disconnect(namespace=NAMESPACE)
+        self.assertEqual(roster(), [1, 2])
+        self.assertEqual(changes(), [])
+        duplicate.disconnect(namespace=NAMESPACE)
+        self.assertEqual(roster(), [2])
+        self.assertEqual(changes(), [{'roster': True}])
+        member.disconnect(namespace=NAMESPACE)
+        self.assertEqual(changes(), [{}])
+        self.assertIsNone(self.client.get(self.base + '/workspace').json['meeting']['active'])
+
     def test_last_leave_ends_meeting_and_updates_room(self):
         watcher = socketio.test_client(self.app, flask_test_client=self.client,
                                        auth={'csrfToken': self.headers()['X-CSRFToken']})

@@ -4,6 +4,8 @@
 
 Members can start a meeting in a project room. In a university room, the room owner or an admin starts it. Active, unsuspended room members can join. There is one active meeting per room, with up to eight participants. The host, owner or a room admin can end it for everyone. Leaving keeps the call open for anyone still in it. When the last participant leaves, the meeting ends automatically, even if that participant is a regular member. After leaving or when the meeting ends, you go straight to the room’s usual opening page.
 
+The lobby shows your avatar and device status before you join. The camera and microphone stay off until you turn them on in the call. While a meeting is live, **Join meeting** shows up in place of **Start meeting**. The count represents distinct participants, even when a member has two tabs open. Up to three profile avatars appear beside the count. The room's navigation, lobby illustration and controls follow your color and appearance settings.
+
 Starting a meeting creates an in-app alert for eligible room members. Device push also depends on the user's preferences, a registered subscription and browser permission. The meeting has to remain active for a queued push to be sent.
 
 ## In the call

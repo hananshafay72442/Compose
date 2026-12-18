@@ -170,7 +170,9 @@ function RoomWorkspace({ token }) {
                 if (socketOnline.current) setPinRevision(previous => previous + 1);
             });
         });
-        socket.on('room:meeting', async () => {
+        socket.on('room:meeting', async event => {
+            // Only the lobby renders the roster. Start/end updates still reach every view.
+            if (event?.roster && !workspaceRef.current?.hasAttribute('data-meeting-lobby')) return;
             await inFlight.current?.catch(() => {});
             refresh().catch(() => {});
         });
@@ -219,6 +221,7 @@ function RoomWorkspace({ token }) {
     }, [workspace, legacyEntry, params, view, group, navigate]);
 
     const meetingId = view === 'meeting' && /^[0-9a-f]{32}$/.test(params.get('meeting') ?? '') ? params.get('meeting') : null;
+    const inLobby = view === 'meeting' && !meetingId;
     const videoRecordingId = view === 'videos' ? params.get('recording') : null;
     const documentOpen = view === 'library' && /^[1-9]\d{0,9}$/.test(params.get('document') || '');
     const loadingView = requested === 'chat' && params.has('group') ? 'chat' : requested === 'board' ? 'board' : view;
@@ -230,10 +233,16 @@ function RoomWorkspace({ token }) {
     const chatBackView = fromRoomOverview ? 'overview' : 'groups';
     const roomFocus = Boolean(workspace ? view === 'chat' || documentOpen || meetingId : loadingView === 'chat' || meetingId);
     const sidebarOpen = sidebar?.view === sidebarView ? sidebar.open : !documentOpen && (view === 'chat' || navigation.some(([id]) => id === view));
+    const sidebarLabel = sidebarOpen ? 'Hide sidebar' : 'Show sidebar';
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (room.effectivePermissions?.create_groups ?? (admin || room.settings.membersCanCreateGroups));
     const createDeadline = params.get('create') === '1';
     const infoOpen = dialog === 'members' || dialog === 'settings' || (dialog === 'group' && view === 'chat' && Boolean(group));
+
+    useEffect(() => {
+        // Catch up on roster changes ignored while another room tool was open.
+        if (inLobby) refresh().catch(() => {});
+    }, [inLobby, refresh]);
 
     useEffect(() => {
         const viewport = window.visualViewport;
@@ -311,7 +320,7 @@ function RoomWorkspace({ token }) {
     if (error && !workspace) throw error;
 
     return <section className={styles.workspace} ref={workspaceRef} data-view={workspace ? view : loadingView} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}
-        data-mobile-room-focus={roomFocus ? '' : undefined}>
+        data-meeting-lobby={inLobby ? '' : undefined} data-mobile-room-focus={roomFocus ? '' : undefined}>
         {error && error.code !== 'network_error' && <div className={styles.errorBanner}>
             <RoomDataError error={error} retry={() => refresh().catch(() => {})} />
         </div>}
@@ -328,10 +337,9 @@ function RoomWorkspace({ token }) {
                     <RoomIcon name="back" />
                 </Link>
                 <button type="button" className={`${styles.iconButton} ${styles.desktopSidebarToggle}`}
-                    aria-controls="room-sidebar" aria-expanded={sidebarOpen}
+                    aria-label={sidebarLabel} title={sidebarLabel} aria-controls="room-sidebar" aria-expanded={sidebarOpen}
                     onClick={() => setSidebar({ view: sidebarView, open: !sidebarOpen })}>
-                    <RoomIcon name="sidebar" size={18} />
-                    <span>{sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}</span>
+                    <RoomIcon name="sidebar" size={22} />
                 </button>
                 <button type="button" className={styles.roomIdentity} aria-haspopup="dialog" aria-controls="room-info-panel"
                     aria-expanded={infoOpen && dialog !== 'group'} aria-label={`Room info for ${room.roomName}`} onClick={() => setDialog('members')}>
@@ -343,7 +351,7 @@ function RoomWorkspace({ token }) {
                     </span>
                 </button>
                 <div className={styles.roomControls}>
-                    <GlobalSearchButton className={styles.iconButton} />
+                    <GlobalSearchButton />
                     <button type="button" className={styles.inviteButton} aria-label="Invite to room"
                         aria-haspopup="dialog" title="Invite to room" onClick={() => setDialog('invite')}>
                         <RoomIcon name="invite" size={18} /><span>Invite</span>
@@ -354,7 +362,7 @@ function RoomWorkspace({ token }) {
                     <NotificationBell />
                 </div>
             </header>
-            <RoomConversations groups={workspace.groups} count={workspace.members.length} userId={room.userId}
+            <RoomConversations groups={workspace.groups} userId={room.userId}
                 selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)}
                 onNew={canCreate ? () => setDialog('new') : undefined}>
                 <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} meetingLive={!!workspace.meeting?.active} />
@@ -365,7 +373,7 @@ function RoomWorkspace({ token }) {
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view} fallback={<RoomViewLoading view={view} />}>
                         {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} roomUrl={roomUrl} />
-                            : view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting}
+                            : view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting} members={workspace.members}
                             meetingUrl={roomUrl(isMobile ? 'overview' : 'tools')}
                             backLabel={isMobile ? 'Back to room overview' : undefined} joinUrl={id => roomUrl('meeting', id)}
                             onStart={startMeeting} starting={startingMeeting} error={meetingError} />

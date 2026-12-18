@@ -26,10 +26,16 @@ export function MeetingLoading() {
 export function MeetingLobbyLoading() {
     return <div className={lobby.lobby} role="status" aria-label="Loading meeting lobby" aria-busy="true">
         <div className={lobby.panel} aria-hidden="true">
-            <div className={lobby.stage}><SkeletonBar className={lobby.art} width="min(100%, 344px)" height="auto" shape="control" /><div className={lobby.desktopPreview}><SkeletonBar width={140} height={20}/><SkeletonBar className={lobby.previewSkeleton} width="100%" height="auto" shape="control"/><div className={lobby.deviceStatus}><SkeletonBar width={110} height={34} shape="control"/><SkeletonBar width={90} height={34} shape="control"/></div></div></div>
+            <SkeletonBar className={lobby.previewSkeleton} width="100%" height="auto" />
             <div className={lobby.content}>
-                <SkeletonBar width={190} height={35} /><SkeletonBar width="86%" height={16} /><SkeletonBar width="66%" height={13} />
-                <div className={lobby.actions}><SkeletonBar width={120} height={44} shape="control" /><SkeletonBar width={152} height={44} shape="control" /></div>
+                <SkeletonBar width="88%" height={36} />
+                <div className="compose-skeleton-lines">
+                    <SkeletonBar width="95%" height={18} /><SkeletonBar width="65%" height={18} />
+                </div>
+                <div className={lobby.actions}>
+                    <SkeletonBar width="100%" height={54} shape="control" />
+                    <SkeletonBar width={147} height={20} />
+                </div>
             </div>
         </div>
     </div>;

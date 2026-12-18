@@ -118,6 +118,8 @@ def remove_connection(sid):
         emit(call, "left", person.peer_id)
         if not call.people:
             return call
+        if all(other.user_id != person.user_id for other in call.people.values()):
+            socketio.emit("room:meeting", {"roster": True}, to=f"workspace:{call.room_id}")
 
 
 def end_if_empty(call):
@@ -206,11 +208,20 @@ def meeting_status(room, member, role):
     meeting = db.session.get(RoomMeeting, room.id)
     if room.archived_at or (meeting and meeting.expires_at <= now()):
         meeting = None
-    return {
-        "canStart": can_start(room, role) and not is_suspended(room, member, role),
-        "active": {"id": meeting.code, "canEnd": not is_suspended(room, member, role) and (role in MODERATORS or member.user_id == meeting.host_id)}
-        if meeting else None,
-    }
+    suspended = is_suspended(room, member, role)
+    active = None
+    if meeting:
+        # Resolve profiles against the room's existing member list on the client.
+        # Tabs and reconnects keep a single entry. Never send peer IDs or device state.
+        with state_lock:
+            call = sessions.get(meeting.code)
+            participants = sorted({person.user_id for person in call.people.values()}) if call and not suspended else []
+        active = {
+            "id": meeting.code,
+            "canEnd": not suspended and (role in MODERATORS or member.user_id == meeting.host_id),
+            "participantIds": participants,
+        }
+    return {"canStart": can_start(room, role) and not suspended, "active": active}
 
 
 @rooms_bp.post("/<token>/meeting")
@@ -230,7 +241,7 @@ def start_meeting(token):
     meeting.code = token_hex(16)
     meeting.host_id = member.user_id
     meeting.expires_at = now() + LIFETIME
-    status = {"canStart": True, "active": {"id": meeting.code, "canEnd": True}}
+    status = {"canStart": True, "active": {"id": meeting.code, "canEnd": True, "participantIds": []}}
     room_id = room.id
     recipients = meeting_alerts(room, member.user_id, meeting.code)
     db.session.commit()
@@ -324,12 +335,15 @@ def join(payload):
             raise RoomAccessError(f"This meeting has reached its {PARTICIPANT_LIMIT}-person limit.", 409)
         if connections.get(sid) is not call:
             remove_connection(sid)
+            new_member = not resumed and all(person.user_id != user_id for person in call.people.values())
             participant = resumed or Participant(user_id, user.name, client_key, user.avatar, sid)
             call.people[sid] = participant
             connections[sid] = call
             join_room(call.channel)
             socketio.emit("meeting:person", participant.public(), namespace=NAMESPACE,
                           to=call.channel, skip_sid=sid)
+            if new_member:
+                socketio.emit("room:meeting", {"roster": True}, to=f"workspace:{call.room_id}")
 
     # Admission is complete. Release the room row and call locks before requesting credentials.
     db.session.rollback()

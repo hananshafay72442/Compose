@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { routePaths } from '../../app/routePaths';
 import composeQrMark from '../../brand/logo/icons/compose-black.svg?inline';
 import Modal from '../../components/Modal';
-import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
+import { trackConversationScroll } from './conversationScroll';
+import { RoomIcon, RoomMark } from './RoomIdentity';
 import styles from './RoomWorkspace.module.css';
 
 function matches(name, query) {
@@ -18,42 +19,33 @@ function Search({ label, value, onChange }) {
     </label>;
 }
 
-function formatActivity(value) {
-    const date = new Date(value);
-    const today = new Date();
-    return date.toLocaleString(undefined, date.toDateString() === today.toDateString()
-        ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
-}
-
-export default function RoomConversations({ groups, selected, count, userId, groupUrl, onNew, children }) {
+export default function RoomConversations({ groups, selected, userId, groupUrl, onNew, children }) {
     const [search, setSearch] = useState('');
     const visible = groups.filter(group => matches(group.name, search))
         .sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
-    return <aside className={styles.groups} id="room-sidebar" aria-label="Conversations">
+    return <aside className={styles.groups} id="room-sidebar" aria-label="Room sidebar">
+        {children}
         <div className={styles.groupHeading}>
             <h2>Conversations <span aria-label={`${groups.length} groups`}>{groups.length}</span></h2>
             {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
                 title="New group"><RoomIcon name="add" /></button>}
         </div>
         <Search label="Search groups" value={search} onChange={setSearch} />
-        <nav className={styles.conversationList} aria-label="Choose a group">
+        <nav ref={trackConversationScroll} className={styles.conversationList} aria-label="Choose a group">
             {visible.map(group => {
                 const last = group.lastMessage;
-                const preview = last ? `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}` : 'No messages yet';
+                const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}`;
                 return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset
                     aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
                     <RoomMark name={group.name} id={group.id} />
                     <span className={styles.groupText}>
-                        <span className={styles.groupName}><strong>{group.name}</strong>
-                            {last && <time dateTime={last.createdAt}>{formatActivity(last.createdAt)}</time>}</span>
-                        <span className={styles.groupPreview}>{preview}</span>
-                        <span className={styles.groupMembers}><RoomIcon name="people" size={14} /><MemberCount count={count} /></span>
+                        <strong className={styles.groupName}>{group.name}</strong>
+                        {last && <span className={styles.groupPreview}>{preview}</span>}
                     </span>
                 </Link>;
             })}
             {visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
         </nav>
-        {children}
     </aside>;
 }
 
