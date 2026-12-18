@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { routePaths } from '../../app/routePaths';
 import composeQrMark from '../../brand/logo/icons/compose-black.svg?inline';
@@ -19,34 +19,127 @@ function Search({ label, value, onChange }) {
     </label>;
 }
 
-export default function RoomConversations({ groups, selected, userId, groupUrl, onNew, compact, children }) {
+function ConversationList({ groups, search, selected, userId, groupUrl, onChoose }) {
+    const visible = groups.filter(group => matches(group.name, search));
+    return <nav ref={trackConversationScroll} className={styles.conversationList} aria-label="Choose a group">
+        {visible.map(group => {
+            const last = group.lastMessage;
+            const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}`;
+            return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset onClick={onChoose}
+                aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
+                <RoomMark name={group.name} id={group.id} />
+                <span className={styles.groupText}>
+                    <strong className={styles.groupName}>{group.name}</strong>
+                    {last && <span className={styles.groupPreview}>{preview}</span>}
+                </span>
+            </Link>;
+        })}
+        {visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
+    </nav>;
+}
+
+function ConversationPicker({ groups, selected, userId, groupUrl, onNew, onOpenLatest }) {
+    const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
-    const visible = groups.filter(group => compact || matches(group.name, search))
-        .sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
+    const pickerId = useId();
+    const root = useRef(null);
+    const trigger = useRef(null);
+    const picker = useRef(null);
+    const hovering = useRef(false);
+    const leaveTimer = useRef(null);
+
+    const dismiss = useCallback((restoreFocus = false) => {
+        clearTimeout(leaveTimer.current);
+        if (restoreFocus && picker.current?.contains(document.activeElement)) {
+            trigger.current?.focus({ preventScroll: true });
+        }
+        setOpen(false);
+        setSearch('');
+    }, []);
+
+    useEffect(() => () => clearTimeout(leaveTimer.current), []);
+    useEffect(() => {
+        if (!open) return;
+        function closeOutside(event) {
+            if (!root.current?.contains(event.target)) dismiss();
+        }
+        function closeOnEscape(event) {
+            if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open][aria-modal="true"]')) return;
+            event.preventDefault();
+            dismiss(true);
+        }
+        document.addEventListener('pointerdown', closeOutside);
+        document.addEventListener('keydown', closeOnEscape);
+        return () => {
+            document.removeEventListener('pointerdown', closeOutside);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [open, dismiss]);
+
+    return <div className={styles.quickConversations} ref={root}
+        onPointerEnter={event => {
+            if (event.pointerType === 'touch') return;
+            hovering.current = true;
+            clearTimeout(leaveTimer.current);
+            setOpen(true);
+        }}
+        onPointerLeave={() => {
+            hovering.current = false;
+            clearTimeout(leaveTimer.current);
+            leaveTimer.current = setTimeout(() => {
+                if (!picker.current?.contains(document.activeElement)) dismiss();
+            }, 180);
+        }}
+        onBlur={event => {
+            if (!hovering.current && !event.currentTarget.contains(event.relatedTarget)) dismiss();
+        }}>
+        <button type="button" ref={trigger} className={`${styles.iconButton} ${styles.quickChatButton}`}
+            aria-label="Conversations" aria-expanded={open} aria-controls={pickerId} aria-current={selected != null ? 'page' : undefined}
+            onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setOpen(true); }}
+            onKeyDown={event => {
+                if (event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                setOpen(true);
+                requestAnimationFrame(() => picker.current?.querySelector('input')?.focus());
+            }}
+            onClick={() => { dismiss(); onOpenLatest(groups[0]?.id); }}>
+            <RoomIcon name="chat" />
+        </button>
+        <section ref={picker} id={pickerId} className={styles.conversationPicker} hidden={!open} aria-labelledby={pickerId + '-title'}>
+            {open && <>
+                <div className={styles.groupHeading}>
+                    <h2 id={pickerId + '-title'}>Conversations</h2>
+                    {onNew && <button type="button" className={styles.addGroup} aria-label="New group" title="New group"
+                        onClick={() => { dismiss(true); onNew(); }}><RoomIcon name="add" /></button>}
+                    <button type="button" className={styles.closePicker} aria-label="Close conversations"
+                        onClick={() => dismiss(true)}>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                    </button>
+                </div>
+                <Search label="Search groups" value={search} onChange={setSearch} />
+                <ConversationList groups={groups} search={search} selected={selected} userId={userId}
+                    groupUrl={groupUrl} onChoose={() => dismiss(true)} />
+            </>}
+        </section>
+    </div>;
+}
+
+export default function RoomConversations({ groups, selected, userId, groupUrl, onNew, onOpenLatest, compact, children }) {
+    const [search, setSearch] = useState('');
+    const ordered = [...groups].sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
 
     return <aside className={styles.groups} id="room-sidebar" aria-label="Room sidebar" data-compact={compact || undefined}>
-        {(!compact || onNew) && <div className={styles.groupHeading}>
-            {!compact && <h2>Conversations <span aria-label={`${groups.length} groups`}>{groups.length}</span></h2>}
-            {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
-                title="New group"><RoomIcon name="add" /></button>}
-        </div>}
-        {!compact && <Search label="Search groups" value={search} onChange={setSearch} />}
-        <nav ref={trackConversationScroll} className={styles.conversationList} aria-label="Choose a group">
-            {visible.map(group => {
-                const last = group.lastMessage;
-                const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}`;
-                return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset
-                    aria-label={compact ? group.name : undefined} title={compact ? group.name : undefined}
-                    aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
-                    <RoomMark name={group.name} id={group.id} />
-                    {!compact && <span className={styles.groupText}>
-                        <strong className={styles.groupName}>{group.name}</strong>
-                        {last && <span className={styles.groupPreview}>{preview}</span>}
-                    </span>}
-                </Link>;
-            })}
-            {!compact && visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
-        </nav>
+        {compact ? <ConversationPicker groups={ordered} selected={selected} userId={userId} groupUrl={groupUrl}
+            onNew={onNew} onOpenLatest={onOpenLatest} /> : <>
+            <div className={styles.groupHeading}>
+                <h2>Conversations <span aria-label={`${groups.length} groups`}>${groups.length}</span></h2>
+                {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
+                    title="New group"><RoomIcon name="add" /></button>}
+            </div>
+            <Search label="Search groups" value={search} onChange={setSearch} />
+            <ConversationList groups={ordered} search={search} selected={selected} userId={userId} groupUrl={groupUrl} />
+        </>}
         {children}
     </aside>;
 }

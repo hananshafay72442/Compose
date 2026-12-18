@@ -102,6 +102,7 @@ function RoomWorkspace({ token }) {
     const [documentSidebarOpen, setDocumentSidebarOpen] = useState(false);
     const workspaceRef = useRef(null);
     const content = useRef(null);
+    const latestChat = useRef(null);
     const [pinRevision, setPinRevision] = useState(0);
     const [error, setError] = useState(null);
     const [meetingError, setMeetingError] = useState('');
@@ -239,11 +240,20 @@ function RoomWorkspace({ token }) {
     const sidebarOpen = documentOpen ? documentSidebarOpen
         : sidebarPreference ?? (view === 'chat' || navigation.some(([id]) => id === view));
     const sidebarCompact = !isMobile && !documentOpen && !sidebarOpen;
+    const activeChatId = view === 'chat' ? group.id : null;
+    const chatStorageKey = room ? `compose.last-room-chat:${room.userId}:${room.id}` : null;
     const sidebarLabel = sidebarOpen ? (documentOpen ? 'Hide sidebar' : 'Collapse sidebar') : 'Expand sidebar';
     const admin = room?.role === 'owner' || room?.role === 'admin';
     const canCreate = room && !room.archived && (room.effectivePermissions?.create_groups ?? (admin || room.settings.membersCanCreateGroups));
     const createDeadline = params.get('create') === '1';
     const infoOpen = dialog === 'members' || dialog === 'settings' || (dialog === 'group' && view === 'chat' && Boolean(group));
+
+    useEffect(() => {
+        if (!chatStorageKey || activeChatId == null) return;
+        const id = String(activeChatId);
+        latestChat.current = { key: chatStorageKey, id };
+        try { localStorage.setItem(chatStorageKey, id); } catch { /* Keep the last chat in memory for this room visit. */ }
+    }, [chatStorageKey, activeChatId]);
 
     useEffect(() => {
         // Catch up on roster changes ignored while another room tool was open.
@@ -282,6 +292,15 @@ function RoomWorkspace({ token }) {
 
     function openView(next, id) {
         navigate(roomUrl(next, id), { preventScrollReset: true });
+    }
+
+    function openLatestChat(fallback) {
+        let id = latestChat.current?.key === chatStorageKey ? latestChat.current.id : null;
+        try { id = localStorage.getItem(chatStorageKey) ?? id; } catch { /* Use the last chat from this room visit. */ }
+        const remembered = workspace.groups.find(item => String(item.id) === id);
+        const groupId = remembered?.id ?? fallback;
+        if (groupId == null) setSidebarPreference(true);
+        openView(groupId == null ? 'groups' : 'chat', groupId);
     }
 
     const refreshActivity = useCallback(async () => {
@@ -369,8 +388,8 @@ function RoomWorkspace({ token }) {
                 </div>
             </header>
             <RoomConversations groups={workspace.groups} userId={room.userId}
-                selected={view === 'chat' ? group.id : null} groupUrl={id => roomUrl('chat', id)} compact={sidebarCompact}
-                onNew={canCreate ? () => setDialog('new') : undefined}>
+                selected={activeChatId} groupUrl={id => roomUrl('chat', id)} compact={sidebarCompact}
+                onOpenLatest={openLatestChat} onNew={canCreate ? () => setDialog('new') : undefined}>
                 <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} meetingLive={!!workspace.meeting?.active} compact={sidebarCompact} />
                 <SidebarResizeHandle />
             </RoomConversations>
