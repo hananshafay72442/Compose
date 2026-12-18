@@ -45,6 +45,7 @@ function DashboardShell() {
     const roomOpen = Boolean(roomMatch && !['new', 'join'].includes(roomMatch.params.token));
     const focused = Boolean(inbox || roomOpen);
     const sidebarExpanded = desktopExpanded && !mobile && !focused;
+    const toggleLabel = sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar';
     const { pathname } = useLocation();
     const tabPager = mobile && mobileTabs.some(tab => tab.to === pathname);
     const main = useRef(null);
@@ -55,19 +56,19 @@ function DashboardShell() {
     return (
         <div className={`${styles.layout} ${focused ? styles.focused : ''} ${dashboardHome ? styles.dashboardViewport : ''}`}
             data-sidebar-expanded={sidebarExpanded} data-mobile-room={mobile && roomOpen ? '' : undefined}>
-            {!focused && (mobile ? <MobileHeader /> : <>
-                <div className={styles.sidebarControls}>
-                    <DashboardBrand />
-                    <button className={styles.control} type="button" aria-controls="dashboard-sidebar"
-                        aria-label={sidebarExpanded ? 'Hide sidebar' : 'Show sidebar'} aria-expanded={sidebarExpanded}
-                        onClick={() => setDesktopExpanded(expanded => !expanded)}>
-                        <SidebarIcon />
-                    </button>
+            {!focused && (mobile ? <MobileHeader /> : (
+                <div className={styles.sidebarSlot}>
+                    <div className={styles.sidebarControls}>
+                        <DashboardBrand />
+                        <button className={styles.control} type="button" aria-controls="dashboard-sidebar"
+                            aria-label={toggleLabel} title={toggleLabel} aria-expanded={sidebarExpanded}
+                            onClick={() => setDesktopExpanded(expanded => !expanded)}>
+                            <SidebarIcon />
+                        </button>
+                    </div>
+                    <Sidebar user={user} className={styles.desktopSidebar} collapsed={!sidebarExpanded} />
                 </div>
-                <div className={styles.sidebarSlot} id="dashboard-sidebar" inert={!sidebarExpanded} aria-hidden={!sidebarExpanded}>
-                    <Sidebar user={user} className={styles.desktopSidebar} />
-                </div>
-            </>)}
+            ))}
 
             {!focused && !mobile && <Topbar showNotifications={!dashboardHome} />}
             <a href="#dashboard-main" className={styles.skipLink}>Skip to content</a>
@@ -83,8 +84,9 @@ function DashboardShell() {
 
 function DashboardBrand() {
     return (
-        <Link className={styles.control} to="/" aria-label="Compose home">
-            <ComposeIcon />
+        <Link className={`${styles.control} ${styles.brand}`} to="/" aria-label="Compose home" title="Compose home">
+            <ComposeIcon animated={false} />
+            <span>Compose</span>
         </Link>
     );
 }

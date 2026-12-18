@@ -178,12 +178,14 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
           title={!admin && selectedMessages.some(message => message.senderId !== room.userId) ? 'You can delete your own messages' : undefined}
           onClick={() => setBatch({ action: 'delete', messages: selectedMessages })}>Delete</button>
       </div>}
-      <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
-        error={chat.error} userId={room.userId} currentUserName={account?.user?.name} currentUserAvatar={account?.user?.avatar}
-        selection={selection} onSelect={toggleSelected} selectionDisabled={Boolean(batch)} jumpToId={focus} jumpRequest={jumpRequest}
-        onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
-        canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
-        onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
+      <div className="rm-wallpaper">
+        <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
+          error={chat.error} userId={room.userId} currentUserName={account?.user?.name} currentUserAvatar={account?.user?.avatar}
+          selection={selection} onSelect={toggleSelected} selectionDisabled={Boolean(batch)} jumpToId={focus} jumpRequest={jumpRequest}
+          onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
+          canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
+          onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
+      </div>
       {!canSend && <p className="rm-notice" role="status">{restriction} {!room.archived && !room.suspended && <Link to="?view=settings&section=permissions">Request access</Link>}</p>}
       {canSend && room.effectivePermissions?.upload_files === false && <p className="rm-notice"><Link to="?view=settings&section=permissions">Request file upload access</Link></p>}
       {!selection && <MessageInput room={room} group={group} onShared={message => { chat.receiveMessage(message); onWorkspaceChange?.(); }} disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}

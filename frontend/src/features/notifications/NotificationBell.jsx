@@ -33,7 +33,7 @@ export default function NotificationBell({ placement = 'top' }) {
         <Link {...pageLink} className={`${styles.bell} ${styles.mobileBell}`}><NotificationIcon />
             {unread > 0 && <span>{count}</span>}
         </Link>
-        <div className={styles.desktopBell}>
+        <div className={styles.desktopBell} data-placement={placement}>
             <button ref={trigger} type="button" className={styles.bell} aria-label={label}
                 aria-expanded={open} aria-controls="notification-inbox" onClick={() => { setOpen(!open); if (!open) refresh(); }}>
                 <NotificationIcon />{unread > 0 && <span>{count}</span>}

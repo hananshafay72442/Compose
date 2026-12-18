@@ -9,6 +9,7 @@ const palettes = [['violet','Violet'],['cobalt','Cobalt'],['green','Pine green']
 export default function AppearanceSettings() {
     const [theme,setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
     const [palette,setPalette] = useState(() => document.documentElement.dataset.palette || 'violet');
+    const [wallpaper, setWallpaper] = useState(() => document.documentElement.dataset.wallpaper || 'doodles');
     return <section className={styles.card + ' ' + appearanceStyles.mobileAppearance}>
         <h2>Appearance</h2>
         <label className={styles.toggle}>
@@ -21,6 +22,11 @@ export default function AppearanceSettings() {
                 <span aria-hidden="true" style={{background:'var(--swatch-' + value + ')'}} />{label}{palette === value ? ' ✓' : ''}
             </button>)}</div>
         </div>
+        <label className={styles.toggle}>
+            <span><strong>Chat doodles</strong><small>Show a campus pattern behind messages.</small></span>
+            <Switch aria-label="Chat doodles" checked={wallpaper === 'doodles'}
+                onChange={event => changeAppearance(event.currentTarget, 'wallpaper', event.target.checked ? 'doodles' : 'plain', setWallpaper)} />
+        </label>
         <p className={styles.hint}>Appearance is saved on this device.</p>
     </section>;
 }

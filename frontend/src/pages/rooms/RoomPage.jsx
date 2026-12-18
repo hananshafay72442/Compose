@@ -23,7 +23,7 @@ function ActiveRoomMembers({ presence }) {
     const extra = count - members.length;
     const names = members.map(member => member.name).join(', ');
     const label = `${count} active ${count === 1 ? 'member' : 'members'}: ${names}${extra > 0 ? ` and ${extra} more` : ''}`;
-    return <span className={styles.activeMembers} role="img" aria-label={label}>
+    return <span className={styles.activeMembers} role="img" aria-label={label} title={label}>
         {members.map(member => <ProfileAvatar key={member.id} avatar={member.avatar} name={member.name} className={styles.memberAvatar} />)}
         {extra > 0 && <span className={styles.extraMembers} aria-hidden="true">+{extra}</span>}
     </span>;
@@ -75,7 +75,7 @@ function RoomsLoading({ mobile }) {
         </li>)}</ul> : <div className={styles.grid}>{[72, 56, 63, 68, 49, 64].map(width => <div className={styles.card} key={width}>
             <div className={styles.cardSurface}>
                 <div className={styles.cardHeader}>
-                    <SkeletonBar width={30} height={30} /><SkeletonBar width={56} height={16} shape="pill" />
+                    <SkeletonBar width={44} height={44} /><SkeletonBar className={styles.badge} width={56} height={16} shape="pill" />
                     <SkeletonBar className={styles.roomRole} width={37} height={10} />
                 </div>
                 <div className={styles.roomIdentity}><SkeletonBar width={width + '%'} height={19} /></div>
@@ -186,7 +186,7 @@ export default function RoomPage({ mobile = false }) {
                                 <div className={styles.meta}>
                                     <span className={styles.presenceSummary}>
                                         <ActiveRoomMembers presence={room.activeMembers} />
-                                        <span className={styles.counts}><span>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>{room.activeMembers?.count > 0 && <span>{room.activeMembers.count} active now</span>}</span>
+                                        <span>{room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
                                     </span>
                                     <span className={styles.roomOpen}>Open room <svg className={styles.enterArrow} viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></span>
                                 </div>

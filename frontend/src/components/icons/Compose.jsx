@@ -10,16 +10,18 @@ const panels = [
     { d: 'm3 12 2-2 2 1h3l1-1 2 2-2 2H6Z', fill: 'var(--brand-base, #9182f5)' },
 ];
 
-export default function ComposeIcon() {
+export default function ComposeIcon({ animated = true }) {
     const id = useId();
+    const faces = panels.map(({ d, fill }) => <path key={d} d={d} fill={fill} />);
+    if (!animated) {
+        return <svg viewBox={viewBox} width="34" height="34" aria-hidden="true">{faces}</svg>;
+    }
     return (
         <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width="28" height="28"
             className="cp-dashboard-icon" role="img" aria-label="Compose">
             <title>Compose</title>
             <g className="cp-sweep-solid">
-                <g className="cp-faces">
-                    {panels.map(({ d, fill }) => <path key={d} d={d} fill={fill} />)}
-                </g>
+                <g className="cp-faces">{faces}</g>
             </g>
             <g className="cp-idle-particles" transform="translate(1.6 .64) scale(.123 .136)" aria-hidden="true"
                 dangerouslySetInnerHTML={{ __html: idleParticles }} />

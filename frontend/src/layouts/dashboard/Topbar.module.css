@@ -1,11 +1,17 @@
 .topbar {
     position: absolute;
-    inset-block-start: 18px;
-    inset-inline-end: 32px;
+    inset-block-start: 10px;
+    inset-inline-end: clamp(16px, 2.5vw, 32px);
     z-index: 10;
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: clamp(12px, 2.5vw, 48px);
-    width: min(576px, calc(100% - var(--sidebar-width) - 64px));
+    gap: 12px;
+}
+
+.topbar > button:not(:last-child)::after {
+    content: '';
+    height: 22px;
+    margin-inline-start: 10px;
+    border-inline-end: 1px solid var(--border);
 }

@@ -8,6 +8,9 @@
         if (localStorage.getItem('compose-theme') === 'dark') {
           document.documentElement.dataset.theme = 'dark';
         }
+        if (localStorage.getItem('compose-wallpaper') === 'plain') {
+          document.documentElement.dataset.wallpaper = 'plain';
+        }
         const palette = localStorage.getItem('compose-palette');
         if (palette === 'cobalt' || palette === 'green') {
           document.documentElement.dataset.palette = palette;

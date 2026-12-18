@@ -51,9 +51,46 @@
 .rm-error, .rm-composer-error {
   margin: 0; padding: 8px 23px; color: var(--message-error); background: var(--message-error-surface); font-size: .86rem;
 }
-.rm-timeline { overscroll-behavior: contain; overflow-anchor: none; flex: 1; min-height: 0; overflow: auto; position: relative; background:
-  radial-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px) 0 0 / 19px 19px,
-  var(--surface-tinted); border-block: 1px solid var(--border); }
+/* Keep the artwork outside the scroll layer so loading older messages
+   never resizes the pattern or shifts the reader's position. */
+.rm-wallpaper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--surface-tinted);
+  border-block: 1px solid var(--border);
+}
+.rm-timeline {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+@media (forced-colors: none) {
+  :root:not([data-wallpaper="plain"]) .rm-wallpaper {
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
+  @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+    :root:not([data-wallpaper="plain"]) .rm-wallpaper::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: var(--accent);
+      opacity: .14;
+      -webkit-mask: url("./campus-doodles.svg") 0 0 / 720px 480px repeat;
+      mask: url("./campus-doodles.svg") 0 0 / 720px 480px repeat;
+    }
+    :root[data-theme="dark"]:not([data-wallpaper="plain"]) .rm-wallpaper::before { opacity: .11; }
+  }
+  :root:not([data-wallpaper="plain"]) .rm-message--mine .rm-bubble {
+    background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  }
+}
 .rm-empty {
   display: grid; justify-items: center; align-content: center; gap: 8px;
   box-sizing: border-box; height: 100%; color: var(--text-muted); text-align: center;
@@ -68,7 +105,7 @@
 .rm-message-content { display: grid; gap: 4px; min-width: 0; }
 .rm-message--mine .rm-message-content { justify-items: end; }
 .rm-message-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border: 1px solid var(--accent-border); border-radius: 50%; background: var(--accent-tint); color: var(--accent-strong); font-size: 12px; font-weight: 700; line-height: 1; user-select: none; }
-.rm-message-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; color: var(--text-muted); font-size: .76rem; }
+.rm-message-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; color: var(--text-label); font-size: .76rem; }
 .rm-message-meta strong { color: var(--text); }
 .rm-bubble { box-sizing: border-box; min-width: 0; max-width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 3px 12px 12px; background: var(--surface); }
 .rm-message--mine .rm-bubble { border-color: var(--message-own-border); border-radius: 12px 3px 12px 12px; background: var(--accent-tint); }

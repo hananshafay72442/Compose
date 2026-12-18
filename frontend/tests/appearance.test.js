@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { changeAppearance } from '../src/components/appearance.js';
 
@@ -127,4 +129,26 @@ test('queued no-op choices do not capture again or strand a different setting', 
     assert.equal(env.root.dataset.palette, 'green');
     env.transitions[1].finish(); await Promise.resolve();
     assert.equal(env.classes.size, 0); assert.equal(env.sheets.size, 0);
+});
+
+test('chat wallpaper defaults to doodles and restores plain independently of the theme', () => {
+    const env = environment({ reduced: true });
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const bootstrap = html.match(/<script>([\s\S]*?compose-theme[\s\S]*?)<\/script>/)[1];
+    function reload() {
+        const dataset = {};
+        runInNewContext(bootstrap, {
+            document: { documentElement: { dataset } },
+            localStorage: { getItem: key => env.storage.get(key) },
+        });
+        return dataset;
+    }
+    assert.equal(reload().wallpaper, undefined);
+    changeAppearance(env.control, 'theme', 'dark', () => {});
+    changeAppearance(env.control, 'palette', 'green', () => {});
+    changeAppearance(env.control, 'wallpaper', 'plain', () => {});
+    assert.deepEqual(reload(), { theme: 'dark', palette: 'green', wallpaper: 'plain' });
+    changeAppearance(env.control, 'wallpaper', 'doodles', () => {});
+    assert.equal(env.root.dataset.wallpaper, 'doodles');
+    assert.deepEqual(reload(), { theme: 'dark', palette: 'green' });
 });

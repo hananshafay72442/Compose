@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router';
+import { trackConversationScroll } from '../../features/rooms/conversationScroll';
 import styles from './Sidebar.module.css';
 
 import DashboardIcon from '../../components/icons/DashboardIcon.jsx';
@@ -27,47 +28,53 @@ function supportRipple(event) {
     surface.append(ripple);
 }
 
-export default function Sidebar({ user, className = '', children }) {
+export default function Sidebar({ user, className = '', children, collapsed = false }) {
+    const iconProps = label => collapsed ? { 'aria-label': label, title: label } : {};
     return (
-        <aside className={`${styles.sidebar} ${className}`}>
+        <aside id="dashboard-sidebar" className={`${styles.sidebar} ${className}`}
+            ref={trackConversationScroll} data-collapsed={collapsed || undefined}>
             {children}
             <nav className={styles.navigation} aria-label="Dashboard navigation">
-                <NavLink to="/dashboard" end className={styles.link}>
+                <NavLink to="/dashboard" {...iconProps('Dashboard')} end className={styles.link}>
                     <DashboardIcon />
                     <span>Dashboard</span>
                 </NavLink>
 
-                <NavLink to="/dashboard/rooms" className={styles.link}>
+                <NavLink to="/dashboard/rooms" {...iconProps('Rooms')} className={styles.link}>
                     <RoomsIcon />
                     <span>Rooms</span>
                 </NavLink>
 
-                <NavLink to="/dashboard/deadlines" className={styles.link}>
-                    <CalendarIcon />
+                <NavLink to="/dashboard/deadlines" {...iconProps('Deadlines')} className={styles.link}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="16" rx="3" />
+                        <path d="M7 3v4M17 3v4M3 10h18m-12 5 2.2 2.2L15.5 13" />
+                    </svg>
                     <span>Deadlines</span>
                 </NavLink>
-                <NavLink to="/dashboard/calendar" className={styles.link}>
+                <NavLink to="/dashboard/calendar" {...iconProps('Calendar')} className={styles.link}>
                     <CalendarIcon /><span>Calendar</span>
                 </NavLink>
-                <NavLink to="/dashboard/university" className={styles.link}>
+                <NavLink to="/dashboard/university" {...iconProps('University')} className={styles.link}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v8" /></svg>
                     <span>University</span>
                 </NavLink>
             </nav>
 
             <nav className={styles.bottomNavigation} aria-label="Account navigation">
-                <NavLink to="/dashboard/support" className={styles.supportCard} onPointerEnter={event => { if (event.pointerType !== 'touch') supportRipple(event); }} onPointerDown={supportRipple} onKeyDown={supportRipple}>
+                <NavLink to="/dashboard/support" {...iconProps('Support')} className={styles.supportCard}
+                    onPointerEnter={event => { if (event.pointerType !== 'touch') supportRipple(event); }} onPointerDown={supportRipple} onKeyDown={supportRipple}>
                     <SupportGuide className={styles.supportArt} />
                     <span data-support-button className={styles.supportButton}><SupportIcon /><span>Support</span><span aria-hidden="true">→</span></span>
                 </NavLink>
 
                 <div className={styles.accountLinks}>
-                    <NavLink to="/dashboard/settings" className={styles.link}>
+                    <NavLink to="/dashboard/settings" {...iconProps('Settings')} className={styles.link}>
                         <SettingsIcon />
                         <span>Settings</span>
                     </NavLink>
 
-                    <NavLink to="/dashboard/profile" className={styles.link}>
+                    <NavLink to="/dashboard/profile" {...iconProps(user.name || 'Profile')} className={styles.link}>
                         <ProfileAvatar avatar={user.avatar} name={user.name} />
                         <span>{user.name}</span>
                     </NavLink>

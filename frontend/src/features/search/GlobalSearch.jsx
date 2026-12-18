@@ -45,12 +45,11 @@ export function GlobalSearchButton({ field = false }) {
     if (!openSearch) return null;
     const shortcut = shortcutLabel();
     return <button type="button" className={field ? `${styles.trigger} ${styles.fieldTrigger}` : styles.trigger}
-        data-search-trigger={field ? '' : undefined}
         aria-label="Search Compose" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
         title={field ? undefined : `Search Compose (${shortcut})`} onClick={() => openSearch(field)}>
         <Glyph />
         {field && <>
-            <span className={styles.fieldLabel}>Search Compose…</span>
+            <span>Search Compose</span>
             <kbd className={styles.fieldShortcut} aria-hidden="true">{shortcut}</kbd>
         </>}
     </button>;

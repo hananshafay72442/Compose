@@ -3,7 +3,6 @@
     --sidebar-offset: 0px;
     --sidebar-duration: 290ms;
     --sidebar-easing: cubic-bezier(.24, .76, .24, 1);
-    --sidebar-control-inset: 16px;
 
     position: relative;
     display: grid;
@@ -14,6 +13,9 @@
 }
 
 .layout[data-sidebar-expanded='true'] { --sidebar-offset: var(--sidebar-width); }
+@media (min-width: 761px) {
+    .layout:not(.focused)[data-sidebar-expanded='false'] { --sidebar-offset: 68px; }
+}
 
 .main {
     grid-area: 1 / 2;
@@ -37,40 +39,35 @@
 .sidebarSlot .desktopSidebar {
     min-height: 0;
     overflow-y: auto;
-    width: var(--sidebar-width);
+    overflow-x: hidden;
+    width: 100%;
     height: 100%;
     padding-top: 0;
     overscroll-behavior-y: contain;
     scroll-padding-block: 8px;
-    transform: translateX(-100%);
-    transition: transform var(--sidebar-duration) var(--sidebar-easing);
 }
 
-.layout[data-sidebar-expanded='true'] .desktopSidebar { transform: translateX(0); }
+@media (forced-colors: none) {
+    .desktopSidebar:not([data-scrolling]):not(:has(:focus-visible)) {
+        --scrollbar-thumb: transparent;
+    }
+}
 
 .sidebarControls {
-    position: fixed;
-    top: 14px;
-    left: var(--sidebar-control-inset);
-    z-index: 3;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 68px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 96px;
-    padding: 3px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    background: var(--surface);
-    box-shadow: var(--sidebar-toggle-shadow);
-    transition: width var(--sidebar-duration) var(--sidebar-easing),
-        background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    padding-inline: clamp(8px, 1vw, 16px);
 }
 
-.layout[data-sidebar-expanded='true'] .sidebarControls {
-    width: calc(var(--sidebar-width) - 2 * var(--sidebar-control-inset));
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
+.layout[data-sidebar-expanded='false'] .sidebarSlot { padding-top: 106px; }
+.layout[data-sidebar-expanded='false'] .sidebarControls {
+    flex-direction: column;
+    padding: 7px 0 0;
+    height: 103px;
 }
 
 .control {
@@ -88,6 +85,23 @@
     -webkit-tap-highlight-color: transparent;
     transition: color 160ms ease, background-color 160ms ease, transform 140ms ease;
 }
+
+.control.brand {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    min-width: 44px;
+    padding-inline: 3px 6px;
+    font: 800 clamp(17px, 1.65vw, 21px)/1 var(--font-body);
+    letter-spacing: -.055em;
+    color: var(--text);
+}
+
+.brand svg { flex: none; }
+.layout[data-sidebar-expanded='false'] .brand { padding: 0; }
+.layout[data-sidebar-expanded='false'] .brand span { display: none; }
 
 .control:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -135,7 +149,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .layout, .desktopSidebar, .sidebarControls, .control { transition: none; }
+    .layout, .control { transition: none; }
     .control:active { transform: none; }
 }
 

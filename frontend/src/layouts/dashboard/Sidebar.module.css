@@ -9,8 +9,8 @@
     background-color: var(--sidebar-surface);
     border-right: 1px solid var(--sidebar-border);
     color: var(--sidebar-text);
-    font-family: var(--font-display);
-    font-size: 14px;
+    font-family: var(--font-body);
+    font-size: 15px;
 }
 
 .navigation,
@@ -31,13 +31,13 @@
 .link {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 14px;
     min-height: 42px;
     padding: 8px 11px;
     border-radius: var(--radius-sm);
     color: inherit;
     text-decoration: none;
-    font-weight: 550;
+    font-weight: 600;
     transition: background-color 150ms, color 150ms;
 }
 
@@ -49,8 +49,8 @@
 }
 
 .link svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
     fill: none;
     stroke: currentColor;
@@ -65,7 +65,8 @@
 
 .link[aria-current='page'] {
     background-color: var(--sidebar-selected);
-    font-weight: 650;
+    color: var(--accent);
+    font-weight: 750;
 }
 
 .link:focus-visible {
@@ -91,7 +92,7 @@
 @media(prefers-reduced-motion:reduce) { .supportButton { transition: none; } }
 
 .accountLinks { display: grid; gap: calc(2px + var(--sidebar-extra) * .0125); margin-top: calc(4px + var(--sidebar-extra) * .0625); padding-top: calc(4px + var(--sidebar-extra) * .025); border-top: 1px solid var(--sidebar-divider); }
-.bottomNavigation .link { display: grid; grid-template-columns: 32px minmax(0,1fr); gap: 10px; min-height: 48px; padding: 8px 12px; font-size: 13px; }
+.bottomNavigation .link { display: grid; grid-template-columns: 32px minmax(0,1fr); gap: 10px; min-height: 48px; padding: 8px 12px; font-size: 14px; }
 .bottomNavigation .link > svg { justify-self: center; }
 .accountLinks .link:last-child > span:first-child { width: 32px; height: 32px; justify-self: center; }
 
@@ -101,3 +102,24 @@
 @keyframes support-ink { 0% { transform:scale(0); opacity:.9; } 65% { opacity:.55; } 100% { transform:scale(1); opacity:0; } }
 .supportCard { -webkit-tap-highlight-color:transparent; }
 @media(prefers-reduced-motion:reduce) { .supportRipple { display:none; animation:none; } }
+
+
+.sidebar[data-collapsed] { --support-art-space: 0px; }
+.sidebar[data-collapsed] :is(.navigation, .bottomNavigation) {
+    padding-inline: 4px;
+    align-items: center;
+}
+.sidebar[data-collapsed] .accountLinks { justify-items: center; width: 100%; }
+.sidebar[data-collapsed] :is(.link, .supportButton) {
+    display: grid;
+    grid-template-columns: 1fr;
+    place-items: center;
+    gap: 0;
+    padding: 0;
+    width: 44px;
+    min-height: 44px;
+    border-radius: 11px;
+}
+.sidebar[data-collapsed] .supportArt,
+.sidebar[data-collapsed] .link > span:last-child,
+.sidebar[data-collapsed] .supportButton > span:not(.supportRipple) { display: none; }

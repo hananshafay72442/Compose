@@ -1,5 +1,7 @@
 .bellWrap { position:relative; font-family:var(--font-body); z-index:10; }
 .bell { width:40px; height:40px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); color:var(--accent); display:grid; place-items:center; cursor:pointer; position:relative; }
+.desktopBell[data-placement='toolbar'] .bell { border:0; color:var(--text-label); background:transparent; }
+.desktopBell[data-placement='toolbar'] .bell:is(:hover, [aria-expanded='true']) { background:var(--accent-soft); color:var(--accent-strong); }
 .bell svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; }
 .bell > span { position:absolute; top:-5px; right:-6px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:19px; height:19px; padding:0 3px; border:2px solid var(--surface); border-radius:999px; background:var(--action); color:var(--text-on-accent); font:700 9px/1 var(--font-body); font-variant-numeric:tabular-nums; text-align:center; }
 .inbox { position:absolute; top:48px; right:0; width:min(360px,calc(100vw - 32px)); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card); box-shadow:0 15px 55px var(--notification-shadow); color:var(--text); }

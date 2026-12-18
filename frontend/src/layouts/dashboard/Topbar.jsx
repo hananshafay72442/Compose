@@ -5,6 +5,6 @@ import styles from './Topbar.module.css';
 export default function Topbar({ showNotifications }) {
     return <header className={styles.topbar}>
         <GlobalSearchButton field />
-        {showNotifications && <NotificationBell />}
+        {showNotifications && <NotificationBell placement="toolbar" />}
     </header>;
 }
