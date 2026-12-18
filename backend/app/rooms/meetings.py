@@ -482,8 +482,6 @@ def commit_board(call, person, payload):
 
     element = board_element(call, payload.get("element"))
     size = len(element["points"]) + len(element.get("targets", ()))
-    if element["tool"] == "sketch":
-        size = sum(len(part["points"]) for part in element["parts"])
     if len(call.objects) >= BOARD_ACTION_LIMIT or call.point_count + size > BOARD_POINT_LIMIT:
         raise RoomAccessError("This board is full. Clear it to keep drawing.")
     object_id = call.next_object

@@ -56,9 +56,6 @@ def normalize(element):
     if not isinstance(element, dict):
         raise RoomAccessError("Invalid drawing.")
     tool = element.get("tool", "pen")
-    if tool == "sketch":
-        from .sketch import normalize_sketch
-        return normalize_sketch(element, normalize)
     if not isinstance(tool, str):
         raise RoomAccessError("Unknown drawing tool.")
     if tool in {"stroke-erase", "move"}:
