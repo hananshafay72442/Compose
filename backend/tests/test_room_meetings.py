@@ -165,6 +165,71 @@ class RoomMeetingsTest(unittest.TestCase):
         self.assertEqual(self.write(self.base + '/meeting/' + code, method='DELETE').status_code, 200)
         self.assertEqual(watcher.get_received()[-1]['name'], 'room:meeting')
 
+    def test_last_leave_ends_meeting_and_updates_room(self):
+        watcher = socketio.test_client(self.app, flask_test_client=self.client,
+                                       auth={'csrfToken': self.headers()['X-CSRFToken']})
+        self.addCleanup(watcher.disconnect)
+        self.assertTrue(watcher.emit('room:join', {'token': self.token}, callback=True)['ok'])
+        code = self.start()
+        owner = self.call_socket(1)
+        self.assertTrue(self.connect_to(owner, code)['ok'])
+        self.assertTrue(self.emit(owner, 'chat', {'body': 'Temporary'})['ok'])
+        watcher.get_received()
+        owner.disconnect(namespace=NAMESPACE)
+        self.assertIsNone(self.client.get(self.base + '/workspace').json['meeting']['active'])
+        self.assertNotIn(code, meetings.sessions)
+        self.assertEqual(watcher.get_received()[-1]['name'], 'room:meeting')
+        next_code = self.start()
+        self.assertNotEqual(next_code, code)
+        other = self.call_socket(2)
+        self.assertFalse(self.connect_to(other, code)['ok'])
+        self.assertEqual(self.connect_to(other, next_code)['messages'], [])
+
+    def test_host_leaving_keeps_call_until_last_regular_member_leaves(self):
+        code = self.start()
+        owner, member = self.call_socket(1), self.call_socket(2)
+        self.assertTrue(self.connect_to(owner, code)['ok'])
+        self.assertTrue(self.connect_to(member, code)['ok'])
+        owner.disconnect(namespace=NAMESPACE)
+        self.assertTrue(self.emit(member, 'chat', {'body': 'Still here'})['ok'])
+        active = self.client.get(self.base + '/workspace').json['meeting']['active']
+        self.assertEqual(active['id'], code)
+        self.assertFalse(active['canEnd'])
+        member.disconnect(namespace=NAMESPACE)
+        self.assertIsNone(self.client.get(self.base + '/workspace').json['meeting']['active'])
+        self.assertNotIn(code, meetings.sessions)
+
+    def test_empty_check_never_closes_a_new_arrival_or_replacement(self):
+        code = self.start()
+        owner, member = self.call_socket(1), self.call_socket(2)
+        sid = self.connect_to(owner, code)['self']
+        with meetings.state_lock:
+            empty = meetings.remove_connection(sid)
+        self.assertTrue(self.connect_to(member, code)['ok'])
+        meetings.end_if_empty(empty)
+        self.assertTrue(self.emit(member, 'chat', {'body': 'New arrival'})['ok'])
+        member.disconnect(namespace=NAMESPACE)
+        self.sign_in(1)
+        replacement = self.start()
+        self.assertNotEqual(replacement, code)
+        meetings.end_if_empty(empty)
+        self.assertEqual(self.client.get(self.base + '/workspace').json['meeting']['active']['id'], replacement)
+
+    def test_last_socket_keeps_its_reconnect_window_before_automatic_end(self):
+        code = self.start()
+        owner = self.call_socket(1)
+        peer_id = self.connect_to(owner, code)['self']
+        with patch.object(meetings, 'request', Mock(sid=peer_id)), patch.object(socketio, 'start_background_task') as timer:
+            meetings.disconnect('transport close')
+        self.assertEqual(self.client.get(self.base + '/workspace').json['meeting']['active']['id'], code)
+        db.session.remove()
+        with patch.object(socketio, 'sleep') as sleep:
+            callback, *args = timer.call_args.args
+            callback(*args)
+            sleep.assert_called_once_with(meetings.REJOIN_SECONDS)
+        self.assertIsNone(self.client.get(self.base + '/workspace').json['meeting']['active'])
+        self.assertNotIn(code, meetings.sessions)
+
     def test_project_member_starts_but_university_member_only_joins(self):
         self.sign_in(2)
         self.assertEqual(self.write(self.base + '/meeting').status_code, 403)

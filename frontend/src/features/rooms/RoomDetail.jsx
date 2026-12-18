@@ -275,6 +275,12 @@ function RoomWorkspace({ token }) {
         if (!signal?.aborted) refresh().catch(() => {});
     }, [refresh]);
 
+    const exitMeeting = useCallback(() => {
+        // Use the same entry route as opening the room from the dashboard.
+        navigate({ search: '' }, { replace: true });
+        refreshActivity();
+    }, [navigate, refreshActivity]);
+
     async function createGroup(name) {
         const created = await (await roomRequest(root + '/groups', { method: 'POST', body: { name } })).json();
         await inFlight.current?.catch(() => {});
@@ -312,7 +318,7 @@ function RoomWorkspace({ token }) {
         {!workspace ? meetingId ? <MeetingLoading /> : <RoomSkeleton view={loadingView} backLink={<BackToRooms />} /> : meetingId ? <LazyPanel resetKey={meetingId} fallback={<MeetingLoading />}>
             <Meeting key={meetingId} token={token} meetingId={meetingId} room={room} members={workspace.members}
                 revision={pinRevision} canEnd={workspace.meeting?.active?.id === meetingId && workspace.meeting.active.canEnd}
-                backUrl={roomUrl('meeting')} onRefresh={refreshActivity} />
+                onExit={exitMeeting} />
         </LazyPanel> : <div className={styles.shell} data-info-open={infoOpen}>
             <header className={styles.workspaceHeader}>
                 <div className={styles.workspaceBack}><BackToRooms /></div>

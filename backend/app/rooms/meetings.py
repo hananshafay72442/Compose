@@ -116,6 +116,26 @@ def remove_connection(sid):
         if call.presentation and call.presentation["presenter"] == person.peer_id:
             set_presentation(call, None)
         emit(call, "left", person.peer_id)
+        if not call.people:
+            return call
+
+
+def end_if_empty(call):
+    """Recheck the roster after taking the same database lock as join."""
+    if call is None:
+        return
+    # Never wait for a database lock under state_lock. Another tab may have
+    # joined, or a new meeting may have replaced this one in the meantime.
+    meeting = db.session.get(RoomMeeting, call.room_id, with_for_update=True, populate_existing=True)
+    with state_lock:
+        empty = sessions.get(call.code) is call and not call.people
+    if not empty or not meeting or meeting.code != call.code:
+        db.session.rollback()
+        return
+    db.session.delete(meeting)
+    db.session.commit()
+    close_call(call.code, "The last participant left the meeting.")
+    socketio.emit("room:meeting", {}, to=f"workspace:{call.room_id}")
 
 
 def set_presentation(call, presentation):
@@ -154,11 +174,15 @@ def end_room_call(room_id):
 
 
 def revoke_access(room_id, user_id):
+    emptied = []
     with state_lock:
         for sid, call in list(connections.items()):
             if call.room_id == room_id and call.people[sid].user_id == user_id:
                 emit(call, "ended", {"message": "You no longer have access to this room."}, to=sid)
-                remove_connection(sid)
+                if remove_connection(sid):
+                    emptied.append(call)
+    for call in emptied:
+        end_if_empty(call)
 
 
 def expire_calls():
@@ -270,7 +294,7 @@ def join(payload):
         raise RoomAccessError("This meeting is unavailable.", 404)
     # Serialize admission with room removal and meeting replacement.
     room, member, _ = require_room(token=token, writing=True)
-    meeting = db.session.get(RoomMeeting, room.id)
+    meeting = db.session.get(RoomMeeting, room.id, with_for_update=True, populate_existing=True)
     if not meeting or meeting.code != code or meeting.expires_at <= now():
         raise RoomAccessError("This meeting has ended.", 404)
     user_id = member.user_id
@@ -496,11 +520,15 @@ def clear_board(call, _person, payload):
     board_event(call, "cleared", {"generation": call.board_generation})
 
 
-def expire_interruption(sid, call):
+def expire_interruption(app, sid, call):
     socketio.sleep(REJOIN_SECONDS)
     with state_lock:
-        if connections.get(sid) is call and call.people[sid].interrupted:
-            remove_connection(sid)
+        if connections.get(sid) is not call or not call.people[sid].interrupted:
+            return
+        empty = remove_connection(sid)
+    if empty:
+        with app.app_context():
+            end_if_empty(empty)
 
 
 def disconnect(reason=None):
@@ -512,9 +540,10 @@ def disconnect(reason=None):
             person.interrupted = True
             board_event(call, "peer-left", {"peer": sid})
             emit(call, "person", person.public())
-            socketio.start_background_task(expire_interruption, sid, call)
-        else:
-            remove_connection(sid)
+            socketio.start_background_task(expire_interruption, current_app._get_current_object(), sid, call)
+            return
+        empty = remove_connection(sid)
+    end_if_empty(empty)
 
 
 def register_meeting_events():

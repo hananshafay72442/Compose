@@ -1,5 +1,5 @@
 import { lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { api } from '../../api';
 import LazyPanel from '../../components/LazyPanel';
 import Modal from '../../components/Modal';
@@ -65,7 +65,7 @@ function MeetingChoices({ title, choices, active, onChoose, onClose }) {
     </Modal>;
 }
 
-export default function Meeting({ token, meetingId, room, members, revision, canEnd, backUrl, onRefresh }) {
+export default function Meeting({ token, meetingId, room, members, revision, canEnd, onExit }) {
     const meeting = useMeeting(token, meetingId);
     const [params] = useSearchParams();
     const [selectedTab, setTab] = useState('call');
@@ -114,7 +114,12 @@ export default function Meeting({ token, meetingId, room, members, revision, can
     }, [meeting.people, meeting.self, meeting.localMedia.audio, meeting.streams]);
     const { speaking, resume: resumeMeter, announcement, chimeBlocked } = useMeetingAudio(microphones, meeting);
     const ready = meeting.connection === 'connected';
+    const [finished, setFinished] = useState(false);
     const ended = meeting.connection === 'ended';
+    const returning = finished || (ended && !meeting.canRetry);
+    useEffect(() => {
+        if (returning) onExit();
+    }, [returning, onExit]);
     const people = Object.values(meeting.people).map(person =>
         person.id === meeting.self ? { ...person, ...meeting.status } : person);
     const sharingAvailable = Boolean(navigator.mediaDevices?.getDisplayMedia);
@@ -170,11 +175,10 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         setNotice('');
         try {
             await api(`/room/${encodeURIComponent(token)}/meeting/${meetingId}`, { method: 'DELETE' });
-            setDialog(null);
-            onRefresh();
+            setFinished(true);
         } catch (failure) {
-            setNotice(failure.message);
-            if (failure.status === 404) onRefresh();
+            if (failure.status === 404) setFinished(true);
+            else setNotice(failure.message);
         } finally {
             setBusy(false);
         }
@@ -270,6 +274,17 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         blockedPlayers.forEach(element => playCallAudio(element, markPlaybackBlocked));
     }
 
+    function leave() {
+        if (!canEnd || people.length <= 1) {
+            onExit();
+            return;
+        }
+        setNotice('');
+        setDialog('leave');
+    }
+
+    if (returning) return null;
+
     return <section className={styles.meeting} ref={container} data-spotlight={spotlight} aria-label="Room meeting"
         onClickCapture={resumeMeter} onKeyDownCapture={resumeMeter}>
         <span className={styles.srOnly} role="status">{announcement}</span>
@@ -337,8 +352,8 @@ export default function Meeting({ token, meetingId, room, members, revision, can
         </div>}
         {meeting.error && <p className={styles.feedback} role="status">{meeting.error}</p>}
         {ended ? <div className={styles.ended}>
-            <Link className={styles.primary} to={backUrl}>Return to room</Link>
-            {meeting.canRetry && <button type="button" onClick={meeting.reconnect}>Try joining again</button>}
+            <button type="button" className={styles.primary} onClick={meeting.reconnect}>Try joining again</button>
+            <button type="button" onClick={onExit}>Leave meeting</button>
         </div> : <>
             {Object.entries(meeting.streams).map(([id, stream]) => {
                 const track = stream.getAudioTracks()[0];
@@ -408,7 +423,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 shortcutsEnabled={shortcutsEnabled && tab === 'call' && !stageTool} sidebarId={sidebarId} panel={panel} unread={unread}
                 count={people.length} roomName={room.roomName} toolOpen={Boolean(stageTool)} onPanel={togglePanel}
                 onTools={() => setDialog('tools')} onMore={() => setDialog('more')}
-                onLeave={() => { setNotice(''); setDialog('leave'); }} />
+                onLeave={leave} />
             {dialog === 'tools' && <MeetingChoices title="Meeting tools" choices={[
                 ...boards.filter(([view]) => view !== 'saved' || roomBoardEnabled).map(([view, name, description, icon]) =>
                     [view, view === 'sketch' && canPresent(view) ? 'Share meeting whiteboard' : name, description, icon, !ready]),
@@ -431,8 +446,7 @@ export default function Meeting({ token, meetingId, room, members, revision, can
                 <p className={styles.dialogText}>You’ll return to the room. Everyone else can stay in the call.</p>
                 <div className={styles.dialogActions}>
                     <button type="button" className={styles.dialogQuiet} onClick={() => setDialog(null)} disabled={busy}>Cancel</button>
-                    {busy ? <button type="button" className={styles.dialogPrimary} disabled>Leave meeting</button> :
-                        <Link className={styles.dialogPrimary} to={backUrl}>Leave meeting</Link>}
+                    <button type="button" className={styles.dialogPrimary} disabled={busy} onClick={onExit}>Leave meeting</button>
                 </div>
                 {canEnd && <div className={styles.endOption}>
                     <p>Ending the call for everyone clears the meeting chat and whiteboard.</p>
