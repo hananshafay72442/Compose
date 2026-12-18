@@ -13,28 +13,33 @@ export function parseLocal(prompt) {
   const words = prompt.toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
   // A family tree or a binary search tree isn't a plant.
   if (/\b(binary( search)?|family|decision|syntax|avl|search) trees?\b/.test(words.join(' '))) return [];
+  // Layout requests use shapes as building blocks and need the AI to place them.
+  if (words.some(word => ['website', 'webpage', 'wireframe', 'layout', 'navbar', 'flowchart', 'diagram'].includes(word))) return [];
   const items = [];
   let color, count = 1;
+  let filled = false;
   for (const word of words) {
     if (Object.hasOwn(colors, word)) color = colors[word];
+    if (word === 'filled' || word === 'solid') filled = true;
     if (Object.hasOwn(counts, word) || /^\d+$/.test(word)) count = Number(counts[word] ?? word);
     const singular = word.replace(/s$/, '');
     const name = aliases[word] ?? aliases[singular] ?? singular;
     if (!objects.has(name)) continue;
     if (count < 1 || count + items.length > 6) throw new Error('Draw up to six objects at a time.');
-    for (let i = 0; i < count; i++) items.push({ name, color });
+    for (let i = 0; i < count; i++) items.push({ name, color, filled });
     color = undefined;
     count = 1;
+    filled = false;
   }
   return items;
 }
 
-function tile({ name, color }, x, y) {
+function tile({ name, color, filled }, x, y) {
   const parts = [];
-  const mark = (tool, ink, coords) => {
+  const mark = (tool, ink, coords, fill) => {
     const points = [];
     for (let i = 0; i < coords.length; i += 2) points.push({ x: x + coords[i], y: y + coords[i + 1] });
-    parts.push({ tool, color: ink, points });
+    parts.push({ tool, color: ink, points, ...(fill ? { fill } : {}) });
   };
   const line = (ink, ...coords) => mark('line', ink, coords);
   const pen = (ink, ...coords) => mark('pen', ink, coords);
@@ -77,9 +82,7 @@ function tile({ name, color }, x, y) {
       break;
     case 'mountain':
     case 'triangle':
-      line(ink, 6,88,50,10);
-      line(ink, 50,10,94,88);
-      line(ink, 94,88,6,88);
+      mark('polygon', ink, [6,88,50,10,94,88], filled ? ink : null);
       if (name === 'mountain') pen(ink, 32,42, 41,36, 49,49, 56,34, 68,42);
       break;
     case 'star':
@@ -90,14 +93,16 @@ function tile({ name, color }, x, y) {
         const r = n === 10 && i % 2 ? 20 : 45;
         return [50 + r * Math.sin(a), 50 - r * Math.cos(a)];
       };
-      for (let i = 0; i < n; i++) line(color ?? colors.purple, ...vertex(i), ...vertex(i + 1));
+      const outline = color ?? colors.purple;
+      const corners = Array.from({ length: n }, (_, i) => vertex(i)).flat();
+      mark('polygon', outline, corners, filled ? outline : null);
       break;
     }
     case 'circle': case 'ellipse':
-      mark('ellipse', ink, name === 'circle' ? [8,8,92,92] : [5,22,95,78]);
+      mark('ellipse', ink, name === 'circle' ? [8,8,92,92] : [5,22,95,78], filled ? ink : null);
       break;
     case 'square': case 'rectangle':
-      mark('rectangle', ink, name === 'square' ? [9,9,91,91] : [5,21,95,79]);
+      mark('rectangle', ink, name === 'square' ? [9,9,91,91] : [5,21,95,79], filled ? ink : null);
       break;
     default:
       mark(name, ink, [5,50,95,50]);

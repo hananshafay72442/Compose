@@ -3,7 +3,7 @@ import { api } from '../../../api.js';
 import { newActionKey } from '../canvas/drawing.js';
 import { useBoard } from '../context/BoardContext.jsx';
 import { localMarks, parseLocal } from './local.js';
-import { placeSketch, remoteMarks } from './plan.js';
+import { placeSketch } from './plan.js';
 import styles from './DrawChat.module.css';
 
 function Spark() {
@@ -76,7 +76,7 @@ export default function DrawChat({ endpoint, meetingSocket }) {
       } else {
         setBusy(true);
         const data = await api(endpoint, { method: 'POST', body: { prompt: text }, signal: request.signal });
-        marks = remoteMarks(data.shapes);
+        marks = data.shapes;
       }
       if (request.signal.aborted) return;
       const current = latest.current;

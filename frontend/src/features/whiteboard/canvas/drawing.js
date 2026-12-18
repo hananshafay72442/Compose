@@ -40,6 +40,10 @@ function buildPath({ points, tool }) {
       path.lineTo(end.x, end.y);
       path.lineTo(right.x, right.y);
     }
+  } else if (tool === 'polygon' || tool === 'polyline') {
+    path.moveTo(start.x, start.y);
+    for (const point of points.slice(1)) path.lineTo(point.x, point.y);
+    if (tool === 'polygon') path.closePath();
   } else {
     path.moveTo(start.x, start.y);
     for (let index = 1; index < points.length - 1; index += 1) {
@@ -86,6 +90,10 @@ function drawRawElement(ctx, element, cache = true, inkColor) {
   if (!path) {
     path = buildPath(element);
     if (cache) pathCache.set(element, path);
+  }
+  if (element.fill && (tool === 'rectangle' || tool === 'ellipse' || tool === 'polygon')) {
+    ctx.fillStyle = element.fill;
+    ctx.fill(path);
   }
   ctx.stroke(path);
 }

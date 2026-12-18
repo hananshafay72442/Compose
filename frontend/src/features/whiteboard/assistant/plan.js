@@ -1,11 +1,5 @@
 import { elementBounds, selectableElements } from '../canvas/drawing.js';
 
-export function remoteMarks(shapes) {
-  return shapes.map(([tool, x, y, a, b, color]) => tool === 'text'
-    ? { tool, text: a, color: b, points: [{ x, y }] }
-    : { tool, color, points: [{ x, y }, { x: a, y: b }] });
-}
-
 // Camera coordinates are in CSS pixels. Leave room for the toolbar, chat and zoom controls.
 export function placeSketch(marks, { camera, elements }, width, height, panelWidth, local) {
   const { zoom, x, y } = camera;

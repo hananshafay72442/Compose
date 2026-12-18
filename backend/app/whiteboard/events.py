@@ -20,6 +20,9 @@ from ..rooms.permission_policy import room_permission
 _order = RLock()
 _joined = {}
 _preview_times = {}
+FILLABLE_TOOLS = {"rectangle", "ellipse", "polygon"}
+SKETCH_TOOLS = FILLABLE_TOOLS | {"line", "arrow", "polyline", "text", "pen"}
+HEX_COLOR = re.compile(r"#(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})")
 
 
 def channel(room_id, board_id=None):
@@ -58,7 +61,7 @@ def normalize(element):
     tool = element.get("tool", "pen")
     if tool == "sketch":
         from .sketch import normalize_sketch
-        return normalize_sketch(element, normalize)
+        return normalize_sketch(element, normalize, SKETCH_TOOLS)
     if not isinstance(tool, str):
         raise RoomAccessError("Unknown drawing tool.")
     if tool in {"stroke-erase", "move"}:
@@ -73,21 +76,28 @@ def normalize(element):
                     raise RoomAccessError('Choose a valid move distance.')
                 result[key] = round(value * 2) / 2
         return result
-    if tool not in {"pen", "eraser", "rectangle", "ellipse", "line", "arrow", "text"}:
+    if tool not in SKETCH_TOOLS and tool != "eraser":
         raise RoomAccessError("Unknown drawing tool.")
     color, width, points = element.get("color"), element.get("strokeWidth"), element.get("points")
-    if not isinstance(color, str) or not (color == "transparent" or re.fullmatch(r"#(?:[a-fA-F0-9]{3}|[a-fA-F0-9]{4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})", color)):
+    if not isinstance(color, str) or not (color == "transparent" or HEX_COLOR.fullmatch(color)):
         raise RoomAccessError("Choose a valid ink color.")
     if type(width) not in (float, int) or not 1 <= width <= 64:
         raise RoomAccessError("Choose a valid stroke width.")
     if not isinstance(points, list) or not 1 <= len(points) <= 5000 or (tool in {"rectangle", "ellipse", "line", "arrow"} and len(points) != 2):
         raise RoomAccessError("Invalid drawing points.")
+    if tool in {"polyline", "polygon"} and not (3 if tool == "polygon" else 2) <= len(points) <= 16:
+        raise RoomAccessError("Invalid path points.")
     cleaned = []
     for point in points:
         if not isinstance(point, dict) or any(type(point.get(k)) not in (float, int) or abs(point[k]) > 1e9 or not math.isfinite(point[k]) for k in ("x", "y")):
             raise RoomAccessError("Invalid drawing coordinates.")
         cleaned.append({k: round(point[k] * 2) / 2 for k in ("x", "y")})
     result = {"tool": tool, "color": color, "strokeWidth": width, "points": cleaned}
+    fill = element.get("fill")
+    if fill is not None:
+        if tool not in FILLABLE_TOOLS or not isinstance(fill, str) or not HEX_COLOR.fullmatch(fill):
+            raise RoomAccessError("Choose a valid fill color for a closed shape.")
+        result["fill"] = fill
     if tool == "text":
         text = element.get("text")
         if not isinstance(text, str) or not 1 <= len(text.strip()) <= 160 or len(points) != 1 or len(text.splitlines()) != 1:

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLocal, localMarks } from '../src/features/whiteboard/assistant/local.js';
-import { placeSketch, remoteMarks } from '../src/features/whiteboard/assistant/plan.js';
+import { placeSketch } from '../src/features/whiteboard/assistant/plan.js';
 import { elementBounds, selectableElements } from '../src/features/whiteboard/canvas/drawing.js';
 
 test('whole words, common plurals and colors resolve locally', () => {
@@ -11,6 +11,7 @@ test('whole words, common plurals and colors resolve locally', () => {
   assert.equal(items[2].color, undefined);
   assert.equal(parseLocal('Draw a spaceship on a street').length, 0);
   assert.equal(parseLocal('Draw a binary search tree').length, 0);
+  assert.equal(parseLocal('Draw a website layout using colored rectangles').length, 0);
   assert.throws(() => parseLocal('999 trees'));
 });
 
@@ -27,8 +28,11 @@ test('sketch is one movable and undoable object under pan and zoom', () => {
   assert.equal(selectableElements([sketch, {tool: 'stroke-erase', targets: [4]}]).length, 0);
 });
 
-test('compact Groq instructions become native marks', () => {
-  const marks = remoteMarks([['text', 5, 6, 'Start', '#333333'], ['arrow', 0, 10, 20, 30, '#123456']]);
-  assert.equal(marks[0].text, 'Start');
-  assert.deepEqual(marks[1].points, [{x: 0, y: 10}, {x: 20, y: 30}]);
+test('simple filled shapes stay local and placement keeps their fill', () => {
+  const marks = localMarks(parseLocal('Draw a solid blue triangle and a circle'));
+  assert.equal(marks[0].tool, 'polygon');
+  assert.equal(marks[0].fill, '#3568cf');
+  assert.equal(marks[1].fill, undefined);
+  const sketch = placeSketch(marks, {camera: {x: 0, y: 0, zoom: 1}, elements: []}, 1200, 720, 350, true);
+  assert.equal(sketch.parts[0].fill, '#3568cf');
 });

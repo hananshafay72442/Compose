@@ -2,15 +2,14 @@
 from ..rooms.permissions import RoomAccessError
 
 
-def normalize_sketch(element, normalize):
+def normalize_sketch(element, normalize, tools):
     parts = element.get("parts")
     if not isinstance(parts, list) or not 1 <= len(parts) <= 64:
         raise RoomAccessError("Invalid sketch size.")
     marks = []
     count = 0
     for part in parts:
-        if not isinstance(part, dict) or part.get("tool") not in (
-                "pen", "ellipse", "rectangle", "line", "arrow", "text"):
+        if not isinstance(part, dict) or not isinstance(part.get("tool"), str) or part["tool"] not in tools:
             raise RoomAccessError("Invalid sketch tool.")
         mark = normalize(part)
         count += len(mark["points"])

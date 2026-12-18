@@ -23,11 +23,13 @@ export function ToolProvider({ children }) {
   const color = chosenColor ?? defaultColor;
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [shape, setShape] = useState('rectangle');
+  const [shapeFill, setShapeFill] = useState(null);
   const [eraserMode, setEraserMode] = useState('partial');
 
   return (
     <ToolContext.Provider value={{
       tool, setTool, color, setColor, strokeWidth, setStrokeWidth, shape, setShape, eraserMode, setEraserMode,
+      shapeFill, setShapeFill,
     }}>
       {children}
     </ToolContext.Provider>

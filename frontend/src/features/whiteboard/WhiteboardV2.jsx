@@ -282,6 +282,8 @@ export default function WhiteboardV2({ adaptiveInk = false }) {
         strokeWidth: isEraser ? radius / 2 : settings.strokeWidth,
         points: fullErase ? [] : isShape ? [point, point] : [point],
         ...(fullErase ? { targets: [] } : {}),
+        ...(isShape && settings.shapeFill && (tool === 'rectangle' || tool === 'ellipse')
+          ? { fill: settings.shapeFill } : {}),
       },
     };
     if (fullErase) addSample(current, point);

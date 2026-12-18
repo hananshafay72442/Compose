@@ -12,51 +12,93 @@ from ..rooms.permissions import RoomAccessError, require_room
 from ..rooms.whiteboards import find_board, require_boards
 from ..rooms.workspace_routes import payload
 
-INSTRUCTIONS = """Draw a recognizable whiteboard sketch of the user's request. Output only JSON {"shapes":[...]}.
-Use rows [tool,x1,y1,x2,y2,"#RRGGBB"]: line and arrow use endpoints, rectangle and ellipse use opposite corners.
-The arrowhead is at (x2,y2). Shapes have outlines only. Use ["text",x,y,"label","#RRGGBB"] for a short label
-with a top-left anchor. Canvas is 600x400, with x increasing right and y down. Keep a 30px margin.
+INSTRUCTIONS = """Draw a whiteboard sketch on a 600×400 canvas. The origin is top left. Keep a 25px margin.
+Return a JSON object with shapes in back-to-front drawing order. Each shape has tool, xy, ink, fill, and text.
+Use whole-number coordinates. Coordinates are pairs of x then y.
+- rectangle, ellipse: xy contains two opposite bounding corners. Use rectangles for square corners and ellipses for circles.
+- line, arrow: xy contains the start and end. An arrow points toward its end.
+- polygon: xy contains 3–16 vertices in order. The last vertex connects to the first. Use for triangles, diamonds, roofs, and silhouettes.
+- polyline: xy contains 2–16 vertices in order with straight segments between them. Use for graphs or open outlines.
+- text: xy contains one top-left point. Put a short label (up to 32 characters) in text. For other tools, text is null.
+Ink is a #RRGGBB stroke or label color. Fill is null for a hollow shape, or a #RRGGBB interior color for rectangle, ellipse, and polygon. For all other tools, fill is null.
 
-Objects: Center the subject and make it fill most of the canvas. Draw its silhouette and 2–4 features
-that make it recognizable. Join line segments at shared endpoints. Use ellipses for round details.
-Use a dark outline and up to two accent colors. Add text only when it helps explain the sketch.
-Diagrams: Arrange nodes in reading order with consistent spacing. Connect nodes at their borders and keep
-arrows out of labels. Use short labels under 24 characters and leave roughly 11px per character.
-For multi-object scenes, honor the requested positions and keep each object readable.
-
-Example for a sailboat:
-{"shapes":[["line",160,258,440,258,"#20304A"],["line",440,258,400,305,"#20304A"],
-["line",400,305,200,305,"#20304A"],["line",200,305,160,258,"#20304A"],
-["line",285,258,285,74,"#20304A"],["line",285,74,392,235,"#236CBA"],
-["line",392,235,285,235,"#236CBA"],["line",285,105,198,235,"#236CBA"],
-["line",198,235,285,235,"#236CBA"]]}
-
-Aim for 6–18 shapes for a simple sketch. Use at most 32. Before returning, check that the key features
-are present, related parts connect correctly, and every coordinate and label fits on the canvas."""
-TOOLS = ("line", "arrow", "rectangle", "ellipse", "text")
+Use the fewest shapes that show the requested ideas, at most 24. Use a recognizable silhouette for objects.
+For layouts, align boxes on a grid, leave gaps, and use contrasting text on colored sections. For a website,
+use a narrow top navbar, wider hero area, aligned content rows and a footer as requested. Paint the section fills
+before their text. Keep labels clear of the edges. Use arrows between boxes for flowcharts.
+Example of a filled navbar and label:
+{"shapes":[{"tool":"rectangle","xy":[40,40,560,88],"ink":"#263966","fill":"#DCE7FF","text":null},
+{"tool":"text","xy":[55,53],"ink":"#263966","fill":null,"text":"Home     About     Contact"}]}"""
+TOOLS = ("line", "arrow", "rectangle", "ellipse", "polygon", "polyline", "text")
+MAX_SHAPES = 24
+SHAPE_PROPERTIES = {
+    "tool": {"type": "string", "enum": list(TOOLS)},
+    "xy": {"type": "array", "items": {"type": "integer"}},
+    "ink": {"type": "string"},
+    "fill": {"type": ["string", "null"]},
+    "text": {"type": ["string", "null"]},
+}
+DRAWING_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "whiteboard_drawing",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "shapes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": SHAPE_PROPERTIES,
+                        "required": list(SHAPE_PROPERTIES),
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["shapes"],
+            "additionalProperties": False,
+        },
+    },
+}
 budget = TokenBudget()
 
 
 def checked_shapes(data):
+    from .events import FILLABLE_TOOLS, normalize
+
     shapes = data.get("shapes") if isinstance(data, dict) else None
-    if not isinstance(shapes, list) or not 1 <= len(shapes) <= 32:
-        raise ValueError
-    for row in shapes:
-        if not isinstance(row, list) or not row or row[0] not in TOOLS:
-            raise ValueError
-        label = row[0] == "text"
-        if len(row) != (5 if label else 6):
-            raise ValueError
-        if not isinstance(row[-1], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", row[-1]):
-            raise ValueError
-        if label and (not isinstance(row[3], str) or not 1 <= len(row[3].strip()) <= 32
-                      or len(row[3]) > 32 or not row[3].isprintable()):
-            raise ValueError
-        coords = row[1:3] if label else row[1:5]
+    if not isinstance(shapes, list) or not 1 <= len(shapes) <= MAX_SHAPES:
+        raise ValueError("Invalid shape count")
+    marks = []
+    for shape in shapes:
+        if not isinstance(shape, dict) or shape.get("tool") not in TOOLS:
+            raise ValueError("Unknown drawing tool")
+        coords = shape.get("xy")
+        if not isinstance(coords, list) or not 2 <= len(coords) <= 32 or len(coords) % 2:
+            raise ValueError("Invalid coordinates")
         for i, value in enumerate(coords):
-            if type(value) not in (float, int) or not 0 <= value <= (600 if i % 2 == 0 else 400):
-                raise ValueError
-    return shapes
+            if type(value) is not int or not 0 <= value <= (600 if i % 2 == 0 else 400):
+                raise ValueError("Coordinate outside canvas")
+        tool = shape["tool"]
+        mark = {
+            "tool": tool,
+            "color": shape.get("ink"),
+            "strokeWidth": 3,
+            "points": [{"x": x, "y": y} for x, y in zip(coords[::2], coords[1::2])],
+        }
+        if tool in FILLABLE_TOOLS and shape.get("fill") is not None:
+            mark["fill"] = shape["fill"]
+        if tool == "text":
+            label = shape.get("text")
+            if not isinstance(label, str) or not label.isprintable() or not 1 <= len(label.strip()) <= 32:
+                raise ValueError("Invalid drawing label")
+            mark["text"] = label.strip()
+        try:
+            marks.append(normalize(mark))
+        except RoomAccessError as error:
+            raise ValueError("Invalid drawing geometry or color") from error
+    return marks
 
 
 def generate(prompt, key):
@@ -65,7 +107,7 @@ def generate(prompt, key):
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {key}"},
             json={"model": "openai/gpt-oss-20b", "reasoning_effort": "low",
-                  "max_completion_tokens": 1200, "response_format": {"type": "json_object"},
+                  "max_completion_tokens": 2000, "response_format": DRAWING_FORMAT,
                   "messages": [{"role": "system", "content": INSTRUCTIONS},
                                {"role": "user", "content": prompt}]},
             timeout=(3, 18), allow_redirects=False,
@@ -75,11 +117,15 @@ def generate(prompt, key):
         if result.status_code in (401, 403):
             raise RoomAccessError("Groq access failed. Check the server API key.", 503)
         result.raise_for_status()
-        return checked_shapes(json.loads(result.json()["choices"][0]["message"]["content"]))
+        choice = result.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise RoomAccessError("Groq ran out of space. Try asking for fewer sections or details.", 502)
+        return checked_shapes(json.loads(choice["message"]["content"]))
     except requests.RequestException:
         raise RoomAccessError("Groq is unavailable. Try again later.", 502) from None
-    except (KeyError, IndexError, TypeError, ValueError, RecursionError):
-        raise RoomAccessError("Couldn’t draw that. Try a simpler description.", 502) from None
+    except (KeyError, IndexError, TypeError, ValueError, RecursionError) as error:
+        current_app.logger.warning("Groq whiteboard drawing could not be parsed or validated (%s)", type(error).__name__)
+        raise RoomAccessError("Groq returned drawing instructions the board couldn’t use. Try again.", 502) from None
 
 
 @rooms_bp.post("/<token>/whiteboards/<scope>/suggest")

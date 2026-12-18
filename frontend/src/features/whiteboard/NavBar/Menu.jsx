@@ -6,6 +6,8 @@ import { EraserIcon, PenIcon, RedoIcon, UndoIcon } from '../components/Icons.jsx
 
 const COLORS = ['#24332e', '#245c55', '#3a63cc', '#7d4cd1', '#bb385e', '#d34837', '#a26013', '#197755'];
 const COLOR_NAMES = ['Charcoal', 'Teal', 'Blue', 'Purple', 'Rose', 'Red', 'Ochre', 'Green'];
+const FILL_COLORS = ['#ffffff', ...COLORS.slice(1)];
+const FILL_COLOR_NAMES = ['White', ...COLOR_NAMES.slice(1)];
 const SHAPES = [
   { id: 'rectangle', label: 'Rectangle' },
   { id: 'ellipse', label: 'Ellipse' },
@@ -125,21 +127,22 @@ export default function Menu() {
     }, 250);
   }
 
-  function panelButton(name) {
-    return {
-      expanded: panel === name,
-      panelName: name,
-      onPointerEnter: event => hover(event, name),
-      onPointerDown: event => { pointerType.current = event.pointerType; },
-      onClick: event => {
-        stopClose();
-        settings.setTool(name);
-        // Hover already opened the panel for mouse users. Keyboard and touch
-        // users can toggle it explicitly without needing hover.
-        if (event.detail > 0 && pointerType.current === 'mouse') setPanel(name);
-        else setPanel(current => current === name ? '' : name);
-      },
-    };
+  function openToolPanel(event) {
+    const name = event.currentTarget.dataset.panelTrigger;
+    stopClose();
+    settings.setTool(name);
+    // Hover already opened the panel for mouse users. Keyboard and touch
+    // users can toggle it explicitly without needing hover.
+    if (event.detail > 0 && pointerType.current === 'mouse') setPanel(name);
+    else setPanel(current => current === name ? '' : name);
+  }
+
+  function hoverToolPanel(event) {
+    hover(event, event.currentTarget.dataset.panelTrigger);
+  }
+
+  function recordPointerType(event) {
+    pointerType.current = event.pointerType;
   }
 
   function select(name) {
@@ -156,7 +159,8 @@ export default function Menu() {
         <ToolButton label="Pan" title="Pan (V, right-click drag, middle-click drag or Space + drag)" selected={settings.tool === 'pan'} onPointerEnter={event => hover(event, '')} onClick={() => select('pan')}>
           <ToolIcon name="pan" />
         </ToolButton>
-        <ToolButton label="Pen" title="Pen (P) · Color and stroke width" selected={settings.tool === 'pen'} {...panelButton('pen')}
+        <ToolButton label="Pen" title="Pen (P) · Color and stroke width" selected={settings.tool === 'pen'} panelName="pen"
+          expanded={panel === 'pen'} onPointerEnter={hoverToolPanel} onPointerDown={recordPointerType} onClick={openToolPanel}
           style={{ color: settings.color }}>
           <PenIcon />
         </ToolButton>
@@ -164,10 +168,12 @@ export default function Menu() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 4v15l5-5 5 6 2-2-5-6 7-2z" /></svg>
         </ToolButton>
         <ToolButton title="Text (T)" label="Text" selected={settings.tool === 'text'} onPointerEnter={event => hover(event, '')} onClick={() => select('text')}>T</ToolButton>
-        <ToolButton label="Shapes" title="Shapes (S)" selected={settings.tool === 'shape'} {...panelButton('shape')}>
+        <ToolButton label="Shapes" title="Shapes (S)" selected={settings.tool === 'shape'} panelName="shape"
+          expanded={panel === 'shape'} onPointerEnter={hoverToolPanel} onPointerDown={recordPointerType} onClick={openToolPanel}>
           <ToolIcon name={settings.shape} />
         </ToolButton>
-        <ToolButton label="Eraser" title="Eraser (E)" selected={settings.tool === 'eraser'} {...panelButton('eraser')}>
+        <ToolButton label="Eraser" title="Eraser (E)" selected={settings.tool === 'eraser'} panelName="eraser"
+          expanded={panel === 'eraser'} onPointerEnter={hoverToolPanel} onPointerDown={recordPointerType} onClick={openToolPanel}>
           <EraserIcon />
         </ToolButton>
       </div>
@@ -183,11 +189,29 @@ export default function Menu() {
           <div className="shape-grid">
             {SHAPES.map(({ id, label }) => (
               <button key={id} type="button" className="panel-option" aria-pressed={settings.shape === id}
-                onClick={() => { settings.setShape(id); select('shape'); }}>
+                onClick={() => { settings.setShape(id); settings.setTool('shape'); }}>
                 <ToolIcon name={id} />{label}
               </button>
             ))}
           </div>
+          {(settings.shape === 'rectangle' || settings.shape === 'ellipse') && (
+            <div className="shape-fill">
+              <div className="shape-fill-heading">
+                <h3>Fill</h3>
+                <button type="button" className="panel-option" aria-pressed={!settings.shapeFill}
+                  onClick={() => { settings.setShapeFill(null); settings.setTool('shape'); }}>No fill</button>
+              </div>
+              <div className="palette" aria-label="Fill colors" role="group">
+                {FILL_COLORS.map((color, index) => (
+                  <button key={color} type="button" className="swatch" aria-label={`${FILL_COLOR_NAMES[index]} fill`}
+                    aria-pressed={settings.shapeFill === color} style={{ '--ink': color }}
+                    onClick={() => { settings.setShapeFill(color); settings.setTool('shape'); }} />
+                ))}
+              </div>
+              <label className="custom-color">Custom fill color<input type="color" value={settings.shapeFill ?? '#ffffff'}
+                onChange={event => { settings.setShapeFill(event.target.value); settings.setTool('shape'); }} /></label>
+            </div>
+          )}
         </section>
       )}
       {panel === 'eraser' && (
