@@ -19,11 +19,14 @@
     position: relative;
     overflow: hidden;
     border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--brand-base) 16%, var(--surface));
+    --welcome-sky: color-mix(in srgb, var(--brand-base) 16%, var(--surface));
+    background: linear-gradient(105deg, var(--welcome-sky) 50%, var(--welcome-horizon, var(--welcome-sky)) 100%);
 }
 
 /* Keep the greeting above the hills even when a name or date wraps. */
 .welcomeCopy {
+    position: relative;
+    z-index: 1;
     display: grid;
     align-content: center;
     gap: 6px;
@@ -56,6 +59,9 @@
     --sun: #ffbc68;
     --cloud: #fff;
     --birds: var(--ink);
+    --lake: color-mix(in srgb, var(--hill) 65%, var(--water-tint, #91c9e6));
+    --glass: color-mix(in srgb, var(--hill) 74%, var(--wall));
+    --window: #ffc681;
     position: absolute;
     inset: auto 0 0;
     display: block;
@@ -73,6 +79,53 @@
     --sun: #fff0c7;
     --cloud: color-mix(in srgb, var(--brand-base) 60%, var(--surface));
     --birds: var(--wall);
+}
+
+.welcomeMain[data-period='afternoon'] {
+    --welcome-horizon: color-mix(in srgb, #91c9e6 38%, var(--welcome-sky));
+}
+
+.welcomeMain[data-period='afternoon'] .welcomeArt {
+    --sun: #ffdb8c;
+}
+
+.welcomeMain[data-period='evening'] {
+    --welcome-horizon: color-mix(in srgb, #f4a391 46%, var(--welcome-sky));
+}
+
+.welcomeMain[data-period='evening'] .welcomeArt {
+    --ridge: color-mix(in srgb, var(--brand-base) 32%, var(--welcome-horizon));
+    --hill: color-mix(in srgb, var(--brand-base) 54%, var(--welcome-horizon));
+    --sun: #ffa878;
+    --cloud: #ffeae6;
+}
+
+.welcomeMain[data-period='night'] {
+    --welcome-horizon: color-mix(in srgb, #565baf 64%, var(--welcome-sky));
+}
+
+.welcomeMain[data-period='night'] .welcomeArt {
+    --ridge: color-mix(in srgb, var(--welcome-horizon) 70%, #5961a5);
+    --hill: color-mix(in srgb, var(--welcome-horizon) 48%, #3d4689);
+    --trees: #323a79;
+    --ink: #232951;
+    --wall: #c7ccec;
+    --shade: #9ca7d5;
+    --sun: #fff4d6;
+    --cloud: #c8d5ff;
+    --water-tint: #8492d3;
+}
+
+:global([data-theme='dark']) .welcomeMain[data-period='afternoon'] {
+    --welcome-horizon: color-mix(in srgb, #497d9b 43%, var(--welcome-sky));
+}
+
+:global([data-theme='dark']) .welcomeMain[data-period='evening'] {
+    --welcome-horizon: color-mix(in srgb, #a95865 42%, var(--welcome-sky));
+}
+
+:global([data-theme='dark']) .welcomeMain[data-period='night'] {
+    --welcome-horizon: color-mix(in srgb, #32366f 72%, var(--welcome-sky));
 }
 
 /* Large text needs the full width for both the greeting and the actions. */
