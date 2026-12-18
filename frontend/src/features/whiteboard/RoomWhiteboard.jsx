@@ -1,4 +1,3 @@
-import DrawChat from "./assistant/DrawChat.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Menu from "./NavBar/Menu.jsx";
 import { useSearchParams } from "react-router";
@@ -131,7 +130,7 @@ function BoardHeader({ switcher }) {
   );
 }
 
-function Editor({ switcher, inMeeting, autoFit, drawEndpoint }) {
+function Editor({ switcher, inMeeting, autoFit }) {
   const { board, connection, problem, fatalError, readOnly } = useBoard();
   return (
     <div className="app">
@@ -140,7 +139,6 @@ function Editor({ switcher, inMeeting, autoFit, drawEndpoint }) {
       {board && (
         <>
           <Menu />
-          {connection === "live" && !readOnly && <DrawChat endpoint={drawEndpoint} />}
           <BoardZoom fitControl={inMeeting} autoFit={autoFit} />
         </>
       )}
@@ -289,7 +287,6 @@ export default function RoomWhiteboard({ room, revision, inMeeting, presentedBoa
             onRemoved={load}
           >
             <Editor
-              drawEndpoint={`${path}/${selected.id}/suggest`}
               inMeeting={inMeeting}
               autoFit={autoFit}
               switcher={
