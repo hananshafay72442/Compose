@@ -190,7 +190,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     }
     function closeEditor() { setEditor(null); setFolderEditor(null); setReview(null); setError(''); }
     function itemData(kind, row) {
+        const canModerate = kind === 'resource' && data?.admin && !room.archived;
         return { kind, id: row.id, name: kind === 'folder' ? row.name : row.title,
+            canPin: canModerate && row.status === 'published', pinned: row.pinned,
+            canReview: canModerate && row.status === 'pending',
             canManage: !room.archived && (kind === 'folder' ? row.canManage : row.canEdit),
             canCopy: !room.archived, canShare: !room.archived && room.canMessage !== false && (kind === 'folder' || row.status === 'published'), resourceKind: row.kind };
     }
@@ -206,7 +209,18 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     function actionFor(action, item) {
         if (action === 'select') { setSelectionMode(true); if (!isSelected(item)) setSelection(previous => previous.length < 100 ? [...previous, item] : previous); }
         else if (action === 'share') setSharing({ kind: item.kind, id: item.id, title: item.name, resourceKind: item.resourceKind });
-        else setOperation({ action, items: [item] });
+        else if (action === 'edit') {
+            const resource = rows.find(row => row.id === item.id);
+            if (!resource || busy) return;
+            setError('');
+            setEditor({ ...resource, folderId: resource.folderId || '', tags: resource.tags.join(', ') });
+        } else if (action === 'pin') {
+            perform(() => api(`${root}/resources/${item.id}`, { method: 'PATCH', body: { pinned: !item.pinned } }));
+        } else if (action === 'approve' || action === 'reject') {
+            if (busy) return;
+            setError('');
+            setReview({ id: item.id, decision: action, reason: '' });
+        } else setOperation({ action, items: [item] });
     }
     const filtered = searching || kind !== 'all' || filter !== 'all';
     function resetFilters() { clearFocus(); setQuery(''); setSearch(''); setKind('all'); setFilter('all'); }
@@ -328,11 +342,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                         <LibraryIcon name="code" size={16} />Preview
                     </button>}
                     {resource.downloadUrl && <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download<span className={styles.fileName} title={resource.fileName}>{resource.fileName}</span></a>}
-                </div><details className={styles.resourceManage}><summary>Manage</summary><div className={styles.resourceActions}>
-                    {resource.canEdit && <><button type="button" disabled={busy} onClick={() => { setError(''); setEditor({ ...resource, folderId: resource.folderId || '', tags: resource.tags.join(', ') }); }}>Edit</button><button type="button" disabled={busy} onClick={() => setOperation({ action: 'delete', items: [itemData('resource', resource)] })}>Remove</button></>}
-                    {data?.admin && !room.archived && resource.status === 'published' && <button type="button" disabled={busy} onClick={() => perform(() => api(`${root}/resources/${resource.id}`, { method: 'PATCH', body: { pinned: !resource.pinned } }))}>{resource.pinned ? 'Unpin' : 'Pin'}</button>}
-                    {data?.admin && !room.archived && resource.status === 'pending' && <><button type="button" disabled={busy} onClick={() => { setError(''); setReview({ id: resource.id, decision: 'approve', reason: '' }); }}>Approve</button><button type="button" disabled={busy} onClick={() => { setError(''); setReview({ id: resource.id, decision: 'reject', reason: '' }); }}>Reject</button></>}
-                </div></details></div>
+                </div></div>
             </article>)}</div>
             {uploadsAllowed && <div className={styles.dropHint}>
                 <LibraryIcon name="upload" size={18} /><span>Drop files here <span className={styles.dropLimit}>· Up to 10 MB each</span></span>
@@ -342,7 +352,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
         {codePreview && <CodeResourcePreview resource={codePreview} onClose={() => setCodePreview(null)} />}
-        {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}
+        {menu && <LibraryItemMenu menu={menu} busy={busy} onClose={() => setMenu(null)} onAction={actionFor} />}
         {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
         {sharing && <ShareDialog room={room} groups={groups} source={sharing} onClose={() => setSharing(null)} onSent={() => setNotice('Shared to the selected group.')} />}
         {adding && <ResourceAddDialog onDocument={() => changeSection(true, true)} allowUploads={uploadsAllowed} onChoose={chooseKind} onFiles={chooseFile} error={error} onClose={() => { setAdding(false); setError(''); }} />}

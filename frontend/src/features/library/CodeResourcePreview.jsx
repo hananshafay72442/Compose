@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
 import LibraryIcon from './LibraryIcon';
@@ -32,6 +32,13 @@ export default function CodeResourcePreview({ resource, onClose }) {
     const [tokens, setTokens] = useState(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const [copyResult, setCopyResult] = useState(null);
+    const source = preview?.source;
+    const lineNumbers = useMemo(() => {
+        if (source === undefined) return '';
+        const count = (source.match(/\r\n|\r|\n/g)?.length ?? 0) + 1;
+        return Array.from({ length: count }, (_, index) => index + 1).join('\n');
+    }, [source]);
     useEffect(() => {
         const controller = new AbortController();
         let stopHighlighting;
@@ -46,18 +53,35 @@ export default function CodeResourcePreview({ resource, onClose }) {
         return () => { controller.abort(); stopHighlighting?.(); };
     }, [resource.codePreviewUrl, attempt]);
 
+    async function copyCode() {
+        try {
+            await navigator.clipboard.writeText(source);
+            setCopyResult('copied');
+        } catch {
+            setCopyResult('failed');
+        }
+    }
+
     return <Modal title={resource.title} onClose={onClose} focusField={false} className={styles.dialog}>
         <div className={styles.toolbar}>
             {resource.fileName !== resource.title && <span>{resource.fileName}</span>}
-            <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download</a>
+            <div className={styles.actions}>
+                <button type="button" disabled={!preview} onClick={copyCode} aria-live="polite">
+                    <LibraryIcon name={copyResult === 'copied' ? 'check' : 'copy'} size={16} />
+                    {copyResult === 'copied' ? 'Copied' : 'Copy code'}
+                </button>
+                <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download</a>
+            </div>
         </div>
+        {copyResult === 'failed' && <p className={styles.copyError} role="alert">Clipboard unavailable. Select the code to copy it.</p>}
         {error ? <div className={styles.error}>
             <p role="alert">{error}</p>
             <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
         </div> : preview ? <>
-            <pre className={styles.source} dir="ltr" tabIndex={0} role="region" aria-label="Source code">
-                <code>{tokens ? tokens.map(renderToken) : preview.source}</code>
-            </pre>
+            <div className={styles.source} dir="ltr" tabIndex={0} role="region" aria-label="Source code">
+                <pre className={styles.lineNumbers} aria-hidden="true">{lineNumbers}</pre>
+                <pre className={styles.lines}><code>{tokens ? tokens.map(renderToken) : source}</code></pre>
+            </div>
             {preview.truncated && <p className={styles.limit}>Showing the first 64 KB. Download the file to see the rest.</p>}
         </> : <p className={styles.loading} role="status">Loading code…</p>}
     </Modal>;

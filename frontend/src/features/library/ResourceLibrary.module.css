@@ -76,8 +76,6 @@
 .resourceLinks a { display:inline-flex; align-items:center; flex-wrap:wrap; gap:7px; min-height:44px; max-width:100%; color:var(--accent-strong); font-size:12px; font-weight:600; text-decoration:none; }
 .resourceLinks a:hover { text-decoration:underline; }
 .fileName { display:block; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted); font-size:10px; font-weight:400; }
-.resourceActions { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-left:auto; }
-.library .resourceActions button { min-height:36px; padding:6px 9px; border:0; background:transparent; color:var(--text-secondary); font-size:11px; font-weight:500; }
 .empty { display:grid; justify-items:center; gap:10px; padding:38px 16px; border:1px dashed var(--library-line); border-radius:12px; text-align:center; }
 .empty > svg { margin-bottom:4px; color:var(--text-muted); }
 .empty h2 { font:600 15px/1.5 var(--font-display); }
@@ -105,7 +103,7 @@
     .folderCard strong { font-size:12px; } .folderCount { font-size:10px; } .folderCardTop > svg:first-child { width:38px; height:32px; }
     .resourceCard { padding:14px; } .resourceIcon { flex-basis:36px; width:36px; height:42px; } .resourceHead { gap:9px; }
     .resourceTitle h3 { font-size:13px; } .resourceTitle > p { font-size:10px; } .resourceMeta { font-size:9px; gap:4px 8px; }
-    .resourceFooter { gap:4px; } .resourceActions { margin-left:0; } .library .resourceActions button { min-height:44px; }
+    .resourceFooter { gap:4px; }
     .sectionHeading > p { font-size:10px; } .sort { font-size:0; gap:0; } .sort select { max-width:138px; }
     .locationBar { align-items:flex-start; gap:6px; flex-wrap:wrap; } .library .upButton { min-height:32px; font-size:11px; }
     .toolbar select,.sort select,.form :is(input,select,textarea) { font-size:16px; } .fileName { max-width:190px; }
@@ -113,7 +111,7 @@
 @media(pointer:coarse) { .desktopHint { display:none; } .touchHint { display:inline; } .library .tags button { min-height:36px; } }
 @media(prefers-reduced-motion:reduce) { .library button,.form button { transition:none; } }
 
-.resourceFooter:has(.resourceLinks:empty):has(.resourceActions:empty) { display:none; }
+.resourceFooter:has(.resourceLinks:empty) { display:none; }
 
 @media(pointer:coarse) { .library .breadcrumbs button,.library .upButton,.library .resourceLocation,.library .tags button { min-height:44px; } .note summary,.advanced summary { min-height:44px; } }
 
@@ -188,8 +186,6 @@
 @media (max-width: 700px) {
     .library .resourceLinks .codePreviewButton { min-height: 44px; }
 }
-.itemGrid .resourceActions { gap:0; }
-.itemGrid .resourceActions button { padding:5px 6px; min-height:32px; }
 .itemGrid .description { margin:8px 0; }
 .itemGrid .fileName { display:none; }
 .itemGrid [data-selected='true'] { border-color:var(--accent); background:color-mix(in srgb,var(--accent-soft) 55%,var(--folder-surface)); }
@@ -208,7 +204,7 @@
     .itemGrid .folderCheckbox { top:4px; }
     .itemGrid .bookmark,.itemGrid .itemMoreInline { width:36px; min-height:44px; }
     .itemGrid .resourceHead { grid-template-columns:34px minmax(0,1fr) 36px; }
-    .itemGrid .resourceLinks a,.itemGrid .resourceActions button { min-height:44px; }
+    .itemGrid .resourceLinks a { min-height:44px; }
     .itemGrid .resourceTitle h3 { font-size:13px; }
 }
 
@@ -267,11 +263,6 @@
 .sectionHeading h2 { margin:0; }
 .viewControls { margin-left:auto; }
 .dropHint { margin:14px 0 0; }
-.resourceManage { margin-left:auto; min-width:0; font-size:11px; color:var(--text-secondary); }
-.resourceManage > summary { display:list-item; padding:10px 4px; min-height:36px; cursor:pointer; }
-.resourceManage:has(.resourceActions:empty) { display:none; }
-.resourceManage[open] { flex-basis:100%; }
-.resourceManage .resourceActions { justify-content:flex-start; margin-left:0; }
 .library[data-view='large'] .itemGrid { grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); }
 .library[data-view='list'] .itemGrid { grid-template-columns:minmax(0,1fr); }
 .library[data-view='list'] .folderCard,.library[data-view='list'] .folderOpen { min-height:76px; }
@@ -313,8 +304,6 @@
     .itemGrid .resourceTitle h3 { padding-right:30px; }
     .itemGrid .resourceFooter { margin-top:8px; gap:0; }
     .itemGrid .resourceLinks a { font-size:10px; gap:4px; }
-    .itemGrid .resourceManage { font-size:10px; }
-    .resourceManage > summary { min-height:44px; padding:14px 2px; }
     .itemGrid .folderCheckbox { right:44px; top:4px; width:36px; }
     .itemGrid .resourceCheckbox { position:absolute; top:0; left:0; }
     .library[data-view='large'] .itemGrid { grid-template-columns:minmax(0,1fr); }

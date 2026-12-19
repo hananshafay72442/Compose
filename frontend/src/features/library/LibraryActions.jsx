@@ -6,13 +6,13 @@ import LibraryIcon from './LibraryIcon';
 import { folderOptions, folderTrail } from './libraryFolders';
 import styles from './ResourceLibrary.module.css';
 
-export function LibraryItemMenu({ menu, onClose, onAction }) {
+export function LibraryItemMenu({ menu, busy, onClose, onAction }) {
     const ref = useRef(null);
     const [position, setPosition] = useState({ left: menu.x, top: menu.y });
     useLayoutEffect(() => {
         const bounds = ref.current.getBoundingClientRect();
         setPosition({ left: Math.max(8, Math.min(menu.x, innerWidth - bounds.width - 8)), top: Math.max(8, Math.min(menu.y, innerHeight - bounds.height - 8)) });
-        ref.current.querySelector('button')?.focus({ preventScroll: true });
+        ref.current.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
     }, [menu.x, menu.y]);
     useEffect(() => {
         const outside = event => { if (!ref.current?.contains(event.target)) onClose(); };
@@ -25,12 +25,23 @@ export function LibraryItemMenu({ menu, onClose, onAction }) {
         document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', close); window.addEventListener('wheel', wheel, { passive: true }); window.addEventListener('resize', resize);
         return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', close); window.removeEventListener('wheel', wheel); window.removeEventListener('resize', resize); };
     }, [menu, onClose]);
-    const actions = [['select', 'Select', 'select'], ['share', 'Share to group', 'share'], ['copy', 'Copy to…', 'copy'], ['move', 'Move to…', 'move'], ['rename', 'Rename', 'rename'], ['delete', 'Delete', 'trash']];
+    const { item } = menu;
+    const actions = [
+        ...(item.kind === 'resource' && item.canManage ? [['edit', 'Edit', 'rename', busy]] : []),
+        ...(item.canPin ? [['pin', item.pinned ? 'Unpin' : 'Pin', 'pin', busy]] : []),
+        ...(item.canReview ? [['approve', 'Approve', 'check', busy], ['reject', 'Reject', 'close', busy]] : []),
+        ['select', 'Select', 'select'],
+        ['share', 'Share to group', 'share', !item.canShare],
+        ['copy', 'Copy to…', 'copy', !item.canCopy],
+        ['move', 'Move to…', 'move', !item.canManage],
+        ['rename', 'Rename', 'rename', !item.canManage],
+        ['delete', 'Delete', 'trash', !item.canManage],
+    ];
     return createPortal(<div ref={ref} className={styles.itemMenu} role="menu" aria-label={`${menu.item.name} actions`} style={position} onContextMenu={event => event.preventDefault()} onKeyDown={event => {
         const buttons = [...ref.current.querySelectorAll('button:not(:disabled)')]; const index = buttons.indexOf(document.activeElement);
         const target = event.key === 'ArrowDown' ? (index + 1) % buttons.length : event.key === 'ArrowUp' ? (index - 1 + buttons.length) % buttons.length : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null;
         if (target !== null) { event.preventDefault(); buttons[target].focus(); }
-    }}>{actions.map(([action, label, icon]) => <button type="button" role="menuitem" key={action} disabled={(['move', 'delete', 'rename'].includes(action) && !menu.item.canManage) || (action === 'share' && !menu.item.canShare) || (action === 'copy' && !menu.item.canCopy)} data-danger={action === 'delete'} onClick={() => { onAction(action, menu.item); onClose(); menu.anchor?.focus({ preventScroll: true }); }}><LibraryIcon name={icon} size={17} />{label}</button>)}</div>, document.body);
+    }}>{actions.map(([action, label, icon, disabled]) => <button type="button" role="menuitem" key={action} disabled={disabled} data-danger={action === 'delete'} onClick={() => { onAction(action, menu.item); onClose(); menu.anchor?.focus({ preventScroll: true }); }}><LibraryIcon name={icon} size={17} />{label}</button>)}</div>, document.body);
 }
 
 export function LibraryOperationDialog({ room, operation, folders, onClose, onDone }) {
