@@ -16,6 +16,9 @@ from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, 
 from ..models.library import library_name_key
 from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
 from ..notifications.room_alerts import enqueue, invalidate
+from ..upload_validation import CODE_FILE_EXTENSIONS, UploadTooLarge, validate_upload
+
+RESOURCE_FILE_TYPES = {**FILE_TYPES, **dict.fromkeys(CODE_FILE_EXTENSIONS, "text/plain")}
 
 def clean(value, limit, required=False):
     if not isinstance(value,str) or len(value.strip()) > limit or (required and not value.strip()):
@@ -215,10 +218,9 @@ def create_resource(token):
         if not upload or not upload.filename: raise RoomAccessError('Choose a file.')
         stem,dot,ext=upload.filename.rpartition('.')
         ext=ext.lower()
-        if not dot or ext not in FILE_TYPES: raise RoomAccessError('This file type is not allowed.')
+        if not dot or ext not in RESOURCE_FILE_TYPES: raise RoomAccessError('This file type is not allowed.')
         row.file_name=(secure_filename(stem)[:240] or 'file')+'.'+ext
-        row.mime_type=FILE_TYPES[ext]
-        from ..upload_validation import validate_upload, UploadTooLarge
+        row.mime_type=RESOURCE_FILE_TYPES[ext]
         try:
             validate_upload(upload.stream, ext)
         except ValueError as error:

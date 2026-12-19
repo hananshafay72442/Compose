@@ -5,6 +5,9 @@ These checks detect mismatched formats; they are not malware scanning.
 from zipfile import ZipFile, BadZipFile
 
 MAX_BYTES = 10 * 1024 * 1024
+CODE_FILE_EXTENSIONS = frozenset(
+    "c cc cpp cxx h hh hpp hxx py js mjs cjs jsx ts tsx java cs go rs rb swift kt kts sql asm s inc sh css html htm json xml yaml yml".split()
+)
 
 
 class UploadTooLarge(ValueError):
@@ -39,7 +42,7 @@ def validate_upload(stream, extension):
                 valid = '[Content_Types].xml' in names and required in names
                 valid = valid and len(entries) <= 2000 and sum(e.file_size for e in entries) <= 100*1024*1024
                 valid = valid and not any(e.flag_bits & 1 or e.filename.lower().endswith('vbaproject.bin') for e in entries)
-        elif extension in ('txt', 'csv'):
+        elif extension in ('txt', 'csv') or extension in CODE_FILE_EXTENSIONS:
             stream.seek(0)
             data = stream.read(MAX_BYTES+1)
             encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'

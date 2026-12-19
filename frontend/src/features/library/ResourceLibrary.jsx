@@ -18,6 +18,17 @@ const statusLabels = { published: 'Published', pending: 'Awaiting approval', rej
 const globalFilters = { saved: 'Bookmarked resources', pending: 'Submissions awaiting approval', rejected: 'Rejected submissions' };
 const kindLabels = { file: 'File', note: 'Note', link: 'Link' };
 const countLabel = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
+function fileForm(fields, file) {
+    const body = new FormData();
+    body.append('metadata', JSON.stringify(fields));
+    body.append('file', file);
+    return body;
+}
+
+function fileTitle(file) {
+    return file?.name.slice(0, 150) ?? '';
+}
+
 function fileSize(size) {
     return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : size >= 1024 ? `${Math.ceil(size / 1024)} KB` : `${size} B`;
 }
@@ -38,6 +49,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     });
     function changeLayout(value) { setLayout(value); try { localStorage.setItem('compose.library-layout', value); } catch { /* Layout still works when storage is unavailable. */ } }
     const [adding, setAdding] = useState(false);
+    const [uploadFailures, setUploadFailures] = useState([]);
     const filePicker = useRef(null);
     const searchField = useRef(null);
     const uploadsAllowed = !room.archived && (room.effectivePermissions?.upload_files ?? room.settings?.allowUploads !== false);
@@ -106,15 +118,55 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     function startResource() { setError(''); setAdding(true); }
     function chooseKind(kind) { setAdding(false); setError(''); setEditor({ ...blank, kind, folderId: folderId || '' }); }
     function chooseFile(files) {
-        if (!uploadsAllowed || busy) return;
-        const issue = uploadError(files);
+        if (!uploadsAllowed || busy || !files.length) return;
+        if (files.length > 1) {
+            if (editor) setError('Choose one replacement file.');
+            else uploadFiles(files);
+            return;
+        }
+        const [file] = files;
+        const issue = uploadError(file);
         if (issue) { setError(issue); return; }
-        const file = files[0];
-        setError(''); setAdding(false);
+        setError(''); setAdding(false); setUploadFailures([]);
         setEditor(previous => previous?.kind === 'file' && !previous.id
-            ? { ...previous, file, title: !previous.title || previous.title === previous.file?.name.slice(0, 150) ? file.name.slice(0, 150) : previous.title }
-            : { ...blank, kind: 'file', file, title: file.name.slice(0, 150), folderId: folderId || '' });
+            ? { ...previous, file, title: !previous.title || previous.title === fileTitle(previous.file) ? fileTitle(file) : previous.title }
+            : { ...blank, kind: 'file', file, title: fileTitle(file), folderId: folderId || '' });
     }
+
+    async function uploadFiles(files) {
+        setAdding(false); setBusy(true); setError(''); setUploadFailures([]);
+        const failures = [];
+        let uploaded = 0;
+        let pending = 0;
+        try {
+            for (const [index, file] of files.entries()) {
+                setNotice(`Uploading files (${index + 1} of ${files.length})…`);
+                const issue = uploadError(file);
+                if (issue) { failures.push(`${file.name} — ${issue}`); continue; }
+
+                const fields = { kind: 'file', title: fileTitle(file), folderId };
+                const send = () => api(`${root}/resources`, { method: 'POST', body: fileForm(fields, file) });
+                try {
+                    const result = await send().catch(async failure => {
+                        if (failure.status !== 429) throw failure;
+                        // The upload limiter rejects the request before the resource is written.
+                        await new Promise(resolve => setTimeout(resolve, 5000));
+                        return send();
+                    });
+                    uploaded++;
+                    if (result.status === 'pending') pending++;
+                } catch (failure) {
+                    failures.push(`${file.name} — ${failure.message}`);
+                }
+            }
+        } finally {
+            setUploadFailures(failures);
+            setNotice(uploaded ? `${countLabel(uploaded, 'file')} uploaded.${pending ? ` ${pending} awaiting approval.` : ''}` : '');
+            if (uploaded) setRefresh(value => value + 1);
+            setBusy(false);
+        }
+    }
+
     async function perform(action) {
         if (busy) return;
         setBusy(true); setError('');
@@ -130,8 +182,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             const fields = { title: editor.title, description: editor.description, kind: editor.kind, content: editor.content, version: editor.version,
                 folderId: editor.folderId ? Number(editor.folderId) : null, tags: editor.tags.split(',').map(tag => tag.trim()).filter(Boolean),
                 source: editor.source ? { kind: editor.source.kind, id: editor.source.id } : null };
-            let body = fields;
-            if (!editor.id && editor.kind === 'file') { body = new FormData(); body.append('metadata', JSON.stringify(fields)); body.append('file', editor.file); }
+            const body = !editor.id && editor.kind === 'file' ? fileForm(fields, editor.file) : fields;
             await api(`${root}/resources${editor.id ? '/' + editor.id : ''}`, { method: editor.id ? 'PATCH' : 'POST', body });
         });
     }
@@ -180,8 +231,8 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         <header className={styles.header}>
             <div><h1>Resource Library</h1><p>Files, references and live documents for your room.</p></div>
             {!room.archived && <div className={styles.headerActions}>
-                <button type="button" onClick={startFolder}><LibraryIcon name="folderAdd" />New folder</button>
-                <button type="button" className={styles.primary} onClick={startResource}><LibraryIcon name="resourceAdd" />Add resource</button>
+                <button type="button" disabled={busy} onClick={startFolder}><LibraryIcon name="folderAdd" />New folder</button>
+                <button type="button" className={styles.primary} disabled={busy} onClick={startResource}><LibraryIcon name="resourceAdd" />Add resource</button>
             </div>}
         </header>
         {sections}
@@ -204,6 +255,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
 
         </div>
         {notice && <p className={styles.searchScope} role="status">{notice}</p>}
+        {uploadFailures.length > 0 && <div className={styles.uploadError} role="alert">
+            <strong>Some files could not be uploaded.</strong>
+            <ul>{uploadFailures.map((failure, index) => <li key={index}>{failure}</li>)}</ul>
+        </div>}
         {currentFolder?.description && !searching && <p className={styles.folderDescription}>{currentFolder.description}</p>}
         {globalView && <p className={styles.searchScope}>{searching ? 'Searching across every folder in this room.' : `${globalFilters[filter]} across all folders.`}</p>}
         {message && !editor && !adding && !folderEditor && !review && <div role="alert" className={styles.error}>{message}<button type="button" onClick={() => { setError(''); setRefresh(value => value + 1); }}>Try again</button></div>}
@@ -222,7 +277,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                     <LibraryPicker label="Library layout" icon={layout === 'list' ? 'list' : 'grid'} value={layout} options={[{value:'grid',label:'Compact grid',icon:'grid',description:'Two columns on mobile; more on desktop'},{value:'large',label:'Large grid',icon:'largeGrid',description:'One column on mobile; larger desktop cards'},{value:'list',label:'List',icon:'list',description:'One item per row'}]} onChange={changeLayout} />
                 </div>
             </div>
-            {dragging && <div className={styles.directoryDrop} aria-hidden="true"><LibraryIcon name="upload" size={32} /><strong>Drop to add a file</strong><span>Review the title and details before saving</span></div>}
+            {dragging && <div className={styles.directoryDrop} aria-hidden="true"><LibraryIcon name="upload" size={32} /><strong>Drop to add files</strong><span>Multiple files upload with their original names.</span></div>}
             {data && rows.length === 0 && visibleFolders.length === 0 && <div className={styles.empty}>
                 <LibraryIcon name={filtered ? 'search' : 'folder'} size={32} />
                 <h2>{filtered ? 'No matching resources' : 'This folder is empty'}</h2>
@@ -274,9 +329,9 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 </div></details></div>
             </article>)}</div>
             {uploadsAllowed && <div className={styles.dropHint}>
-                <LibraryIcon name="upload" size={18} /><span>Drop a file here <span className={styles.dropLimit}>· Up to 10 MB</span></span>
+                <LibraryIcon name="upload" size={18} /><span>Drop files here <span className={styles.dropLimit}>· Up to 10 MB each</span></span>
                 <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
-                <input ref={filePicker} hidden type="file" accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
+                <input ref={filePicker} hidden type="file" multiple disabled={busy} accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
             </div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}

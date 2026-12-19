@@ -41,6 +41,31 @@ class LibrarySearchAdminTest(unittest.TestCase):
         self.assertIsNone(review.json['downloadUrl'])
         self.assertEqual(self.client.get(preview).status_code, 404)
 
+    def test_source_code_files_are_downloaded_as_plain_text(self):
+        def upload(name, content):
+            return self.client.post(self.base + '/resources', data={
+                'metadata': json.dumps({'kind': 'file', 'title': name}),
+                'file': (io.BytesIO(content), name),
+            }, headers=self.headers(), content_type='multipart/form-data')
+
+        self.settings(requireUploadApproval=True)
+        self.sign_in(2)
+        for name, content in [('Main Program.CPP', b'int main() {}'), ('script.py', b'print("hello")'), ('app.js', b'let x = 1;')]:
+            with self.subTest(name=name):
+                response = upload(name, content)
+                self.assertEqual(response.status_code, 201, response.json)
+                row = response.json
+                self.assertEqual(row['title'], name)
+                self.assertEqual(row['status'], 'pending')
+                self.assertIsNone(row['previewUrl'])
+                with self.client.get(row['downloadUrl']) as download:
+                    self.assertEqual(download.data, content)
+                    self.assertEqual(download.mimetype, 'text/plain')
+                    self.assertEqual(download.headers['Content-Disposition'].split(';')[0], 'attachment')
+
+        self.assertEqual(upload('binary.js', b'\x00\x01\x02').status_code, 400)
+        self.assertEqual(upload('binary.exe', b'MZ').status_code, 400)
+
     def test_library_approval_search_and_file_privacy(self):
         self.settings(requireUploadApproval=True)
         self.sign_in(2)

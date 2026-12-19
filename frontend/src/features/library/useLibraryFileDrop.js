@@ -1,11 +1,16 @@
 import { useRef, useState } from 'react';
 
-export const uploadAccept = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg';
-export function uploadError(files) {
-    if (files.length !== 1) return 'Choose one file per resource.';
-    const file = files[0];
-    const extension = file.name.includes('.') ? `.${file.name.split('.').at(-1).toLowerCase()}` : '';
-    if (!uploadAccept.split(',').includes(extension)) return 'Choose a PDF, Office document, text file, CSV, PNG or JPEG image.';
+const fileExtensions = new Set(
+    ('pdf doc docx ppt pptx xls xlsx txt csv png jpg jpeg '
+        + 'c cc cpp cxx h hh hpp hxx py js mjs cjs jsx ts tsx java cs go rs rb swift kt kts sql asm s inc sh css html htm json xml yaml yml').split(' '),
+);
+export const uploadAccept = Array.from(fileExtensions, extension => '.' + extension).join(',');
+
+export function uploadError(file) {
+    const dot = file.name.lastIndexOf('.');
+    if (dot < 0 || !fileExtensions.has(file.name.slice(dot + 1).toLowerCase())) {
+        return 'Choose a supported code, PDF, Office, text, CSV, PNG or JPEG file.';
+    }
     if (!file.size) return 'This file is empty. Choose another file.';
     if (file.size > 10 * 1024 * 1024) return 'Files must be 10 MB or smaller.';
     return '';
