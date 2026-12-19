@@ -60,11 +60,14 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
   const admin = room.role === 'owner' || room.role === 'admin';
   const modes = group.isGeneral ? [] : [room.settings.messagingMode, group.messagingMode];
   const canMessage = group.isGeneral || room.canMessage;
-  const canSend = group.canSend ?? (!room.archived && canMessage && !modes.includes('disabled') && (admin || !modes.includes('admins')));
-  const restriction = room.suspended ? 'Your room participation is temporarily suspended.' : room.archived ? 'This conversation is read-only.'
-    : !canMessage ? 'Your messaging access has been restricted.'
-    : modes.includes('disabled') ? 'Messaging is paused. You can still read earlier messages.'
-    : 'Your permissions do not allow messaging here.';
+  const paused = modes.includes('disabled');
+  const adminOnly = !admin && modes.includes('admins');
+  const canSend = group.canSend ?? (!room.archived && !room.suspended && canMessage && !paused && !adminOnly);
+  const restriction = room.suspended ? 'Your room participation is temporarily suspended.'
+    : room.archived ? 'This conversation is read-only.'
+    : paused ? 'Messaging is paused.'
+    : adminOnly ? <>Only <strong>admins</strong> can send messages here.</>
+    : 'You don’t have permission to send messages here.';
 
   const canInteract = canSend && !chat.error;
   const canEdit = canInteract && menu?.message.kind === 'text' && menu.message.senderId === room.userId
@@ -183,16 +186,17 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
           error={chat.error} userId={room.userId} currentUserName={account?.user?.name} currentUserAvatar={account?.user?.avatar}
           selection={selection} onSelect={toggleSelected} selectionDisabled={Boolean(batch)} jumpToId={focus} jumpRequest={jumpRequest}
           onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
-          canRetry={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
+          canSend={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
           onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
       </div>
-      {!canSend && <p className="rm-notice" role="status">{restriction} {!room.archived && !room.suspended && <Link to="?view=settings&section=permissions">Request access</Link>}</p>}
-      {canSend && room.effectivePermissions?.upload_files === false && <p className="rm-notice"><Link to="?view=settings&section=permissions">Request file upload access</Link></p>}
-      {!selection && <MessageInput room={room} group={group} onShared={message => { chat.receiveMessage(message); onWorkspaceChange?.(); }} disabled={!canSend || Boolean(chat.error)} uploading={chat.uploading}
-        allowUploads={room.effectivePermissions?.upload_files ?? room.settings.allowUploads} members={members} replyTo={replyTo}
-        onClearReply={() => setReplyTo(null)} onReplyUsed={id => setReplyTo(current => current?.id === id ? null : current)}
-        onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}
-        scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />}
+      {canSend ? <>
+        {room.effectivePermissions?.upload_files === false && <p className="rm-notice"><Link to="?view=settings&section=permissions">Request file upload access</Link></p>}
+        {!selection && <MessageInput room={room} group={group} onShared={message => { chat.receiveMessage(message); onWorkspaceChange?.(); }} disabled={Boolean(chat.error)} uploading={chat.uploading}
+          allowUploads={room.effectivePermissions?.upload_files ?? room.settings.allowUploads} members={members} replyTo={replyTo}
+          onClearReply={() => setReplyTo(null)} onReplyUsed={id => setReplyTo(current => current?.id === id ? null : current)}
+          onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}
+          scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />}
+      </> : <p className="rm-read-only" role="status">{restriction}</p>}
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
         canReport={!room.archived && menu.message.senderId !== room.userId}
         canReply={canInteract} onClose={closeMenu} onReply={reply}

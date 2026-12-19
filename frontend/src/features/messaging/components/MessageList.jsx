@@ -6,7 +6,7 @@ import ReplyPreview from "./ReplyPreview";
 import MessageHistoryLoading from "./MessageHistoryLoading";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canRetry, onOpenMenu, onDownload, onReply, onJump, onReact,
+  messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canSend, onOpenMenu, onDownload, onReply, onJump, onReact,
   hasMore, loadingOlder, onLoadOlder, selection, onSelect, selectionDisabled, jumpToId, jumpRequest,
 }) {
   const list = useRef(null);
@@ -87,7 +87,7 @@ export default function MessageList({
             <path d="M8 9h8M8 12.5h5" />
           </svg>
           <strong>No messages yet</strong>
-          <p>Start the conversation with a message.</p>
+          {canSend && <p>Start the conversation with a message.</p>}
         </div>
       )}
       <ol className="rm-message-list">
@@ -108,7 +108,7 @@ export default function MessageList({
               <div className="rm-message-meta">
                 <strong>You</strong>
                 <span>{state === "sending" ? "Sending…" : "Send failed"}</span>
-                {state === "failed" && canRetry && (
+                {state === "failed" && canSend && (
                   <button type="button" className="rm-text-button"
                     onClick={() => onRetry(body, clientId)}>Retry</button>
                 )}
