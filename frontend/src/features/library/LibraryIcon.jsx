@@ -29,6 +29,7 @@ const paths = {
     pin: <><path d="m8 3 8 0-1 6 3 3v2H6v-2l3-3-1-6Zm4 11v7" /></>,
     close: <path d="m6 6 12 12M6 18 18 6" />,
     download: <><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></>,
+    code: <path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 5l-4 14" />,
     external: <><path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5" /></>,
 };
 

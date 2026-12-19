@@ -2,6 +2,7 @@
 
 These checks detect mismatched formats; they are not malware scanning.
 """
+from codecs import getincrementaldecoder
 from zipfile import ZipFile, BadZipFile
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -12,6 +13,14 @@ CODE_FILE_EXTENSIONS = frozenset(
 
 class UploadTooLarge(ValueError):
     pass
+
+
+def decode_upload_text(data, *, final=True):
+    encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+    try:
+        return getincrementaldecoder(encoding)().decode(data, final=final)
+    except UnicodeError:
+        return data.decode('cp1252')
 
 
 def validate_upload(stream, extension):
@@ -45,11 +54,7 @@ def validate_upload(stream, extension):
         elif extension in ('txt', 'csv') or extension in CODE_FILE_EXTENSIONS:
             stream.seek(0)
             data = stream.read(MAX_BYTES+1)
-            encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
-            try:
-                text = data.decode(encoding)
-            except UnicodeError:
-                text = data.decode('cp1252')
+            text = decode_upload_text(data)
             valid = not any(ord(c) < 32 and c not in '\t\r\n\f' for c in text)
         else:
             valid = False

@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 import test_messaging as fixtures
+from app.rooms.library import CODE_PREVIEW_BYTES
 
 class LibrarySearchAdminTest(unittest.TestCase):
     setUp=fixtures.MessagingTest.setUp
@@ -58,6 +59,11 @@ class LibrarySearchAdminTest(unittest.TestCase):
                 self.assertEqual(row['title'], name)
                 self.assertEqual(row['status'], 'pending')
                 self.assertIsNone(row['previewUrl'])
+                with self.client.get(row['codePreviewUrl']) as preview:
+                    self.assertEqual(preview.status_code, 200)
+                    self.assertEqual(preview.json, {'source': content.decode(), 'extension': name.rsplit('.', 1)[-1].lower(), 'truncated': False})
+                    self.assertTrue(preview.cache_control.no_store)
+                    self.assertEqual(preview.headers['X-Content-Type-Options'], 'nosniff')
                 with self.client.get(row['downloadUrl']) as download:
                     self.assertEqual(download.data, content)
                     self.assertEqual(download.mimetype, 'text/plain')
@@ -65,6 +71,21 @@ class LibrarySearchAdminTest(unittest.TestCase):
 
         self.assertEqual(upload('binary.js', b'\x00\x01\x02').status_code, 400)
         self.assertEqual(upload('binary.exe', b'MZ').status_code, 400)
+        self.sign_in(4)
+        row = upload('other.py', b'print(1)').json
+        self.sign_in(3)
+        self.assertEqual(self.client.get(row['codePreviewUrl']).status_code, 404)
+
+    def test_large_code_preview_stops_at_a_complete_character(self):
+        prefix = b'a' * (CODE_PREVIEW_BYTES - 1)
+        response = self.client.post(self.base + '/resources', data={
+            'metadata': json.dumps({'kind': 'file', 'title': 'large.py'}),
+            'file': (io.BytesIO(prefix + 'é after the preview'.encode()), 'large.py'),
+        }, headers=self.headers(), content_type='multipart/form-data')
+        self.assertEqual(response.status_code, 201, response.json)
+        preview = self.client.get(response.json['codePreviewUrl'])
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.json, {'source': prefix.decode(), 'extension': 'py', 'truncated': True})
 
     def test_library_approval_search_and_file_privacy(self):
         self.settings(requireUploadApproval=True)
@@ -76,6 +97,8 @@ class LibrarySearchAdminTest(unittest.TestCase):
         row=created.json
         self.assertEqual(row['status'],'pending')
         self.assertIsNone(row['previewUrl'])
+        self.assertIsNone(row['codePreviewUrl'])
+        self.assertEqual(self.client.get(row['downloadUrl'] + '?preview=code').status_code, 404)
         self.assertEqual(self.client.get(row['downloadUrl'] + '?preview=1').status_code, 404)
         self.assertEqual(self.client.get(row['downloadUrl']).data,b'private')
         self.sign_in(3)

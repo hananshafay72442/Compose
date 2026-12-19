@@ -1,4 +1,5 @@
 import LibraryLoading from './LibraryLoading';
+import CodeResourcePreview from './CodeResourcePreview';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api';
@@ -49,11 +50,12 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     });
     function changeLayout(value) { setLayout(value); try { localStorage.setItem('compose.library-layout', value); } catch { /* Layout still works when storage is unavailable. */ } }
     const [adding, setAdding] = useState(false);
+    const [codePreview, setCodePreview] = useState(null);
     const [uploadFailures, setUploadFailures] = useState([]);
     const filePicker = useRef(null);
     const searchField = useRef(null);
     const uploadsAllowed = !room.archived && (room.effectivePermissions?.upload_files ?? room.settings?.allowUploads !== false);
-    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing));
+    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing || codePreview));
     const folderHintId = useId();
     const root = `/room/${encodeURIComponent(room.token)}`;
     const linkedResource = focused?.id === focus ? focused : null;
@@ -321,6 +323,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 {resource.reason && <p className={styles.reviewReason}>Review: {resource.reason}</p>}
                 <div className={styles.resourceFooter}><div className={styles.resourceLinks}>
                     {resource.kind === 'link' && (resource.source?.kind === 'document' ? <Link to={resource.source.url}><LibraryIcon name="file" size={16} />Open live document</Link> : <a href={resource.content} target="_blank" rel="noreferrer"><LibraryIcon name="external" size={15} />Open link</a>)}
+                    {resource.codePreviewUrl && !selectionMode && <button type="button" className={styles.codePreviewButton}
+                        aria-label={`Preview code for ${resource.title}`} onClick={() => setCodePreview(resource)}>
+                        <LibraryIcon name="code" size={16} />Preview
+                    </button>}
                     {resource.downloadUrl && <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download<span className={styles.fileName} title={resource.fileName}>{resource.fileName}</span></a>}
                 </div><details className={styles.resourceManage}><summary>Manage</summary><div className={styles.resourceActions}>
                     {resource.canEdit && <><button type="button" disabled={busy} onClick={() => { setError(''); setEditor({ ...resource, folderId: resource.folderId || '', tags: resource.tags.join(', ') }); }}>Edit</button><button type="button" disabled={busy} onClick={() => setOperation({ action: 'delete', items: [itemData('resource', resource)] })}>Remove</button></>}
@@ -335,6 +341,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             </div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
+        {codePreview && <CodeResourcePreview resource={codePreview} onClose={() => setCodePreview(null)} />}
         {menu && <LibraryItemMenu menu={menu} onClose={() => setMenu(null)} onAction={actionFor} />}
         {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
         {sharing && <ShareDialog room={room} groups={groups} source={sharing} onClose={() => setSharing(null)} onSent={() => setNotice('Shared to the selected group.')} />}

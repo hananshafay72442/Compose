@@ -16,9 +16,10 @@ from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, 
 from ..models.library import library_name_key
 from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
 from ..notifications.room_alerts import enqueue, invalidate
-from ..upload_validation import CODE_FILE_EXTENSIONS, UploadTooLarge, validate_upload
+from ..upload_validation import CODE_FILE_EXTENSIONS, UploadTooLarge, decode_upload_text, validate_upload
 
 RESOURCE_FILE_TYPES = {**FILE_TYPES, **dict.fromkeys(CODE_FILE_EXTENSIONS, "text/plain")}
+CODE_PREVIEW_BYTES = 64 * 1024
 
 def clean(value, limit, required=False):
     if not isinstance(value,str) or len(value.strip()) > limit or (required and not value.strip()):
@@ -43,6 +44,13 @@ def is_library_pdf(row):
     return (row.kind == 'file' and row.mime_type == FILE_TYPES['pdf']
             and (row.file_name or '').lower().endswith('.pdf'))
 
+def library_code_extension(row):
+    extension = (row.file_name or '').rpartition('.')[2].lower()
+    if row.kind == 'file' and row.mime_type == 'text/plain' and extension in CODE_FILE_EXTENSIONS:
+        return extension
+    return None
+
+
 def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
     if authors is not None:
         author_name=authors.get(row.author_id,'Deleted account')
@@ -62,6 +70,7 @@ def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
             'source':linked,'fileName':row.file_name,'size':row.size_bytes,
             'downloadUrl':download_url,
             'previewUrl':f'{download_url}?preview=1' if download_url and is_library_pdf(row) else None,
+            'codePreviewUrl':f'{download_url}?preview=code' if download_url and library_code_extension(row) else None,
             'bookmarked':row.id in bookmarks if bookmarks is not None else db.session.get(ResourceBookmark,(row.id,member.user_id)) is not None,
             'canEdit':not room.archived_at and (row.author_id==member.user_id or role in MODERATORS)}
 
@@ -302,12 +311,44 @@ def delete_resource(token,rid):
     db.session.commit()
     return {'ok':True}
 
+def code_preview(row):
+    extension = library_code_extension(row)
+    if not extension:
+        raise RoomAccessError('Code preview not available.', 404)
+
+    limit = min(row.size_bytes, CODE_PREVIEW_BYTES)
+    data = bytearray()
+    chunks = db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id == row.file_id)
+                                .order_by(ResourceChunk.number).execution_options(yield_per=1))
+    try:
+        for chunk in chunks:
+            data.extend(chunk[:limit - len(data)])
+            if len(data) == limit:
+                break
+    finally:
+        chunks.close()
+    if len(data) != limit:
+        raise RoomAccessError('File is incomplete.', 503)
+
+    truncated = row.size_bytes > limit
+    try:
+        source = decode_upload_text(bytes(data), final=not truncated)
+    except UnicodeError as error:
+        raise RoomAccessError('The file could not be read as text.', 422) from error
+    return {'source': source, 'extension': extension, 'truncated': truncated}, 200, {
+        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+    }
+
+
 @rooms_bp.get('/<token>/resources/<int:rid>/file')
 def resource_file(token,rid):
     room,member,role=require_room(token=token)
     row=get_resource(room,member,role,rid)
     if not row.file_name or not row.file_id or row.status=='rejected': raise RoomAccessError('File not available.',404)
-    preview = request.args.get('preview') == '1'
+    preview_mode = request.args.get('preview')
+    if preview_mode == 'code':
+        return code_preview(row)
+    preview = preview_mode == '1'
     if preview and not is_library_pdf(row):
         raise RoomAccessError('PDF preview not available.', 404)
     # Keep at most 1 MiB in the spool; release the DB cursor before serving a slow client.

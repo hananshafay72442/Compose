@@ -180,6 +180,14 @@
 .itemGrid .itemMoreInline { grid-row:1; grid-column:3; width:32px; min-width:32px; min-height:32px; }
 .itemGrid .resourceFooter { margin-top:auto; padding-top:6px; gap:2px 8px; }
 .itemGrid .resourceLinks a { font-size:11px; min-height:36px; gap:5px; }
+.library .resourceLinks .codePreviewButton {
+    margin-inline-end: 10px; padding: 0; border: 0; min-height: 36px; gap: 5px;
+    background: transparent; color: var(--accent-strong); font-size: 11px;
+}
+.library .resourceLinks .codePreviewButton:hover { text-decoration: underline; background: transparent; }
+@media (max-width: 700px) {
+    .library .resourceLinks .codePreviewButton { min-height: 44px; }
+}
 .itemGrid .resourceActions { gap:0; }
 .itemGrid .resourceActions button { padding:5px 6px; min-height:32px; }
 .itemGrid .description { margin:8px 0; }
