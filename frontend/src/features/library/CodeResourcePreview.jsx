@@ -132,6 +132,12 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
         }
     }
 
+    function saveShortcut(event) {
+        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return;
+        event.preventDefault();
+        if (!event.repeat && !event.nativeEvent.isComposing) saveCode();
+    }
+
     async function copyCode() {
         try {
             await navigator.clipboard.writeText(editor?.text ?? source);
@@ -141,7 +147,8 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
         }
     }
 
-    return <Modal title={resource.title} onClose={onClose} busy={saving} focusField={false} className={styles.dialog}>
+    return <Modal title={resource.title} onClose={onClose} onKeyDown={editor ? saveShortcut : undefined}
+        busy={saving} focusField={false} className={styles.dialog}>
         <div className={styles.toolbar}>
             {resource.fileName !== resource.title && <span>{resource.fileName}</span>}
             <div className={styles.actions}>
@@ -181,7 +188,9 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
             </div> : <p className={styles.loading} role="status">Loading code…</p>}
         {(editor || preview?.editedBy || preview?.truncated) && <footer className={styles.details}>
             {preview?.editedBy && <span>Last edited by {preview.editedBy}</span>}
-            {editor ? <span id="resource-code-shortcuts" className={styles.shortcuts}>Alt + ↑/↓ to move lines · Alt + drag to edit multiple lines</span> : <>
+            {editor ? <span id="resource-code-shortcuts" className={styles.shortcuts}>
+                Alt + click to add cursors · Alt + drag to select columns · Ctrl / ⌘ + S to save · Ctrl + M (Shift + Alt + M on Mac) to toggle Tab navigation
+            </span> : <>
                 {Object.entries(changeLabels).filter(([kind]) => savedMarks.some(mark => mark.kind === kind)).map(([kind, label]) =>
                     <span key={kind} className={styles.legend} data-change={kind}>{label}</span>
                 )}

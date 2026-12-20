@@ -5,6 +5,7 @@
     --code-string: #255e35;
     --code-number: #9a4814;
     --code-symbol: #245c86;
+    --code-selection: #e1dcf8;
     --code-added: #3b865e;
     --code-edited: #497eb7;
     --code-removed: #a46872;
@@ -95,7 +96,9 @@
 .editor :global(.cm-lineNumbers .cm-gutterElement) { padding-inline: 4px 12px; }
 .editor :global(.cm-line) { padding-inline: 12px; }
 .editor :global(.cm-cursor) { border-color: var(--text); }
-.editor :global(.cm-focused .cm-selectionBackground) { background: var(--accent-soft); }
+.dialog .editor :global(.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground) {
+    background-color: var(--code-selection);
+}
 .changeGutter { min-width: 6px; }
 .changeGutter :global(.cm-gutterElement) { position: relative; }
 .draftMark, .savedMark {
@@ -128,6 +131,10 @@
 .dialog .source:focus-visible { outline-offset: -2px; }
 .source :is(pre, code) { margin: 0; font: inherit; tab-size: 4; white-space: pre; }
 .source pre { padding: 12px; }
+.lines::selection, .lines ::selection {
+    background-color: var(--code-selection);
+    color: var(--text);
+}
 .lineNumbers {
     position: sticky;
     z-index: 1;
@@ -145,6 +152,7 @@
     --code-string: #a8dda6;
     --code-number: #ffba85;
     --code-symbol: #9bd1ff;
+    --code-selection: #3d365a;
     --code-added: #7ec399;
     --code-edited: #84b1e7;
     --code-removed: #d397a1;

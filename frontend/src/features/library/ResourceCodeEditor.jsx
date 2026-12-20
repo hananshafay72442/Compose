@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, GutterMarker, crosshairCursor, drawSelection, gutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { diffArrays } from 'diff';
 import styles from './CodeResourcePreview.module.css';
@@ -45,6 +45,28 @@ const highlighting = syntaxHighlighting(HighlightStyle.define([
     { tag: [tags.number, tags.bool, tags.null], color: 'var(--code-number)' },
     { tag: [tags.function(tags.variableName), tags.standard(tags.variableName), tags.typeName, tags.propertyName, tags.attributeName], color: 'var(--code-symbol)' },
 ]));
+
+const [startRectangle] = EditorState.create({ extensions: rectangularSelection() }).facet(EditorView.mouseSelectionStyle);
+const altSelection = EditorView.mouseSelectionStyle.of((view, start) => {
+    if (!start.altKey || start.button !== 0) return null;
+    const rectangle = startRectangle(view, start);
+    let selection = view.state.selection;
+    let caret = view.posAtCoords({ x: start.clientX, y: start.clientY }, false);
+    let dragging = false;
+    return {
+        get(event, extend, multiple) {
+            dragging ||= Math.abs(event.clientX - start.clientX) > 4 || Math.abs(event.clientY - start.clientY) > 4;
+            return dragging ? rectangle.get(event, extend, multiple) : selection.addRange(EditorSelection.cursor(caret));
+        },
+        update(update) {
+            if (update.docChanged) {
+                selection = selection.map(update.changes);
+                caret = update.changes.mapPos(caret);
+            }
+            return rectangle.update(update);
+        },
+    };
+});
 
 const setChanges = StateEffect.define();
 const readOnly = new Compartment();
@@ -139,10 +161,11 @@ export default function ResourceCodeEditor({ initial, extension, onChange, savin
                 readOnly.of(EditorState.readOnly.of(false)),
                 EditorState.allowMultipleSelections.of(true),
                 EditorState.tabSize.of(4),
+                indentUnit.of('    '),
                 EditorView.contentAttributes.of({ 'aria-label': 'Edit code', 'aria-describedby': 'resource-code-shortcuts', dir: 'ltr', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
-                history(), drawSelection(), rectangularSelection(), crosshairCursor(),
+                history(), drawSelection(), altSelection, crosshairCursor(),
                 changesField, changeGutter, lineNumbers(), highlighting, language.of([]),
-                keymap.of([...defaultKeymap, ...historyKeymap]),
+                keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
                 EditorView.updateListener.of(update => {
                     if (!update.docChanged) return;
                     const text = update.state.doc.toString();
