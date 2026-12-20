@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
-import { Compartment, EditorSelection, EditorState, StateEffect, StateField } from '@codemirror/state';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Text } from '@codemirror/state';
 import { EditorView, GutterMarker, crosshairCursor, drawSelection, gutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import { diffArrays } from 'diff';
+import { restoreCodeScroll } from './codeScroll';
 import styles from './CodeResourcePreview.module.css';
 
 const clike = () => import('@codemirror/legacy-modes/mode/clike');
@@ -146,23 +147,33 @@ function changedLines(before, after) {
     return ranges;
 }
 
-export default function ResourceCodeEditor({ initial, extension, onChange, saving }) {
+export default function ResourceCodeEditor({ initial, extension, onChange, saving, position, selection, viewRef }) {
     const mount = useRef(null);
-    const editor = useRef(null);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         let pendingChanges;
+        let restoringPosition = true;
         const before = initial.split('\n');
+        const doc = Text.of(before);
+        const anchor = doc.line(Math.min(doc.lines, Math.floor(position.rows) + 1)).from;
         const language = new Compartment();
         const view = new EditorView({
             parent: mount.current,
-            doc: initial,
+            doc,
+            selection: selection ?? { anchor },
+            scrollTo: EditorView.scrollIntoView(anchor),
             extensions: [
                 readOnly.of(EditorState.readOnly.of(false)),
                 EditorState.allowMultipleSelections.of(true),
                 EditorState.tabSize.of(4),
                 indentUnit.of('    '),
                 EditorView.contentAttributes.of({ 'aria-label': 'Edit code', 'aria-describedby': 'resource-code-shortcuts', dir: 'ltr', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
+                EditorView.scrollHandler.of(view => {
+                    if (!restoringPosition) return false;
+                    restoringPosition = false;
+                    restoreCodeScroll(view.scrollDOM, position);
+                    return true;
+                }),
                 history(), drawSelection(), altSelection, crosshairCursor(),
                 changesField, changeGutter, lineNumbers(), highlighting, language.of([]),
                 keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
@@ -177,21 +188,21 @@ export default function ResourceCodeEditor({ initial, extension, onChange, savin
                 }),
             ],
         });
-        editor.current = view;
+        viewRef.current = view;
         loadLanguage(extension).then(support => {
-            if (editor.current === view) view.dispatch({ effects: language.reconfigure(support) });
+            if (viewRef.current === view) view.dispatch({ effects: language.reconfigure(support) });
         }).catch(() => { /* Keep the editor usable if the optional language module fails to load. */ });
         if (!window.matchMedia('(pointer: coarse)').matches) view.focus();
         return () => {
             clearTimeout(pendingChanges);
             view.destroy();
-            editor.current = null;
+            viewRef.current = null;
         };
-    }, [extension, initial, onChange]);
+    }, [extension, initial, onChange, position, selection, viewRef]);
 
     useEffect(() => {
-        editor.current?.dispatch({ effects: readOnly.reconfigure([EditorState.readOnly.of(saving), EditorView.editable.of(!saving)]) });
-    }, [saving]);
+        viewRef.current?.dispatch({ effects: readOnly.reconfigure([EditorState.readOnly.of(saving), EditorView.editable.of(!saving)]) });
+    }, [saving, viewRef]);
 
     return <div ref={mount} className={styles.editor} />;
 }

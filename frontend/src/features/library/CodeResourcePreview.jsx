@@ -1,12 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker } from 'react-router';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
 import LibraryIcon from './LibraryIcon';
+import { readCodeScroll, restoreCodeScroll } from './codeScroll';
 import styles from './CodeResourcePreview.module.css';
 
 const ResourceCodeEditor = lazy(() => import('./ResourceCodeEditor'));
 const changeLabels = { added: 'Added', edited: 'Edited', removed: 'Removed nearby' };
+const countLines = text => (text?.match(/\r\n|\r|\n/g)?.length ?? 0) + 1;
 
 function renderToken(node, index) {
     if (node.type === 'text') return node.value;
@@ -42,10 +44,13 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [editError, setEditError] = useState('');
     const editRequest = useRef(null);
+    const previewScroller = useRef(null);
+    const editorView = useRef(null);
+    const previewPosition = useRef(null);
     const source = preview?.source;
     const tokens = highlighted?.preview === preview ? highlighted?.tokens : null;
     const previewPath = resource.codePreviewUrl.slice('/api'.length);
-    const lineCount = (source?.match(/\r\n|\r|\n/g)?.length ?? 0) + 1;
+    const lineCount = countLines(source);
     const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => index + 1).join('\n'), [lineCount]);
     const savedMarks = (preview?.changes ?? []).flatMap(change => {
         if (change.line > lineCount && (change.added || preview.truncated)) return [];
@@ -71,6 +76,12 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
     }, [preview]);
 
     useEffect(() => () => editRequest.current?.abort(), []);
+    useLayoutEffect(() => {
+        if (!editor && previewScroller.current && previewPosition.current) {
+            restoreCodeScroll(previewScroller.current, previewPosition.current);
+            previewPosition.current = null;
+        }
+    }, [editor, preview]);
 
     const dirty = Boolean(editor && editor.text !== editor.initial);
     const blocker = useBlocker(dirty || saving);
@@ -104,7 +115,9 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
             if (controller.signal.aborted) return;
         }
         const text = current.source.replace(/\r\n?/g, '\n');
-        setEditor({ text, initial: text, revision: current.revision });
+        const position = readCodeScroll(previewScroller.current);
+        previewPosition.current = position;
+        setEditor({ text, initial: text, revision: current.revision, position });
     }
 
     function cancelEditing() {
@@ -115,6 +128,8 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
 
     async function saveCode() {
         if (saving || !editor.text || editor.text === editor.initial) return;
+        const { scrollDOM, state: { selection } } = editorView.current;
+        const position = readCodeScroll(scrollDOM);
         setSaving(true);
         setEditError('');
         const body = new FormData();
@@ -123,7 +138,13 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
         try {
             const updated = await api(`${resource.downloadUrl.slice('/api'.length)}/code`, { method: 'POST', body });
             setPreview(updated);
-            cancelEditing();
+            if (updated.truncated && position.rows + position.visibleRows > countLines(updated.source)) {
+                // The saved area extends beyond the part of the file shown in the preview.
+                setEditor({ text: editor.text, initial: editor.text, revision: updated.revision, position, selection, saved: true });
+            } else {
+                previewPosition.current = position;
+                cancelEditing();
+            }
             onSaved();
         } catch (failure) {
             setEditError(failure.message);
@@ -159,7 +180,7 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
                 {editor ? <>
                     <button type="button" disabled={saving} onClick={cancelEditing}>Cancel</button>
                     <button type="button" className={styles.save} disabled={saving || !editor.text || !dirty} onClick={saveCode}>
-                        {saving ? 'Saving…' : 'Save changes'}
+                        {saving ? 'Saving…' : editor.saved && !dirty ? 'Saved' : 'Save changes'}
                     </button>
                 </> : <>
                     <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download</a>
@@ -175,9 +196,10 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
             <p role="alert">{error}</p>
             <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
         </div> : editor ? <Suspense fallback={<p className={styles.loading} role="status">Loading editor…</p>}>
-            <ResourceCodeEditor initial={editor.initial} extension={preview.extension} onChange={updateCode} saving={saving} />
+            <ResourceCodeEditor initial={editor.initial} extension={preview.extension} onChange={updateCode} saving={saving}
+                position={editor.position} selection={editor.selection} viewRef={editorView} />
         </Suspense> : preview ?
-            <div className={styles.source} dir="ltr" tabIndex={0} role="region" aria-label="Source code">
+            <div ref={previewScroller} className={styles.source} dir="ltr" tabIndex={0} role="region" aria-label="Source code">
                 <pre className={styles.lineNumbers} aria-hidden="true">{lineNumbers}
                     {savedMarks.map(({ line, length, kind }, index) => <span key={index}
                         className={styles.savedMark} data-change={kind}
