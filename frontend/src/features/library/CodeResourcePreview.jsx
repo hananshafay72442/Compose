@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useBlocker } from 'react-router';
 import { api } from '../../api';
 import Modal from '../../components/Modal';
 import LibraryIcon from './LibraryIcon';
 import styles from './CodeResourcePreview.module.css';
+
+const ResourceCodeEditor = lazy(() => import('./ResourceCodeEditor'));
+const changeLabels = { added: 'Added', edited: 'Edited', removed: 'Removed nearby' };
 
 function renderToken(node, index) {
     if (node.type === 'text') return node.value;
@@ -38,15 +42,19 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [editError, setEditError] = useState('');
     const editRequest = useRef(null);
-    const editorInput = useRef(null);
     const source = preview?.source;
     const tokens = highlighted?.preview === preview ? highlighted?.tokens : null;
     const previewPath = resource.codePreviewUrl.slice('/api'.length);
-    const lineNumbers = useMemo(() => {
-        if (source === undefined) return '';
-        const count = (source.match(/\r\n|\r|\n/g)?.length ?? 0) + 1;
-        return Array.from({ length: count }, (_, index) => index + 1).join('\n');
-    }, [source]);
+    const lineCount = (source?.match(/\r\n|\r|\n/g)?.length ?? 0) + 1;
+    const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => index + 1).join('\n'), [lineCount]);
+    const savedMarks = (preview?.changes ?? []).flatMap(change => {
+        if (change.line > lineCount && (change.added || preview.truncated)) return [];
+        return [{
+            line: Math.min(change.line, lineCount),
+            length: change.added ? Math.min(change.added, lineCount - change.line + 1) : 1,
+            kind: change.added ? (change.removed ? 'edited' : 'added') : 'removed',
+        }];
+    });
 
     useEffect(() => {
         const controller = new AbortController();
@@ -64,10 +72,18 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
 
     useEffect(() => () => editRequest.current?.abort(), []);
 
-    const editing = editor !== null;
+    const dirty = Boolean(editor && editor.text !== editor.initial);
+    const blocker = useBlocker(dirty || saving);
     useEffect(() => {
-        if (editing) editorInput.current?.focus({ preventScroll: true });
-    }, [editing]);
+        if (blocker.state !== 'blocked') return;
+        if (!saving && window.confirm('Discard your unsaved code changes?')) blocker.proceed();
+        else blocker.reset();
+    }, [blocker, saving]);
+
+    const updateCode = useCallback(text => {
+        setEditor(current => current && { ...current, text });
+        setCopyResult(null);
+    }, []);
 
     async function startEditing() {
         setEditError('');
@@ -125,12 +141,7 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
         }
     }
 
-    function closePreview() {
-        const hasChanges = editor && editor.text !== editor.initial;
-        if (!hasChanges || window.confirm('Discard your unsaved code changes?')) onClose();
-    }
-
-    return <Modal title={resource.title} onClose={closePreview} busy={saving} focusField={false} className={styles.dialog}>
+    return <Modal title={resource.title} onClose={onClose} busy={saving} focusField={false} className={styles.dialog}>
         <div className={styles.toolbar}>
             {resource.fileName !== resource.title && <span>{resource.fileName}</span>}
             <div className={styles.actions}>
@@ -140,7 +151,7 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
                 </button>
                 {editor ? <>
                     <button type="button" disabled={saving} onClick={cancelEditing}>Cancel</button>
-                    <button type="button" className={styles.save} disabled={saving || !editor.text || editor.text === editor.initial} onClick={saveCode}>
+                    <button type="button" className={styles.save} disabled={saving || !editor.text || !dirty} onClick={saveCode}>
                         {saving ? 'Saving…' : 'Save changes'}
                     </button>
                 </> : <>
@@ -156,20 +167,26 @@ export default function CodeResourcePreview({ resource, onClose, onSaved }) {
         {error ? <div className={styles.error}>
             <p role="alert">{error}</p>
             <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
-        </div> : editor ? <textarea ref={editorInput} className={styles.editor} aria-label="Edit code" dir="ltr" wrap="off"
-            spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" disabled={saving}
-            value={editor.text} onChange={event => {
-                setEditor({ ...editor, text: event.target.value });
-                setCopyResult(null);
-            }} /> : preview ? <>
+        </div> : editor ? <Suspense fallback={<p className={styles.loading} role="status">Loading editor…</p>}>
+            <ResourceCodeEditor initial={editor.initial} extension={preview.extension} onChange={updateCode} saving={saving} />
+        </Suspense> : preview ?
             <div className={styles.source} dir="ltr" tabIndex={0} role="region" aria-label="Source code">
-                <pre className={styles.lineNumbers} aria-hidden="true">{lineNumbers}</pre>
+                <pre className={styles.lineNumbers} aria-hidden="true">{lineNumbers}
+                    {savedMarks.map(({ line, length, kind }, index) => <span key={index}
+                        className={styles.savedMark} data-change={kind}
+                        title={preview.editedBy ? `${changeLabels[kind]} · ${preview.editedBy}` : changeLabels[kind]}
+                        style={{ '--line-offset': line - 1, '--line-span': length }} />)}
+                </pre>
                 <pre className={styles.lines}><code>{tokens ? tokens.map(renderToken) : source}</code></pre>
-            </div>
-            {(preview.editedBy || preview.truncated) && <footer className={styles.details}>
-                {preview.editedBy && <span>Last edited by {preview.editedBy}</span>}
-                {preview.truncated && <span>Showing the first 64 KB. Download the file to see the rest.</span>}
-            </footer>}
-        </> : <p className={styles.loading} role="status">Loading code…</p>}
+            </div> : <p className={styles.loading} role="status">Loading code…</p>}
+        {(editor || preview?.editedBy || preview?.truncated) && <footer className={styles.details}>
+            {preview?.editedBy && <span>Last edited by {preview.editedBy}</span>}
+            {editor ? <span id="resource-code-shortcuts" className={styles.shortcuts}>Alt + ↑/↓ to move lines · Alt + drag to edit multiple lines</span> : <>
+                {Object.entries(changeLabels).filter(([kind]) => savedMarks.some(mark => mark.kind === kind)).map(([kind, label]) =>
+                    <span key={kind} className={styles.legend} data-change={kind}>{label}</span>
+                )}
+                {preview?.truncated && <span>Showing the first 64 KB. Download the file to see the rest.</span>}
+            </>}
+        </footer>}
     </Modal>;
 }

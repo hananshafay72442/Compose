@@ -64,7 +64,7 @@ class LibrarySearchAdminTest(unittest.TestCase):
                     self.assertEqual(preview.status_code, 200)
                     self.assertEqual(preview.json, {'source': content.decode(), 'extension': name.rsplit('.', 1)[-1].lower(),
                                                     'truncated': False, 'canEdit': False, 'revision': None,
-                                                    'editedBy': None, 'editedAt': None})
+                                                    'editedBy': None, 'editedAt': None, 'changes': []})
                     self.assertTrue(preview.cache_control.no_store)
                     self.assertEqual(preview.headers['X-Content-Type-Options'], 'nosniff')
                 with self.client.get(row['downloadUrl']) as download:
@@ -126,6 +126,7 @@ class LibrarySearchAdminTest(unittest.TestCase):
         self.assertEqual(revised.status_code, 200, revised.json)
         self.assertEqual(revised.json['editedBy'], 'Admin')
         self.assertTrue(revised.json['editedAt'])
+        self.assertEqual(revised.json['changes'], [{'line': 2, 'added': 1, 'removed': 1}])
         self.assertEqual(save(preview['revision'], 'print(3)').status_code, 409)
         with self.client.get(resource['downloadUrl']) as download:
             self.assertEqual(download.data, b'# caf\xe9\r\nprint(2)\r\n')
@@ -135,9 +136,11 @@ class LibrarySearchAdminTest(unittest.TestCase):
         self.sign_in(2)
         viewed = self.client.get(resource['codePreviewUrl']).json
         self.assertEqual(viewed['editedBy'], 'Admin')
+        self.assertEqual(viewed['changes'], revised.json['changes'])
         self.assertFalse(viewed['canEdit'])
         detail = self.client.get(f"{self.base}/resources/{resource['id']}").json
         self.assertNotIn('editedBy', detail)
+        self.assertNotIn('changes', detail)
         self.assertEqual(detail['author'], 'Member')
 
 

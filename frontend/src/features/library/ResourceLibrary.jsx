@@ -1,7 +1,7 @@
 import LibraryLoading from './LibraryLoading';
 import CodeResourcePreview from './CodeResourcePreview';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import LibraryIcon, { FolderPicture, ResourcePicture } from './LibraryIcon';
 import { FolderEditor, ResourceAddDialog, ResourceEditor, ResourceReview } from './LibraryDialogs';
@@ -36,7 +36,10 @@ function fileSize(size) {
 
 export default function ResourceLibrary({ room, groups = [], revision }) {
     const [params, setParams] = useSearchParams();
+    const { state: locationState } = useLocation();
+    const navigate = useNavigate();
     const focus = Number(params.get('resource'));
+    const codePreviewId = Number(params.get('codePreview'));
     const [focused, setFocused] = useState(null);
     const [query, setQuery] = useState(''), [search, setSearch] = useState('');
     const [filter, setFilter] = useState(params.get('review') === 'pending' ? 'pending' : 'all');
@@ -50,12 +53,12 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     });
     function changeLayout(value) { setLayout(value); try { localStorage.setItem('compose.library-layout', value); } catch { /* Layout still works when storage is unavailable. */ } }
     const [adding, setAdding] = useState(false);
-    const [codePreview, setCodePreview] = useState(null);
+    const [previewResource, setPreviewResource] = useState(null);
     const [uploadFailures, setUploadFailures] = useState([]);
     const filePicker = useRef(null);
     const searchField = useRef(null);
     const uploadsAllowed = !room.archived && (room.effectivePermissions?.upload_files ?? room.settings?.allowUploads !== false);
-    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing || codePreview));
+    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing || codePreviewId));
     const folderHintId = useId();
     const root = `/room/${encodeURIComponent(room.token)}`;
     const linkedResource = focused?.id === focus ? focused : null;
@@ -75,6 +78,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const resources = data?.resources || [];
     const rows = linkedResource && !searching && kind === 'all' && filter === 'all' && linkedResource.folderId === folderId && !resources.some(row => row.id === linkedResource.id)
         ? [linkedResource, ...resources] : resources;
+    const codePreview = previewResource?.id === codePreviewId ? previewResource : rows.find(row => row.id === codePreviewId && row.codePreviewUrl);
     const message = error || loadError;
     const missingFolder = data && folderId && !currentFolder;
 
@@ -94,6 +98,42 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         if (!focus || !data) return;
         document.getElementById(`library-resource-${focus}`)?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }, [focus, data]);
+    useEffect(() => {
+        if (!codePreviewId || codePreview) return;
+        const controller = new AbortController();
+        api(`${root}/resources/${codePreviewId}`, { signal: controller.signal }).then(resource => {
+            if (controller.signal.aborted) return;
+            if (!resource.codePreviewUrl) throw new Error('This resource has no code preview.');
+            setPreviewResource(resource);
+        }).catch(failure => {
+            if (!controller.signal.aborted) {
+                setError(failure.message);
+                setParams(previous => {
+                    const next = new URLSearchParams(previous);
+                    next.delete('codePreview');
+                    return next;
+                }, { replace: true, preventScrollReset: true });
+            }
+        });
+        return () => controller.abort();
+    }, [root, codePreviewId, codePreview, setParams]);
+
+    function openCodePreview(resource) {
+        setPreviewResource(resource);
+        const next = new URLSearchParams(params);
+        next.set('codePreview', resource.id);
+        setParams(next, { state: { ...locationState, codePreviewEntry: resource.id }, preventScrollReset: true });
+    }
+
+    function closeCodePreview() {
+        if (locationState?.codePreviewEntry === codePreviewId) {
+            navigate(-1);
+        } else {
+            const next = new URLSearchParams(params);
+            next.delete('codePreview');
+            setParams(next, { replace: true, preventScrollReset: true });
+        }
+    }
 
     function clearFocus() {
         if (!params.has('resource')) return;
@@ -111,6 +151,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         setParams(previous => {
             const next = new URLSearchParams(previous);
             next.delete('resource');
+            next.delete('codePreview');
             next.delete('review');
             if (id) next.set('folder', id); else next.delete('folder');
             return next;
@@ -232,7 +273,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         setParams(current => {
             const next = new URLSearchParams(current);
             next.set('view', 'library');
-            for (const key of ['document', 'newDocument', 'resource', 'review']) next.delete(key);
+            for (const key of ['document', 'newDocument', 'resource', 'codePreview', 'review']) next.delete(key);
             if (documents) next.set('library', 'documents'); else next.delete('library');
             if (create) next.set('newDocument', '1');
             return next;
@@ -339,7 +380,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 <div className={styles.resourceFooter}><div className={styles.resourceLinks}>
                     {resource.kind === 'link' && (resource.source?.kind === 'document' ? <Link to={resource.source.url}><LibraryIcon name="file" size={16} />Open live document</Link> : <a href={resource.content} target="_blank" rel="noreferrer"><LibraryIcon name="external" size={15} />Open link</a>)}
                     {resource.codePreviewUrl && !selectionMode && <button type="button" className={styles.codePreviewButton}
-                        aria-label={`Preview code for ${resource.title}`} onClick={() => setCodePreview(resource)}>
+                        aria-label={`Preview code for ${resource.title}`} onClick={() => openCodePreview(resource)}>
                         <LibraryIcon name="code" size={16} />Preview
                     </button>}
                     {resource.downloadUrl && <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download<span className={styles.fileName} title={resource.fileName}>{resource.fileName}</span></a>}
@@ -352,7 +393,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             </div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
-        {codePreview && <CodeResourcePreview resource={codePreview} onClose={() => setCodePreview(null)}
+        {codePreview && <CodeResourcePreview key={codePreview.id} resource={codePreview} onClose={closeCodePreview}
             onSaved={() => setRefresh(value => value + 1)} />}
         {menu && <LibraryItemMenu menu={menu} busy={busy} canMove={!room.archived && moveItemsFor(menu.item).every(item => item.canManage)}
             onClose={() => setMenu(null)} onAction={actionFor} />}

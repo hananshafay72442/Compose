@@ -9,6 +9,7 @@ from sqlalchemy import select, or_, func, cast, String
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from . import rooms_bp
+from .code_changes import code_line_changes
 from .permissions import require_room, require_admin, MODERATORS, RoomAccessError
 from .permission_policy import is_suspended, room_permission
 from .moderation_services import record_action, reason_text, storage_used
@@ -352,6 +353,7 @@ def code_preview(row, can_edit, *, full=False):
         'canEdit': can_edit, 'revision': row.file_id if can_edit else None,
         'editedBy': (editor.name if editor else 'Deleted account') if stored and stored.edited_at else None,
         'editedAt': stored.edited_at.isoformat() + 'Z' if stored and stored.edited_at else None,
+        'changes': (stored.code_changes or []) if stored else [],
     }, 200, {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'}
 
 
@@ -408,7 +410,10 @@ def save_code(token, rid):
         if used - replaced + len(data) > room.upload_limit_bytes:
             raise RoomAccessError('File exceeds the room limit.', 413)
 
-    stored = ResourceFile(room_id=room.id, size_bytes=len(data), edited_by_id=member.user_id, edited_at=utc_now())
+    stored = ResourceFile(
+        room_id=room.id, size_bytes=len(data), edited_by_id=member.user_id, edited_at=utc_now(),
+        code_changes=code_line_changes(decode_upload_text(original), decode_upload_text(data)),
+    )
     db.session.add(stored)
     db.session.flush()
     chunk_bytes = 512 * 1024

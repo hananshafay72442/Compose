@@ -279,7 +279,7 @@ function RoomWorkspace({ token }) {
 
     function roomUrl(next, id) {
         const search = new URLSearchParams(params);
-        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'activity', 'document', 'whiteboard', 'library', 'newDocument', 'meeting']) {
+        for (const key of ['task', 'deadline', 'announcement', 'event', 'pin', 'message', 'recording', 'note', 'section', 'videoNote', 'scheduleType', 'resource', 'codePreview', 'activity', 'document', 'whiteboard', 'library', 'newDocument', 'meeting']) {
             search.delete(key);
         }
         search.set('view', next);

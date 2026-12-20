@@ -34,6 +34,7 @@ class ResourceFile(db.Model):
     size_bytes: Mapped[int] = mapped_column(default=0)
     edited_by_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL', name='fk_resource_files_editor'))
     edited_at: Mapped[datetime | None] = mapped_column(DateTime)
+    code_changes: Mapped[list | None] = mapped_column(JSON)
 
 class LibraryOperation(db.Model):
     __tablename__ = 'library_operations'

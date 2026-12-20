@@ -1,5 +1,13 @@
 .dialog:modal {
     --viewer-gutter: clamp(12px, 3vw, 24px);
+    --code-comment: #576466;
+    --code-keyword: #73349a;
+    --code-string: #255e35;
+    --code-number: #9a4814;
+    --code-symbol: #245c86;
+    --code-added: #3b865e;
+    --code-edited: #497eb7;
+    --code-removed: #a46872;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -64,26 +72,48 @@
     color: var(--text-on-accent);
 }
 .toolbar .save:hover:not(:disabled) { background: var(--action-hover); }
-.dialog .editor {
+.editor {
+    display: flex;
     flex: 1;
     min-height: 0;
     min-width: 0;
-    padding: 12px var(--viewer-gutter);
-    resize: none;
-    border: 0;
-    border-radius: 0;
     background: var(--surface-soft);
     color: var(--text);
-    font: 1rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
-    tab-size: 4;
 }
-.dialog .editor:focus-visible { outline-offset: -2px; }
+.editor :global(.cm-editor) { width: 100%; }
+.editor :global(.cm-scroller) {
+    overflow: auto;
+    overscroll-behavior: contain;
+    font: .875rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.editor :global(.cm-content), .editor :global(.cm-gutter) { padding-block: 12px; }
+.editor :global(.cm-gutters) {
+    border-color: var(--border);
+    background: var(--surface-soft);
+    color: var(--text-muted);
+}
+.editor :global(.cm-lineNumbers .cm-gutterElement) { padding-inline: 4px 12px; }
+.editor :global(.cm-line) { padding-inline: 12px; }
+.editor :global(.cm-cursor) { border-color: var(--text); }
+.editor :global(.cm-focused .cm-selectionBackground) { background: var(--accent-soft); }
+.changeGutter { min-width: 6px; }
+.changeGutter :global(.cm-gutterElement) { position: relative; }
+.draftMark, .savedMark {
+    position: absolute;
+    inset-inline-start: 2px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--change-color);
+}
+.draftMark { inset-block: 2px; }
+.savedMark {
+    inset-block-start: calc(14px + var(--line-offset) * 1lh);
+    height: calc(var(--line-span) * 1lh - 4px);
+}
+.dialog [data-change='added'] { --change-color: var(--code-added); }
+.dialog [data-change='edited'] { --change-color: var(--code-edited); }
+.dialog [data-change='removed'] { --change-color: var(--code-removed); }
 .source {
-    --code-comment: #576466;
-    --code-keyword: #73349a;
-    --code-string: #255e35;
-    --code-number: #9a4814;
-    --code-symbol: #245c86;
     display: grid;
     flex: 1;
     min-height: 0;
@@ -109,12 +139,15 @@
     text-align: end;
     user-select: none;
 }
-:global([data-theme='dark']) .source {
+:global([data-theme='dark']) .dialog:modal {
     --code-comment: #acb6c1;
     --code-keyword: #d8acff;
     --code-string: #a8dda6;
     --code-number: #ffba85;
     --code-symbol: #9bd1ff;
+    --code-added: #7ec399;
+    --code-edited: #84b1e7;
+    --code-removed: #d397a1;
 }
 .source :global(.token:is(.comment, .prolog, .doctype, .cdata)) { color: var(--code-comment); }
 .source :global(.token:is(.keyword, .selector, .important, .tag)) { color: var(--code-keyword); }
@@ -136,6 +169,20 @@
     padding-block: 6px;
     border-top: 1px solid var(--border);
     font-size: .75rem;
+}
+.legend::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: .75em;
+    margin-inline-end: 5px;
+    border-radius: 2px;
+    background: var(--change-color);
+}
+@media (pointer: coarse) {
+    .shortcuts { display: none; }
+    .details:has(> .shortcuts:only-child) { display: none; }
+    .editor :global(.cm-scroller) { font-size: 1rem; }
 }
 .error p { margin-block: 0 10px; color: var(--error); }
 .copyError { color: var(--error); }
