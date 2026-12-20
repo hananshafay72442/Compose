@@ -59,6 +59,25 @@
 .toolbar button:not(:disabled), .error button { cursor: pointer; }
 .toolbar button:disabled { opacity: .5; }
 .toolbar a:hover, .toolbar button:hover:not(:disabled), .error button:hover { background: var(--accent-hover); }
+.toolbar .save {
+    background: var(--action);
+    color: var(--text-on-accent);
+}
+.toolbar .save:hover:not(:disabled) { background: var(--action-hover); }
+.dialog .editor {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    padding: 12px var(--viewer-gutter);
+    resize: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface-soft);
+    color: var(--text);
+    font: 1rem/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+    tab-size: 4;
+}
+.dialog .editor:focus-visible { outline-offset: -2px; }
 .source {
     --code-comment: #576466;
     --code-keyword: #73349a;
@@ -102,7 +121,7 @@
 .source :global(.token:is(.string, .char, .attr-value, .regex)) { color: var(--code-string); }
 .source :global(.token:is(.number, .boolean, .constant, .symbol)) { color: var(--code-number); }
 .source :global(.token:is(.function, .builtin, .class-name, .property, .attr-name)) { color: var(--code-symbol); }
-.limit, .loading, .error, .copyError {
+.details, .loading, .error, .copyError {
     flex: none;
     margin: 0;
     padding: 10px var(--viewer-gutter);
@@ -110,6 +129,13 @@
     font-size: .8125rem;
     line-height: 1.5;
 }
-.limit { border-top: 1px solid var(--border); }
+.details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    padding-block: 6px;
+    border-top: 1px solid var(--border);
+    font-size: .75rem;
+}
 .error p { margin-block: 0 10px; color: var(--error); }
 .copyError { color: var(--error); }

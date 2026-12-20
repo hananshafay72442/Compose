@@ -1,6 +1,7 @@
 import io
 import json
 import unittest
+from uuid import uuid4
 import test_messaging as fixtures
 from app.rooms.library import CODE_PREVIEW_BYTES
 
@@ -61,7 +62,9 @@ class LibrarySearchAdminTest(unittest.TestCase):
                 self.assertIsNone(row['previewUrl'])
                 with self.client.get(row['codePreviewUrl']) as preview:
                     self.assertEqual(preview.status_code, 200)
-                    self.assertEqual(preview.json, {'source': content.decode(), 'extension': name.rsplit('.', 1)[-1].lower(), 'truncated': False})
+                    self.assertEqual(preview.json, {'source': content.decode(), 'extension': name.rsplit('.', 1)[-1].lower(),
+                                                    'truncated': False, 'canEdit': False, 'revision': None,
+                                                    'editedBy': None, 'editedAt': None})
                     self.assertTrue(preview.cache_control.no_store)
                     self.assertEqual(preview.headers['X-Content-Type-Options'], 'nosniff')
                 with self.client.get(row['downloadUrl']) as download:
@@ -85,7 +88,58 @@ class LibrarySearchAdminTest(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.json)
         preview = self.client.get(response.json['codePreviewUrl'])
         self.assertEqual(preview.status_code, 200)
-        self.assertEqual(preview.json, {'source': prefix.decode(), 'extension': 'py', 'truncated': True})
+        self.assertEqual(preview.json['source'], prefix.decode())
+        self.assertTrue(preview.json['truncated'])
+        full = self.client.get(response.json['codePreviewUrl'] + '&edit=1')
+        self.assertEqual(full.json['source'], prefix.decode() + 'é after the preview')
+        self.assertFalse(full.json['truncated'])
+        self.sign_in(2)
+        self.assertEqual(self.client.get(response.json['codePreviewUrl'] + '&edit=1').status_code, 403)
+
+    def test_code_edits_are_attributed_and_keep_other_copies_intact(self):
+        self.sign_in(2)
+        original = b'# caf\xe9\r\nprint(1)\r\n'
+        uploaded = self.client.post(self.base + '/resources', data={
+            'metadata': json.dumps({'kind': 'file', 'title': 'example.py'}),
+            'file': (io.BytesIO(original), 'example.py'),
+        }, headers=self.headers(), content_type='multipart/form-data')
+        self.assertEqual(uploaded.status_code, 201, uploaded.json)
+        resource = uploaded.json
+        copied = self.write(self.base + '/library/operations', {
+            'action': 'copy', 'items': [{'kind': 'resource', 'id': resource['id']}],
+            'requestId': str(uuid4()), 'destinationId': None,
+        })
+        self.assertEqual(copied.status_code, 200, copied.json)
+        copy_url = f"{self.base}/resources/{copied.json['items'][0]['id']}/file"
+
+        def save(revision, code):
+            return self.client.post(resource['downloadUrl'] + '/code', data={
+                'metadata': json.dumps({'revision': revision}),
+                'file': (io.BytesIO(code.encode()), 'example.py'),
+            }, headers=self.headers(), content_type='multipart/form-data')
+
+        self.assertEqual(save(1, 'print(2)').status_code, 403)
+        self.sign_in(4)
+        preview = self.client.get(resource['codePreviewUrl']).json
+        self.assertTrue(preview['canEdit'])
+        revised = save(preview['revision'], '# café\nprint(2)\n')
+        self.assertEqual(revised.status_code, 200, revised.json)
+        self.assertEqual(revised.json['editedBy'], 'Admin')
+        self.assertTrue(revised.json['editedAt'])
+        self.assertEqual(save(preview['revision'], 'print(3)').status_code, 409)
+        with self.client.get(resource['downloadUrl']) as download:
+            self.assertEqual(download.data, b'# caf\xe9\r\nprint(2)\r\n')
+        with self.client.get(copy_url) as download:
+            self.assertEqual(download.data, original)
+
+        self.sign_in(2)
+        viewed = self.client.get(resource['codePreviewUrl']).json
+        self.assertEqual(viewed['editedBy'], 'Admin')
+        self.assertFalse(viewed['canEdit'])
+        detail = self.client.get(f"{self.base}/resources/{resource['id']}").json
+        self.assertNotIn('editedBy', detail)
+        self.assertEqual(detail['author'], 'Member')
+
 
     def test_library_approval_search_and_file_privacy(self):
         self.settings(requireUploadApproval=True)

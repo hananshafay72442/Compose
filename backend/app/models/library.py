@@ -32,6 +32,8 @@ class ResourceFile(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'), index=True)
     size_bytes: Mapped[int] = mapped_column(default=0)
+    edited_by_id: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL', name='fk_resource_files_editor'))
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 class LibraryOperation(db.Model):
     __tablename__ = 'library_operations'

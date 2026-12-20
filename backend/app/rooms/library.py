@@ -1,4 +1,7 @@
 import json
+import re
+from codecs import BOM_UTF8, BOM_UTF16_BE, BOM_UTF16_LE
+from io import BytesIO
 from tempfile import SpooledTemporaryFile
 from urllib.parse import urlsplit
 from flask import request, send_file
@@ -7,13 +10,14 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
 from . import rooms_bp
 from .permissions import require_room, require_admin, MODERATORS, RoomAccessError
-from .permission_policy import room_permission
+from .permission_policy import is_suspended, room_permission
 from .moderation_services import record_action, reason_text, storage_used
 from .work_sources import validate_source, resolve_source
-from ..extensions import db
+from ..extensions import db, socketio
 from ..contributions import credit
 from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, User
 from ..models.library import library_name_key
+from ..models.messaging import utc_now
 from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
 from ..notifications.room_alerts import enqueue, invalidate
 from ..upload_validation import CODE_FILE_EXTENSIONS, UploadTooLarge, decode_upload_text, validate_upload
@@ -34,8 +38,8 @@ def body():
     if not isinstance(value,dict): raise RoomAccessError('Send resource metadata.')
     return value
 
-def get_resource(room, member, role, rid):
-    row = db.session.get(Resource,rid)
+def get_resource(room, member, role, rid, *, lock=False):
+    row = db.session.get(Resource, rid, with_for_update=lock, populate_existing=lock)
     if not row or row.room_id != room.id or (row.status != 'published' and row.author_id != member.user_id and role not in MODERATORS):
         raise RoomAccessError('Resource not found.',404)
     return row
@@ -311,12 +315,7 @@ def delete_resource(token,rid):
     db.session.commit()
     return {'ok':True}
 
-def code_preview(row):
-    extension = library_code_extension(row)
-    if not extension:
-        raise RoomAccessError('Code preview not available.', 404)
-
-    limit = min(row.size_bytes, CODE_PREVIEW_BYTES)
+def read_code_bytes(row, limit):
     data = bytearray()
     chunks = db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id == row.file_id)
                                 .order_by(ResourceChunk.number).execution_options(yield_per=1))
@@ -329,15 +328,101 @@ def code_preview(row):
         chunks.close()
     if len(data) != limit:
         raise RoomAccessError('File is incomplete.', 503)
+    return bytes(data)
 
+
+def code_preview(row, can_edit, *, full=False):
+    extension = library_code_extension(row)
+    if not extension:
+        raise RoomAccessError('Code preview not available.', 404)
+    if full and not can_edit:
+        raise RoomAccessError('Only room admins can edit code files.', 403)
+
+    limit = row.size_bytes if full else min(row.size_bytes, CODE_PREVIEW_BYTES)
     truncated = row.size_bytes > limit
     try:
-        source = decode_upload_text(bytes(data), final=not truncated)
+        source = decode_upload_text(read_code_bytes(row, limit), final=not truncated)
     except UnicodeError as error:
         raise RoomAccessError('The file could not be read as text.', 422) from error
-    return {'source': source, 'extension': extension, 'truncated': truncated}, 200, {
-        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
-    }
+
+    stored = db.session.get(ResourceFile, row.file_id)
+    editor = db.session.get(User, stored.edited_by_id) if stored and stored.edited_by_id else None
+    return {
+        'source': source, 'extension': extension, 'truncated': truncated,
+        'canEdit': can_edit, 'revision': row.file_id if can_edit else None,
+        'editedBy': (editor.name if editor else 'Deleted account') if stored and stored.edited_at else None,
+        'editedAt': stored.edited_at.isoformat() + 'Z' if stored and stored.edited_at else None,
+    }, 200, {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'}
+
+
+def encode_code_edit(text, original):
+    original_text = decode_upload_text(original)
+    newline = re.search(r'\r\n|\r|\n', original_text)
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    if newline and newline[0] != '\n':
+        text = text.replace('\n', newline[0])
+    for bom, encoding in ((BOM_UTF8, 'utf-8'), (BOM_UTF16_LE, 'utf-16-le'), (BOM_UTF16_BE, 'utf-16-be')):
+        if original.startswith(bom):
+            return bom + text.encode(encoding)
+    encoding = 'utf-8' if original_text.encode('utf-8') == original else 'cp1252'
+    return text.encode(encoding)
+
+
+@rooms_bp.post('/<token>/resources/<int:rid>/file/code')
+def save_code(token, rid):
+    room, member, role = require_room(token=token)
+    if role not in MODERATORS:
+        raise RoomAccessError('Only room admins can edit code files.', 403)
+    row = get_resource(room, member, role, rid, lock=True)
+    extension = library_code_extension(row)
+    if not extension or not row.file_id or row.status == 'rejected':
+        raise RoomAccessError('Code preview not available.', 404)
+
+    request.max_content_length = MAX_FILE_BYTES + 65536
+    revision = body().get('revision')
+    if type(revision) is not int or revision != row.file_id:
+        raise RoomAccessError('This file changed while you were editing it. Reopen the preview to get the latest code.', 409)
+    upload = request.files.get('file')
+    if upload is None:
+        raise RoomAccessError('Send the updated code.')
+
+    original = read_code_bytes(row, row.size_bytes)
+    try:
+        text = upload.stream.read(MAX_FILE_BYTES + 1)
+        if len(text) > MAX_FILE_BYTES:
+            raise UploadTooLarge('Files must be 10 MB or smaller.')
+        data = encode_code_edit(text.decode('utf-8'), original)
+        validate_upload(BytesIO(data), extension)
+    except UnicodeError as error:
+        raise RoomAccessError('The changes could not be saved in the original file encoding.', 422) from error
+    except ValueError as error:
+        raise RoomAccessError(str(error), 413 if isinstance(error, UploadTooLarge) else 400) from error
+    if data == original:
+        return code_preview(row, True)
+
+    if room.upload_limit_bytes is not None:
+        used = storage_used(room.id)
+        shared = db.session.scalar(select(Resource.id).where(Resource.file_id == row.file_id, Resource.id != row.id)
+                                   .limit(1).with_for_update())
+        replaced = 0 if shared is not None else row.size_bytes
+        if used - replaced + len(data) > room.upload_limit_bytes:
+            raise RoomAccessError('File exceeds the room limit.', 413)
+
+    stored = ResourceFile(room_id=room.id, size_bytes=len(data), edited_by_id=member.user_id, edited_at=utc_now())
+    db.session.add(stored)
+    db.session.flush()
+    chunk_bytes = 512 * 1024
+    for number, offset in enumerate(range(0, len(data), chunk_bytes)):
+        db.session.add(ResourceChunk(file_id=stored.id, number=number, data=data[offset:offset + chunk_bytes]))
+    row.file_id = stored.id
+    row.size_bytes = len(data)
+    db.session.flush()
+    from .library_storage import collect_unused_files
+    collect_unused_files(room.id)
+    result = code_preview(row, True)
+    db.session.commit()
+    socketio.emit('room:changed', {'area': 'library'}, to=f'workspace:{room.id}')
+    return result
 
 
 @rooms_bp.get('/<token>/resources/<int:rid>/file')
@@ -347,7 +432,8 @@ def resource_file(token,rid):
     if not row.file_name or not row.file_id or row.status=='rejected': raise RoomAccessError('File not available.',404)
     preview_mode = request.args.get('preview')
     if preview_mode == 'code':
-        return code_preview(row)
+        can_edit = role in MODERATORS and room.archived_at is None and not is_suspended(room, member, role)
+        return code_preview(row, can_edit, full=request.args.get('edit') == '1')
     preview = preview_mode == '1'
     if preview and not is_library_pdf(row):
         raise RoomAccessError('PDF preview not available.', 404)

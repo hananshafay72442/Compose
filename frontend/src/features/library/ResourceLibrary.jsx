@@ -352,7 +352,8 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             </div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
-        {codePreview && <CodeResourcePreview resource={codePreview} onClose={() => setCodePreview(null)} />}
+        {codePreview && <CodeResourcePreview resource={codePreview} onClose={() => setCodePreview(null)}
+            onSaved={() => setRefresh(value => value + 1)} />}
         {menu && <LibraryItemMenu menu={menu} busy={busy} canMove={!room.archived && moveItemsFor(menu.item).every(item => item.canManage)}
             onClose={() => setMenu(null)} onAction={actionFor} />}
         {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
