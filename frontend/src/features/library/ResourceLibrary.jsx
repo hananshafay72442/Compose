@@ -198,6 +198,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             canCopy: !room.archived, canShare: !room.archived && room.canMessage !== false && (kind === 'folder' || row.status === 'published'), resourceKind: row.kind };
     }
     function isSelected(item) { return selection.some(value => value.kind === item.kind && value.id === item.id); }
+    function moveItemsFor(item) { return isSelected(item) ? selection : [item]; }
     function toggleSelected(item) {
         setSelection(previous => previous.some(value => value.kind === item.kind && value.id === item.id) ? previous.filter(value => value.kind !== item.kind || value.id !== item.id) : previous.length < 100 ? [...previous, item] : previous);
     }
@@ -220,7 +221,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             if (busy) return;
             setError('');
             setReview({ id: item.id, decision: action, reason: '' });
-        } else setOperation({ action, items: [item] });
+        } else setOperation({ action, items: action === 'move' ? moveItemsFor(item) : [item] });
     }
     const filtered = searching || kind !== 'all' || filter !== 'all';
     function resetFilters() { clearFocus(); setQuery(''); setSearch(''); setKind('all'); setFilter('all'); }
@@ -352,7 +353,8 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
         {codePreview && <CodeResourcePreview resource={codePreview} onClose={() => setCodePreview(null)} />}
-        {menu && <LibraryItemMenu menu={menu} busy={busy} onClose={() => setMenu(null)} onAction={actionFor} />}
+        {menu && <LibraryItemMenu menu={menu} busy={busy} canMove={!room.archived && moveItemsFor(menu.item).every(item => item.canManage)}
+            onClose={() => setMenu(null)} onAction={actionFor} />}
         {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
         {sharing && <ShareDialog room={room} groups={groups} source={sharing} onClose={() => setSharing(null)} onSent={() => setNotice('Shared to the selected group.')} />}
         {adding && <ResourceAddDialog onDocument={() => changeSection(true, true)} allowUploads={uploadsAllowed} onChoose={chooseKind} onFiles={chooseFile} error={error} onClose={() => { setAdding(false); setError(''); }} />}

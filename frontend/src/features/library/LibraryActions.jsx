@@ -6,7 +6,7 @@ import LibraryIcon from './LibraryIcon';
 import { folderOptions, folderTrail } from './libraryFolders';
 import styles from './ResourceLibrary.module.css';
 
-export function LibraryItemMenu({ menu, busy, onClose, onAction }) {
+export function LibraryItemMenu({ menu, busy, canMove, onClose, onAction }) {
     const ref = useRef(null);
     const [position, setPosition] = useState({ left: menu.x, top: menu.y });
     useLayoutEffect(() => {
@@ -33,8 +33,8 @@ export function LibraryItemMenu({ menu, busy, onClose, onAction }) {
         ['select', 'Select', 'select'],
         ['share', 'Share to group', 'share', !item.canShare],
         ['copy', 'Copy to…', 'copy', !item.canCopy],
-        ['move', 'Move to…', 'move', !item.canManage],
-        ['rename', 'Rename', 'rename', !item.canManage],
+        ['move', 'Move to…', 'move', !canMove],
+        ...(item.kind === 'folder' ? [['rename', 'Rename', 'rename', !item.canManage]] : []),
         ['delete', 'Delete', 'trash', !item.canManage],
     ];
     return createPortal(<div ref={ref} className={styles.itemMenu} role="menu" aria-label={`${menu.item.name} actions`} style={position} onContextMenu={event => event.preventDefault()} onKeyDown={event => {
