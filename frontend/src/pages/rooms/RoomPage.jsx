@@ -9,8 +9,7 @@ import RoomPicture from '../../features/rooms/avatars/RoomPicture';
 import { roomType, roomTypes } from '../../features/rooms/avatars/roomPictures';
 import RoomIllustration from '../../components/RoomIllustration';
 import styles from './RoomPage.module.css';
-import RoomGlyph from '../../features/rooms/avatars/RoomGlyph';
-import MobileRoomActions from '../../features/rooms/MobileRoomActions';
+import { FloatingRoomActions } from '../../features/rooms/MobileRoomActions';
 import directory from '../../layouts/dashboard/MobileDirectory.module.css';
 import { filterRoomDirectory } from './roomDirectory';
 
@@ -33,7 +32,7 @@ function MobileRoomList({ rooms }) {
     return <ul className={directory.list} role="list" aria-label="Your rooms">
         {rooms.map(room => <li key={room.token}>
             <Link to={'/dashboard/rooms/' + room.token} className={`${directory.row} ${styles.mobileRoom}`}>
-                <RoomPicture avatar={room.avatar} preset={room.preset} className={`${directory.avatar} ${styles.roomAvatar}`} />
+                <RoomPicture avatar={room.avatar} preset={room.preset} className={directory.avatar} />
                 <div className={styles.mobileRoomDetails}>
                     <div className={styles.mobileRoomHeading}>
                         <h2>{room.roomName}</h2>
@@ -75,7 +74,7 @@ function RoomsLoading({ mobile }) {
         </li>)}</ul> : <div className={styles.grid}>{[72, 56, 63, 68, 49, 64].map(width => <div className={styles.card} key={width}>
             <div className={styles.cardSurface}>
                 <div className={styles.cardHeader}>
-                    <SkeletonBar width={44} height={44} /><SkeletonBar className={styles.badge} width={56} height={16} shape="pill" />
+                    <SkeletonBar width={44} height={44} shape="round" /><SkeletonBar className={styles.badge} width={56} height={16} shape="pill" />
                     <SkeletonBar className={styles.roomRole} width={37} height={10} />
                 </div>
                 <div className={styles.roomIdentity}><SkeletonBar width={width + '%'} height={19} /></div>
@@ -142,7 +141,7 @@ export default function RoomPage({ mobile = false }) {
                     <h1>{mobile ? 'Rooms' : 'Your rooms'}</h1>
                     {!mobile && <p>Find your study groups and project spaces.</p>}
                 </div>
-                {mobile ? <MobileRoomActions /> : <div className={styles.actions}>
+                {!mobile && <div className={styles.actions}>
                     <Link to="/dashboard/rooms/join" className={styles.joinButton}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5" />
@@ -156,17 +155,22 @@ export default function RoomPage({ mobile = false }) {
             {rooms && rooms.length > 0 && <div className={styles.toolbar}>
                 <label data-search-field className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg><input type="search" placeholder="Find a room…" aria-label="Find a room" value={query} onChange={event => setQuery(event.target.value)} /></label>
                 {!mobile && <div className={styles.ownership} role="group" aria-label="Room ownership">
-                    {[['all','All rooms',rooms.length],['owned','Owned',rooms.filter(r=>r.isOwner).length],['joined','Joined',rooms.filter(r=>!r.isOwner).length]].map(([id,label,count])=><button type="button" key={id} aria-pressed={ownership===id} onClick={()=>setOwnership(id)}>{label} ({count})</button>)}
+                    {[['all','All',rooms.length],['owned','Owned',rooms.filter(r=>r.isOwner).length],['joined','Joined',rooms.filter(r=>!r.isOwner).length]].map(([id,label,count])=><button type="button" key={id} aria-pressed={ownership===id} onClick={()=>setOwnership(id)}>{label} ({count})</button>)}
                     <select aria-label="Filter room type" value={type} onChange={event=>setType(event.target.value)}><option value="all">All types</option>{roomTypes.filter(item=>rooms.some(room=>room.preset===item.value)).map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select>
                 </div>}
-                {mobile && <div className={directory.filters} role="group" aria-label="Room type"><button aria-pressed={type === 'all'} onClick={() => setType('all')}>All rooms <span>{rooms.length}</span></button>{roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item => <button key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)}><RoomGlyph type={item.value} />{item.label}</button>)}</div>}
+                {mobile && <div className={directory.filters} role="group" aria-label="Room type">
+                    <button type="button" aria-pressed={type === 'all'} onClick={() => setType('all')}>All <span>{rooms.length}</span></button>
+                    {roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item =>
+                        <button type="button" key={item.value} aria-pressed={type === item.value}
+                            onClick={() => setType(item.value)}>{item.label}</button>)}
+                </div>}
             </div>}
             {error ? <RoomDataError error={error} retry={() => { setError(null); setAttempt(value => value + 1); }} />
             : !rooms ? <RoomsLoading mobile={mobile} /> : rooms.length === 0 ? (
                 <div className={styles.emptyState}>
                     <RoomIllustration className={styles.emptyStateArt} />
                     <h2>Your next idea needs a room</h2>
-                    <p>Create a room or join your team using the buttons above.</p>
+                    <p>{mobile ? 'Tap + to create a room or join your team.' : 'Create a room or join your team using the buttons above.'}</p>
                 </div>
             ) : (
                 <div className={mobile ? styles.mobileResults : styles.grid} aria-label={mobile ? undefined : 'Your rooms'}>
@@ -196,6 +200,7 @@ export default function RoomPage({ mobile = false }) {
                     {filtered.length === 0 && <div className={styles.noResults}><h2>No matching rooms</h2><p>Try a different name or room type.</p><button onClick={() => {setQuery(''); setType('all'); setOwnership('all');}}>Clear filters</button></div>}
                 </div>
             )}
+            {mobile && <FloatingRoomActions />}
         </section>
     );
 }

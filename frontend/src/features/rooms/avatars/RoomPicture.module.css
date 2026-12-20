@@ -1,4 +1,4 @@
-.picture { display:inline-grid; place-items:center; flex:none; width:42px; height:42px; border-radius:11px; color:var(--accent-strong); background:var(--accent-soft); border:1px solid var(--accent-border); overflow:hidden; }
+.picture { display:inline-grid; place-items:center; flex:none; width:42px; height:42px; border-radius:50%; color:var(--accent-strong); background:var(--accent-soft); border:1px solid var(--accent-border); overflow:hidden; }
 .picture > svg { width:58%; height:58%; }
 .picture[data-glyph='general'],.picture[data-glyph='community'],.picture[data-glyph='coffee'] { color:var(--text-label); background:var(--surface-soft); border-color:var(--border-field); }
 .picker { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -7,7 +7,7 @@
 .defaultChoice input { width: 18px !important; height: 18px; flex: none; accent-color: var(--action); }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
 .options label { display: grid; place-items: center; position: relative; min-height: 68px; border: 1px solid var(--border); border-radius: var(--radius-control); cursor: pointer; background: var(--surface); }
-.options .picture { width: 52px; height: 52px; border-radius: 9px; }
+.options .picture { width: 52px; height: 52px; }
 .options input { position: absolute; opacity: 0; width: 1px !important; height: 1px; }
 .picker label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .picker label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

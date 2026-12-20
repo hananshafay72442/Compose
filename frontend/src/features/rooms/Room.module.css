@@ -200,7 +200,6 @@
     .roomCreateApp .roomBtn { border-radius:10px; min-height:44px; }
     .previewCard { display:grid; gap:10px; padding:16px; border:1px solid var(--border); border-radius:12px; }
     .previewHead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .previewHead>*:first-child { width:42px; height:42px; border-radius:12px; flex:none; }
     .previewHead small { font-size:11px; color:var(--text-secondary); background:var(--surface-soft); padding:5px 8px; border-radius:7px; }
     .previewCard h3 { font:650 17px var(--font-display); overflow-wrap:anywhere; }
     .previewCard p,.ownerNote p { color:var(--text-secondary); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }

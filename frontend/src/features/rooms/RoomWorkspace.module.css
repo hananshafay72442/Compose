@@ -47,7 +47,7 @@
 .roomMark {
     --mark-tint: var(--accent);
     display: grid; flex: none; place-items: center; width: 42px; height: 42px;
-    border: 1px solid color-mix(in srgb, var(--mark-tint) 28%, var(--border)); border-radius: 13px;
+    border: 1px solid color-mix(in srgb, var(--mark-tint) 28%, var(--border)); border-radius: 50%;
     background: color-mix(in srgb, var(--mark-tint) 13%, var(--surface));
     color: color-mix(in srgb, var(--mark-tint) 60%, var(--text)); font: 700 .88rem/1 var(--font-display);
 }
@@ -223,7 +223,7 @@
     .addGroup rect { display: none; }
     .addGroup path { stroke-width: 1.6; }
     .groupLink .roomMark {
-        width: 44px; height: 40px; border: none; border-radius: var(--radius-control);
+        width: 42px; height: 42px; border: none;
         color: var(--accent-strong); background: var(--accent-highlight);
     }
     .conversationList { flex: 0 1 auto; margin-inline-end: -9px; scrollbar-gutter: stable; }
@@ -278,7 +278,7 @@
     .mobileChats span { color: var(--text-secondary); font-size: .77rem; }
     .mobileChats svg:last-child { margin-inline-start: auto; }
     .workspaceHeader { gap: 6px; min-height: 58px; }
-    .workspaceHeader .roomMark { width: 35px; height: 35px; border-radius: 10px; }
+    .workspaceHeader .roomMark { width: 35px; height: 35px; }
     .roomControls { gap: 4px; }
     .roomMain, .groups { grid-area: 3 / 1; }
     .groups { display: none; border: 0; padding-inline: var(--room-space); }

@@ -80,7 +80,6 @@
 .card .icon {
     width:44px;
     height:44px;
-    border-radius:12px;
     border:0;
     color:var(--accent-strong);
     background:var(--accent-soft);
@@ -222,13 +221,12 @@
     }
 
     .page[data-mobile] h1 { font: var(--mobile-title); letter-spacing: -.035em; }
-    .toolbar { display: grid; gap: 8px; margin: 20px 0 12px; }
+    .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 14px 0 6px; }
     .search { width: 100%; max-width: none; border-radius: 12px; }
     .search input { font-size: 16px; }
-    .toolbar [role='group'] svg { width: 15px; height: 15px; }
+    .toolbar [role='group'] > button { min-height: 38px; padding-inline: clamp(8px, 5vw - 8px, 12px); }
     .mobileResults { margin-top: 4px; }
     .mobileRoom { align-items: start; padding-block: 13px; }
-    .mobileRoom .roomAvatar { border-radius: 14px; }
     .mobileRoomDetails { display: grid; min-width: 0; gap: 4px; }
     .mobileRoomHeading {
         display: flex;
@@ -291,7 +289,7 @@
     .search svg { width:20px; height:20px; stroke:var(--text-label); }
     .ownership { display:flex; flex-wrap:wrap; gap:6px clamp(12px,1.8cqi,24px); align-items:center; }
     .ownership button {
-        min-height:44px; padding:0 2px; border:0; border-bottom:2px solid transparent;
+        min-height:40px; padding:0 2px; border:0; border-bottom:2px solid transparent;
         background:transparent; color:var(--text-label); font:600 14px var(--font-body); cursor:pointer;
     }
     .ownership button:hover { color:var(--accent-strong); }

@@ -68,7 +68,7 @@ function ChatsLoading({ mobile }) {
             {[70, 60, 57, 65].map(width => <li key={width}>
                 <div className={mobile ? `${directory.row} ${styles.mobileChat}` : styles.row}>
                     <SkeletonBar className={mobile ? `${directory.avatar} ${styles.chatAvatar}` : styles.avatar}
-                        width={44} height={44} shape={mobile ? 'round' : 'control'} />
+                        width={44} height={44} shape="round" />
                     <div className={styles.copy}><SkeletonBar width={width + '%'} height={15} />
                         <SkeletonBar width="42%" height={11} /><SkeletonBar width="77%" height={12} /></div>
                     <SkeletonBar width={37} height={10} />
