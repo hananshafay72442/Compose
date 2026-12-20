@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Text } from '@codemirror/state';
 import { EditorView, GutterMarker, crosshairCursor, drawSelection, gutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -147,8 +147,13 @@ function changedLines(before, after) {
     return ranges;
 }
 
-export default function ResourceCodeEditor({ initial, extension, onChange, saving, position, selection, viewRef }) {
+export default function ResourceCodeEditor({ initial, savedText, extension, onChange, readOnlyWhileSaving, position, viewRef }) {
     const mount = useRef(null);
+    const savedLines = useMemo(() => savedText.split('\n'), [savedText]);
+    const updateDraftMarks = useEffectEvent((view, text) => {
+        const ranges = text === savedText ? [] : changedLines(savedLines, text.split('\n'));
+        view.dispatch({ effects: setChanges.of(ranges) });
+    });
 
     useLayoutEffect(() => {
         let pendingChanges;
@@ -160,7 +165,7 @@ export default function ResourceCodeEditor({ initial, extension, onChange, savin
         const view = new EditorView({
             parent: mount.current,
             doc,
-            selection: selection ?? { anchor },
+            selection: { anchor },
             scrollTo: EditorView.scrollIntoView(anchor),
             extensions: [
                 readOnly.of(EditorState.readOnly.of(false)),
@@ -182,9 +187,7 @@ export default function ResourceCodeEditor({ initial, extension, onChange, savin
                     const text = update.state.doc.toString();
                     onChange(text);
                     clearTimeout(pendingChanges);
-                    pendingChanges = setTimeout(() => {
-                        update.view.dispatch({ effects: setChanges.of(changedLines(before, text.split('\n'))) });
-                    }, 160);
+                    pendingChanges = setTimeout(() => updateDraftMarks(update.view, text), 160);
                 }),
             ],
         });
@@ -198,11 +201,18 @@ export default function ResourceCodeEditor({ initial, extension, onChange, savin
             view.destroy();
             viewRef.current = null;
         };
-    }, [extension, initial, onChange, position, selection, viewRef]);
+    }, [extension, initial, onChange, position, viewRef]);
 
     useEffect(() => {
-        viewRef.current?.dispatch({ effects: readOnly.reconfigure([EditorState.readOnly.of(saving), EditorView.editable.of(!saving)]) });
-    }, [saving, viewRef]);
+        const view = viewRef.current;
+        if (view) updateDraftMarks(view, view.state.doc.toString());
+    }, [savedText, viewRef]);
+
+    useEffect(() => {
+        viewRef.current?.dispatch({ effects: readOnly.reconfigure([
+            EditorState.readOnly.of(readOnlyWhileSaving), EditorView.editable.of(!readOnlyWhileSaving),
+        ]) });
+    }, [readOnlyWhileSaving, viewRef]);
 
     return <div ref={mount} className={styles.editor} />;
 }
