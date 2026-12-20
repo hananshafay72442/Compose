@@ -155,11 +155,13 @@ export default function RoomPage({ mobile = false }) {
             {rooms && rooms.length > 0 && <div className={styles.toolbar}>
                 <label data-search-field className={styles.search}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg><input type="search" placeholder="Find a room…" aria-label="Find a room" value={query} onChange={event => setQuery(event.target.value)} /></label>
                 {!mobile && <div className={styles.ownership} role="group" aria-label="Room ownership">
-                    {[['all','All',rooms.length],['owned','Owned',rooms.filter(r=>r.isOwner).length],['joined','Joined',rooms.filter(r=>!r.isOwner).length]].map(([id,label,count])=><button type="button" key={id} aria-pressed={ownership===id} onClick={()=>setOwnership(id)}>{label} ({count})</button>)}
+                    {[['all', 'All'], ['owned', 'Owned'], ['joined', 'Joined']].map(([id, label]) =>
+                        <button type="button" key={id} aria-pressed={ownership === id}
+                            onClick={() => setOwnership(id)}>{label}</button>)}
                     <select aria-label="Filter room type" value={type} onChange={event=>setType(event.target.value)}><option value="all">All types</option>{roomTypes.filter(item=>rooms.some(room=>room.preset===item.value)).map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select>
                 </div>}
                 {mobile && <div className={directory.filters} role="group" aria-label="Room type">
-                    <button type="button" aria-pressed={type === 'all'} onClick={() => setType('all')}>All <span>{rooms.length}</span></button>
+                    <button type="button" aria-pressed={type === 'all'} onClick={() => setType('all')}>All</button>
                     {roomTypes.filter(item => rooms.some(room => room.preset === item.value)).map(item =>
                         <button type="button" key={item.value} aria-pressed={type === item.value}
                             onClick={() => setType(item.value)}>{item.label}</button>)}

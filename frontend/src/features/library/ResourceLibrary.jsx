@@ -351,7 +351,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                     {selectionMode && <label className={styles.folderCheckbox}><input type="checkbox" aria-label={`Select folder ${folder.name}`} checked={isSelected(item)} onChange={() => toggleSelected(item)} /></label>}
                     <button type="button" className={styles.folderOpen} aria-label={`${selectionMode ? 'Select' : 'Open'} folder ${folder.name}`} aria-pressed={selectionMode ? isSelected(item) : undefined} onClick={() => selectionMode ? toggleSelected(item) : openFolder(folder.id)}>
                         <span className={styles.folderCardTop}><FolderPicture /></span><strong>{folder.name}</strong>
-                        <span className={styles.folderCount}>{children > 0 && <>{countLabel(children, 'folder')}<span aria-hidden="true"> · </span></>}{countLabel(folder.resourceCount || 0, 'resource')}</span>
+                        <span className={styles.folderCount}>{countLabel(children + (folder.resourceCount ?? 0), 'item')}</span>
                         {searching && <span className={styles.folderPath} title={folderLocation(folder.parentId, folders)}>{folderLocation(folder.parentId, folders)}</span>}
                     </button>
                     <button type="button" className={styles.itemMore} aria-label={`Actions for folder ${folder.name}`} aria-haspopup="menu" onClick={event => openMenu(event, item)}><LibraryIcon name="more" size={18} /></button>

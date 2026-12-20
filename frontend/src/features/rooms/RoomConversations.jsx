@@ -133,7 +133,7 @@ export default function RoomConversations({ groups, selected, userId, groupUrl, 
         {compact ? <ConversationPicker groups={ordered} selected={selected} userId={userId} groupUrl={groupUrl}
             onNew={onNew} onOpenLatest={onOpenLatest} /> : <>
             <div className={styles.groupHeading}>
-                <h2>Conversations <span aria-label={`${groups.length} groups`}>${groups.length}</span></h2>
+                <h2>Conversations</h2>
                 {onNew && <button type="button" className={styles.addGroup} onClick={onNew} aria-label="New group"
                     title="New group"><RoomIcon name="add" /></button>}
             </div>
