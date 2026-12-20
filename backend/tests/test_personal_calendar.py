@@ -118,6 +118,46 @@ class PersonalCalendarTest(unittest.TestCase):
         self.write('/api/calendar/personal/subscription',method='DELETE')
         self.assertEqual(self.client.get(path).status_code,404)
 
+    def test_google_activity_tracks_only_the_current_feed_and_exported_changes(self):
+        from urllib.parse import urlsplit
+        endpoint = '/api/calendar/personal/subscription'
+        importer = {'User-Agent': 'Google-Calendar-Importer'}
+
+        def status():
+            return self.client.get(endpoint + '?details=1').json
+
+        self.assertEqual(status(), {'enabled': False})
+        created = self.write(endpoint).json
+        path = urlsplit(created['url']).path
+        self.client.head(path, headers=importer)
+        self.client.get(path)
+        self.assertEqual(status(), {'enabled': True, 'linkId': created['linkId']})
+
+        before = utc_now() - timedelta(hours=49)
+        with patch('app.calendar_feed.utc_now', return_value=before):
+            self.assertEqual(self.client.get(path, headers=importer).status_code, 200)
+        activity = status()
+        self.assertTrue(activity['inactive'])
+        self.assertFalse(activity['changesPending'])
+        self.assertTrue(activity['googleFetchedAt'].endswith('Z'))
+
+        self.add_deadline()
+        db.session.commit()
+        self.client.get(path, headers={'User-Agent': 'Mozilla/5.0'})
+        self.assertTrue(status()['changesPending'])
+        self.assertIn('SUMMARY:Report', self.client.get(path, headers=importer).text)
+        self.assertFalse(status()['inactive'])
+        self.assertFalse(status()['changesPending'])
+        self.sign_in(2)
+        self.assertEqual(status(), {'enabled': False})
+        self.sign_in(1)
+        replaced = self.write(endpoint).json
+        self.assertNotEqual(created['linkId'], replaced['linkId'])
+        self.assertEqual(self.client.get(path, headers=importer).status_code, 404)
+        self.assertEqual(status(), {'enabled': True, 'linkId': replaced['linkId']})
+        self.write(endpoint, method='DELETE')
+        self.assertEqual(status(), {'enabled': False})
+
     def test_submission_parser_and_unknown_status(self):
         for css,expected in [('submissionstatussubmitted',True),('submissionstatusdraft',False),('submissionstatusreopened',False),('other',None)]:
             parser=SubmissionStatus();parser.feed(f'<td class="{css}">Localized text</td>')

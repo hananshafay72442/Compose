@@ -5,10 +5,10 @@ from secrets import token_urlsafe
 from urllib.parse import urlsplit
 
 from flask import Blueprint, Response, current_app, jsonify, request
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 
 from .extensions import db
-from .models import CalendarSubscription, Room, RoomDeadline, RoomMember, RoomTask
+from .models import CalendarSubscription, PersonalCalendarSubscription, Room, RoomDeadline, RoomMember, RoomTask
 from .models.messaging import utc_now
 from .rooms.permissions import RoomAccessError, require_room
 
@@ -94,10 +94,21 @@ def feed(key):
     if len(key) != 43 or not key.isascii() or not all(c.isalnum() or c in '-_' for c in key):
         return {'error': 'Calendar not found.'}, 404
     digest = sha256(key.encode('ascii')).hexdigest()
-    from .models import PersonalCalendarSubscription
     personal = db.session.scalar(select(PersonalCalendarSubscription).where(PersonalCalendarSubscription.token_hash == digest))
     if personal:
-        return personal_feed(personal.user_id)
+        lines = personal_lines(personal.user_id)
+        response = Response('\r\n'.join(fold(line) for line in lines) + '\r\n',
+                            content_type='text/calendar; charset=utf-8')
+        if request.method == 'GET' and request.user_agent.string.split('/', 1)[0].lower() == 'google-calendar-importer':
+            fetched_at = utc_now()
+            # A concurrent link replacement must never inherit this request's activity.
+            db.session.execute(update(PersonalCalendarSubscription).where(
+                PersonalCalendarSubscription.token_hash == digest,
+                or_(PersonalCalendarSubscription.google_fetched_at.is_(None),
+                    PersonalCalendarSubscription.google_fetched_at <= fetched_at),
+            ).values(google_fetched_at=fetched_at, google_feed_digest=feed_digest(lines)))
+            db.session.commit()
+        return response
     result = db.session.execute(
         select(CalendarSubscription, Room).join(Room, Room.id == CalendarSubscription.room_id)
         .join(RoomMember, (RoomMember.room_id == CalendarSubscription.room_id) &
@@ -152,15 +163,30 @@ def personal_calendar():
     return {'items': [item for item in items if not item['dueDate'] or item['dueDate'].startswith(month)]}
 
 
+def feed_digest(lines):
+    # DTSTAMP is generated at request time even when all events are identical.
+    return sha256('\r\n'.join(line for line in lines if not line.startswith('DTSTAMP:')).encode()).hexdigest()
+
+
+def subscription_status(row, *, compare=False):
+    if row is None:
+        return {'enabled': False}
+    status = {'enabled': True, 'linkId': sha256(row.token_hash.encode()).hexdigest()[:16]}
+    if row.google_fetched_at:
+        status['googleFetchedAt'] = row.google_fetched_at.isoformat() + 'Z'
+        status['inactive'] = utc_now() - row.google_fetched_at > timedelta(hours=48)
+        if compare:
+            status['changesPending'] = row.google_feed_digest != feed_digest(personal_lines(row.user_id))
+    return status
+
+
 @calendar_bp.route('/personal/subscription', methods=['GET', 'POST', 'DELETE'])
 def personal_subscription():
-    from flask import request
     from .account import current_user
-    from .models import PersonalCalendarSubscription
     user = current_user()
     row = db.session.get(PersonalCalendarSubscription, user.id)
-    if request.method == 'GET':
-        return {'enabled': row is not None}
+    if request.method in ('GET', 'HEAD'):
+        return subscription_status(row, compare=request.args.get('details') == '1')
     if request.method == 'DELETE':
         if row:
             db.session.delete(row)
@@ -173,11 +199,14 @@ def personal_subscription():
         db.session.add(row)
     else:
         row.token_hash = digest
+        row.google_fetched_at = None
+        row.google_feed_digest = None
+    status = subscription_status(row)
     db.session.commit()
-    return {'enabled': True, 'url': f'{origin()}/api/calendar/feed/{key}.ics'}
+    return {**status, 'url': f'{origin()}/api/calendar/feed/{key}.ics'}
 
 
-def personal_feed(user_id):
+def personal_lines(user_id):
     from datetime import date
     from .personal_calendar import calendar_items
     lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Compose//Personal calendar//EN',
@@ -199,5 +228,4 @@ def personal_feed(user_id):
         lines.extend(['SUMMARY:' + escape(title), 'DESCRIPTION:' + escape(item['sourceName']),
                       'URL:' + origin() + item['url'], 'TRANSP:TRANSPARENT', 'END:VEVENT'])
     lines.append('END:VCALENDAR')
-    return Response('\r\n'.join(fold(line) for line in lines) + '\r\n',
-                    content_type='text/calendar; charset=utf-8')
+    return lines

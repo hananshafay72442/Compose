@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import ForeignKeyConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,3 +23,5 @@ class PersonalCalendarSubscription(db.Model):
     __tablename__ = 'personal_calendar_subscriptions'
     user_id: Mapped[int] = mapped_column(db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    google_fetched_at: Mapped[datetime | None] = mapped_column()
+    google_feed_digest: Mapped[str | None] = mapped_column(String(64))

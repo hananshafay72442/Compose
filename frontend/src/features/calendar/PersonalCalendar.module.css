@@ -1,7 +1,7 @@
 .page { container:calendar / inline-size; padding:clamp(14px,3vw,30px); color:var(--text); font-family:var(--font-body); min-width:0; }
 .header,.toolbar,.navigation,.views,.filters { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .header { position:relative; z-index:3; justify-content:space-between; margin-bottom:clamp(2px,1cqi,10px); }
-.header h2 { font:650 clamp(1.05rem,2cqi,1.3rem) var(--font-display); margin:0; }
+.header h2 { font:650 clamp(1.05rem,2cqi,1.3rem) var(--font-display); margin:0; margin-inline-end:auto; }
 .header p,.hint { color:var(--text-secondary); font-size:.8rem; margin:6px 0; }
 .page button,.page select { font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:9px; min-height:40px; padding:7px 12px; cursor:pointer; }
 .page button:hover { background:var(--accent-soft); }
@@ -92,7 +92,7 @@
 .optionsBody .filters label { min-height:32px; min-width:0; max-width:100%; flex-wrap:wrap; }
 .optionsBody .filters select { min-width:0; width:min(100%,250px); max-width:100%; }
 .optionsBody .headerActions { border-top:1px solid var(--border); padding-top:12px; }
-.optionsBody .closeOptions { display:block; margin:12px 0 0 auto; }
+.optionsBody .closeOptions { margin-inline-start:auto; }
 .navigation { flex-wrap:wrap; flex:0 1 auto; max-width:100%; }
 .navigation button { min-width:40px; min-height:44px; }
 /* The mobile tab shell already provides horizontal padding. */

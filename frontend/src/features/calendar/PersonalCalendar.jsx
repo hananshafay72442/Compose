@@ -1,5 +1,5 @@
 import Skeleton, { SkeletonBar } from '../../components/Skeleton';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api';
 import CalendarSubscription from './CalendarSubscription';
@@ -45,7 +45,7 @@ export default function PersonalCalendar() {
     const [state, setState] = useState(null);
     const [selection, setSelection] = useState(() => key(new Date()));
     const detailsId = useId();
-    const [syncOpen, setSyncOpen] = useState(false);
+    const options = useRef(null);
     const [view, setView] = useState('month');
     const [roomFilter, setRoomFilter] = useState('all');
     const [completed, setCompleted] = useState(true);
@@ -98,7 +98,8 @@ export default function PersonalCalendar() {
     return <section className={styles.page} aria-label="Personal calendar">
         <header className={styles.header}>
             <h2>Calendar</h2>
-            <details className={styles.options} onKeyDown={event => {
+            <CalendarSubscription zone={zone} onOpen={() => { options.current.open = false; }} />
+            <details ref={options} className={styles.options} onKeyDown={event => {
                 if (event.key === 'Escape') {
                     event.currentTarget.open = false;
                     event.currentTarget.querySelector('summary').focus();
@@ -123,18 +124,12 @@ export default function PersonalCalendar() {
         </fieldset>
                     <div className={styles.headerActions}>
                         <Link to="/dashboard/deadlines">View all deadlines</Link>
-                        <button type="button" onClick={event => {
+                        <button className={styles.closeOptions} type="button" onClick={event => {
                             const details = event.currentTarget.closest('details');
                             details.open = false;
                             details.querySelector('summary').focus();
-                            setSyncOpen(true);
-                        }}>Google Calendar ↗</button>
+                        }}>Done</button>
                     </div>
-                    <button className={styles.closeOptions} type="button" onClick={event => {
-                        const details = event.currentTarget.closest('details');
-                        details.open = false;
-                        details.querySelector('summary').focus();
-                    }}>Done</button>
                 </div>
             </details>
         </header>
@@ -171,7 +166,6 @@ export default function PersonalCalendar() {
                 : byDay.get(selectedDate)?.length ? renderItems(byDay.get(selectedDate)) : <p>No matching items on this date.</p>}
         </section>}
         <p className={styles.hint}>Select a date to see its items below.</p>
-        {syncOpen && <CalendarSubscription onClose={() => setSyncOpen(false)} />}
     </section>;
 }
 
