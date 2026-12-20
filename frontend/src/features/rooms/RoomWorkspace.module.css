@@ -224,7 +224,7 @@
         width: 42px; height: 42px; border: none;
         color: var(--accent-strong); background: var(--accent-highlight);
     }
-    .conversationList { flex: 0 1 auto; margin-inline-end: -9px; scrollbar-gutter: stable; }
+    .conversationList { margin-inline-end: -9px; scrollbar-gutter: stable; }
 }
 
 /* Animate the native thumb without changing the width of the list or its hit area. */
@@ -398,7 +398,7 @@
     .groups[data-compact] .workspaceNav {
         flex: 0 1 auto; min-height: 0; max-height: none; overflow: hidden auto; scrollbar-width: thin;
         grid-template-columns: minmax(0, 1fr); justify-items: center;
-        margin: 8px 8px 0; padding-block-start: 8px;
+        margin: auto 8px 0; padding-block-start: 8px;
     }
     .groups[data-compact] .workspaceNav a { justify-content: center; width: 46px; min-height: 44px; padding: 0; }
     .groups[data-compact] .workspaceNav a > span:last-child { display: none; }
