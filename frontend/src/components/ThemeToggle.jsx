@@ -1,16 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { changeAppearance, prefersReducedMotion } from './appearance';
+import AccentSwatches from './AccentSwatches';
 import styles from './ThemeToggle.module.css';
-
-const palettes = [
-  { value: 'violet', label: 'Violet' },
-  { value: 'cobalt', label: 'Cobalt' },
-  { value: 'green', label: 'Green', caption: 'Pine Green' },
-];
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
-  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'violet');
   const [charging, setCharging] = useState(false);
   const [open, setOpen] = useState(false);
   const control = useRef(null);
@@ -122,28 +116,7 @@ export default function ThemeToggle() {
       </button>
 
       <div id={optionsId} role="group" aria-label="Accent colors" aria-hidden={!open}>
-        {palettes.map(({ value, label, caption = label }) => (
-          <button
-            key={value}
-            type="button"
-            className={styles.swatch}
-            data-color={value}
-            aria-label={label}
-            aria-pressed={palette === value}
-            tabIndex={open ? 0 : -1}
-            onClick={event => {
-              if (palette !== value) changeAppearance(event.currentTarget, 'palette', value, setPalette);
-            }}
-          >
-            <span className={styles.swatchFace} aria-hidden="true" />
-            {palette === value && (
-              <span className={styles.swatchCheck} aria-hidden="true">
-                <svg viewBox="0 0 16 16"><path d="m4 8 2.5 2.5L12 5" /></svg>
-              </span>
-            )}
-            <span className={styles.swatchLabel} aria-hidden="true">{caption}</span>
-          </button>
-        ))}
+        <AccentSwatches className={styles.swatch} open={open} />
       </div>
     </div>
   );

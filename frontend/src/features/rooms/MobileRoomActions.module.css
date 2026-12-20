@@ -47,13 +47,16 @@
     border: 0;
     border-radius: 19px;
     color: var(--text-on-accent);
-    background: linear-gradient(145deg, color-mix(in srgb, var(--action) 80%, white), var(--action) 58%, var(--action-hover-deep));
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / .28), 0 3px 5px rgb(0 0 0 / .1),
-        0 7px 16px color-mix(in srgb, var(--action) 24%, transparent);
+    background: var(--action);
+    box-shadow: 0 2px 4px rgb(0 0 0 / .12), 0 5px 12px rgb(0 0 0 / .10);
     cursor: pointer;
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
+.toggle svg { pointer-events: none; }
 .plus { stroke: var(--action); transform-origin: 24px 22px; }
 .floating:has(:popover-open) .door { opacity: 0; }
 .floating:has(:popover-open) .plus {

@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { changeAppearance } from '../../components/appearance';
+import AccentSwatches from '../../components/AccentSwatches';
 import Switch from '../../components/Switch';
 import styles from '../../features/account/Account.module.css';
 import appearanceStyles from './AppearanceSettings.module.css';
 
-const palettes = [['violet','Violet'],['cobalt','Cobalt'],['green','Pine green']];
-
 export default function AppearanceSettings() {
     const [theme,setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
-    const [palette,setPalette] = useState(() => document.documentElement.dataset.palette || 'violet');
     const [wallpaper, setWallpaper] = useState(() => document.documentElement.dataset.wallpaper || 'doodles');
     return <section className={styles.card + ' ' + appearanceStyles.mobileAppearance}>
         <h2>Appearance</h2>
@@ -18,9 +16,7 @@ export default function AppearanceSettings() {
         </label>
         <div role="group" aria-label="Accent color" className={appearanceStyles.palette}>
             <strong>Accent color</strong>
-            <div className={appearanceStyles.options}>{palettes.map(([value,label]) => <button key={value} type="button" data-color={value} aria-pressed={palette === value} onClick={event => changeAppearance(event.currentTarget,'palette',value,setPalette)}>
-                <span aria-hidden="true" style={{background:'var(--swatch-' + value + ')'}} />{label}{palette === value ? ' ✓' : ''}
-            </button>)}</div>
+            <div className={appearanceStyles.options}><AccentSwatches /></div>
         </div>
         <label className={styles.toggle}>
             <span><strong>Chat doodles</strong><small>Show a campus pattern behind messages.</small></span>
