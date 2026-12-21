@@ -63,6 +63,7 @@
     stroke: currentColor;
     transform: translate(-8px, -6px) rotate(45deg) scale(3);
 }
+.floating:has(:popover-open) .addIcon { transform: rotate(45deg); }
 .toggle:active { transform: scale(.95); }
 .floating :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 :global([data-swiping]) .floating { visibility: hidden; }
@@ -81,7 +82,7 @@
     transform-origin: bottom right;
 }
 
-.menu a {
+.menu :is(a, button) {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -92,7 +93,14 @@
     font: 700 .92rem/1.3 var(--font-body);
     text-decoration: none;
 }
-.menu a:is(:hover, :active) { background: var(--accent-hover); }
+.menu button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+}
+.menu :is(a, button):is(:hover, :active) { background: var(--accent-hover); }
 .menu svg {
     width: 34px;
     height: 34px;
@@ -106,7 +114,7 @@
 @media (prefers-reduced-motion: no-preference) {
     .toggle { transition: transform 120ms ease-out; }
     .door { transition: opacity 120ms ease-out; }
-    .plus { transition: transform 180ms ease-out, stroke 120ms ease-out; }
+    .plus, .addIcon { transition: transform 180ms ease-out, stroke 120ms ease-out; }
     .menu:popover-open { animation: reveal 160ms ease-out; }
 }
 @keyframes reveal { from { opacity: 0; transform: translateY(5px) scale(.96); } }

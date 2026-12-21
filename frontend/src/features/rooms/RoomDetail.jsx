@@ -410,7 +410,7 @@ function RoomWorkspace({ token }) {
                             : view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} fullPage={!isMobile} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
-                            : view === 'library' ? <ResourceLibrary key={roomId} room={room} groups={workspace.groups} revision={pinRevision}
+                            : view === 'library' ? <ResourceLibrary key={roomId} mobile={isMobile} room={room} groups={workspace.groups} revision={pinRevision}
                                 listingRevision={libraryRevision} cache={libraryCache} refreshLibrary={refreshLibrary} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} revision={pinRevision} />

@@ -9,7 +9,7 @@ import { folderLocation, folderTrail } from './libraryFolders';
 import LibraryPicker from './LibraryPicker';
 import useLibraryResources from './useLibraryResources';
 import styles from './ResourceLibrary.module.css';
-import { LibraryItemMenu, LibraryOperationDialog } from './LibraryActions';
+import { FloatingLibraryActions, LibraryItemMenu, LibraryOperationDialog } from './LibraryActions';
 import RoomDocuments from '../collaboration/RoomDocuments';
 import ShareDialog from '../sharing/ShareDialog';
 import useLibraryFileDrop, { uploadAccept, uploadError } from './useLibraryFileDrop';
@@ -34,7 +34,7 @@ function fileSize(size) {
     return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : size >= 1024 ? `${Math.ceil(size / 1024)} KB` : `${size} B`;
 }
 
-export default function ResourceLibrary({ room, groups = [], revision, listingRevision, cache, refreshLibrary }) {
+export default function ResourceLibrary({ room, mobile = false, groups = [], revision, listingRevision, cache, refreshLibrary }) {
     const [params, setParams] = useSearchParams();
     const { state: locationState } = useLocation();
     const navigate = useNavigate();
@@ -287,10 +287,13 @@ export default function ResourceLibrary({ room, groups = [], revision, listingRe
     </nav>;
     if (documentsTab) return <RoomDocuments key={params.get('newDocument') || 'documents'} room={room} revision={revision} libraryNavigation={sections} />;
 
-    return <section className={styles.library} data-view={layout} aria-label="Resource Library">
+    const library = <section className={styles.library} data-view={layout} aria-label="Resource Library">
         <header className={styles.header}>
-            <div><h1>Resource Library</h1><p>Files, references and live documents for your room.</p></div>
-            {!room.archived && <div className={styles.headerActions}>
+            <div>
+                <h1>Resource Library</h1>
+                {!mobile && <p>Files, references and live documents for your room.</p>}
+            </div>
+            {!mobile && !room.archived && <div className={styles.headerActions}>
                 <button type="button" disabled={busy} onClick={startFolder}><LibraryIcon name="folderAdd" />New folder</button>
                 <button type="button" className={styles.primary} disabled={busy} onClick={startResource}><LibraryIcon name="resourceAdd" />Add resource</button>
             </div>}
@@ -307,13 +310,12 @@ export default function ResourceLibrary({ room, groups = [], revision, listingRe
                 {filtered && <button className={styles.clearFilters} type="button" onClick={resetFilters} aria-label="Clear filters"><LibraryIcon name="close" size={16} /></button>}
             </div>
         </div>
-        <div className={styles.locationBar}>
+        {(!mobile || folderId || globalView) && <div className={styles.locationBar}>
             <nav className={styles.breadcrumbs} aria-label="Folder location">
                 <button type="button" onClick={() => openFolder(null)} aria-current={!folderId ? 'page' : undefined}>Library</button>
                 {trail.map((folder, index) => <span key={folder.id}><LibraryIcon name="chevron" size={12} /><button type="button" title={folder.name} aria-current={index === trail.length - 1 ? 'page' : undefined} onClick={() => openFolder(folder.id)}>{folder.name}</button></span>)}
             </nav>
-
-        </div>
+        </div>}
         {notice && <p className={styles.searchScope} role="status">{notice}</p>}
         {uploadFailures.length > 0 && <div className={styles.uploadError} role="alert">
             <strong>Some files could not be uploaded.</strong>
@@ -406,4 +408,9 @@ export default function ResourceLibrary({ room, groups = [], revision, listingRe
         {folderEditor && <FolderEditor editor={folderEditor} setEditor={setFolderEditor} folders={folders} busy={busy} error={error} onClose={closeEditor} onSave={event => { event.preventDefault(); perform(() => api(`${root}/resource-folders`, { method: 'POST', body: folderEditor })); }} />}
         {review && <ResourceReview review={review} setReview={setReview} busy={busy} error={error} onClose={closeEditor} onSave={event => { event.preventDefault(); perform(() => api(`${root}/resources/${review.id}/review`, { method: 'PATCH', body: { decision: review.decision, reason: review.reason.trim() || (review.decision === 'approve' ? 'Approved for the room.' : '') } })); }} />}
     </section>;
+    return <>
+        {library}
+        {mobile && !room.archived && !selectionMode && <FloatingLibraryActions
+            busy={busy} onFolder={startFolder} onResource={startResource} />}
+    </>;
 }

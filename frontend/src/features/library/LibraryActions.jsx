@@ -1,10 +1,40 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Modal from '../../components/Modal';
 import { api } from '../../api';
 import LibraryIcon from './LibraryIcon';
 import { folderOptions, folderTrail } from './libraryFolders';
 import styles from './ResourceLibrary.module.css';
+import floating from '../rooms/MobileRoomActions.module.css';
+
+export function FloatingLibraryActions({ busy, onFolder, onResource }) {
+    const id = useId();
+    const trigger = useRef(null);
+
+    function openDialog(action) {
+        trigger.current.popoverTargetElement.hidePopover();
+        trigger.current.focus({ preventScroll: true });
+        action();
+    }
+
+    return <div className={floating.floating} data-tab-swipe-ignore>
+        <button type="button" ref={trigger} className={floating.toggle} popoverTarget={id}
+            aria-label="Create a folder or add a resource" disabled={busy}>
+            <svg className={floating.addIcon} width="28" height="28" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 4v16M4 12h16" />
+            </svg>
+        </button>
+        <div className={floating.menu} id={id} popover="auto" role="group" aria-label="Library actions">
+            <button type="button" disabled={busy} onClick={() => openDialog(onFolder)}>
+                <LibraryIcon name="folderAdd" />New folder
+            </button>
+            <button type="button" disabled={busy} onClick={() => openDialog(onResource)}>
+                <LibraryIcon name="resourceAdd" />Add resource
+            </button>
+        </div>
+    </div>;
+}
 
 export function LibraryItemMenu({ menu, busy, canMove, onClose, onAction }) {
     const ref = useRef(null);
