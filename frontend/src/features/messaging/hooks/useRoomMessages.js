@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { roomSocket } from '../../rooms/roomSocket';
+import { chatKey, forgetHistory, recentHistory, rememberHistory } from '../chatCache';
 import { messagingApi } from '../services/messagingApi';
 
 // Keep in-flight and failed sends when members switch tabs or groups. The key
-// includes the signed-in user; message bodies never go into browser storage.
+// includes the signed-in user. Sent and failed messages stay in memory.
 const outboxes = new Map();
 function getOutbox(key) {
   if (!outboxes.has(key)) {
@@ -18,25 +19,33 @@ function getOutbox(key) {
   return outboxes.get(key);
 }
 
-export function useRoomMessages(roomId, groupId, userId, onActivity) {
+export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
   const api = useMemo(() => messagingApi(roomId, groupId), [roomId, groupId]);
-  const [messages, setMessages] = useState([]);
-  const [pins, setPins] = useState([]);
+  const key = chatKey(userId, roomId, groupId);
+  // RoomChat remounts when the account, room or group changes.
+  const [cached] = useState(() => recentHistory(key, latestId));
+  const [messages, setMessages] = useState(cached?.messages ?? []);
+  const [pins, setPins] = useState(cached?.pins ?? []);
+  const [syncedAt, setSyncedAt] = useState(cached?.syncedAt);
   const [pinning, setPinning] = useState(false);
-  const outbox = useMemo(() => getOutbox(`${userId}:${roomId}:${groupId}`), [userId, roomId, groupId]);
+  const outbox = useMemo(() => getOutbox(key), [key]);
   const pending = useSyncExternalStore(outbox.subscribe, outbox.snapshot, outbox.snapshot);
   const setPending = outbox.update;
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(cached?.hasMore ?? false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const olderInFlight = useRef(false);
   const active = useRef(false);
   const revision = useRef(0);
-  const pages = useRef(1);
+  const pages = useRef(cached?.pages ?? 1);
+
+  useEffect(() => {
+    if (syncedAt) rememberHistory(key, { messages, pins, hasMore, syncedAt });
+  }, [key, messages, pins, hasMore, syncedAt]);
 
   useEffect(() => {
     active.current = true;
@@ -46,6 +55,12 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
     let fetching = false;
     let refreshAgain = false;
     let subscribed = false;
+    let joinedBefore = false;
+    let lastSync = cached?.syncedAt ?? 0;
+    function schedule(delay) {
+      clearTimeout(timer);
+      timer = setTimeout(refresh, Math.max(0, delay));
+    }
     let invalidationTimer;
     const socket = roomSocket();
     async function refresh() {
@@ -70,6 +85,8 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
           before = result.messages[0].id;
         }
         if (!stopped && version === revision.current) {
+          lastSync = Date.now();
+          setSyncedAt(lastSync);
           setMessages(rows);
           setPins(previews);
           const delivered = new Set(rows.map(message => message.clientId));
@@ -80,6 +97,8 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       } catch (err) {
         if (controller.signal.aborted) return;
         if ([401, 403, 404].includes(err.status)) {
+          forgetHistory(key);
+          setSyncedAt(undefined);
           setMessages([]);
           setPins([]);
         }
@@ -90,7 +109,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
           setLoading(false);
           const delay = refreshAgain ? 0 : subscribed ? 15000 : 3000;
           refreshAgain = false;
-          timer = setTimeout(refresh, delay);
+          schedule(delay);
         }
       }
     }
@@ -98,10 +117,18 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       socket.timeout(5000).emit('msg:join', { roomId, groupId }, (err, result) => {
         if (stopped) return;
         subscribed = !err && result?.ok;
-        refresh();
+        // The first join usually coincides with the initial history request.
+        // A reconnect, however, may have missed changes.
+        if (joinedBefore || (!err && !result?.ok)) refresh();
+        else if (!fetching && lastSync) schedule(lastSync + (subscribed ? 15000 : 3000) - Date.now());
+        joinedBefore = true;
       });
     });
-    function fallback() { subscribed = false; refresh(); }
+    function fallback() {
+      if (stopped || !subscribed) return;
+      subscribed = false;
+      if (!fetching) schedule(3000);
+    }
     socket.on('disconnect', fallback);
     socket.on('connect_error', fallback);
     socket.on('msg:changed', change => {
@@ -109,7 +136,8 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       if (!invalidationTimer) invalidationTimer = setTimeout(() => { invalidationTimer = null; refresh(); }, 150);
     });
     socket.connect();
-    refresh();
+    if (cached?.refreshIn) schedule(Math.min(cached.refreshIn, 3000));
+    else refresh();
     return () => {
       stopped = true;
       active.current = false;
@@ -119,7 +147,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity) {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [api, roomId, groupId, setPending]);
+  }, [api, roomId, groupId, setPending, key, cached]);
 
   function addMessage(message) {
     revision.current += 1;

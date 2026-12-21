@@ -29,12 +29,32 @@ export function bindPlayerShortcuts(stage, perform) {
   const doc = stage.ownerDocument;
   let pending = null;
   let restore = null;
+  let pointerId = null;
 
   function release() {
+    pointerId = null;
     clearTimeout(pending);
     pending = null;
     restore?.();
     restore = null;
+  }
+
+  // YouTube handles gestures within its cross-origin iframe. Provide the
+  // same hold on the player surround and time display without covering it.
+  function pointerDown(event) {
+    release();
+    if (!event.isPrimary || event.button !== 0 || !stage.contains(event.target)) return;
+    if (!event.target.matches(".wb-player-stage, .wb-control-deck, .wb-playback-row, .wb-playback-time")) return;
+    stage.setPointerCapture(event.pointerId);
+    pointerId = event.pointerId;
+    pending = setTimeout(() => {
+      pending = null;
+      restore = perform("pointerBoost");
+    }, 350);
+  }
+
+  function pointerEnd(event) {
+    if (pointerId === event.pointerId) release();
   }
 
   function keyDown(event) {
@@ -59,7 +79,7 @@ export function bindPlayerShortcuts(stage, perform) {
   }
 
   function keyUp(event) {
-    if (event.key !== " " || (pending === null && !restore)) return;
+    if (pointerId !== null || event.key !== " " || (pending === null && !restore)) return;
     const tap = pending !== null;
     release();
     if (tap && playerShortcut(event, stage) === "space") perform("play");
@@ -73,7 +93,10 @@ export function bindPlayerShortcuts(stage, perform) {
   doc.addEventListener("keydown", keyDown);
   doc.addEventListener("keyup", keyUp);
   doc.addEventListener("focusin", focusChanged);
-  doc.addEventListener("pointerdown", release, true);
+  doc.addEventListener("pointerdown", pointerDown, true);
+  doc.addEventListener("pointerup", pointerEnd, true);
+  doc.addEventListener("pointercancel", pointerEnd, true);
+  doc.addEventListener("lostpointercapture", pointerEnd, true);
   doc.addEventListener("visibilitychange", release);
   doc.defaultView.addEventListener("blur", release);
   return () => {
@@ -81,7 +104,10 @@ export function bindPlayerShortcuts(stage, perform) {
     doc.removeEventListener("keydown", keyDown);
     doc.removeEventListener("keyup", keyUp);
     doc.removeEventListener("focusin", focusChanged);
-    doc.removeEventListener("pointerdown", release, true);
+    doc.removeEventListener("pointerdown", pointerDown, true);
+    doc.removeEventListener("pointerup", pointerEnd, true);
+    doc.removeEventListener("pointercancel", pointerEnd, true);
+    doc.removeEventListener("lostpointercapture", pointerEnd, true);
     doc.removeEventListener("visibilitychange", release);
     doc.defaultView.removeEventListener("blur", release);
   };

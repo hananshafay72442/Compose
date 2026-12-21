@@ -6,7 +6,7 @@ import ReplyPreview from "./ReplyPreview";
 import MessageHistoryLoading from "./MessageHistoryLoading";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canSend, onOpenMenu, onDownload, onReply, onJump, onReact,
+  messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canSend, onOpenMenu, onDownload, onReply, onJump, onShowReactions,
   hasMore, loadingOlder, onLoadOlder, selection, onSelect, selectionDisabled, jumpToId, jumpRequest,
 }) {
   const list = useRef(null);
@@ -98,7 +98,7 @@ export default function MessageList({
             {day.toDateString() !== previousDay && <li className="rm-message-day">
               <time dateTime={message.createdAt}>{day.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
             </li>}
-            <MessageItem {...{ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact, selection, onSelect, selectionDisabled }} />
+            <MessageItem {...{ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onShowReactions, selection, onSelect, selectionDisabled }} />
           </Fragment>;
         })}
         {pending.map(({ clientId, body, state, context = {}, error: sendError }) => (

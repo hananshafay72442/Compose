@@ -6,6 +6,7 @@ import Modal from '../../components/Modal';
 import WorkSourcePicker from '../rooms/WorkSourcePicker';
 import SelectedMessagesDialog from './components/SelectedMessagesDialog';
 import MessageInput from './components/MessageInput';
+import ReactionDetails from './components/ReactionDetails';
 import MessageList from './components/MessageList';
 import MessageContextMenu from './components/MessageContextMenu';
 import PinnedMessages from './components/PinnedMessages';
@@ -22,8 +23,10 @@ export default function RoomMessaging({ room, group, members = [], groups = [], 
 function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, groupInfoOpen, backTo, backLabel }) {
   const memberCountId = useId();
   const account = useAccount();
-  const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange);
+  const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange, group.lastMessage?.id);
   const [replyTo, setReplyTo] = useState(null);
+  const [reactionId, setReactionId] = useState(null);
+  const reactionMessage = reactionId && chat.messages.find(item => item.id === reactionId);
   const [menu, setMenu] = useState(null);
   const [decision, setDecision] = useState(null);
   const [search, setSearch] = useState(false);
@@ -187,7 +190,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
           selection={selection} onSelect={toggleSelected} selectionDisabled={Boolean(batch)} jumpToId={focus} jumpRequest={jumpRequest}
           onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
           canSend={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
-          onReply={reply} onJump={focusMessage} onReact={canInteract ? react : undefined} />
+          onReply={reply} onJump={focusMessage} onShowReactions={setReactionId} />
       </div>
       {canSend ? <>
         {room.effectivePermissions?.upload_files === false && <p className="rm-notice"><Link to="?view=settings&section=permissions">Request file upload access</Link></p>}
@@ -197,6 +200,8 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
           onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}
           scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />}
       </> : <p className="rm-read-only" role="status">{restriction}</p>}
+      {reactionMessage && <ReactionDetails message={reactionMessage} userId={room.userId}
+        onReact={canInteract ? react : undefined} onClose={() => setReactionId(null)} />}
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
         canReport={!room.archived && menu.message.senderId !== room.userId}
         canReply={canInteract} onClose={closeMenu} onReply={reply}

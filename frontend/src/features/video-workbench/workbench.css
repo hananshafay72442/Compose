@@ -1491,6 +1491,8 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 .wb-playback-end {
   margin-inline-start: auto;
   padding-inline: 4px;
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .wb-player-stage .wb-playback-button {
@@ -1528,6 +1530,10 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-playback-time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
+  -webkit-touch-callout: none;
   padding-inline: 13px;
   line-height: var(--wb-player-button-height);
   font-size: 13px;
@@ -1543,50 +1549,58 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   color: white;
 }
 
-.wb-speed { display: flex; }
-
-/* Keep the menu clear of the iframe. In a height-limited stage, leave a
-   temporary space above the timeline and keep the controls at the bottom. */
-.wb-control-deck:has(.wb-speed-panel) {
-  --speed-height: 154px;
-  position: relative;
-  z-index: 5;
-}
-.wb-player-track:has(+ .wb-playback-row .wb-speed-panel[data-above]) {
-  margin-block-start: calc(var(--speed-height) + 12px);
-}
+/* Use the existing button row for settings. Neither the iframe nor the
+   scroll container should change size when a panel opens. */
+.wb-settings,
 .wb-speed-panel {
-  position: absolute;
-  z-index: 5;
-  inset: calc(100% + 10px) 0 auto auto;
-  width: min(100%, 304px);
-  height: var(--speed-height);
-  display: grid;
-  gap: 10px;
-  padding: 12px 12px 29px;
-  border: 1px solid #ffffff24;
-  border-radius: 18px;
-  background: rgb(34 34 37 / 92%);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 8px 26px #0003;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+.wb-playback-end:has(.wb-audio-guide, .wb-speed-panel) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.wb-player-stage .wb-playback-button.wb-audio {
+  display: inline-flex;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding-inline: 12px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wb-audio-guide {
+  order: -1;
+  padding-inline: 10px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.wb-audio-guide span { display: block; color: #ccc; }
+.wb-speed-panel {
+  order: -1;
+  width: 502px;
+  gap: 12px;
+  padding-inline: 8px;
   color: #fff;
   font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-.wb-speed-panel[data-above] {
-  inset-block: auto calc(100% + var(--wb-player-track-height) + 6px);
 }
 .wb-speed-panel output {
-  font-size: 17px;
+  flex: none;
+  width: 48px;
+  font-size: 14px;
+  text-align: center;
   font-weight: 700;
-  line-height: 24px;
 }
 .wb-speed-adjust, .wb-speed-presets {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
-.wb-speed-adjust { gap: 14px; }
+.wb-speed-adjust { flex: 1; min-width: 0; }
+.wb-speed-presets { flex: 0 0 240px; }
 .wb-speed-panel button {
   height: 34px;
   background: #ffffff1c;
@@ -1628,50 +1642,35 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   background: white;
 }
 .wb-speed-presets button {
-  position: relative;
   flex: 1;
   font-size: 13px;
-}
-.wb-speed-presets small {
-  position: absolute;
-  top: calc(100% + 3px);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  font-weight: 500;
-  color: #fffd;
 }
 .wb-speed-panel button:hover:not(:disabled) { background: #ffffff35; }
 .wb-speed-panel button[aria-pressed="true"],
 .wb-speed-panel button[aria-pressed="true"]:hover { background: white; color: #19191b; }
 .wb-speed-panel :disabled { opacity: .45; cursor: default; }
 
-/* Keep the video usable on short landscape screens. */
-@media (max-height: 520px) {
-  .wb-control-deck:has(.wb-speed-panel[data-above]) { --speed-height: 76px; }
-  .wb-speed-panel[data-above] {
-    width: min(100%, 258px);
-    padding: 3px 9px;
-    gap: 2px 8px;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-  }
-  .wb-speed-panel[data-above] output { font-size: 14px; }
-  .wb-speed-panel[data-above] .wb-speed-adjust { gap: 8px; }
-  .wb-speed-panel[data-above] .wb-speed-presets { grid-column: 1 / -1; }
-  .wb-speed-panel[data-above] small { display: none; }
-  .wb-speed-panel[data-above] button { height: 30px; }
-
-  @container playback (min-width: 680px) {
-    .wb-player-track:has(+ .wb-playback-row .wb-speed-panel[data-above]) { margin-block-start: 0; }
-    .wb-playback-row:has(.wb-speed-panel[data-above]) { min-height: 80px; }
-    .wb-speed-panel[data-above] {
-      inset: auto 44% 50% auto;
-      transform: translate(50%, 50%);
-    }
-  }
+@container playback (max-width: 890px) {
+  .wb-speed-presets { display: none; }
+  .wb-speed-panel { width: 280px; }
+  .wb-audio-guide span { display: none; }
 }
-
+@container playback (max-width: 700px) {
+  .wb-player-stage .wb-playback-button.wb-audio { padding: 0; }
+  .wb-audio span { display: none; }
+  .wb-playback-row:has(.wb-speed-panel, .wb-audio-guide) > :is(.wb-playback-time, .wb-playback-volume) { display: none; }
+}
+@container playback (max-width: 500px) {
+  .wb-playback-row:has(.wb-speed-panel, .wb-audio-guide) > .wb-playback-button { display: none; }
+  .wb-playback-row:has(.wb-playback-volume:is(:focus-within, :hover)) .wb-playback-time { display: none; }
+  .wb-audio-guide { padding-inline: 6px; font-size: 11px; }
+  .wb-speed-panel { padding-inline: 4px; gap: 4px; }
+}
+@container playback (max-width: 288px) {
+  .wb-speed-adjust input { display: none; }
+  .wb-speed-panel { width: auto; }
+  .wb-speed-adjust { flex: none; }
+}
 .wb-playback-volume { gap: 0; }
 .wb-volume-range {
   width: 0;
@@ -1697,10 +1696,10 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   .wb-playback-row, .wb-playback-end { gap: 0; }
   .wb-playback-end { padding: 0; }
   .wb-playback-time { padding-inline: 6px; font-size: 11px; }
-  .wb-playback-row:has(.wb-playback-volume:is(:focus-within, :hover)) .wb-playback-time { display: none; }
+  .wb-settings { gap: 0; }
 }
 
-@container playback (max-width: 340px) {
+@container playback (max-width: 360px) {
   .wb-playback-row { --wb-player-button-height: 36px; }
   .wb-playback-time { padding-inline: 4px; font-size: 11px; }
 }

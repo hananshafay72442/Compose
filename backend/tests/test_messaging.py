@@ -111,6 +111,38 @@ class MessagingTest(unittest.TestCase):
         db.session.commit()
         self.assertEqual(self.write(path, {'body': 'Too late'}, 'PATCH').status_code, 409)
 
+    def test_reaction_details_are_private_and_only_include_published_group_messages(self):
+        message = self.send().json
+        path = f'{self.root}/{message["id"]}'
+        details = path + '/reactions'
+        self.assertEqual(self.client.get(details).json, {'reactions': []})
+        other = self.write(self.base + '/groups', {'name': 'Other'}).json['id']
+        self.write(path + '/reaction', {'emoji': '👍'}, 'PUT')
+        self.sign_in(2)
+        self.write('/api/account/profile', {'avatar': 'portrait-5'}, 'PATCH')
+        self.write(path + '/reaction', {'emoji': '😮'}, 'PUT')
+        self.write(path + '/reaction', {'emoji': '❤️'}, 'PUT')
+        response = self.client.get(details)
+        self.assertEqual(response.json['reactions'], [
+            {'userId': 2, 'name': 'Member', 'avatar': 'portrait-5', 'emoji': '❤️'},
+            {'userId': 1, 'name': 'Owner', 'avatar': None, 'emoji': '👍'},
+        ])
+        self.assertIn('no-store', response.headers['Cache-Control'])
+        self.write(path + '/reaction', {'emoji': None}, 'PUT')
+        self.assertEqual(len(self.client.get(details).json['reactions']), 1)
+        self.sign_in(3)
+        self.assertIn(self.client.get(details).status_code, (403, 404))
+        self.sign_in(1)
+        self.assertEqual(self.client.get(details.replace(f'/groups/{self.group_id}/', f'/groups/{other}/')).status_code, 404)
+        row = db.session.get(RoomMessage, message['id'])
+        row.review_status = 'pending'
+        db.session.commit()
+        self.assertEqual(self.client.get(details).status_code, 404)
+        row.review_status = 'published'
+        row.deleted_at = utc_now()
+        db.session.commit()
+        self.assertEqual(self.client.get(details).status_code, 404)
+
     def test_reactions_and_forward_are_group_scoped(self):
         message = self.send('Please review').json
         path = f'{self.root}/{message["id"]}'

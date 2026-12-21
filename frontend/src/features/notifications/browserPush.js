@@ -1,3 +1,4 @@
+import { clearChatCache } from '../messaging/chatCache.js';
 import { api } from '../../api';
 export function pushSupported() {
     return window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -37,6 +38,7 @@ export async function signOut(destination = '/login') {
         subscription = await registration?.pushManager?.getSubscription();
     } catch { /* Browser storage failures must not prevent signing out. */ }
     await api('/auth/logout', { method: 'POST', body: { endpoint: subscription?.endpoint } });
+    clearChatCache();
     try { await subscription?.unsubscribe(); } catch { /* The server already removed this browser's subscription. */ }
     await closeDeviceNotifications(registration);
     window.location.assign(destination);

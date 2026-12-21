@@ -13,7 +13,7 @@ from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
 from ..rooms.work_sources import resolve_source, resolve_sources, validate_source
 from ..extensions import db
-from ..models import RoomMember, RoomReport
+from ..models import RoomMember, RoomReport, User
 from ..models.messaging import MessageAttachment, MessageReaction, RoomMessage, utc_now
 
 
@@ -165,6 +165,24 @@ def edit_message(room_id, group_id, message_id):
         db.session.commit()
         changed(room_id, group_id)
     return discussion_data(room, row, member.user_id)
+
+
+@messaging_bp.get(ROOT + "/<int:message_id>/reactions")
+def message_reactions(room_id, group_id, message_id):
+    _, member, _, _ = require_group(room_id, group_id)
+    if not 0 < message_id <= 2147483647:
+        raise MessagingError('Message not found.', 404)
+    # Fetch the roster only on demand. An empty message still returns one
+    # outer-joined row, unlike a deleted or inaccessible message.
+    query = (published_messages(room_id, group_id).where(RoomMessage.id == message_id)
+             .outerjoin(RoomMessage.reactions).outerjoin(User, User.id == MessageReaction.user_id)
+             .with_only_columns(User.id, User.name, User.avatar, MessageReaction.emoji, maintain_column_froms=True)
+             .order_by(User.id != member.user_id, User.name, User.id))
+    rows = db.session.execute(query).all()
+    if not rows:
+        raise MessagingError('Message not found.', 404)
+    return {'reactions': [{'userId': uid, 'name': name, 'avatar': avatar, 'emoji': emoji}
+                          for uid, name, avatar, emoji in rows if uid is not None]}
 
 
 @messaging_bp.put(ROOT + "/<int:message_id>/reaction")

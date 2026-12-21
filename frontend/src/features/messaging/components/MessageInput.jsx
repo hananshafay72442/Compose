@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { chatKey, readDraft, saveDraft } from '../chatCache';
 import FileUploadButton from './FileUploadButton';
 import MessageAvatar from './MessageAvatar';
 import ReplyPreview from './ReplyPreview';
@@ -10,7 +11,9 @@ import ScheduledMessages from './ScheduledMessages';
 import ShareDialog from '../../sharing/ShareDialog';
 
 export default function MessageInput({ room, group, onShared, disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed, scheduleRoot, onScheduled }) {
-  const [body, setBody] = useState('');
+  const key = chatKey(room.userId, room.id, group.id);
+  const [draft] = useState(() => readDraft(key));
+  const [body, setBody] = useState(draft.body);
   const [schedule, setSchedule] = useState(false);
   const [shareKind, setShareKind] = useState(null);
   const [fileError, setFileError] = useState('');
@@ -28,7 +31,11 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
   const suggestions = match && !dismissed && !disabled
     ? members.filter(member => member.name.toLocaleLowerCase().includes(match[1].toLocaleLowerCase())).slice(0, 6) : [];
   const selected = Math.min(active, suggestions.length - 1);
-  const [taggedMembers, setTaggedMembers] = useState([]);
+  const [taggedMembers, setTaggedMembers] = useState(() => members.filter(member => draft.mentionIds.includes(member.id)));
+
+  useEffect(() => {
+    saveDraft(key, body, taggedMembers);
+  }, [key, body, taggedMembers]);
 
   useLayoutEffect(() => {
     const field = input.current;

@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import SpeedMenu from "./SpeedMenu";
+import PlaybackSettings from "./PlaybackSettings";
 import MarkerPreview from "./MarkerPreview";
 import { formatTime } from "./utils/time";
 
@@ -40,7 +40,7 @@ export default function ControlBar({
   const [hoveredId, setHoveredId] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
   const [previewTime, setPreviewTime] = useState(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPanel, setSettingsPanel] = useState(null);
   const markers = useRef(null);
   const tooltipId = useId();
   const compact = cinemaMode || isFullscreen;
@@ -64,7 +64,7 @@ export default function ControlBar({
   );
 
   return (
-    <div className="wb-control-deck" data-playing={isPlaying || undefined} data-controls-active={controlsActive || settingsOpen || undefined}
+    <div className="wb-control-deck" data-playing={isPlaying || undefined} data-controls-active={controlsActive || Boolean(settingsPanel) || undefined}
       onKeyDown={event => {
         if (event.key === "Escape") {
           setHoveredId(null);
@@ -125,12 +125,12 @@ export default function ControlBar({
         </div>
         {boosting ? <span className="wb-playback-time wb-boost" role="status">{rate}×
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 3v10l7-5zm7 0v10l7-5z"/></svg>
-        </span> : <span className="wb-playback-time">{formatTime(position)} / {formatTime(total)}</span>}
+        </span> : <span className="wb-playback-time" title={isPlaying && rates.includes(2) ? "Hold for 2× speed" : undefined}>{formatTime(position)} / {formatTime(total)}</span>}
 
         {compact && markerPreview}
         <div className="wb-playback-end">
-          <SpeedMenu open={settingsOpen} setOpen={setSettingsOpen} rate={rate} rates={rates}
-            onRate={onRate} disabled={!ready} compact={compact} />
+          <PlaybackSettings open={settingsPanel} setOpen={setSettingsPanel} rate={rate} rates={rates}
+            onRate={onRate} disabled={!ready} />
           {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" shortcut="T" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
           <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} shortcut="F" onClick={onToggleFull} />
         </div>

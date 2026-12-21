@@ -51,11 +51,11 @@ function keyboard(context) {
     const doc = new EventTarget();
     doc.defaultView = new EventTarget();
     doc.closest = doc.querySelector = () => null;
-    const stage = { ownerDocument: doc, contains: element => element === doc };
+    const stage = { ownerDocument: doc, contains: element => element === doc, setPointerCapture: id => { doc.captured = id; } };
     const actions = [];
     const unbind = bindPlayerShortcuts(stage, action => {
         actions.push(action);
-        if (action === 'boost') return () => actions.push('restored');
+        if (action === 'boost' || action === 'pointerBoost') return () => actions.push('restored');
         return action !== 'mute';
     });
     context.after(unbind);
@@ -79,6 +79,33 @@ test('Space taps toggle once, holds restore the original rate without pausing', 
     assert.deepEqual(actions, ['play', 'boost']);
     assert.ok(send('keyup'));
     assert.deepEqual(actions, ['play', 'boost', 'restored']);
+});
+
+test('pointer holds boost until release, cancellation or lost capture and leave controls alone', context => {
+    const { doc, actions } = keyboard(context);
+    const pointer = (type, id = 3) => doc.dispatchEvent(Object.assign(new Event(type), {
+        isPrimary: true, pointerId: id, button: 0,
+    }));
+    doc.matches = () => false;
+    pointer('pointerdown');
+    context.mock.timers.tick(500);
+    assert.equal(doc.captured, undefined);
+    doc.matches = selector => selector.includes('.wb-playback-time');
+    pointer('pointerdown');
+    context.mock.timers.tick(150);
+    pointer('pointerup');
+    context.mock.timers.tick(500);
+    assert.deepEqual(actions, []);
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        pointer('pointerdown');
+        assert.equal(doc.captured, 3);
+        context.mock.timers.tick(400);
+        pointer('pointerup', 4);
+        assert.deepEqual(actions, ['pointerBoost']);
+        pointer(end);
+        pointer('lostpointercapture');
+        assert.deepEqual(actions.splice(0), ['pointerBoost', 'restored']);
+    }
 });
 
 test('losing focus, hiding the page and unmounting release held keys', context => {

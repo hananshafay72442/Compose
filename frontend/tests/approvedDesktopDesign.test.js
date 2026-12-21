@@ -53,11 +53,11 @@ test('video library shows thumbnails and starts the YouTube player on play',()=>
     assert.match(player,/autoplay: 1/);
 });
 
-test('video review keeps the Compose seek bar and clickable timestamped annotations', () => {
+test('video review exposes native YouTube audio settings alongside the annotated Compose seek bar', () => {
     const player = read('features/video-workbench/VideoPlayer.jsx');
     const controls = read('features/video-workbench/ControlBar.jsx');
     const workbench = read('features/video-workbench/Workbench.jsx');
-    assert.match(player, /controls:\s*0/);
+    assert.match(player, /controls:\s*1/);
     assert.match(player, /<ControlBar[\s\S]*?notes=\{notes\}[\s\S]*?onSeek=\{onSeek\}/);
     assert.match(controls, /aria-label="Playback position"/);
     assert.match(controls, /data-kind=\{note.kind\}[\s\S]*?onClick=\{\(\) => onSeek\(note.time\)\}/);

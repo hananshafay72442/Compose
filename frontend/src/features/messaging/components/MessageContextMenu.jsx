@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-const reactions = [['👍', 'Like'], ['❤️', 'Love'], ['😂', 'Laugh'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🙏', 'Thanks']];
+import ReactionPicker from './ReactionPicker';
 
 export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink, onEdit, onCopy, onReact, onForward, onSelect, onPin, pinned, pinning }) {
   const ref = useRef(null);
@@ -47,9 +47,7 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
 
   return createPortal(<div className="rm-message-popover" ref={ref} aria-label="Message actions" tabIndex={-1}
     style={position} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()}>
-    {onReact && <div className="rm-reaction-picker" role="group" aria-label="Reactions">{reactions.map(([emoji, label]) =>
-      <button type="button" key={emoji} aria-label={`React: ${label}`}
-        onClick={() => { onReact(menu.message, emoji); onClose(); }}>{emoji}</button>)}</div>}
+    {onReact && <ReactionPicker onPick={emoji => { onReact(menu.message, emoji); onClose(); }} />}
     <div className="rm-message-menu" role="menu" aria-label="Message actions">
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
     {onPin && <button type="button" role="menuitem" disabled={pinning}

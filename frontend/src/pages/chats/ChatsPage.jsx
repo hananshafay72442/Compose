@@ -1,5 +1,5 @@
 import Skeleton, { SkeletonBar } from '../../components/Skeleton';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useEffectEvent, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
 import { listRooms } from '../../features/rooms/roomApi';
@@ -16,6 +16,12 @@ import ProfileAvatar from '../../features/account/avatars/ProfileAvatar';
 
 const chatFilters = [['all', 'All chats'], ['university', 'University'], ['groups', 'Groups']];
 
+async function fetchWorkspace(token, signal) {
+    const response = await roomRequest('/room/' + encodeURIComponent(token) + '/workspace', {signal});
+    const workspace = await response.json();
+    return { workspace, refreshedAt: Date.now() };
+}
+
 async function fetchChats(signal, includeWorkspace = false) {
     const rooms = await listRooms({signal});
     const rows = [];
@@ -24,9 +30,8 @@ async function fetchChats(signal, includeWorkspace = false) {
         while (!signal.aborted && next < rooms.length) {
             const room = rooms[next++];
             try {
-                const response = await roomRequest('/room/' + encodeURIComponent(room.token) + '/workspace', {signal});
-                const data = await response.json();
-                if (!signal.aborted) rows.push(...chatRows(room, data.groups || []).map(row=>includeWorkspace ? {...row,workspace:data} : row));
+                const { workspace, refreshedAt } = await fetchWorkspace(room.token, signal);
+                if (!signal.aborted) rows.push(...chatRows(room, workspace.groups || []).map(row=>includeWorkspace ? {...row,workspace,refreshedAt} : row));
             } catch {
                 if (!signal.aborted) failures++;
             }
@@ -133,11 +138,12 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
     },[chosen,firstKey,setParams]);
     const token = selected?.room.token;
     const selectedKey = selected?.key;
+    const refreshedAt = selected?.refreshedAt;
     const [infoKey,setInfoKey] = useState(null);
     const [refreshError,setRefreshError] = useState(null);
     const refreshRequest = useRef(null);
     const infoOpen = Boolean(selectedKey && infoKey===selectedKey);
-    const refreshRoom = useCallback(async () => {
+    async function refreshRoom() {
         if (!token || refreshRequest.current?.token===token) return;
         refreshRequest.current?.controller.abort();
         const controller=new AbortController();
@@ -145,11 +151,10 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
         refreshRequest.current=request;
         const {signal}=controller;
         try {
-            const response = await roomRequest('/room/' + encodeURIComponent(token) + '/workspace', {signal});
-            const workspace = await response.json();
+            const { workspace, refreshedAt } = await fetchWorkspace(token, signal);
             if (signal?.aborted) return;
             setState(current=>current ? {...current,rows:[...current.rows.filter(row=>row.room.token!==token),
-                ...chatRows(workspace.room,workspace.groups || []).map(row=>({...row,workspace}))]} : current);
+                ...chatRows(workspace.room,workspace.groups || []).map(row=>({...row,workspace,refreshedAt}))]} : current);
             setRefreshError(null);
         } catch (err) {
             if(signal?.aborted) return;
@@ -160,14 +165,22 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
         } finally {
             if(refreshRequest.current===request) refreshRequest.current=null;
         }
-    },[token,setState]);
+    }
+    const refreshVisibleRoom = useEffectEvent(() => {
+        if (!document.hidden) refreshRoom();
+    });
     useEffect(()=>{
         if(!token) return;
-        const refresh=()=>{if(!document.hidden) refreshRoom();};
-        refresh();
-        const timer=setInterval(refresh,15000);
-        return ()=>{if(refreshRequest.current?.token===token) {refreshRequest.current.controller.abort();refreshRequest.current=null;}clearInterval(timer);};
-    },[token,refreshRoom]);
+        // The inbox already fetched each workspace. Switching conversations
+        // should not start a second request for the same recent snapshot.
+        let timer;
+        function check() {
+            refreshVisibleRoom();
+            timer = setTimeout(check, 15000);
+        }
+        timer = setTimeout(check, Math.max(0, (refreshedAt || 0) + 15000 - Date.now()));
+        return ()=>{if(refreshRequest.current?.token===token) {refreshRequest.current.controller.abort();refreshRequest.current=null;}clearTimeout(timer);};
+    },[token,refreshedAt]);
     function choose(row) {
         setInfoKey(null);
         setParams(current=>{

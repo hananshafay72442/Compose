@@ -13,7 +13,7 @@ const shareDestinations = {
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export default function MessageItem({ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onReact, selection, onSelect, selectionDisabled, idPrefix = 'message' }) {
+export default function MessageItem({ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onShowReactions, selection, onSelect, selectionDisabled, idPrefix = 'message' }) {
   const account = useAccount();
   const mine = message.senderId === userId;
   const sent = new Date(message.createdAt);
@@ -106,12 +106,8 @@ export default function MessageItem({ message, userId, currentUserName, currentU
           <LibraryIcon name="chevron" size={16} /></Link> : <div className="rm-share-unavailable">This shared item is no longer available.</div>
           : message.source?.url && <Link className="rm-work-link" to={message.source.url}>Linked work · {message.source.title}</Link>}
       </div>
-      {Boolean(message.reactions?.length) && <div className="rm-reactions" aria-label="Message reactions">
-        {message.reactions.map(({ emoji, count, mine }) => <button type="button" key={emoji}
-          className="rm-reaction" aria-pressed={mine} disabled={!onReact || Boolean(selection)}
-          aria-label={`${emoji} ${count} ${count === 1 ? 'reaction' : 'reactions'}`}
-          onClick={() => onReact(message, emoji)}>{emoji} {count}</button>)}
-      </div>}
+      {Boolean(message.reactions?.length) && <ReactionBadge reactions={message.reactions}
+        disabled={Boolean(selection)} onClick={() => onShowReactions(message.id)} />}
     </div>
   </li>;
 }
@@ -120,4 +116,14 @@ function formatBytes(size) {
   if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
   if (size >= 1024) return `${(size / 1024).toFixed(1)} KB`;
   return `${size} B`;
+}
+
+function ReactionBadge({ reactions, disabled, onClick }) {
+  const total = reactions.reduce((sum, item) => sum + item.count, 0);
+  const top = [...reactions].sort((a, b) => b.count - a.count).slice(0, 3);
+  return <button type="button" className="rm-reaction" disabled={disabled} onClick={onClick}
+    aria-haspopup="dialog" aria-label={`View ${total} ${total === 1 ? 'reaction' : 'reactions'} · ${reactions.map(r => r.emoji + ' ' + r.count).join(', ')}`}>
+    {top.map(({ emoji }) => <span key={emoji}>{emoji}</span>)}
+    {total > 1 && <strong>{total}</strong>}
+  </button>;
 }

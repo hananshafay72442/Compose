@@ -12,9 +12,9 @@ const opts = {
   height: "100%",
   playerVars: {
     autoplay: 1,
-    controls: 0,
+    // Native controls provide the audio track picker and on-video hold gestures.
+    controls: 1,
     fs: 0,
-    disablekb: 1,
     rel: 0,
     playsinline: 1,
   },
@@ -61,11 +61,12 @@ export default function VideoPlayer({
 
   const performShortcut = useEffectEvent(action => {
     const player = playerRef.current;
-    if (action === "boost") {
+    if (action === "boost" || action === "pointerBoost") {
       if (!isPlaying || !player) return null;
-      const previous = player.getPlaybackRate();
+      const pointer = action === "pointerBoost";
+      const previous = pointer ? 1 : player.getPlaybackRate();
       const fast = rates.findLast(value => value > previous && value <= 2);
-      if (!fast) return null;
+      if (!fast || (pointer && fast !== 2)) return null;
       player.setPlaybackRate(fast);
       setBoosting(true);
       revealControls();
@@ -113,8 +114,6 @@ export default function VideoPlayer({
     const picture = pictureRef.current;
     if (!cinemaMode || !picture || isFullscreen) return;
     const syncWidth = () => {
-      // Opening the speed panel must not move the gear away from the pointer.
-      if (stage.querySelector(".wb-speed-panel") && stage.style.getPropertyValue("--wb-picture-width")) return;
       stage.style.setProperty("--wb-picture-width", `${picture.offsetWidth}px`);
     };
     syncWidth();
@@ -137,7 +136,11 @@ export default function VideoPlayer({
     if (!videoId || allowedVideo !== videoId) return undefined;
     const timer = setInterval(() => {
       const player = playerRef.current;
-      if (player?.getCurrentTime) onTime(player.getCurrentTime());
+      if (!player) return;
+      onTime(player.getCurrentTime());
+      // Keep the two volume controls in sync when changed inside YouTube.
+      setVolume(player.getVolume());
+      setIsMuted(player.isMuted());
       const loaded = player?.getVideoLoadedFraction?.();
       if (Number.isFinite(loaded)) setBuffered(Math.min(1, Math.max(0, loaded)));
     }, 250);
