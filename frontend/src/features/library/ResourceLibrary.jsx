@@ -34,7 +34,7 @@ function fileSize(size) {
     return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : size >= 1024 ? `${Math.ceil(size / 1024)} KB` : `${size} B`;
 }
 
-export default function ResourceLibrary({ room, groups = [], revision }) {
+export default function ResourceLibrary({ room, groups = [], revision, listingRevision, cache, refreshLibrary }) {
     const [params, setParams] = useSearchParams();
     const { state: locationState } = useLocation();
     const navigate = useNavigate();
@@ -45,7 +45,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const [filter, setFilter] = useState(params.get('review') === 'pending' ? 'pending' : 'all');
     const [kind, setKind] = useState('all'), [sort, setSort] = useState('name');
     const [editor, setEditor] = useState(null), [folderEditor, setFolderEditor] = useState(null), [review, setReview] = useState(null);
-    const [busy, setBusy] = useState(false), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
+    const [busy, setBusy] = useState(false), [error, setError] = useState('');
     const [selectionMode, setSelectionMode] = useState(false), [selection, setSelection] = useState([]);
     const [menu, setMenu] = useState(null), [operation, setOperation] = useState(null), [sharing, setSharing] = useState(null), [notice, setNotice] = useState('');
     const [layout, setLayout] = useState(() => {
@@ -67,7 +67,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const globalView = searching || Boolean(globalFilters[filter]);
     const options = new URLSearchParams({ q: search.trim(), kind, status: filter, sort });
     if (!globalView) options.set('folder', folderId || 'root');
-    const { data, folders, error: loadError, loadMore, more } = useLibraryResources(`${root}/resources?${options}`, `${revision || 0}:${refresh}`);
+    const documentsTab = params.get('library') === 'documents' || params.has('document') || params.get('view') === 'documents';
+    const scope = JSON.stringify([room.userId, room.role, room.archived, revision, listingRevision]);
+    const path = documentsTab ? null : `${root}/resources?${options}`;
+    const { data, folders, error: loadError, loadMore, more } = useLibraryResources(path, scope, cache);
     const trail = folderTrail(folderId, folders);
     const currentFolder = trail.at(-1);
     const visibleFolders = globalFilters[filter] ? [] : folders.filter(folder => searching
@@ -87,19 +90,19 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         return () => clearTimeout(timer);
     }, [query]);
     useEffect(() => {
-        if (!focus) return;
+        if (documentsTab || !focus) return;
         const controller = new AbortController();
         api(`${root}/resources/${focus}`, { signal: controller.signal }).then(resource => {
             if (!controller.signal.aborted) setFocused(resource);
         }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
         return () => controller.abort();
-    }, [root, focus, revision, refresh]);
+    }, [root, focus, revision, listingRevision, documentsTab]);
     useEffect(() => {
         if (!focus || !data) return;
         document.getElementById(`library-resource-${focus}`)?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }, [focus, data]);
     useEffect(() => {
-        if (!codePreviewId || codePreview) return;
+        if (documentsTab || !codePreviewId || codePreview) return;
         const controller = new AbortController();
         api(`${root}/resources/${codePreviewId}`, { signal: controller.signal }).then(resource => {
             if (controller.signal.aborted) return;
@@ -116,7 +119,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             }
         });
         return () => controller.abort();
-    }, [root, codePreviewId, codePreview, setParams]);
+    }, [root, codePreviewId, codePreview, setParams, documentsTab]);
 
     function openCodePreview(resource) {
         setPreviewResource(resource);
@@ -205,7 +208,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         } finally {
             setUploadFailures(failures);
             setNotice(uploaded ? `${countLabel(uploaded, 'file')} uploaded.${pending ? ` ${pending} awaiting approval.` : ''}` : '');
-            if (uploaded) setRefresh(value => value + 1);
+            if (uploaded) refreshLibrary();
             setBusy(false);
         }
     }
@@ -214,7 +217,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         if (busy) return;
         setBusy(true); setError('');
         try {
-            await action(); setEditor(null); setFolderEditor(null); setReview(null); setRefresh(value => value + 1);
+            await action(); setEditor(null); setFolderEditor(null); setReview(null); refreshLibrary();
         } catch (failure) { setError(failure.message); }
         finally { setBusy(false); }
     }
@@ -267,7 +270,6 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
     const filtered = searching || kind !== 'all' || filter !== 'all';
     function resetFilters() { clearFocus(); setQuery(''); setSearch(''); setKind('all'); setFilter('all'); }
 
-    const documentsTab = params.get('library') === 'documents' || params.has('document') || params.get('view') === 'documents';
     function changeSection(documents, create = false) {
         setAdding(false);
         setParams(current => {
@@ -319,7 +321,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
         </div>}
         {currentFolder?.description && !searching && <p className={styles.folderDescription}>{currentFolder.description}</p>}
         {globalView && <p className={styles.searchScope}>{searching ? 'Searching across every folder in this room.' : `${globalFilters[filter]} across all folders.`}</p>}
-        {message && !editor && !adding && !folderEditor && !review && <div role="alert" className={styles.error}>{message}<button type="button" onClick={() => { setError(''); setRefresh(value => value + 1); }}>Try again</button></div>}
+        {message && !editor && !adding && !folderEditor && !review && <div role="alert" className={styles.error}>{message}<button type="button" onClick={() => { setError(''); refreshLibrary(); }}>Try again</button></div>}
         {missingFolder && <div className={styles.empty}><LibraryIcon name="folder" size={32} /><h2>Folder no longer available</h2><button type="button" onClick={() => openFolder(null)}>Back to library</button></div>}
         {data && selectionMode && <div className={styles.selectionBar} role="region" aria-label="Selected items">
             <span role="status">{selection.length} selected</span>
@@ -343,7 +345,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                 {filtered ? <button type="button" onClick={resetFilters}>Clear filters</button> : !room.archived && <button type="button" onClick={startResource}><LibraryIcon name="resourceAdd" />Add a resource</button>}
             </div>}
             {!data && !loadError && <LibraryLoading />}
-            <div className={styles.itemGrid}>
+            {data && <div className={styles.itemGrid}>
                 {visibleFolders.map(folder => {
                 const children = folders.filter(item => item.parentId === folder.id).length;
                 const item = itemData('folder', folder);
@@ -385,7 +387,7 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
                     </button>}
                     {resource.downloadUrl && <a href={resource.downloadUrl}><LibraryIcon name="download" size={16} />Download<span className={styles.fileName} title={resource.fileName}>{resource.fileName}</span></a>}
                 </div></div>
-            </article>)}</div>
+            </article>)}</div>}
             {uploadsAllowed && <div className={styles.dropHint}>
                 <LibraryIcon name="upload" size={18} /><span>Drop files here <span className={styles.dropLimit}>· Up to 10 MB each</span></span>
                 <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
@@ -394,10 +396,10 @@ export default function ResourceLibrary({ room, groups = [], revision }) {
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
         {codePreview && <CodeResourcePreview key={codePreview.id} resource={codePreview} onClose={closeCodePreview}
-            onSaved={() => setRefresh(value => value + 1)} />}
+            onSaved={refreshLibrary} />}
         {menu && <LibraryItemMenu menu={menu} busy={busy} canMove={!room.archived && moveItemsFor(menu.item).every(item => item.canManage)}
             onClose={() => setMenu(null)} onAction={actionFor} />}
-        {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); setRefresh(value => value + 1); setNotice('Library updated.'); }} />}
+        {operation && <LibraryOperationDialog room={room} operation={operation} folders={folders} onClose={() => setOperation(null)} onDone={() => { clearFocus(); setFocused(null); setSelection([]); setSelectionMode(false); refreshLibrary(); setNotice('Library updated.'); }} />}
         {sharing && <ShareDialog room={room} groups={groups} source={sharing} onClose={() => setSharing(null)} onSent={() => setNotice('Shared to the selected group.')} />}
         {adding && <ResourceAddDialog onDocument={() => changeSection(true, true)} allowUploads={uploadsAllowed} onChoose={chooseKind} onFiles={chooseFile} error={error} onClose={() => { setAdding(false); setError(''); }} />}
         {editor && <ResourceEditor room={room} editor={editor} setEditor={setEditor} folders={folders} busy={busy} error={error} onFiles={chooseFile} onSave={saveResource} onClose={closeEditor} />}

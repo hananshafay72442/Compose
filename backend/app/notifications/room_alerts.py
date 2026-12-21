@@ -120,16 +120,33 @@ def preview(value, limit=240):
     return value if len(value) <= limit else value[:limit - 1] + '…'
 
 
-def chat_alert_data(row, room):
+def chat_alert_query():
+    return (select(RoomMessage, RoomGroup.name)
+            .join(RoomGroup, RoomGroup.id == RoomMessage.group_id)
+            .options(joinedload(RoomMessage.sender), joinedload(RoomMessage.attachment))
+            .where(RoomGroup.room_id == RoomMessage.room_id,
+                   RoomMessage.deleted_at.is_(None), RoomMessage.review_status == 'published'))
+
+
+def chat_alert_messages(rows):
+    identities = {(room.id, row.source.get('id')) for row, room in rows
+                  if row.source['kind'] == 'message'}
+    if not identities:
+        return {}
+    query = chat_alert_query().where(tuple_(RoomMessage.room_id, RoomMessage.id).in_(identities))
+    return {(message.room_id, message.id): (message, name)
+            for message, name in db.session.execute(query)}
+
+
+def chat_alert_data(row, room, messages=None):
     from ..rooms.work_sources import resolve_source
 
-    query = (select(RoomMessage, RoomGroup.name)
-        .join(RoomGroup, RoomGroup.id == RoomMessage.group_id)
-        .options(joinedload(RoomMessage.sender), joinedload(RoomMessage.attachment))
-        .where(RoomMessage.id == row.source.get('id'), RoomMessage.room_id == room.id,
-               RoomGroup.room_id == room.id, RoomMessage.deleted_at.is_(None),
-               RoomMessage.review_status == 'published'))
-    result = db.session.execute(query).one_or_none()
+    message_id = row.source.get('id')
+    if messages is None:
+        result = db.session.execute(chat_alert_query().where(
+            RoomMessage.id == message_id, RoomMessage.room_id == room.id)).one_or_none()
+    else:
+        result = messages.get((room.id, message_id))
     if result is None:
         return None
     message, group_name = result
@@ -151,13 +168,13 @@ def chat_alert_data(row, room):
     }
 
 
-def alert_data(row, room):
+def alert_data(row, room, *, chat_messages=None):
     from ..rooms.work_sources import resolve_source
 
     source = row.source
     kind = row.kind
     root = f"/dashboard/rooms/{room.token}"
-    chat = chat_alert_data(row, room) if source["kind"] == "message" else None
+    chat = chat_alert_data(row, room, chat_messages) if source["kind"] == "message" else None
     if chat:
         url = root + f"?view=chat&group={chat['groupId']}&message={chat['messageId']}"
     elif source["kind"] == "submissions":

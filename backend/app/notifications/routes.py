@@ -147,7 +147,7 @@ def unsubscribe():
 
 @notifications_bp.get('/room-activity')
 def room_activity():
-    from .room_alerts import alert_data, generate_deadline_alerts, room_alert_query
+    from .room_alerts import alert_data, chat_alert_messages, generate_deadline_alerts, room_alert_query
     from ..models import RoomAlert
 
     user = current_user()
@@ -162,7 +162,9 @@ def room_activity():
             raise RoomAccessError('Invalid notification cursor.')
         query = query.where(RoomAlert.id < int(before))
     rows = db.session.execute(query.order_by(RoomAlert.id.desc()).limit(31)).all()
-    return {'notifications': [alert_data(row, room) for row, room in rows[:30]],
+    page = rows[:30]
+    messages = chat_alert_messages(page)
+    return {'notifications': [alert_data(row, room, chat_messages=messages) for row, room in page],
             'unread': unread, 'nextCursor': rows[29][0].id if len(rows) > 30 else None}
 
 

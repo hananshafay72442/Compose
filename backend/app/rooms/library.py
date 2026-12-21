@@ -13,7 +13,7 @@ from .code_changes import code_line_changes
 from .permissions import require_room, require_admin, MODERATORS, RoomAccessError
 from .permission_policy import is_suspended, room_permission
 from .moderation_services import record_action, reason_text, storage_used
-from .work_sources import validate_source, resolve_source
+from .work_sources import validate_source, resolve_source, resolve_sources
 from ..extensions import db, socketio
 from ..contributions import credit
 from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, User
@@ -63,10 +63,7 @@ def serialize(row,room,member,role,*,authors=None,bookmarks=None,sources=None):
         user=db.session.get(User,row.author_id) if row.author_id else None
         author_name=user.name if user else 'Deleted account'
     source_key=(row.source.get('kind'),row.source.get('id')) if row.source else None
-    if sources is not None and source_key:
-        if source_key not in sources: sources[source_key]=resolve_source(room,row.source)
-        linked=sources[source_key]
-    else: linked=resolve_source(room,row.source)
+    linked = resolve_source(room, row.source) if sources is None else sources.get(source_key)
     download_url = f'/api/room/{room.token}/resources/{row.id}/file' if row.file_name and row.file_id and row.status != 'rejected' else None
     return {'id':row.id,'title':row.title,'description':row.description,'kind':row.kind,
             'content':row.content,'folderId':row.folder_id,'tags':row.tags,'version':row.version,
@@ -161,21 +158,26 @@ def resources(token):
             raise ValueError()
     except ValueError:
         raise RoomAccessError('Invalid page.') from None
-    total = db.session.scalar(select(func.count()).select_from(query.subquery()))
     ordering = (Resource.title_key.asc(), Resource.id.asc()) if order == 'name' else (
         Resource.id.asc() if order == 'oldest' else Resource.id.desc(),)
     rows = db.session.scalars(query.order_by(Resource.pinned.desc(), *ordering).offset(offset).limit(51)).all()
+    has_more = len(rows) > 50
+    # The final page already gives the exact total unless its offset is past the end.
+    if has_more or (offset and not rows):
+        total = db.session.scalar(query.with_only_columns(func.count()))
+    else:
+        total = offset + len(rows)
     folders = db.session.scalars(select(ResourceFolder).where(ResourceFolder.room_id == room.id)).all()
     folders.sort(key=lambda folder: (library_name_key(folder.name), folder.id))
     counts = dict(db.session.execute(accessible.with_only_columns(Resource.folder_id, func.count()).group_by(Resource.folder_id)).all())
     page=rows[:50]
     authors=dict(db.session.execute(select(User.id,User.name).where(User.id.in_({r.author_id for r in page if r.author_id}))).all()) if page else {}
     bookmarks=set(db.session.scalars(select(ResourceBookmark.resource_id).where(ResourceBookmark.user_id==member.user_id,ResourceBookmark.resource_id.in_([r.id for r in page])))) if page else set()
-    sources={}
+    sources = resolve_sources(room, (row.source for row in page))
     return {'resources': [serialize(r, room, member, role, authors=authors, bookmarks=bookmarks, sources=sources) for r in page],
             'folders': [{'id': r.id, 'name': r.name, 'description': r.description, 'parentId': r.parent_id,
                          'resourceCount': counts.get(r.id, 0), 'canManage': not room.archived_at and (role in MODERATORS or r.creator_id == member.user_id)} for r in folders],
-            'total': total, 'nextOffset': offset + 50 if len(rows) > 50 else None, 'admin': role in MODERATORS}
+            'total': total, 'nextOffset': offset + 50 if has_more else None, 'admin': role in MODERATORS}
 
 @rooms_bp.get('/<token>/resources/<int:rid>')
 def resource_detail(token,rid):

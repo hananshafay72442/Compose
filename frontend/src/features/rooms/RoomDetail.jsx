@@ -104,6 +104,10 @@ function RoomWorkspace({ token }) {
     const content = useRef(null);
     const latestChat = useRef(null);
     const [pinRevision, setPinRevision] = useState(0);
+    const [libraryRevision, setLibraryRevision] = useState(0);
+    // Keep recent listings when switching panels. The room workspace owns their lifetime.
+    const [libraryCache] = useState(() => ({ pages: new Map(), folders: [], scope: null }));
+    const refreshLibrary = useCallback(() => setLibraryRevision(value => value + 1), []);
     const [error, setError] = useState(null);
     const [meetingError, setMeetingError] = useState('');
     const [startingMeeting, setStartingMeeting] = useState(false);
@@ -406,7 +410,8 @@ function RoomWorkspace({ token }) {
                             : view === 'announcements' ? <div className={styles.announcements}><Announcement key={roomId} roomId={room.id} readOnly={room.archived} /></div>
                             : view === 'settings' ? <RoomSettings room={room} group={group} members={workspace.members} onRefresh={refresh} fullPage={!isMobile} />
                             : view === 'pulse' ? <ContributionPulse key={roomId} room={room} members={workspace.members} />
-                            : view === 'library' ? <ResourceLibrary key={roomId} room={room} groups={workspace.groups} revision={pinRevision} />
+                            : view === 'library' ? <ResourceLibrary key={roomId} room={room} groups={workspace.groups} revision={pinRevision}
+                                listingRevision={libraryRevision} cache={libraryCache} refreshLibrary={refreshLibrary} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} revision={pinRevision} />
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>

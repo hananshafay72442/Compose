@@ -4,10 +4,10 @@ from datetime import timedelta
 from unittest.mock import patch
 from app.extensions import db
 from app.models import RoomAlert, RoomAlertSetting, RoomDeadline, UserSettings, PushSubscription, RoomPushDelivery
-from app.models.messaging import utc_now
+from app.models.messaging import RoomMessage, utc_now
 from app.notifications.room_alerts import enqueue
 from app.notifications.room_push import deliver_room_push, generate_offline_deadlines
-from sqlalchemy import select
+from sqlalchemy import event, select
 import test_messaging as fixtures
 
 class PushCollaborationTest(unittest.TestCase):
@@ -79,6 +79,34 @@ class PushCollaborationTest(unittest.TestCase):
         self.assertEqual(deliver_room_push(sender=lambda **kw:delivered.append(kw)),1)
         self.assertEqual(deliver_room_push(sender=lambda **kw:delivered.append(kw)),0)
         self.assertEqual(len(delivered),1)
+
+    def test_inbox_loads_chat_previews_in_one_query(self):
+        for number in range(5):
+            message = RoomMessage(room_id=self.room_id, group_id=self.group_id, sender_id=1,
+                                  body=f'Message {number}', kind='text')
+            db.session.add(message)
+            db.session.flush()
+            db.session.add(RoomAlert(user_id=2, room_id=self.room_id, kind='message',
+                                     title='Message', event_key=f'message:{message.id}', group_key='chat',
+                                     source={'kind': 'message', 'id': message.id}))
+        db.session.commit()
+        self.sign_in(2)
+
+        lookups = []
+
+        def count_previews(_connection, _cursor, statement, *_args):
+            if 'FROM room_messages' in statement and 'JOIN room_groups' in statement:
+                lookups.append(statement)
+
+        event.listen(db.engine, 'before_cursor_execute', count_previews)
+        try:
+            response = self.client.get('/api/notifications/room-activity')
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', count_previews)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row['chat']['preview'] for row in response.json['notifications']],
+                         [f'Message {n}' for n in reversed(range(5))])
+        self.assertEqual(len(lookups), 1)
 
     def test_room_publications_notify_members_and_queue_only_opted_in_devices(self):
         self.app.config.update(VAPID_PRIVATE_KEY='test', VAPID_PUBLIC_KEY='test', VAPID_SUBJECT='mailto:test@example.com')
