@@ -27,7 +27,7 @@ def without_personal_copies(query, user_id):
     # Prefer the student’s own university copy, including personalized due dates.
     duplicate = select(UniversityRoomDeadline.id).join(MoodleActivity, matching_deadline()).where(
         UniversityRoomDeadline.deadline_id == RoomDeadline.id,
-        MoodleActivity.user_id == user_id, MoodleActivity.due_at.is_not(None)).correlate(RoomDeadline)
+        MoodleActivity.user_id == user_id, MoodleActivity.due_at.is_not(None)).correlate(RoomDeadline, RoomMember)
     return query.where(~exists(duplicate))
 
 

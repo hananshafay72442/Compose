@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 from flask import current_app
-from sqlalchemy import select, or_
+from sqlalchemy import or_, select, tuple_
 from pywebpush import webpush, WebPushException
 from ..extensions import db, socketio
 from ..models.messaging import utc_now
@@ -182,29 +182,39 @@ def generate_deadline_reminders(now=None):
     from ..notifications.deadline_schedule import stages, window
     from sqlalchemy.exc import IntegrityError
     now = now or utc_now()
-    rows = db.session.scalars(select(MoodleActivity).where(
-        MoodleActivity.completed_at.is_(None), MoodleActivity.due_at > now - timedelta(hours=24),
-        MoodleActivity.due_at <= now + timedelta(days=7)))
-    for activity in rows:
-        settings = db.session.get(UserSettings, activity.user_id)
-        connection = db.session.get(MoodleConnection, activity.user_id)
-        if not settings or not settings.notifications_enabled or not settings.push_enabled or not connection or not connection.enabled or not connection.notify:
-            continue
-        for kind, lead in stages(settings):
+    query = (select(MoodleActivity, UserSettings, PushSubscription.id)
+             .join(UserSettings, UserSettings.user_id == MoodleActivity.user_id)
+             .join(MoodleConnection, MoodleConnection.user_id == MoodleActivity.user_id)
+             .join(PushSubscription, PushSubscription.user_id == MoodleActivity.user_id)
+             .where(MoodleActivity.completed_at.is_(None),
+                    MoodleActivity.due_at > now - timedelta(days=1),
+                    MoodleActivity.due_at <= now + timedelta(days=7),
+                    UserSettings.notifications_enabled.is_(True),
+                    UserSettings.push_enabled.is_(True),
+                    MoodleConnection.enabled.is_(True), MoodleConnection.notify.is_(True)))
+    candidates = []
+    for activity, settings, subscription_id in db.session.execute(query):
+        for kind, _ in stages(settings):
             start, end = window(kind, activity.due_at, settings)
-            if not start <= now < end:
+            if start <= now < end:
+                key = f'{kind}:{activity.due_at.isoformat()}'
+                candidates.append((activity.id, subscription_id, key))
+
+    identity = tuple_(MoodlePush.activity_id, MoodlePush.subscription_id, MoodlePush.event_key)
+    for start in range(0, len(candidates), 500):
+        batch = candidates[start:start + 500]
+        existing = set(db.session.execute(
+            select(MoodlePush.activity_id, MoodlePush.subscription_id, MoodlePush.event_key)
+            .where(identity.in_(batch))))
+        for activity_id, subscription_id, key in batch:
+            if (activity_id, subscription_id, key) in existing:
                 continue
-            key = f'{kind}:{activity.due_at.isoformat()}'
-            for sid in db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id == activity.user_id)):
-                if db.session.scalar(select(MoodlePush.id).where(MoodlePush.activity_id == activity.id,
-                        MoodlePush.subscription_id == sid, MoodlePush.event_key == key)):
-                    continue
-                try:
-                    with db.session.begin_nested():
-                        db.session.add(MoodlePush(activity_id=activity.id, subscription_id=sid, event_key=key))
-                        db.session.flush()
-                except IntegrityError:
-                    pass
+            try:
+                with db.session.begin_nested():
+                    db.session.add(MoodlePush(activity_id=activity_id, subscription_id=subscription_id, event_key=key))
+                    db.session.flush()
+            except IntegrityError:
+                pass
     db.session.commit()
 
 

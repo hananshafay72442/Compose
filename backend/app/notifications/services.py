@@ -74,9 +74,10 @@ def queue_push(now):
     query = notification_query().join(UserSettings, UserSettings.user_id == EventNotification.user_id).join(
         PushSubscription, PushSubscription.user_id == EventNotification.user_id).add_columns(PushSubscription.id).where(
         RoomEvent.starts_at > now, UserSettings.push_enabled.is_(True), UserSettings.notifications_enabled.is_(True))
-    for notification, subscription_id in db.session.execute(query).all():
-        if db.session.scalar(select(PushDelivery.id).where(PushDelivery.notification_id == notification.id, PushDelivery.subscription_id == subscription_id)):
-            continue
+    queued = select(PushDelivery.id).where(
+        PushDelivery.notification_id == EventNotification.id,
+        PushDelivery.subscription_id == PushSubscription.id).exists()
+    for notification, subscription_id in db.session.execute(query.where(~queued)).all():
         try:
             with db.session.begin_nested():
                 db.session.add(PushDelivery(notification_id=notification.id, subscription_id=subscription_id, available_at=now))

@@ -9,7 +9,7 @@ from ..models import (Announcements,Room,RoomMember,RoomAlert,RoomAlertSetting,R
                       RoomPushDelivery,PushDelivery,PushSubscription,UserSettings,Resource,Note)
 from ..models.messaging import RoomMessage, utc_now
 from ..models.meetings import RoomMeeting
-from .room_alerts import alert_data, deadline_reminder_minutes, generate_deadline_alerts, preview
+from .room_alerts import alert_data, generate_deadline_alerts, preview
 
 LABELS={'due15':'Due in 15 minutes', 'due_now':'Deadline reached', 'due':'Deadline reminder','message':'New message','mention':'New mention','reply':'New reply',
         'announcement':'New announcement','deadline_created':'New deadline','meeting':'Meeting started',
@@ -20,15 +20,8 @@ def push_configured():
 
 
 def generate_offline_deadlines(now=None):
-    now=now or utc_now()
-    # Generate notices for all eligible room members, not just signed-in browsers.
-    candidates=select(RoomMember.user_id).join(RoomDeadline,RoomDeadline.room_id==RoomMember.room_id).join(Room,Room.id==RoomMember.room_id).where(
-        Room.archived_at.is_(None),RoomDeadline.completed_at.is_(None),RoomDeadline.due_at>now-timedelta(hours=24),RoomDeadline.due_at<=now+timedelta(days=7))
-    tasks=select(RoomTask.assignee_id).join(Room,Room.id==RoomTask.room_id).where(
-        Room.archived_at.is_(None),RoomTask.assignee_id.is_not(None),RoomTask.status!='completed',
-        RoomTask.due_at>now,RoomTask.due_at<=now+timedelta(hours=24))
-    for uid in set(db.session.scalars(candidates.union(tasks)).all()):
-        generate_deadline_alerts(uid, now=now)
+    generate_deadline_alerts(now=now)
+
 
 def delivery_window(alert, sub, now):
     if not alert or not sub or sub.user_id != alert.user_id:

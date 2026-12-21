@@ -3,6 +3,10 @@ set -e
 cd /app/backend
 export COLLAB_INTERNAL_SECRET="${COLLAB_INTERNAL_SECRET:-$(python -c 'import secrets; print(secrets.token_hex(32))')}"
 flask --app wsgi db upgrade
+export COMPOSE_REMINDER_WORKER_ACTIVE=false
+if [[ "${RUN_BACKGROUND_WORKERS:-true}" != "false" ]]; then
+    export COMPOSE_REMINDER_WORKER_ACTIVE=true
+fi
 pids=()
 cleanup(){ trap - TERM INT EXIT; for pid in "${pids[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done; wait || true; }
 trap cleanup TERM INT EXIT

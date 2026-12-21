@@ -58,7 +58,8 @@ def no_cache(response):
 def inbox():
     from .services import generate_due, notification_query, notification_data
     user = current_user()
-    generate_due(user_id=user.id)
+    if not current_app.config.get("REMINDER_WORKER_ACTIVE") and not request.args.get("before"):
+        generate_due(user_id=user.id)
     query = notification_query(user.id)
     unread = db.session.scalar(select(func.count()).select_from(query.where(EventNotification.read_at.is_(None)).subquery()))
     before = request.args.get('before')
@@ -150,7 +151,7 @@ def room_activity():
     from ..models import RoomAlert
 
     user = current_user()
-    if not request.args.get('before'):
+    if not current_app.config.get('REMINDER_WORKER_ACTIVE') and not request.args.get('before'):
         generate_deadline_alerts(user.id)
     query = room_alert_query(user.id)
     unread = db.session.scalar(select(func.count()).select_from(

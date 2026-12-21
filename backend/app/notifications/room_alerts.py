@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
@@ -37,49 +37,74 @@ def invalidate(users):
         socketio.emit("notifications:changed", {}, to=f"user:{user}")
 
 
-def generate_deadline_alerts(user, now=None):
-    now = now or utc_now()
+def generate_deadline_alerts(user=None, now=None):
+    """Generate reminders for all eligible members or for a single inbox."""
+    from ..account import REMINDER_MINUTES
     from ..models.deadlines import active_for
-    from .deadline_schedule import stages
-    settings = db.session.get(UserSettings, user)
-    for model, kind in ((RoomDeadline, 'deadline'), (RoomTask, 'task')):
-        plan = stages(settings) if kind == 'deadline' else [('due', 1440)]
-        for notice, lead in plan:
-            query = select(model).join(Room, model.room_id == Room.id).join(RoomMember,
-                (RoomMember.room_id == Room.id) & (RoomMember.user_id == user))
-            query = query.where(Room.archived_at.is_(None))
-            if notice == 'due_now':
+    from ..moellim.sharing import without_personal_copies
+    from .deadline_schedule import stages, window
+
+    now = now or utc_now()
+    lead = func.coalesce(UserSettings.deadline_reminder_minutes, DEFAULT_DEADLINE_REMINDER_MINUTES)
+
+    def recipients(model):
+        query = (select(model, RoomMember.user_id, UserSettings)
+                 .join(Room, model.room_id == Room.id)
+                 .join(RoomMember, RoomMember.room_id == Room.id)
+                 .outerjoin(UserSettings, UserSettings.user_id == RoomMember.user_id)
+                 .outerjoin(RoomAlertSetting, and_(RoomAlertSetting.room_id == Room.id,
+                                                  RoomAlertSetting.user_id == RoomMember.user_id))
+                 .where(Room.archived_at.is_(None), RoomAlertSetting.user_id.is_(None)))
+        return query if user is None else query.where(RoomMember.user_id == user)
+
+    timed = and_(RoomDeadline.due_at > now, or_(
+        *(and_(lead == minutes, RoomDeadline.due_at <= now + timedelta(minutes=minutes))
+          for minutes in sorted(REMINDER_MINUTES)),
+        and_(func.coalesce(UserSettings.deadline_fifteen_enabled, True),
+             RoomDeadline.due_at <= now + timedelta(minutes=15))))
+    reached = and_(func.coalesce(UserSettings.deadline_due_enabled, True), or_(
+        and_(RoomDeadline.due_date.is_(None), RoomDeadline.due_at <= now,
+             RoomDeadline.due_at > now - timedelta(days=1)),
+        and_(RoomDeadline.due_date.is_not(None), RoomDeadline.due_at > now,
+             RoomDeadline.due_at < now + timedelta(days=2))))
+    deadlines = recipients(RoomDeadline).where(
+        RoomDeadline.due_at > now - timedelta(days=1),
+        RoomDeadline.due_at <= now + timedelta(minutes=max(REMINDER_MINUTES)),
+        RoomDeadline.due_at >= RoomMember.joined_at,
+        active_for(RoomMember.user_id, now),
+        or_(and_(RoomDeadline.due_date.is_(None), timed), reached),
+    )
+    deadlines = without_personal_copies(deadlines, RoomMember.user_id)
+    tasks = recipients(RoomTask).where(
+        RoomTask.assignee_id == RoomMember.user_id, RoomTask.status != 'completed',
+        RoomTask.due_at > now, RoomTask.due_at <= now + timedelta(days=1))
+
+    candidates = {}
+    for query, kind in ((deadlines, 'deadline'), (tasks, 'task')):
+        for row, uid, settings in db.session.execute(query):
+            notices = stages(settings) if kind == 'deadline' else [('due', 1440)]
+            for notice, _ in notices:
                 if kind == 'deadline':
-                    from sqlalchemy import or_, and_
-                    query = query.where(or_(
-                        and_(RoomDeadline.due_date.is_(None), model.due_at <= now, model.due_at > now - timedelta(hours=24)),
-                        and_(RoomDeadline.due_date.is_not(None), model.due_at > now, model.due_at < now + timedelta(days=2))))
-                else:
-                    query = query.where(model.due_at <= now, model.due_at > now - timedelta(hours=24))
-            else:
-                query = query.where(model.due_at > now, model.due_at <= now + timedelta(minutes=lead))
-            if kind == 'deadline':
-                from ..moellim.sharing import without_personal_copies
-                query = without_personal_copies(query, user).where(
-                    RoomDeadline.due_at >= RoomMember.joined_at, active_for(user, now))
-            else:
-                query = query.where(RoomTask.assignee_id == user, RoomTask.status != 'completed')
-            rows = list(db.session.scalars(query))
-            if kind == 'deadline':
-                from .deadline_schedule import window
-                rows = [row for row in rows if not row.due_date or (
-                    (timing := window(notice, row.due_at, settings, due_date=row.due_date, due_timezone=row.due_timezone))
-                    and timing[0] <= now < timing[1])]
-            keyed = [(row, f"{notice}:{kind}:{row.id}:{row.due_at.isoformat()}") for row in rows]
-            keys = [key for _, key in keyed]
-            existing = set()
-            for start in range(0, len(keys), 500):
-                existing.update(db.session.execute(select(RoomAlert.room_id, RoomAlert.event_key).where(
-                    RoomAlert.user_id == user, RoomAlert.event_key.in_(keys[start:start+500]))).all())
-            for row, key in keyed:
-                if (row.room_id, key) not in existing:
-                    enqueue(row.room_id, user, key, notice, f"{kind}:{row.id}", row.title,
-                            {'kind': kind, 'id': row.id})
+                    timing = window(notice, row.due_at, settings, due_date=row.due_date,
+                                    due_timezone=row.due_timezone)
+                    if timing is None or not timing[0] <= now < timing[1]:
+                        continue
+                key = f"{notice}:{kind}:{row.id}:{row.due_at.isoformat()}"
+                candidates[uid, row.room_id, key] = (row, notice, kind)
+
+    identities = list(candidates)
+    alert_key = tuple_(RoomAlert.user_id, RoomAlert.room_id, RoomAlert.event_key)
+    for start in range(0, len(identities), 500):
+        batch = identities[start:start + 500]
+        existing = set(db.session.execute(
+            select(RoomAlert.user_id, RoomAlert.room_id, RoomAlert.event_key)
+            .where(alert_key.in_(batch))))
+        for uid, room_id, key in batch:
+            if (uid, room_id, key) in existing:
+                continue
+            row, notice, kind = candidates[uid, room_id, key]
+            enqueue(room_id, uid, key, notice, f"{kind}:{row.id}", row.title,
+                    {'kind': kind, 'id': row.id})
     db.session.commit()
 
 

@@ -34,13 +34,14 @@ class DeadlineCompletion(db.Model):
 def completed_for(user_id):
     from sqlalchemy import select, exists
     from ..moellim.models import MoodleActivity, UniversityRoomDeadline
+    from .rooms import RoomMember
     from ..moellim.sharing import matching_deadline
     local = exists(select(DeadlineCompletion.deadline_id).where(
         DeadlineCompletion.deadline_id == RoomDeadline.id,
-        DeadlineCompletion.user_id == user_id)).correlate(RoomDeadline)
+        DeadlineCompletion.user_id == user_id)).correlate(RoomDeadline, RoomMember)
     university = exists(select(UniversityRoomDeadline.id).join(MoodleActivity, matching_deadline()).where(
         UniversityRoomDeadline.deadline_id == RoomDeadline.id,
-        MoodleActivity.user_id == user_id, MoodleActivity.completed_at.is_not(None))).correlate(RoomDeadline)
+        MoodleActivity.user_id == user_id, MoodleActivity.completed_at.is_not(None))).correlate(RoomDeadline, RoomMember)
     return or_(local, university)
 
 
