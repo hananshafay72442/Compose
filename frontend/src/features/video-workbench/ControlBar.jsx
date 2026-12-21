@@ -40,7 +40,7 @@ export default function ControlBar({
   const [hoveredId, setHoveredId] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
   const [previewTime, setPreviewTime] = useState(null);
-  const [settingsPanel, setSettingsPanel] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const markers = useRef(null);
   const tooltipId = useId();
   const compact = cinemaMode || isFullscreen;
@@ -64,7 +64,7 @@ export default function ControlBar({
   );
 
   return (
-    <div className="wb-control-deck" data-playing={isPlaying || undefined} data-controls-active={controlsActive || Boolean(settingsPanel) || undefined}
+    <div className="wb-control-deck" data-playing={isPlaying || undefined} data-controls-active={controlsActive || settingsOpen || undefined}
       onKeyDown={event => {
         if (event.key === "Escape") {
           setHoveredId(null);
@@ -129,7 +129,7 @@ export default function ControlBar({
 
         {compact && markerPreview}
         <div className="wb-playback-end">
-          <PlaybackSettings open={settingsPanel} setOpen={setSettingsPanel} rate={rate} rates={rates}
+          <PlaybackSettings open={settingsOpen} setOpen={setSettingsOpen} rate={rate} rates={rates}
             onRate={onRate} disabled={!ready} />
           {!isFullscreen && <IconButton icon="cinema" label="Cinema mode" shortcut="T" title={cinemaMode ? "Exit cinema mode" : "Cinema mode"} pressed={cinemaMode} onClick={onToggleCinema} />}
           <IconButton icon={isFullscreen ? "exit" : "full"} label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} shortcut="F" onClick={onToggleFull} />

@@ -1558,27 +1558,10 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   align-items: center;
   gap: 4px;
 }
-.wb-playback-end:has(.wb-audio-guide, .wb-speed-panel) {
+.wb-playback-end:has(.wb-speed-panel) {
   flex-shrink: 1;
   min-width: 0;
 }
-.wb-player-stage .wb-playback-button.wb-audio {
-  display: inline-flex;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 999px;
-  padding-inline: 12px;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-}
-.wb-audio-guide {
-  order: -1;
-  padding-inline: 10px;
-  font-size: 12px;
-  line-height: 16px;
-}
-.wb-audio-guide span { display: block; color: #ccc; }
 .wb-speed-panel {
   order: -1;
   width: 502px;
@@ -1653,17 +1636,13 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 @container playback (max-width: 890px) {
   .wb-speed-presets { display: none; }
   .wb-speed-panel { width: 280px; }
-  .wb-audio-guide span { display: none; }
 }
 @container playback (max-width: 700px) {
-  .wb-player-stage .wb-playback-button.wb-audio { padding: 0; }
-  .wb-audio span { display: none; }
-  .wb-playback-row:has(.wb-speed-panel, .wb-audio-guide) > :is(.wb-playback-time, .wb-playback-volume) { display: none; }
+  .wb-playback-row:has(.wb-speed-panel) > :is(.wb-playback-time, .wb-playback-volume) { display: none; }
 }
 @container playback (max-width: 500px) {
-  .wb-playback-row:has(.wb-speed-panel, .wb-audio-guide) > .wb-playback-button { display: none; }
+  .wb-playback-row:has(.wb-speed-panel) > .wb-playback-button { display: none; }
   .wb-playback-row:has(.wb-playback-volume:is(:focus-within, :hover)) .wb-playback-time { display: none; }
-  .wb-audio-guide { padding-inline: 6px; font-size: 11px; }
   .wb-speed-panel { padding-inline: 4px; gap: 4px; }
 }
 @container playback (max-width: 288px) {

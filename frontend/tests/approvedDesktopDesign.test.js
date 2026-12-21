@@ -58,6 +58,9 @@ test('video review exposes native YouTube audio settings alongside the annotated
     const controls = read('features/video-workbench/ControlBar.jsx');
     const workbench = read('features/video-workbench/Workbench.jsx');
     assert.match(player, /controls:\s*1/);
+    const settings = read('features/video-workbench/PlaybackSettings.jsx');
+    assert.doesNotMatch(controls + settings, /wb-audio|Original Audio|YouTube audio tracks/);
+    assert.match(settings, /aria-label="Playback speed"/);
     assert.match(player, /<ControlBar[\s\S]*?notes=\{notes\}[\s\S]*?onSeek=\{onSeek\}/);
     assert.match(controls, /aria-label="Playback position"/);
     assert.match(controls, /data-kind=\{note.kind\}[\s\S]*?onClick=\{\(\) => onSeek\(note.time\)\}/);
