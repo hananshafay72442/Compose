@@ -16,7 +16,7 @@ import "./workbench.css";
  *   - the current playback time so matching notes can be highlighted,
  *   - the member name used for new notes and replies.
  */
-export default function Workbench({ initialRecording, currentUser = null, focusedNote = null, reviewHeading = null }) {
+export default function Workbench({ initialRecording, currentUser = null, focusedNote = null, renderReviewHeading }) {
   const { api, canDiscuss, revision } = useVideo();
   const playerRef = useRef(null);
 
@@ -77,6 +77,19 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
 
   const linked = focusedNote ? allNotes.find(note => note.id === focusedNote) : null;
 
+  function toggleCinema() {
+    setCinemaMode(enabled => !enabled);
+  }
+
+  const reviewHeading = renderReviewHeading?.(
+    <button type="button" className="wb-button wb-cinema-button" onClick={toggleCinema}
+      aria-label="Cinema mode" aria-pressed={cinemaMode} aria-keyshortcuts="T"
+      title={cinemaMode ? "Exit cinema mode (T)" : "Cinema mode (T)"}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="2" /><path d="m9 9-3 3 3 3m6-6 3 3-3 3" />
+      </svg>
+    </button>
+  );
   const details = (reviewHeading || linked || error) && (
     <div className="wb-review-heading">
       {reviewHeading}
@@ -100,11 +113,9 @@ export default function Workbench({ initialRecording, currentUser = null, focuse
             playerRef={playerRef}
             currentTime={currentTime}
             duration={duration}
-            notes={notes}
-            activeNoteIds={activeNoteIds}
             recording={recording}
             cinemaMode={cinemaMode}
-            onToggleCinema={() => setCinemaMode(enabled => !enabled)}
+            onToggleCinema={toggleCinema}
             onTime={setCurrentTime}
             onDuration={setDuration}
             onSeek={handleSeek}

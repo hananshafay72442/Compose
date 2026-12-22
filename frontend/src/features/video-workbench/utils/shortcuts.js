@@ -12,8 +12,6 @@ export function playerShortcut(event, stage) {
   const doc = stage.ownerDocument;
   if (target !== doc.body && !stage.contains(target)) return null;
   if (target.isContentEditable || target.closest("textarea, select, input:not([type=range]), [role=textbox], a, summary")) return null;
-  // A focused speed or volume slider owns its navigation keys.
-  if (target.closest("input[type=range]:not(.wb-seek-range)") && /^(Arrow|Home|End)/.test(key)) return null;
   if (doc.querySelector('dialog[open], [aria-modal="true"], [popover][role="dialog"]:popover-open')) return null;
   if (key === " " && target.closest("button") && doc.documentElement.dataset.inputMode === "keyboard") return null;
 
@@ -40,11 +38,11 @@ export function bindPlayerShortcuts(stage, perform) {
   }
 
   // YouTube handles gestures within its cross-origin iframe. Provide the
-  // same hold on the player surround and time display without covering it.
+  // same hold on the cinema surround without covering the video.
   function pointerDown(event) {
     release();
     if (!event.isPrimary || event.button !== 0 || !stage.contains(event.target)) return;
-    if (!event.target.matches(".wb-player-stage, .wb-control-deck, .wb-playback-row, .wb-playback-time")) return;
+    if (!event.target.matches(".wb-player-stage")) return;
     stage.setPointerCapture(event.pointerId);
     pointerId = event.pointerId;
     pending = setTimeout(() => {

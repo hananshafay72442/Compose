@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import Youtube from "react-youtube";
 
-import ControlBar from "./ControlBar";
+import { DEFAULT_VOLUME, startYouTubePlayback } from "./utils/youtube";
 import VideoThumbnail from "./VideoThumbnail";
 import { bindPlayerShortcuts } from "./utils/shortcuts";
 import { nextRate, playbackRates } from "./utils/speed";
 
-// Compose keeps its annotated timeline next to the embedded player.
 const opts = {
   width: "100%",
   height: "100%",
   playerVars: {
-    autoplay: 1,
+    autoplay: 0,
     // Native controls provide the audio track picker and on-video hold gestures.
     controls: 1,
-    fs: 0,
+    fs: 1,
     rel: 0,
     playsinline: 1,
   },
@@ -24,8 +23,6 @@ export default function VideoPlayer({
   playerRef,
   currentTime,
   duration,
-  notes,
-  activeNoteIds,
   recording,
   cinemaMode,
   onToggleCinema,
@@ -35,56 +32,73 @@ export default function VideoPlayer({
 }) {
   const privacyId = useId();
   const stageRef = useRef(null);
-  const pictureRef = useRef(null);
-  const idleTimer = useRef(null);
   const videoId = recording.external_id;
   const title = recording.title || "Shared YouTube video";
   const [allowedVideo, setAllowedVideo] = useState(null);
   const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [controlsActive, setControlsActive] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [buffered, setBuffered] = useState(0);
-  const [volume, setVolume] = useState(100);
-  const [rate, setRate] = useState(1);
-  const [rates, setRates] = useState([1]);
-  const [boosting, setBoosting] = useState(false);
   const canStart = allowedVideo !== videoId;
 
-  const revealControls = useCallback(() => {
-    setControlsActive(true);
-    clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => setControlsActive(false), 2500);
-  }, []);
+  function togglePlay() {
+    if (canStart) {
+      setAllowedVideo(videoId);
+      return;
+    }
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.getPlayerState() === 1) player.pauseVideo();
+    else player.playVideo();
+  }
+
+  function toggleMute() {
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.getVolume() === 0) changeVolume(DEFAULT_VOLUME);
+    else if (player.isMuted()) player.unMute();
+    else player.mute();
+  }
+
+  function changeVolume(value) {
+    const player = playerRef.current;
+    if (!player) return;
+    player.setVolume(value);
+    if (value > 0 && player.isMuted()) player.unMute();
+  }
+
+  async function toggleFullscreen() {
+    const stage = stageRef.current;
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await (stage.querySelector("iframe") || stage).requestFullscreen();
+    } catch {
+      setError("Fullscreen is unavailable in this browser.");
+    }
+  }
 
   const performShortcut = useEffectEvent(action => {
     const player = playerRef.current;
     if (action === "boost" || action === "pointerBoost") {
-      if (!isPlaying || !player) return null;
+      if (player?.getPlayerState() !== 1) return null;
+      const rates = playbackRates(player.getAvailablePlaybackRates());
       const pointer = action === "pointerBoost";
       const previous = pointer ? 1 : player.getPlaybackRate();
       const fast = rates.findLast(value => value > previous && value <= 2);
       if (!fast || (pointer && fast !== 2)) return null;
       player.setPlaybackRate(fast);
-      setBoosting(true);
-      revealControls();
       return () => {
         if (playerRef.current === player) player.setPlaybackRate(previous);
-        setBoosting(false);
       };
     }
 
     if (action === "fullscreen") toggleFullscreen();
-    else if (action === "cinema" && !isFullscreen) onToggleCinema();
-    else if (action === "play" && (canStart || ready)) togglePlay();
-    else if (!ready || !player) return false;
+    else if (action === "cinema" && !document.fullscreenElement) onToggleCinema();
+    else if (action === "play" && (canStart || player)) togglePlay();
+    else if (!player) return false;
     else if (action === "mute") toggleMute();
     else if (action === "louder" || action === "quieter") {
-      changeVolume(Math.max(0, Math.min(100, volume + (action === "louder" ? 5 : -5))));
+      changeVolume(Math.max(0, Math.min(100, player.getVolume() + (action === "louder" ? 5 : -5))));
     } else if (action === "slower" || action === "faster") {
-      const next = nextRate(rates, rate, action === "faster" ? 1 : -1);
+      const next = nextRate(playbackRates(player.getAvailablePlaybackRates()), player.getPlaybackRate(), action === "faster" ? 1 : -1);
       if (next) player.setPlaybackRate(next);
     } else if (typeof action === "number" && duration > 0) {
       onSeek(duration * action);
@@ -93,37 +107,14 @@ export default function VideoPlayer({
       if (!offset || !duration) return false;
       onSeek(currentTime + offset);
     }
-    revealControls();
     return true;
   });
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const unbind = bindPlayerShortcuts(stage, action => performShortcut(action));
-    return () => {
-      unbind();
-      clearTimeout(idleTimer.current);
-    };
+    return bindPlayerShortcuts(stage, action => performShortcut(action));
   }, [videoId]);
-
-  // Cinema can be limited by either the room width or the available height.
-  // Follow the rendered picture, leaving the black side areas free of controls.
-  useLayoutEffect(() => {
-    const stage = stageRef.current;
-    const picture = pictureRef.current;
-    if (!cinemaMode || !picture || isFullscreen) return;
-    const syncWidth = () => {
-      stage.style.setProperty("--wb-picture-width", `${picture.offsetWidth}px`);
-    };
-    syncWidth();
-    const observer = new ResizeObserver(syncWidth);
-    observer.observe(picture);
-    return () => {
-      observer.disconnect();
-      stage.style.removeProperty("--wb-picture-width");
-    };
-  }, [cinemaMode, canStart, isFullscreen]);
 
   useLayoutEffect(() => {
     // The cinema button can be reached after scrolling down in the regular view.
@@ -138,11 +129,6 @@ export default function VideoPlayer({
       const player = playerRef.current;
       if (!player) return;
       onTime(player.getCurrentTime());
-      // Keep the two volume controls in sync when changed inside YouTube.
-      setVolume(player.getVolume());
-      setIsMuted(player.isMuted());
-      const loaded = player?.getVideoLoadedFraction?.();
-      if (Number.isFinite(loaded)) setBuffered(Math.min(1, Math.max(0, loaded)));
     }, 250);
     return () => {
       clearInterval(timer);
@@ -150,48 +136,18 @@ export default function VideoPlayer({
     };
   }, [allowedVideo, videoId, playerRef, onTime]);
 
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    function syncFullscreen() {
-      setIsFullscreen(document.fullscreenElement === stage);
-    }
-    function onTabViewToggle(event) {
-      if (event.newState === "closed") {
-        stage.removeAttribute("popover");
-        setIsFullscreen(false);
-      }
-    }
-
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    stage.addEventListener("toggle", onTabViewToggle);
-    return () => {
-      document.removeEventListener("fullscreenchange", syncFullscreen);
-      stage.removeEventListener("toggle", onTabViewToggle);
-    };
-  }, []);
-
-  function onPlayerReady(event) {
-    playerRef.current = event.target;
-    const length = event.target.getDuration();
+  function onPlayerReady({ target }) {
+    playerRef.current = target;
+    const length = target.getDuration();
     onDuration(length);
-    setVolume(event.target.getVolume());
-    setIsMuted(event.target.isMuted());
-    setRates(playbackRates(event.target.getAvailablePlaybackRates()));
-    setRate(event.target.getPlaybackRate());
-    setReady(true);
-    if (currentTime > 0) {
-      event.target.seekTo(length ? Math.min(currentTime, length) : currentTime, true);
-    }
+    startYouTubePlayback(target, length ? Math.min(currentTime, length) : currentTime);
   }
 
   function onStateChange(event) {
-    setIsPlaying(event.data === 1);
-    if (event.data === 1) revealControls();
     // A pointer click on the embedded video sends subsequent keys to the
     // iframe. Return focus to Compose on play/pause, never while editing.
     const stage = stageRef.current;
-    if ((event.data === 1 || event.data === 2) && document.documentElement.dataset.inputMode !== "keyboard"
+    if (!document.fullscreenElement && (event.data === 1 || event.data === 2) && document.documentElement.dataset.inputMode !== "keyboard"
       && document.activeElement === stage?.querySelector(".wb-youtube-frame")) {
       stage.focus({ preventScroll: true });
     }
@@ -200,80 +156,7 @@ export default function VideoPlayer({
 
   function onPlayerError() {
     playerRef.current = null;
-    setReady(false);
-    setIsPlaying(false);
     setError("This video can't be played (private or embedding is blocked).");
-  }
-
-  function togglePlay() {
-    if (canStart) {
-      setAllowedVideo(videoId);
-      return;
-    }
-    const player = playerRef.current;
-    if (!player) return;
-    if (isPlaying) player.pauseVideo();
-    else player.playVideo();
-  }
-
-  function toggleMute() {
-    const player = playerRef.current;
-    if (!player) return;
-    if (player.isMuted() || volume === 0) {
-      player.unMute();
-      if (volume === 0) {
-        player.setVolume(50);
-        setVolume(50);
-      }
-      setIsMuted(false);
-    } else {
-      player.mute();
-      setIsMuted(true);
-    }
-  }
-
-  function changeVolume(value) {
-    const player = playerRef.current;
-    if (!player) return;
-    player.setVolume(value);
-    setVolume(value);
-    if (value > 0 && player.isMuted()) {
-      player.unMute();
-      setIsMuted(false);
-    }
-  }
-
-  async function toggleFullscreen() {
-    const stage = stageRef.current;
-    if (!stage) return;
-    if (stage.hasAttribute("popover")) {
-      stage.hidePopover();
-      return;
-    }
-    try {
-      if (document.fullscreenElement === stage) {
-        await document.exitFullscreen();
-        return;
-      }
-      if (document.fullscreenEnabled) {
-        await stage.requestFullscreen();
-        return;
-      }
-    } catch {
-      if (document.fullscreenElement === stage) return;
-    }
-
-    // Some browsers expose the Fullscreen API but reject the request.
-    // Fill the tab with the same player so the iframe keeps playing.
-    if (!stage.isConnected) return;
-    if (!stage.showPopover) {
-      setError("Fullscreen is unavailable in this browser.");
-      return;
-    }
-    stage.popover = "auto";
-    stage.showPopover();
-    stage.focus({ preventScroll: true });
-    setIsFullscreen(true);
   }
 
   return (
@@ -281,17 +164,9 @@ export default function VideoPlayer({
       {error && <p className="wb-inline-error" role="alert">{error}</p>}
 
       {videoId ? (
-        <div
-          className="wb-player-stage"
-          ref={stageRef}
-          tabIndex={-1}
-          data-preview={canStart || undefined}
-          onPointerOver={revealControls}
-          onPointerMove={revealControls}
-          onPointerDown={revealControls}
-        >
-          {allowedVideo !== videoId ? (
-            <div className="wb-video-preview" ref={pictureRef}>
+        <div className="wb-player-stage" ref={stageRef} tabIndex={-1}>
+          {canStart ? (
+            <div className="wb-video-preview">
               <VideoThumbnail recordingId={recording.id} />
               <button
                 type="button"
@@ -317,7 +192,7 @@ export default function VideoPlayer({
               </details>
             </div>
           ) : (
-            <div className="wb-video-frame" ref={pictureRef}>
+            <div className="wb-video-frame">
               <Youtube
                 videoId={videoId}
                 title={`${title} on YouTube`}
@@ -326,36 +201,10 @@ export default function VideoPlayer({
                 iframeClassName="wb-youtube-frame"
                 onReady={onPlayerReady}
                 onStateChange={onStateChange}
-                onPlaybackRateChange={event => setRate(event.data)}
                 onError={onPlayerError}
               />
             </div>
           )}
-          <ControlBar
-            notes={notes}
-            currentTime={currentTime}
-            duration={duration}
-            activeNoteIds={activeNoteIds}
-            ready={ready}
-            canStart={canStart}
-            isPlaying={isPlaying}
-            controlsActive={controlsActive || boosting}
-            boosting={boosting}
-            isMuted={isMuted || volume === 0}
-            isFullscreen={isFullscreen}
-            cinemaMode={cinemaMode}
-            buffered={buffered}
-            volume={volume}
-            rate={rate}
-            rates={rates}
-            onSeek={onSeek}
-            onVolume={changeVolume}
-            onRate={value => playerRef.current?.setPlaybackRate(value)}
-            onTogglePlay={togglePlay}
-            onToggleMute={toggleMute}
-            onToggleCinema={onToggleCinema}
-            onToggleFull={toggleFullscreen}
-          />
         </div>
       ) : <p className="wb-hint">Video unavailable.</p>}
     </section>

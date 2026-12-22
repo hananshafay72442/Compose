@@ -10,3 +10,13 @@ export default function getYoutubeId(link) {
     return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
   } catch { return null; }
 }
+
+export const DEFAULT_VOLUME = 25;
+
+// Set a ceiling before playback so a quieter or muted player stays that way.
+export function startYouTubePlayback(player, startTime) {
+  const volume = player.getVolume();
+  player.setVolume(Number.isFinite(volume) ? Math.min(volume, DEFAULT_VOLUME) : DEFAULT_VOLUME);
+  if (startTime > 0) player.seekTo(startTime, true);
+  player.playVideo();
+}

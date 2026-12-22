@@ -1,7 +1,8 @@
+import { startYouTubePlayback } from '../src/features/video-workbench/utils/youtube.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindPlayerShortcuts, playerShortcut } from '../src/features/video-workbench/utils/shortcuts.js';
-import { nextRate, playbackRates, speedPresets } from '../src/features/video-workbench/utils/speed.js';
+import { nextRate, playbackRates } from '../src/features/video-workbench/utils/speed.js';
 
 function shortcut(key, options = {}) {
     const body = { closest: () => null };
@@ -90,7 +91,7 @@ test('pointer holds boost until release, cancellation or lost capture and leave 
     pointer('pointerdown');
     context.mock.timers.tick(500);
     assert.equal(doc.captured, undefined);
-    doc.matches = selector => selector.includes('.wb-playback-time');
+    doc.matches = selector => selector === '.wb-player-stage';
     pointer('pointerdown');
     context.mock.timers.tick(150);
     pointer('pointerup');
@@ -141,9 +142,22 @@ test('speed controls use only supported steps and keep normal speed available', 
     assert.deepEqual(playbackRates([]), [1]);
     const steps = playbackRates([1.25, 0.5, 2, 0, 1.25, NaN, 0.25, 1.5, 1.75]);
     assert.deepEqual(steps, [0.25, 0.5, 1, 1.25, 1.5, 1.75, 2]);
-    assert.deepEqual(speedPresets(steps), [0.5, 1, 1.25, 1.5, 2]);
-    assert.deepEqual(speedPresets([...steps, 3]), [1, 1.25, 1.5, 2, 3]);
     assert.equal(nextRate(steps, 1, -1), 0.5);
     assert.equal(nextRate(steps, 1, 1), 1.25);
     assert.equal(nextRate(steps, 2, 1), undefined);
+});
+
+test('YouTube starts at a low volume before seeking or playing, without raising a quiet player', () => {
+    for (const [original, expected] of [[100, 25], [10, 10], [0, 0], [undefined, 25]]) {
+        for (const time of [0, 42]) {
+            const calls = [];
+            startYouTubePlayback({
+                getVolume: () => original,
+                setVolume: value => calls.push(['volume', value]),
+                seekTo: (seconds, allowSeekAhead) => calls.push(['seek', seconds, allowSeekAhead]),
+                playVideo: () => calls.push(['play']),
+            }, time);
+            assert.deepEqual(calls, [['volume', expected], ...(time ? [['seek', time, true]] : []), ['play']]);
+        }
+    }
 });

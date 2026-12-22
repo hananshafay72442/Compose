@@ -1033,6 +1033,12 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   border-color: var(--border-field);
   background: var(--surface);
 }
+.wb-video-actions .wb-cinema-button { padding-inline: 10px; }
+.wb-video-actions .wb-cinema-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
 .wb-video-actions .wb-remove-button {
   color: var(--error);
   padding-inline: 11px;
@@ -1124,22 +1130,10 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-player-stage {
-  --wb-player-accent: color-mix(in srgb, var(--accent) 68%, white);
-  --wb-player-ink: #f7f8fa;
   --wb-player-surface: var(--video-black);
-  --wb-player-track-height: 22px;
-  --wb-player-button-height: 40px;
-  --wb-progress: #ff0033;
-  --wb-pill: rgb(28 28 30 / 78%);
-  --wb-player-row-padding: 4px;
   position: relative;
   border-radius: var(--radius-md);
   background: var(--wb-player-surface);
-  color: var(--wb-player-ink);
-}
-
-.wb-player-stage[data-preview] {
-  overflow: clip;
 }
 
 .wb-review-layout.is-cinema .wb-player-stage {
@@ -1148,13 +1142,13 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 
 /* Leave a little room for the heading below the full-width cinema stage.
    Only the picture shrinks, keeping its 16:9 ratio even on short screens. */
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) {
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) {
   display: flex;
   flex-direction: column;
   max-height: 94cqh;
 }
 
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) :is(.wb-video-frame, .wb-video-preview) {
+.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen) :is(.wb-video-frame, .wb-video-preview) {
   flex: 0 1 calc(96cqw * 9 / 16);
   align-self: center;
   width: auto;
@@ -1163,204 +1157,20 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
 }
 
 .wb-review-player :is(.wb-video-frame, .wb-video-preview) {
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: inherit;
   overflow: hidden;
 }
 
-.wb-player-stage[popover] {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  overflow: hidden;
-}
-
-.wb-player-stage:is(:fullscreen, [popover]) {
-  display: flex;
-  flex-direction: column;
+.wb-player-stage:fullscreen,
+.wb-youtube-frame:fullscreen {
   background: var(--video-black);
-}
-
-.wb-player-stage:is(:fullscreen, [popover]) :is(.wb-video-frame, .wb-video-preview) {
-  flex: 1;
-  min-height: 0;
-  aspect-ratio: auto;
   border-radius: 0;
 }
 
-.wb-control-deck {
-  flex: none;
-  container: playback / inline-size;
-  padding: 0 clamp(8px, 1.4cqw, 20px) 4px;
-  background: transparent;
-  transition: opacity 180ms ease;
-}
-
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) .wb-control-deck {
-  /* Allow the buttons to fit even in an unusually short landscape window. */
-  width: min(100%, max(460px, var(--wb-picture-width, 100%)));
-  margin-inline: auto;
-}
-
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) .wb-video-frame + .wb-control-deck {
-  padding-inline: 0;
-}
-
-/* Only the Compose thumbnail can have custom controls drawn over it. */
-.wb-player-stage[data-preview] .wb-control-deck {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 1;
-  padding-block-start: 8px;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--wb-player-surface) 88%, transparent));
-}
-
-.wb-library[data-video-detail] .wb-review-layout.is-cinema :is(.wb-video-frame, .wb-video-preview) {
-  border-radius: 0;
-}
-
-.wb-player-track {
-  --wb-thumb-size: 12px;
-  --wb-rail-height: 6px;
-  --wb-seek-padding: 0px;
-  position: relative;
-  display: grid;
-  align-items: center;
-  height: var(--wb-player-track-height);
-}
-
-.wb-player-markers {
-  position: absolute;
-  inset: 0 calc(var(--wb-thumb-size) / 2);
-  pointer-events: none;
-}
-
-/* The thumb travels between half-thumb insets. Use that same span for
-   the painted line and timestamp buttons, including at 0% and 100%. */
-.wb-seek-range {
-  --wb-rail: linear-gradient(
-    to right,
-    #ff1515, var(--wb-progress) var(--seek-progress),
-    #ffffff80 var(--seek-progress), #ffffff80 var(--seek-buffered),
-    #ffffff3b var(--seek-buffered)
-  ) center / calc(100% - var(--wb-thumb-size)) var(--wb-line, 4px) no-repeat var(--wb-rail-base, transparent);
-  appearance: none;
+.wb-player-stage:fullscreen :is(.wb-video-frame, .wb-video-preview) {
   width: 100%;
-  height: var(--wb-player-track-height);
-  margin: 0;
-  padding: 0 0 var(--wb-seek-padding);
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.wb-seek-range::-webkit-slider-runnable-track {
-  height: var(--wb-rail-height);
-  background: var(--wb-rail);
-}
-
-.wb-seek-range::-moz-range-track {
-  height: var(--wb-rail-height);
-  background: var(--wb-rail);
-}
-
-.wb-seek-range::-webkit-slider-thumb {
-  appearance: none;
-  box-sizing: border-box;
-  width: var(--wb-thumb-size);
-  height: var(--wb-thumb-size);
-  margin-top: calc((var(--wb-rail-height) - var(--wb-thumb-size)) / 2);
-  border: 0;
-  border-radius: 50%;
-  background: var(--wb-progress);
-  transition: transform .12s ease;
-}
-
-.wb-seek-range::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--wb-thumb-size);
-  height: var(--wb-thumb-size);
-  border: 0;
-  border-radius: 50%;
-  background: var(--wb-progress);
-  transition: transform .12s ease;
-}
-
-.wb-player-track:is(:hover, :focus-within) { --wb-line: 6px; }
-.wb-player-track:is(:hover, :focus-within) .wb-seek-range::-webkit-slider-thumb { transform: scale(1.33); }
-.wb-player-track:is(:hover, :focus-within) .wb-seek-range::-moz-range-thumb { transform: scale(1.33); }
-
-.wb-player-marker {
-  position: absolute;
-  top: 0;
-  width: 18px;
   height: 100%;
-  padding: 0;
-  border: 0;
-  transform: translateX(-50%);
-  background: transparent;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.wb-player-marker::before {
-  position: absolute;
-  inset: 0 0 var(--wb-seek-padding);
-  width: 10px;
-  height: 10px;
-  margin: auto;
-  border: 2px solid var(--wb-player-surface);
-  border-radius: 50%;
-  background: var(--wb-player-accent);
-  box-shadow: 0 0 0 1px var(--wb-player-accent);
-  content: "";
-}
-
-.wb-player-marker[data-kind="question"]::before {
-  border-radius: 2px;
-  rotate: 45deg;
-}
-
-.wb-player-marker[data-resolved="true"]::before {
-  background: var(--wb-player-surface);
-}
-
-.wb-player-marker[data-active="true"]::before,
-.wb-player-marker:hover::before,
-.wb-player-marker:focus-visible::before {
-  background: var(--wb-player-ink);
-  scale: 1.2;
-}
-
-/* The cinema rail starts at the picture edge. Leave room for the whole
-   thumb and rotated question markers around the same 4px centerline.
-   Only their paint moves. The seek and marker hit areas keep full height. */
-.wb-review-layout.is-cinema .wb-player-stage:not(:fullscreen, [popover]) .wb-video-frame + .wb-control-deck .wb-player-track {
-  --wb-rail-height: 16px;
-  --wb-rail-base: #ffffff12;
-  --wb-seek-padding: calc(var(--wb-player-track-height) - var(--wb-rail-height));
-}
-
-/* Previews open into the controls, keeping the embedded picture clear. */
-.wb-seek-preview {
-  position: absolute;
-  z-index: 3;
-  top: 100%;
-  left: clamp(40px, var(--preview-position), 100% - 40px);
-  transform: translateX(-50%);
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: #161618;
-  border: 1px solid #ffffff40;
-  color: white;
-  font-size: 13px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  aspect-ratio: auto;
 }
 
 .wb-player-marker-tooltip {
@@ -1376,7 +1186,7 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   border: 1px solid #ffffff2b;
   border-radius: 12px;
   background: #202124;
-  color: var(--wb-player-ink, #f7f8fa);
+  color: #f7f8fa;
   box-shadow: 0 6px 20px #0004;
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -1395,305 +1205,6 @@ html[data-input-mode='keyboard'] .video-workbench :is(.wb-field input, .wb-field
   scrollbar-width: thin;
 }
 .wb-player-marker-tooltip small { color: #c8c9cd; }
-
-/* Keep a fixed control height so hovering never shifts the seek targets. */
-.is-cinema .wb-playback-row,
-.wb-player-stage:is(:fullscreen, [popover]) .wb-playback-row {
-  min-height: 64px;
-}
-
-.wb-cinema-marker-preview {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  gap: 10px;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  pointer-events: none;
-}
-.wb-cinema-marker-preview > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.wb-cinema-marker-preview small {
-  order: -1;
-  flex-shrink: 0;
-  max-width: 30%;
-  color: var(--wb-player-accent);
-}
-.wb-cinema-marker-preview:has([data-equation]) {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: var(--wb-player-surface);
-}
-.wb-cinema-marker-preview :is(strong, p):has([data-equation]) {
-  overflow: auto;
-  max-height: 100%;
-  scrollbar-width: thin;
-}
-.wb-cinema-marker-preview [data-equation] {
-  display: inline-block;
-  font-size: clamp(13px, 4.9cqw, 16px);
-  padding: 0;
-  margin: 0;
-  vertical-align: middle;
-}
-
-.wb-control-deck[data-playing]:where(:not([data-controls-active], [data-input-mode="keyboard"] :has(:focus-visible))) {
-  opacity: 0;
-}
-
-.wb-control-deck[data-playing]:where(:not([data-controls-active], [data-input-mode="keyboard"] :has(:focus-visible))) :is(.wb-player-track, .wb-player-marker, .wb-playback-row) {
-  pointer-events: none;
-}
-
-@media (hover: hover) {
-  .wb-control-deck[data-playing]:hover {
-    opacity: 1;
-  }
-
-  .wb-control-deck[data-playing]:hover :is(.wb-player-track, .wb-player-marker, .wb-playback-row) {
-    pointer-events: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .video-workbench .wb-control-deck {
-    transition: none !important;
-  }
-}
-
-.wb-playback-row,
-.wb-playback-end,
-.wb-playback-volume {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.wb-playback-row {
-  position: relative;
-  gap: 8px;
-  padding: var(--wb-player-row-padding) 2px;
-}
-
-.wb-playback-end,
-.wb-playback-volume,
-.wb-playback-time,
-.wb-playback-row > .wb-playback-button {
-  border-radius: 999px;
-  background: var(--wb-pill);
-}
-
-.wb-playback-end {
-  margin-inline-start: auto;
-  padding-inline: 4px;
-  flex-shrink: 0;
-  max-width: 100%;
-}
-
-.wb-player-stage .wb-playback-button {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  min-width: var(--wb-player-button-height);
-  min-height: var(--wb-player-button-height);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--wb-player-ink);
-  cursor: pointer;
-}
-
-.wb-player-stage :is(.wb-playback-volume, .wb-playback-end) .wb-playback-button {
-  background: transparent;
-}
-.wb-player-stage .wb-playback-button:hover:not(:disabled),
-.wb-player-stage .wb-playback-button[aria-expanded="true"] {
-  background: #ffffff29;
-}
-.wb-player-stage .wb-playback-button[aria-pressed="true"] {
-  box-shadow: inset 0 -2px var(--wb-progress);
-}
-
-.wb-player-stage :is(.wb-playback-button, .wb-seek-range):disabled {
-  opacity: .52;
-  cursor: default;
-}
-
-.wb-player-stage :focus-visible {
-  outline: 2px solid var(--wb-player-accent);
-  outline-offset: -2px;
-}
-
-.wb-playback-time {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  user-select: none;
-  -webkit-touch-callout: none;
-  padding-inline: 13px;
-  line-height: var(--wb-player-button-height);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.wb-boost {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: white;
-}
-
-/* Use the existing button row for settings. Neither the iframe nor the
-   scroll container should change size when a panel opens. */
-.wb-settings,
-.wb-speed-panel {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 4px;
-}
-.wb-playback-end:has(.wb-speed-panel) {
-  flex-shrink: 1;
-  min-width: 0;
-}
-.wb-speed-panel {
-  order: -1;
-  width: 502px;
-  gap: 12px;
-  padding-inline: 8px;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-.wb-speed-panel output {
-  flex: none;
-  width: 48px;
-  font-size: 14px;
-  text-align: center;
-  font-weight: 700;
-}
-.wb-speed-adjust, .wb-speed-presets {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.wb-speed-adjust { flex: 1; min-width: 0; }
-.wb-speed-presets { flex: 0 0 240px; }
-.wb-speed-panel button {
-  height: 34px;
-  background: #ffffff1c;
-  color: white;
-  border: none;
-  border-radius: 999px;
-  font-weight: 650;
-  padding: 0;
-  cursor: pointer;
-}
-.wb-speed-adjust button {
-  flex: 0 0 34px;
-  font-size: 21px;
-  line-height: 1;
-}
-.wb-speed-adjust input {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  height: 32px;
-  appearance: none;
-  border: 0;
-  cursor: pointer;
-  background: linear-gradient(to right, white var(--speed-level), #ffffff57 var(--speed-level)) center / 100% 4px no-repeat;
-  accent-color: white;
-}
-.wb-speed-adjust input::-webkit-slider-thumb {
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: white;
-}
-.wb-speed-adjust input::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: 50%;
-  background: white;
-}
-.wb-speed-presets button {
-  flex: 1;
-  font-size: 13px;
-}
-.wb-speed-panel button:hover:not(:disabled) { background: #ffffff35; }
-.wb-speed-panel button[aria-pressed="true"],
-.wb-speed-panel button[aria-pressed="true"]:hover { background: white; color: #19191b; }
-.wb-speed-panel :disabled { opacity: .45; cursor: default; }
-
-@container playback (max-width: 890px) {
-  .wb-speed-presets { display: none; }
-  .wb-speed-panel { width: 280px; }
-}
-@container playback (max-width: 700px) {
-  .wb-playback-row:has(.wb-speed-panel) > :is(.wb-playback-time, .wb-playback-volume) { display: none; }
-}
-@container playback (max-width: 500px) {
-  .wb-playback-row:has(.wb-speed-panel) > .wb-playback-button { display: none; }
-  .wb-playback-row:has(.wb-playback-volume:is(:focus-within, :hover)) .wb-playback-time { display: none; }
-  .wb-speed-panel { padding-inline: 4px; gap: 4px; }
-}
-@container playback (max-width: 288px) {
-  .wb-speed-adjust input { display: none; }
-  .wb-speed-panel { width: auto; }
-  .wb-speed-adjust { flex: none; }
-}
-.wb-playback-volume { gap: 0; }
-.wb-volume-range {
-  width: 0;
-  min-width: 0;
-  margin: 0;
-  opacity: 0;
-  accent-color: white;
-  cursor: pointer;
-  transition: width 150ms ease, opacity 150ms ease;
-}
-
-.wb-playback-volume:is(:focus-within, :hover) .wb-volume-range:not(:disabled) {
-  width: clamp(50px, 10cqw, 86px);
-  margin-inline-end: 14px;
-  opacity: 1;
-}
-
-@container playback (max-width: 620px) {
-  .wb-cinema-marker-preview:has([data-equation]) :is(small, strong):not(:has([data-equation])) { display: none; }
-}
-
-@container playback (max-width: 440px) {
-  .wb-playback-row, .wb-playback-end { gap: 0; }
-  .wb-playback-end { padding: 0; }
-  .wb-playback-time { padding-inline: 6px; font-size: 11px; }
-  .wb-settings { gap: 0; }
-}
-
-@container playback (max-width: 360px) {
-  .wb-playback-row { --wb-player-button-height: 36px; }
-  .wb-playback-time { padding-inline: 4px; font-size: 11px; }
-}
-
-@media (pointer: coarse) {
-  .wb-player-stage {
-    --wb-player-track-height: 32px;
-    --wb-player-button-height: 44px;
-  }
-
-  .wb-player-marker {
-    width: 24px;
-  }
-
-}
 
 .wb-review-player .wb-video-preview {
   background: var(--wb-player-surface);

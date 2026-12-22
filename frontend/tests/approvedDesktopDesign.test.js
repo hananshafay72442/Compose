@@ -50,21 +50,18 @@ test('video library shows thumbnails and starts the YouTube player on play',()=>
     assert.match(library,/<VideoThumbnail recordingId=\{item\.id\} lazy/);
     assert.match(player,/onClick=\{\(\) => setAllowedVideo\(videoId\)\}/);
     assert.match(player,/allowedVideo !== videoId/);
-    assert.match(player,/autoplay: 1/);
+    assert.match(player,/autoplay: 0/);
+    assert.match(player,/onReady=\{onPlayerReady\}/);
+    assert.match(player,/startYouTubePlayback\(target,/);
 });
 
-test('video review exposes native YouTube audio settings alongside the annotated Compose seek bar', () => {
+test('video review uses a single native YouTube player with audio settings and fullscreen', () => {
     const player = read('features/video-workbench/VideoPlayer.jsx');
-    const controls = read('features/video-workbench/ControlBar.jsx');
-    const workbench = read('features/video-workbench/Workbench.jsx');
+    const css = read('features/video-workbench/workbench.css');
     assert.match(player, /controls:\s*1/);
-    const settings = read('features/video-workbench/PlaybackSettings.jsx');
-    assert.doesNotMatch(controls + settings, /wb-audio|Original Audio|YouTube audio tracks/);
-    assert.match(settings, /aria-label="Playback speed"/);
-    assert.match(player, /<ControlBar[\s\S]*?notes=\{notes\}[\s\S]*?onSeek=\{onSeek\}/);
-    assert.match(controls, /aria-label="Playback position"/);
-    assert.match(controls, /data-kind=\{note.kind\}[\s\S]*?onClick=\{\(\) => onSeek\(note.time\)\}/);
-    assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
+    assert.match(player, /fs:\s*1/);
+    assert.doesNotMatch(player, /ControlBar|PlaybackSettings|type="range"|wb-audio/);
+    assert.doesNotMatch(css, /wb-control-deck|wb-playback-row|wb-player-track/);
 });
 
 test('only the default video view leaves a gap below navigation and cinema spans the room', () => {
@@ -82,71 +79,33 @@ test('only the default video view leaves a gap below navigation and cinema spans
     assert.doesNotMatch(css, /\.wb-library \.wb-notes-list\s*\{[^}]*overflow(?:-y)?:\s*(?:auto|scroll)\b/);
 });
 
-test('cinema fits the full picture and the actual control rows in the visible room', () => {
+test('cinema fits the full picture in the visible room', () => {
     const room = read('features/rooms/RoomWorkspace.module.css');
     const css = read('features/video-workbench/workbench.css');
     const player = read('features/video-workbench/VideoPlayer.jsx');
     assert.match(room, /\.wb-review-layout\.is-cinema\)\) \.content\s*\{[^}]*container-type: size/);
-    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen, \[popover\]\)\s*\{[^}]*flex-direction: column;[^}]*max-height: 94cqh/);
+    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen\)\s*\{[^}]*flex-direction: column;[^}]*max-height: 94cqh/);
     assert.match(css, /\.is-cinema [^{]*:is\(\.wb-video-frame, \.wb-video-preview\)\s*\{[^}]*flex: 0 1 calc\(96cqw \* 9 \/ 16\);[^}]*width: auto;[^}]*min-height: 0/);
-    assert.match(css, /\n\.wb-control-deck\s*\{[^}]*flex: none/);
+    assert.match(css, /--wb-player-surface: var\(--video-black\);/);
     assert.match(player, /if \(cinemaMode\)[^}]*scrollIntoView\(\{ block: "start"[^}]*container: "nearest"/);
 });
 
-test('the player surround stays black and cinema marker previews fit within the controls', () => {
-    const css = read('features/video-workbench/workbench.css');
-    const controls = read('features/video-workbench/ControlBar.jsx');
-    assert.match(controls, /const compact = cinemaMode \|\| isFullscreen/);
-    assert.match(controls, /<MarkerPreview id=\{tooltipId\}/);
-    assert.match(read('features/video-workbench/Timeline.jsx'), /<MarkerPreview id=\{tooltipId\}/);
+test('cinema mode is in the review actions outside the YouTube player', () => {
+    const library = read('features/video-workbench/RoomVideos.jsx');
+    const workbench = read('features/video-workbench/Workbench.jsx');
+    assert.match(library, /className="wb-video-actions">\{cinemaButton\}\{actions\}/);
+    assert.match(workbench, /aria-label="Cinema mode" aria-pressed=\{cinemaMode\}/);
+    assert.match(workbench, /onToggleCinema=\{toggleCinema\}/);
+});
+
+test('timestamped notes keep their jump targets and equation previews in the discussion panel', () => {
+    const timeline = read('features/video-workbench/Timeline.jsx');
+    const workbench = read('features/video-workbench/Workbench.jsx');
+    assert.match(read('features/video-workbench/NotesPanel.jsx'), /<Timeline/);
+    assert.match(timeline, /onClick=\{\(\) => onSeek\(note.time\)\}/);
+    assert.match(timeline, /<MarkerPreview id=\{tooltipId\}/);
     assert.match(read('features/video-workbench/MarkerPreview.jsx'), /<MathText text=\{noteText\(note\.content\)\}/);
-    assert.match(css, /--wb-player-surface: var\(--video-black\);/);
-    assert.match(css, /--wb-player-accent: color-mix\([^;]*var\(--accent\)/);
-    assert.match(controls, /className="wb-playback-row"[\s\S]*?\{compact && markerPreview\}[\s\S]*?className="wb-playback-end"/);
-    assert.match(css, /\.wb-cinema-marker-preview > \*\s*\{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
-});
-
-test('cinema fits the thumb and annotation markers on one rail without shrinking seek targets', () => {
-    const css = read('features/video-workbench/workbench.css');
-    const cinema = css.match(/\.is-cinema \.wb-player-stage:not\(:fullscreen, \[popover\]\) \.wb-video-frame \+ \.wb-control-deck \.wb-player-track\s*\{([^}]+)\}/)?.[1];
-    assert.ok(cinema);
-    assert.match(cinema, /--wb-seek-padding: calc\(var\(--wb-player-track-height\) - var\(--wb-rail-height\)\)/);
-    assert.doesNotMatch(cinema, /overflow|margin-top|translate/);
-    assert.match(css, /\.wb-seek-range\s*\{[^}]*height: var\(--wb-player-track-height\)[^}]*padding: 0 0 var\(--wb-seek-padding\)/);
-    assert.match(css, /\.wb-player-marker\s*\{[^}]*height: 100%/);
-    assert.match(css, /\.wb-player-marker::before\s*\{[^}]*inset: 0 0 var\(--wb-seek-padding\)[^}]*margin: auto/);
-    assert.match(css, /::-webkit-slider-thumb\s*\{[^}]*margin-top: calc\(\(var\(--wb-rail-height\) - var\(--wb-thumb-size\)\) \/ 2\)/);
-});
-
-test('the seek line and annotation endpoints follow the center of the range thumb', () => {
-    const css = read('features/video-workbench/workbench.css');
-    assert.match(css, /\.wb-player-markers\s*\{[^}]*inset: 0 calc\(var\(--wb-thumb-size\) \/ 2\)/);
-    assert.match(css, /\.wb-seek-range\s*\{[^}]*center \/ calc\(100% - var\(--wb-thumb-size\)\)/);
-    assert.match(css, /\.wb-seek-range::-webkit-slider-runnable-track\s*\{[^}]*background: var\(--wb-rail\)/);
-    assert.match(css, /\.wb-seek-range::-moz-range-track\s*\{[^}]*background: var\(--wb-rail\)/);
-});
-
-test('video control auto-hide fades buttons, timeline, and markers together without collapsing the player', () => {
-    const css = read('features/video-workbench/workbench.css');
-    const controls = read('features/video-workbench/ControlBar.jsx');
-    const player = read('features/video-workbench/VideoPlayer.jsx');
-    const idleControls = css.match(/\.wb-control-deck\[data-playing\]:where\(:not\(\[data-controls-active\], \[data-input-mode="keyboard"\] :has\(:focus-visible\)\)\)\s*\{([^}]+)\}/)?.[1];
-    assert.ok(idleControls);
-    assert.match(idleControls, /opacity: 0/);
-    assert.doesNotMatch(idleControls, /grid-template-rows|height:|display:/);
-    assert.match(controls, /className="wb-player-track"[\s\S]*className="wb-playback-row"/);
-    assert.match(css, /(?:^|\n)\.wb-control-deck\s*\{[^}]*background: transparent;[^}]*transition: opacity/);
-    assert.match(css, /\.wb-player-stage\[data-preview\] \.wb-control-deck\s*\{\s*position: absolute;/);
-    assert.match(player, /className="wb-player-stage"[^>]*onPointerOver=\{revealControls\}[^>]*onPointerMove=\{revealControls\}/);
-    assert.match(player, /setTimeout\(\(\) => setControlsActive\(false\), 2500\)/);
-});
-
-test('cinema controls follow the measured picture when the room resizes', () => {
-    const css = read('features/video-workbench/workbench.css');
-    const player = read('features/video-workbench/VideoPlayer.jsx');
-    assert.match(player, /className="wb-video-frame" ref=\{pictureRef\}/);
-    assert.match(player, /new ResizeObserver\(syncWidth\)[\s\S]*observer\.observe\(picture\)[\s\S]*observer\.disconnect\(\)/);
-    assert.match(css, /\.is-cinema \.wb-player-stage:not\(:fullscreen, \[popover\]\) \.wb-control-deck\s*\{[^}]*var\(--wb-picture-width,[^}]*margin-inline: auto/);
+    assert.match(workbench, /if \(player\?\.seekTo\) player\.seekTo\(target, true\)/);
 });
 
 test('room creation preview uses real draft values and sends chosen avatar',()=>{

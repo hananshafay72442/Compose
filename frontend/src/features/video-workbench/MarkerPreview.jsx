@@ -2,11 +2,11 @@ import MathText from "../equations/MathText";
 import { noteText } from "./utils/noteText";
 import { formatTime } from "./utils/time";
 
-export default function MarkerPreview({ id, note, percent, compact = false }) {
+export default function MarkerPreview({ id, note, percent }) {
   return (
     <div
       id={id}
-      className={compact ? "wb-cinema-marker-preview" : "wb-player-marker-tooltip"}
+      className="wb-player-marker-tooltip"
       role="tooltip"
       style={{ "--marker-position": `${percent}%` }}
     >

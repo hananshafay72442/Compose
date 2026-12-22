@@ -104,12 +104,12 @@ function VideoLibrary({ room, groups, currentUser }) {
   }
   const actions = selected && !room.archived && (admin || canShare) && <RecordingActions key={selected.id} room={room} groups={groups} recording={selected}
     canShare={canShare} onDeleted={onDeleted} />;
-  const heading = <div className="wb-card-head wb-library-heading">
+  const heading = cinemaButton => <div className="wb-card-head wb-library-heading">
       {desktop ? <div>
         <h2 ref={headingRef} tabIndex={-1}>{detail ? (selected?.title || 'YouTube video') : 'Video Workbench'}</h2>
         <p className="wb-hint">{detail ? (selected && `Version ${selected.version} · Video Workbench`) : 'Review YouTube videos and capture timestamped notes.'}</p>
       </div> : <h2>Video Workbench</h2>}
-      {detail ? <div className="wb-video-actions">{actions}<button type="button" className="wb-button wb-back-button" onClick={backToVideos}>
+      {detail ? <div className="wb-video-actions">{cinemaButton}{actions}<button type="button" className="wb-button wb-back-button" onClick={backToVideos}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M19 12H5m7-7-7 7 7 7" />
         </svg>
@@ -118,7 +118,7 @@ function VideoLibrary({ room, groups, currentUser }) {
   const showReviewHeading = detail && Boolean(recordings && selected);
 
   return <div className="video-workbench wb-library" data-desktop-video={desktop || undefined} data-video-detail={detail || undefined}>
-    {!showReviewHeading && heading}
+    {!showReviewHeading && heading()}
     {canShare && showShare && !detail ? <form className="wb-load-form" onSubmit={share}>
       <label className="wb-field wb-load-link"><span>YouTube link</span><input type="url" required value={link} onChange={event => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" maxLength={1000} disabled={busy} /></label>
       <label className="wb-field"><span>Title</span><input value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Sprint review" maxLength={255} disabled={busy} /></label>
@@ -141,7 +141,7 @@ function VideoLibrary({ room, groups, currentUser }) {
         {!desktop && <label className="wb-field wb-library-select"><span>Workbench video</span><select value={selected?.id || ''} onChange={event => chooseRecording(Number(event.target.value))}>{recordings.map(item => <option key={item.id} value={item.id}>{item.title || item.external_id} (Version {item.version})</option>)}</select></label>}
         {!selected && <p role="status" className="wb-hint">Loading video…</p>}
         {selected && <Workbench key={selected.id} initialRecording={selected} currentUser={currentUser}
-          reviewHeading={showReviewHeading ? heading : !desktop && actions ? <div className="wb-video-actions">{actions}</div> : null}
+          renderReviewHeading={showReviewHeading ? heading : cinemaButton => <div className="wb-video-actions">{cinemaButton}{actions}</div>}
           focusedNote={selected.id === linkedId ? Number(params.get('note')) : null} />}
       </>}
     </>}
