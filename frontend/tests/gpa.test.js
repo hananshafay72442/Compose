@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeCourses, personalRecord, pointsFor, summarize } from '../src/features/gpa/calculator.js';
+import { coursesToCopy, mergeCourses, personalRecord, pointsFor, roomCourse, summarize } from '../src/features/gpa/calculator.js';
 
 const rules = {
     mode: 'linear', maximum: 4, fullAt: 80, deduction: 0.1, zeroBelow: 50,
@@ -35,4 +35,39 @@ test('private changes survive new room defaults and retired courses retain marks
     const next = mergeCourses([{ id: 'a', credits: 3 }, shared[1], { id: 'c' }], saved);
     assert.deepEqual(next, [{ id: 'a', credits: 3, mark: 79 }, { id: 'c', mark: null }, { id: 'mine', mark: null }]);
     assert.deepEqual(mergeCourses([], saved), saved.courses);
+});
+
+test('a room draft copies only public fields across semesters and keeps each mark exactly once', () => {
+    const room = [{ id: 'a', name: 'Data Structures', credits: 3, semester: 1 }];
+    const mine = [
+        { ...room[0], mark: 75 },
+        { ...room[0], id: 'another', name: ' data   structures ' },
+        { id: 'b', name: 'Calculus', credits: 3, semester: 1, mark: 0 },
+        { id: 'c', name: 'Data Structures', credits: 2, semester: 2, mark: 95 },
+    ];
+    const draft = coursesToCopy(room, mine);
+    assert.deepEqual(draft, [
+        { id: 'b', name: 'Calculus', credits: 3, semester: 1 },
+        { id: 'c', name: 'Data Structures', credits: 2, semester: 2 },
+    ]);
+    draft[0].name = 'Calculus I';
+    draft[0].credits = '4';
+    const published = [...room, roomCourse(draft[0])];
+    assert.equal(mine[2].name, 'Calculus');
+    const after = mergeCourses(published, { courses: mine.slice(2), hidden: [] });
+    assert.deepEqual(after[1], { ...published[1], credits: 4, mark: 0 });
+    assert.equal(after.length, 3);
+    assert.equal(after[2].mark, 95);
+    assert.deepEqual(coursesToCopy(published, [mine[2]]), []);
+});
+
+test('a private course edit persists without marks and can reset to the room definition', () => {
+    const room = [{ id: 'a', name: 'Mathematics', credits: 2, semester: 2 }];
+    const edited = { ...room[0], name: 'Discrete math', credits: 3, custom: true, mark: null };
+    const personal = personalRecord(room, [edited], []);
+    assert.deepEqual(mergeCourses(room, personal), [edited]);
+    assert.deepEqual(mergeCourses(room, { courses: [], hidden: [] }), [{ ...room[0], mark: null }]);
+    const reset = personalRecord(room, [{ ...room[0], mark: 72 }], []);
+    assert.deepEqual(mergeCourses(room, reset), [{ ...room[0], mark: 72 }]);
+    assert.deepEqual(roomCourse(edited), { id: 'a', name: 'Discrete math', credits: 3, semester: 2 });
 });

@@ -26,14 +26,15 @@ export function summarize(courses, rules) {
     };
 }
 
-// Room changes apply to everyone. A graded course removed by the admin
-// stays in the student's record using the saved name, credits and semester.
+// A stored mark is a snapshot. Only explicit personal edits override room details.
 export function mergeCourses(shared, personal) {
-    const marks = new Map(personal.courses.map(course => [course.id, course.mark]));
+    const saved = new Map(personal.courses.map(course => [course.id, course]));
     const ids = new Set(shared.map(course => course.id));
     return [
-        ...shared.filter(course => !personal.hidden.includes(course.id))
-            .map(course => ({ ...course, mark: marks.get(course.id) ?? null })),
+        ...shared.filter(course => !personal.hidden.includes(course.id)).map(course => {
+            const mine = saved.get(course.id);
+            return mine?.custom ? { ...mine, semester: course.semester } : { ...course, mark: mine?.mark ?? null };
+        }),
         ...personal.courses.filter(course => !ids.has(course.id)),
     ];
 }
@@ -41,7 +42,25 @@ export function mergeCourses(shared, personal) {
 export function personalRecord(shared, courses, hidden) {
     const ids = new Set(shared.map(course => course.id));
     return {
-        courses: courses.filter(course => course.mark != null || !ids.has(course.id)),
+        courses: courses.filter(course => course.custom || course.mark != null || !ids.has(course.id)),
         hidden: hidden.filter(id => ids.has(id)),
     };
+}
+
+// Reuse the ID so the admin's mark stays attached to a single course after publishing.
+export function roomCourse({ id, semester, name, credits }) {
+    return { id, semester, name: name.trim(), credits: Number(credits) };
+}
+
+export function coursesToCopy(draft, mine) {
+    const ids = new Set(draft.map(course => course.id));
+    const key = course => course.semester + ':' + course.name.trim().toLowerCase().replace(/\s+/g, ' ');
+    const names = new Set(draft.map(key));
+    const additions = [];
+    for (const course of mine) {
+        if (ids.has(course.id) || names.has(key(course))) continue;
+        additions.push(roomCourse(course));
+        names.add(key(course));
+    }
+    return additions;
 }

@@ -2,11 +2,11 @@ import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { RoomIcon } from '../rooms/RoomIdentity';
 import { api } from '../../api';
-import { pointsFor } from './calculator';
+import { coursesToCopy, pointsFor, roomCourse } from './calculator';
 import s from './Gpa.module.css';
 
-export function SemesterSelect({ value, current, onChange }) {
-    return <select className={s.field} aria-label="Semester" value={value} onChange={e => onChange(Number(e.target.value))}>
+export function SemesterSelect({ value, current, onChange, label = 'Semester' }) {
+    return <select className={s.field} aria-label={label} value={value} onChange={e => onChange(Number(e.target.value))}>
         {Array.from({ length: 8 }, (_, i) => <option key={i} value={i + 1}>
             Semester {i + 1}{i + 1 === current ? ' (current)' : ''}
         </option>)}
@@ -51,20 +51,31 @@ function CourseFields({ course, change }) {
     </>;
 }
 
-export function AddCourse({ semester, onClose, onAdd }) {
-    const [course, setCourse] = useState({ name: '', credits: 3 });
-    return <Modal title={`Add course · Semester ${semester}`} onClose={onClose}>
-        <form className={s.form} onSubmit={event => {
-            event.preventDefault();
-            onAdd({ name: course.name.trim(), credits: Number(course.credits), semester, id: crypto.randomUUID(), mark: null });
-        }}>
-            <p>Only you will see this course.</p>
+export function CourseDialog({ semester, original, roomCourse, onClose, onSave, onRemove }) {
+    const [course, setCourse] = useState(original ?? { name: '', credits: 3 });
+    const editing = Boolean(original);
+    function submit(event) {
+        event.preventDefault();
+        const name = course.name.trim();
+        const credits = Number(course.credits);
+        const next = { id: original?.id ?? crypto.randomUUID(), semester, name, credits, mark: original?.mark ?? null };
+        if (roomCourse && (roomCourse.name !== name || roomCourse.credits !== credits)) next.custom = true;
+        onSave(next);
+    }
+    return <Modal title={`${editing ? 'Edit' : 'Add'} course · Semester ${semester}`} onClose={onClose}>
+        <form className={s.form} onSubmit={submit}>
+            <p>{editing ? 'These changes apply only to your calculation. Your mark stays the same.' : 'Only you will see this course.'}</p>
             <div className={s.fields}>
                 <span>Course name</span><span>Credit hours</span>
                 <CourseFields course={course} change={patch => setCourse({ ...course, ...patch })} />
             </div>
-            <footer><button className={s.button} type="button" onClick={onClose}>Cancel</button>
-                <button className={s.primary}>Add course</button></footer>
+            {roomCourse && <button type="button" className={s.pin}
+                onClick={() => setCourse(roomCourse)}>Use room name and credits</button>}
+            <footer>
+                {editing && <RemoveButton label="Remove course" onClick={onRemove} />}
+                <button className={s.button} type="button" onClick={onClose}>Cancel</button>
+                <button className={s.primary}>{editing ? 'Save changes' : 'Add course'}</button>
+            </footer>
         </form>
     </Modal>;
 }
@@ -113,9 +124,54 @@ function Rules({ rules, change, editable }) {
     </>;
 }
 
-export function SharedDialog({ kind, editable, semester, root, shared, onClose, onSave }) {
+function RoomCourses({ initial, semester, mine, draft, setDraft, roomTerm, setRoomTerm }) {
+    const [imported, setImported] = useState(false);
+    const additions = coursesToCopy(initial.courses, mine);
+    const terms = imported
+        ? [...new Set([semester, ...draft.map(c => c.semester)])].sort((a, b) => a - b)
+        : [semester];
+
+    function copy() {
+        setDraft([...draft, ...coursesToCopy(draft, additions)]);
+        setImported(true);
+    }
+
+    return <>
+        <div className={s.roomTerm}>
+            <div><strong>Room’s current semester</strong><p>Opens by default for members without a personal selection.</p></div>
+            <SemesterSelect label="Room’s current semester" value={roomTerm} onChange={setRoomTerm} />
+        </div>
+        {additions.length > 0 && <div className={s.copyBox}>
+            {imported ? <p role="status">Review the draft below. You can edit or remove courses before saving. Your marks stay private.</p>
+                : <>
+                    <p>Copy courses from all your semesters into this draft. Only names and credit hours will be shared.</p>
+                    <button type="button" className={s.button} onClick={copy}>
+                        <RoomIcon name="documents" size={17} />Copy my courses
+                    </button>
+                </>}
+        </div>}
+        {terms.map(term => {
+            const rows = draft.filter(course => course.semester === term);
+            return <section className={s.draft} key={term}>
+                <h3>Semester {term}</h3>
+                {rows.length > 0 && <div className={s.fields} data-remove="true">
+                    <span>Course name</span><span>Credits</span><span />
+                    {rows.map(course => <div className={s.band} key={course.id}>
+                        <CourseFields course={course} change={patch => setDraft(draft.map(c => c === course ? { ...c, ...patch } : c))} />
+                        <RemoveButton label={`Remove ${course.name} from draft`} onClick={() => setDraft(draft.filter(c => c !== course))} />
+                    </div>)}
+                </div>}
+                <button type="button" className={s.button} onClick={() => setDraft([...draft,
+                    { id: crypto.randomUUID(), semester: term, name: '', credits: 3 }])}><RoomIcon name="add" size={16} /> Add room course</button>
+            </section>;
+        })}
+    </>;
+}
+
+export function SharedDialog({ kind, editable, semester, root, shared, mine, onClose, onSave }) {
     const [initial] = useState(shared);
-    const [courses, setCourses] = useState(() => shared.courses.filter(c => c.semester === semester));
+    const [courses, setCourses] = useState(shared.courses);
+    const [roomTerm, setRoomTerm] = useState(shared.currentSemester);
     const [rules, setRules] = useState(() => ({
         ...shared.rules,
         bands: shared.rules.bands.map((band, key) => ({
@@ -136,8 +192,8 @@ export function SharedDialog({ kind, editable, semester, root, shared, onClose, 
                 bands: rules.bands.map(b => ({ grade: b.grade, minimum: Number(b.minimum), points: Number(b.points) })),
             };
         } else {
-            body.courses = [...initial.courses.filter(c => c.semester !== semester),
-                ...courses.map(c => ({ ...c, credits: Number(c.credits) }))];
+            body.currentSemester = roomTerm;
+            body.courses = courses.map(roomCourse);
         }
         setBusy(true);
         setError('');
@@ -149,22 +205,14 @@ export function SharedDialog({ kind, editable, semester, root, shared, onClose, 
         }
     }
 
-    return <Modal title={grading ? 'Grading rules' : `Room courses · Semester ${semester}`}
-        busy={busy} focusField={!grading} onClose={onClose}>
+    return <Modal title={grading ? 'Grading rules' : 'Room courses'}
+        busy={busy} focusField={false} onClose={onClose}>
         <form className={s.form} onSubmit={submit}>
-            {editable && <p>Changes apply to everyone in this room. {grading
-                ? 'All semesters will use these rules.' : 'Removed courses with marks stay in each student’s private list.'}</p>}
-            {grading ? <Rules rules={rules} change={patch => setRules({ ...rules, ...patch })} editable={editable} /> : <>
-                {courses.length > 0 && <div className={s.fields} data-remove="true">
-                    <span>Course name</span><span>Credits</span><span />
-                    {courses.map(course => <div className={s.band} key={course.id}>
-                        <CourseFields course={course} change={patch => setCourses(courses.map(c => c === course ? { ...c, ...patch } : c))} />
-                        <RemoveButton label={`Remove ${course.name} from room`} onClick={() => setCourses(courses.filter(c => c !== course))} />
-                    </div>)}
-                </div>}
-                <button type="button" className={s.button} onClick={() => setCourses([...courses,
-                    { id: crypto.randomUUID(), semester, name: '', credits: 3 }])}><RoomIcon name="add" size={16} /> Add room course</button>
-            </>}
+            {grading ? <>
+                {editable && <p>Changes apply to everyone in this room across all semesters.</p>}
+                <Rules rules={rules} change={patch => setRules({ ...rules, ...patch })} editable={editable} />
+            </> : <RoomCourses initial={initial} semester={semester} mine={mine} draft={courses} setDraft={setCourses}
+                roomTerm={roomTerm} setRoomTerm={setRoomTerm} />}
             {error && <p className={s.error} role="alert">{error}</p>}
             {editable && <footer>
                 <button type="button" disabled={busy} className={s.button} onClick={onClose}>Cancel</button>

@@ -34,10 +34,14 @@ Room owners and admins can connect a repository for GitHub contributions. See th
 
 ## University GPA calculator
 
-In a University Room, open **Tools → GPA calculator** and choose Semester 1–8. Select **Set as current** to make that semester open by default for you in this room. The calculator starts on Semester 1 until you choose a different default. Browsing another semester leaves your current semester unchanged.
+In a University Room, open **Tools → GPA calculator**. The calculator opens on the room’s current semester, initially Semester 1. You can browse semesters 1–8 without changing that default. Select **Set as current** to open a different semester just for you, or **Use room default** to follow the room again.
 
-Owners and admins can use **Room courses** to set its shared course names and credit hours. **Grading rules** applies to all semesters and supports either a deduction per mark or fixed points per grade.
+Owners and admins can set **Room’s current semester** under **Room courses** and edit shared courses for the semester they’re viewing. **Copy my courses** adds personal courses from all semesters to a draft, skipping courses already listed for the same semester. Review names and credits and remove any unwanted rows before choosing **Save for room**. Marks stay private. **Cancel** discards the draft.
 
-Use **−** or **+** to adjust credits by one hour, or type the credit hours directly. Enter marks out of 100. **Add course** and the remove button change only your own list. Marks and personal courses save privately with your room membership. Removing a room course from your list clears its mark. You can restore the course under **Removed room courses**. If an admin removes a shared course you have already graded, it stays on your private list. Leaving the room or losing membership deletes your private calculation for that room.
+Owners and admins can change **Grading rules** for all semesters using either a deduction per mark or fixed points per grade.
+
+Under **My courses**, add a course or select its pencil to edit its name and credits for yourself. Editing keeps your mark. Select **Use room name and credits** to undo a personal change to a shared course. Use **−** or **+** to adjust credits by one hour, or type the credit hours directly. Enter marks out of 100.
+
+On mobile, open the pencil to find the remove button. Removing a room course from your list clears its mark. You can restore the course under **Removed room courses**. If an admin removes a shared course you have already graded, it stays on your private list. Leaving the room or losing membership deletes your private calculation for that room.
 
 Each course contributes its grade points multiplied by its credit hours. **Semester GPA** divides the total by graded credit hours for the chosen semester. **CGPA** uses all graded courses across semesters. Blank marks are skipped and zero marks count. For example, 78 marks in a three-credit course and 90 in a one-credit course give (3.8 × 3 + 4 × 1) ÷ 4 = 3.85 under the default rules.

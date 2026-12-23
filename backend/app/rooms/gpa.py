@@ -92,10 +92,12 @@ def validate_courses(rows, *, private, previous):
         course = {'id': key, 'name': name.strip(), 'semester': semester(term),
                   'credits': number(row.get('credits'), 0.01, 100, 'Credit hours')}
         if private:
+            if row.get('custom') is True:
+                course['custom'] = True
             mark = row.get('mark')
             course['mark'] = None if mark is None else number(mark, 0, 100, 'Marks')
         else:
-            check('mark' not in row, 'Room courses cannot contain marks.')
+            check(set(row) == {'id', 'name', 'credits', 'semester'}, 'Room courses can only include course details.')
         cleaned.append(course)
     return cleaned + archived
 
@@ -107,16 +109,22 @@ def next_version(row, data):
     return version + 1
 
 
+def shared_record(row):
+    if row is None:
+        return {'version': 0, 'courses': [], 'rules': DEFAULT_RULES, 'currentSemester': 1}
+    return {'version': row.version, 'courses': active_courses(row), 'rules': row.rules,
+            'currentSemester': row.current_semester}
+
+
 @rooms_bp.get('/<token>/gpa')
 def calculator(token):
     room_id, user_id, _ = university(token)
     shared = db.session.get(RoomGpa, room_id)
     mine = db.session.get(MemberGpa, (room_id, user_id))
     response = jsonify(
-        shared={'version': shared.version, 'courses': active_courses(shared), 'rules': shared.rules}
-        if shared else {'version': 0, 'courses': [], 'rules': DEFAULT_RULES},
+        shared=shared_record(shared),
         personal={'version': mine.version if mine else 0, 'courses': active_courses(mine),
-                  'hidden': mine.hidden if mine else [], 'currentSemester': mine.current_semester if mine else 1},
+                  'hidden': mine.hidden if mine else [], 'currentSemester': mine.current_semester if mine else None},
     )
     response.headers['Cache-Control'] = 'private, no-store'
     return response
@@ -130,12 +138,15 @@ def set_shared_gpa(token):
     row = db.session.get(RoomGpa, room_id, with_for_update=True)
     version = next_version(row, data)
     if row is None:
-        row = RoomGpa(room_id=room_id)
+        row = RoomGpa(room_id=room_id, current_semester=1)
         db.session.add(row)
-    row.rules = validate_rules(data.get('rules'))
+    row.current_semester = semester(data.get('currentSemester', row.current_semester))
+    # Saving courses or a semester alone must leave the grading table intact.
+    previous_rules = row.rules or DEFAULT_RULES
+    row.rules = previous_rules if data.get('rules') == previous_rules else validate_rules(data.get('rules'))
     row.courses = validate_courses(data.get('courses'), private=False, previous=row.courses)
     row.version = version
-    result = {'version': version, 'rules': row.rules, 'courses': active_courses(row)}
+    result = shared_record(row)
     db.session.commit()
     socketio.emit('gpa:updated', result, to=f'workspace:{room_id}')
     return result
@@ -150,12 +161,12 @@ def set_personal_gpa(token):
     version = next_version(row, data)
     hidden = data['hidden']
     check(isinstance(hidden, list) and len(hidden) <= 300 and all(valid_id(key) for key in hidden))
-    current = semester(data.get('currentSemester', row.current_semester if row else 1))
+    current = data.get('currentSemester', row.current_semester if row else None)
     courses = validate_courses(data['courses'], private=True, previous=row.courses if row else None)
     if row is None:
         row = MemberGpa(room_id=room_id, user_id=user_id)
         db.session.add(row)
-    row.current_semester = current
+    row.current_semester = semester(current) if current is not None else None
     row.version, row.courses, row.hidden = version, courses, hidden
     db.session.commit()
     return {'version': version}
