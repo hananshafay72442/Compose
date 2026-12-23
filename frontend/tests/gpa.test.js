@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mergeCourses, personalRecord, pointsFor, summarize } from '../src/features/gpa/calculator.js';
+
+const rules = {
+    mode: 'linear', maximum: 4, fullAt: 80, deduction: 0.1, zeroBelow: 50,
+    bands: [[90, 'A+'], [80, 'A'], [78, 'A-'], [75, 'B+'], [70, 'B'], [68, 'B-'],
+        [65, 'C+'], [60, 'C'], [58, 'C-'], [55, 'D+'], [50, 'D'], [0, 'F']]
+        .map(([minimum, grade]) => ({ minimum, grade })),
+};
+
+test('inclusive grade boundaries, a cap, a floor and fractional marks', () => {
+    for (const [mark, grade, points] of [[100, 'A+', 4], [90, 'A+', 4], [80, 'A', 4], [79, 'A-', 3.9],
+        [78, 'A-', 3.8], [77.25, 'B+', 3.725], [75, 'B+', 3.5], [70, 'B', 3], [68, 'B-', 2.8],
+        [65, 'C+', 2.5], [60, 'C', 2], [58, 'C-', 1.8], [55, 'D+', 1.5], [50, 'D', 1], [49.99, 'F', 0], [0, 'F', 0]]) {
+        assert.deepEqual(pointsFor(mark, rules), { grade, points });
+    }
+    assert.equal(pointsFor(49, { ...rules, zeroBelow: 0 }).points, 0.9);
+    const bands = [{ grade: 'Pass', minimum: 60, points: 3.5 }, { grade: 'Fail', minimum: 0, points: 0 }];
+    assert.equal(pointsFor(61, { ...rules, mode: 'bands', bands }).points, 3.5);
+});
+
+test('CGPA uses all graded credit hours, includes zero and skips blanks', () => {
+    const first = [{ semester: 1, credits: 3, mark: 90 }, { semester: 1, credits: 3, mark: null }];
+    assert.deepEqual(summarize(first, rules), { graded: 1, credits: 3, weighted: 12, average: 4 });
+    assert.equal(summarize([...first, { semester: 2, credits: 1, mark: 70 }], rules).average, 3.75);
+    assert.equal(summarize([...first, { semester: 2, credits: 1, mark: 0 }], rules).average, 3);
+    assert.equal(summarize([{ mark: null, credits: 1 }], rules).average, null);
+    assert.equal(summarize([{ mark: 77.25, credits: 1.5 }], rules).average, 3.73);
+});
+
+test('private changes survive new room defaults and retired courses retain marks', () => {
+    const shared = [{ id: 'a', credits: 2 }, { id: 'b', credits: 1 }];
+    const saved = personalRecord(shared, [{ ...shared[0], mark: 79 }, { id: 'mine', mark: null }], ['b']);
+    const next = mergeCourses([{ id: 'a', credits: 3 }, shared[1], { id: 'c' }], saved);
+    assert.deepEqual(next, [{ id: 'a', credits: 3, mark: 79 }, { id: 'c', mark: null }, { id: 'mine', mark: null }]);
+    assert.deepEqual(mergeCourses([], saved), saved.courses);
+});

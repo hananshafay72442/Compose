@@ -11,7 +11,7 @@ from .workspace_routes import payload
 from ..extensions import db
 from ..messaging.events import changed, revoke_room_access, room_changed
 from ..messaging.file_rules import discard_file, download_attachment
-from ..models import CalendarSubscription, RoomAccessRequest, RoomAudit, RoomGroup, RoomMember, RoomMessage, RoomReport, RoomTask
+from ..models import CalendarSubscription, MemberGpa, RoomAccessRequest, RoomAudit, RoomGroup, RoomMember, RoomMessage, RoomReport, RoomTask
 from ..models.messaging import ScheduledMessage, utc_now
 from ..models.room_permissions import MemberAccess, PermissionRequest
 from ..notifications.room_alerts import enqueue, invalidate, message_alerts
@@ -164,7 +164,7 @@ def remove_member(token, user_id):
         row = RoomAccessRequest(room_id=room.id, user_id=user_id)
         db.session.add(row)
     row.status, row.reason = "removed", reason
-    for model in (PermissionRequest, MemberAccess):
+    for model in (PermissionRequest, MemberAccess, MemberGpa):
         db.session.execute(db.delete(model).where(model.room_id == room.id, model.user_id == user_id))
     db.session.delete(target)
     db.session.execute(db.update(RoomTask).where(
@@ -194,7 +194,8 @@ def leave_membership(token):
     db.session.execute(db.update(RoomTask).where(
         RoomTask.room_id == room.id, RoomTask.assignee_id == user_id).values(assignee_id=None))
     record_action(room.id, user_id, "member.leave", "member", user_id, "Left the room.")
-    db.session.execute(db.delete(PermissionRequest).where(PermissionRequest.room_id == room.id, PermissionRequest.user_id == user_id))
+    for model in (PermissionRequest, MemberGpa):
+        db.session.execute(db.delete(model).where(model.room_id == room.id, model.user_id == user_id))
     # Leaving must not allow a member to evade an unexpired suspension by rejoining.
     access = db.session.get(MemberAccess, (room.id, user_id))
     if access is not None:

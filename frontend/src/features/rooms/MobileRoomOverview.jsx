@@ -41,7 +41,8 @@ export default function MobileRoomOverview({ workspace, roomUrl }) {
                         <span className={styles.copy}>
                             <strong>{title}</strong>
                             {id === 'meeting' && meetingLive ? <small className={styles.live}>Meeting in progress</small>
-                                : <small>{description}</small>}
+                                : <small>{id === 'tools' && workspace.room.preset === 'university'
+                                    ? 'GPA calculator, tasks, boards and videos' : description}</small>}
                         </span>
                         <RoomIcon name="forward" size={18} />
                     </Link>

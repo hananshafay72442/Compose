@@ -27,6 +27,7 @@ const VisualBoard = lazy(() => import('../visual-board/VisualBoard'));
 const RoomWhiteboard = lazy(() => import('../whiteboard/RoomWhiteboard'));
 const DeadlinesPanel = lazy(() => import('../deadlines/DeadlinesPanel'));
 const RoomVideos = lazy(() => import('../video-workbench/RoomVideos'));
+const GpaCalculator = lazy(() => import('../gpa/GpaCalculator'));
 const RoomTasks = lazy(() => import('../tasks/RoomTasks'));
 const Meeting = lazy(() => import('../meetings/Meeting'));
 const MeetingEntry = lazy(() => import('../meetings/MeetingLobby'));
@@ -36,6 +37,7 @@ const tools = [
     ['visual-board', 'Visual Board', 'Connect ideas, notes, and references.'],
     ['board', 'Whiteboard', 'Sketch and work through ideas together.'],
     ['videos', 'Video Workbench', 'Review videos and leave timestamped notes.'],
+    ['gpa', 'GPA calculator', 'Calculate semester GPA and cumulative GPA privately.'],
     ['tasks', 'Tasks', 'Assign work and track what’s done.'],
 ];
 
@@ -103,6 +105,7 @@ function RoomWorkspace({ token }) {
     const workspaceRef = useRef(null);
     const content = useRef(null);
     const latestChat = useRef(null);
+    const [gpaUpdate, setGpaUpdate] = useState(null);
     const [pinRevision, setPinRevision] = useState(0);
     const [libraryRevision, setLibraryRevision] = useState(0);
     // Keep recent listings when switching panels. The room workspace owns their lifetime.
@@ -186,6 +189,7 @@ function RoomWorkspace({ token }) {
             await inFlight.current?.catch(() => {});
             refresh().catch(() => {});
         });
+        socket.on('gpa:updated', setGpaUpdate);
         socket.on('events:changed', () => setPinRevision(previous => previous + 1));
         let activityTimer;
         socket.on('room:changed', event => {
@@ -215,7 +219,8 @@ function RoomWorkspace({ token }) {
     const group = workspace?.groups.find(item => String(item.id) === params.get('group'))
         || (defaultConversation ? workspace?.groups[0] : undefined);
     const legacySchedule = requested === 'events' || requested === 'schedule';
-    const availableTools = tools.filter(([id]) => id !== 'board' || room?.settings.whiteboardEnabled);
+    const availableTools = tools.filter(([id]) =>
+        (id !== 'board' || room?.settings.whiteboardEnabled) && (id !== 'gpa' || room?.preset === 'university'));
     const toolIsOpen = availableTools.some(([id]) => id === requested);
     const knownView = toolIsOpen || requested === 'settings' || (isMobile && requested === 'overview') || navigation.some(([id]) => id === requested);
     const view = legacyAnnouncement ? 'announcements' : legacySchedule ? 'deadlines'
@@ -415,6 +420,7 @@ function RoomWorkspace({ token }) {
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} revision={pinRevision} />
                             : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>
+                            : view === 'gpa' ? <GpaCalculator key={room.userId} room={room} admin={admin} update={gpaUpdate} />
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} groups={workspace.groups} currentUser={workspace.members.find(member => member.id === room.userId)} />
                             : view === 'chat' ? <RoomMessaging room={room} group={group} members={workspace.members} groups={workspace.groups}

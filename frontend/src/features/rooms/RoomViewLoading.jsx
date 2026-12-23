@@ -81,7 +81,7 @@ export default function RoomViewLoading({ view }) {
         </div>;
     }
 
-    return <Skeleton label={view === 'announcements' ? 'Loading announcements' : view === 'settings' ? 'Loading room settings' : 'Loading contributions'}
+    return <Skeleton label={view === 'gpa' ? 'Loading GPA calculator' : view === 'announcements' ? 'Loading announcements' : view === 'settings' ? 'Loading room settings' : 'Loading contributions'}
         className={layout.toolsPage}>
         <SkeletonBar className={styles.title} width={163} height={27} />
         <div className={styles.detailCards} data-view={view}>

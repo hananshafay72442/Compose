@@ -8,4 +8,4 @@ from . import library, search, global_search, library_operations
 
 from . import deletion, documents, pulse, github_app
 
-from . import whiteboards, member_access
+from . import whiteboards, member_access, gpa

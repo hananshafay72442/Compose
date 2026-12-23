@@ -1,5 +1,6 @@
 from .users import User
 from .rooms import Room, RoomMember, RoomGroup
+from .gpa import MemberGpa, RoomGpa
 from .messaging import RoomMessage, MessageAttachment
 
 from .whiteboard import BoardElement, RoomWhiteboard
