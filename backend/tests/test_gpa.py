@@ -33,7 +33,7 @@ class GpaTest(unittest.TestCase):
         self.sign_in(2)
         self.assertEqual(self.save('shared', **shared).status_code, 403)
         self.assertEqual(self.load().json['shared']['courses'], [self.course])
-        personal = dict(version=0, courses=[dict(self.course, id='my-lab', semester=2, mark=0)], hidden=['example'])
+        personal = dict(version=0, currentSemester=2, courses=[dict(self.course, id='my-lab', semester=2, mark=0)], hidden=['example'])
         with patch('app.rooms.gpa.socketio.emit') as emit:
             self.assertEqual(self.save('personal', **personal).status_code, 200)
             emit.assert_not_called()
@@ -41,7 +41,7 @@ class GpaTest(unittest.TestCase):
         self.assertEqual(self.load().json['personal'], dict(personal, version=1))
         self.assertIn('no-store', self.load().headers['Cache-Control'])
         self.sign_in(4)
-        self.assertEqual(self.load().json['personal'], dict(version=0, courses=[], hidden=[]))
+        self.assertEqual(self.load().json['personal'], dict(version=0, currentSemester=1, courses=[], hidden=[]))
         shared = self.load().json['shared']
         shared['rules']['mode'] = 'bands'
         self.assertEqual(self.save('shared', **shared).status_code, 200)
@@ -50,6 +50,40 @@ class GpaTest(unittest.TestCase):
         self.assertEqual(self.load().json['shared']['rules']['mode'], 'bands')
         self.sign_in(2)
         self.assertEqual(self.load().json['personal'], dict(personal, version=1))
+
+    def test_current_semester_is_private_and_independent_of_courses(self):
+        record = self.load().json['personal']
+        self.assertEqual(record['currentSemester'], 1)
+        record['currentSemester'] = 3
+        self.assertEqual(self.save('personal', **record).status_code, 200)
+        self.assertEqual(self.load().json['personal']['currentSemester'], 3)
+        # An older client adding a future course cannot reset the preference.
+        self.assertEqual(self.save('personal', version=1, hidden=[],
+                                   courses=[dict(self.course, semester=8)]).status_code, 200)
+        self.assertEqual(self.load().json['personal']['currentSemester'], 3)
+        self.sign_in(2)
+        self.assertEqual(self.load().json['personal']['currentSemester'], 1)
+
+    def test_eight_semesters_and_preservation_of_old_data(self):
+        from app.models import MemberGpa, RoomGpa
+
+        shared = self.load().json['shared']
+        for term in (0, 9, 20, True, '2', 1.5, None):
+            course = dict(self.course, semester=term)
+            self.assertEqual(self.save('shared', **dict(shared, courses=[course])).status_code, 400)
+            self.assertEqual(self.save('personal', version=0, courses=[course], hidden=[]).status_code, 400)
+            self.assertEqual(self.save('personal', version=0, courses=[], hidden=[], currentSemester=term).status_code, 400)
+        old = dict(self.course, semester=9)
+        db.session.add(RoomGpa(room_id=self.room_id, version=1, rules=shared['rules'], courses=[old]))
+        db.session.add(MemberGpa(room_id=self.room_id, user_id=1, version=1, courses=[dict(old, mark=78)], hidden=[]))
+        db.session.commit()
+        data = self.load().json
+        for section in ('shared', 'personal'):
+            self.assertEqual(data[section]['courses'], [])
+            data[section]['courses'] = [dict(self.course, id='new', semester=8)]
+            self.assertEqual(self.save(section, **data[section]).status_code, 200)
+        self.assertIn(old, db.session.get(RoomGpa, self.room_id).courses)
+        self.assertIn(dict(old, mark=78), db.session.get(MemberGpa, (self.room_id, 1)).courses)
 
     def test_access(self):
         other = self.write('/api/room', {'roomName': 'Work', 'preset': 'project'}).json['token']

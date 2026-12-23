@@ -23,3 +23,4 @@ class MemberGpa(db.Model):
     version: Mapped[int] = mapped_column()
     courses: Mapped[list] = mapped_column(JSON)
     hidden: Mapped[list] = mapped_column(JSON)
+    current_semester: Mapped[int] = mapped_column(default=1, server_default='1')

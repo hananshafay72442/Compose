@@ -5,9 +5,11 @@ import { api } from '../../api';
 import { pointsFor } from './calculator';
 import s from './Gpa.module.css';
 
-export function SemesterSelect({ value, onChange }) {
+export function SemesterSelect({ value, current, onChange }) {
     return <select className={s.field} aria-label="Semester" value={value} onChange={e => onChange(Number(e.target.value))}>
-        {Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>Semester {i + 1}</option>)}
+        {Array.from({ length: 8 }, (_, i) => <option key={i} value={i + 1}>
+            Semester {i + 1}{i + 1 === current ? ' (current)' : ''}
+        </option>)}
     </select>;
 }
 
@@ -26,10 +28,26 @@ function Numeric({ value, onChange, label, min = 0, max = 100 }) {
 }
 
 function CourseFields({ course, change }) {
+    const hours = Number(course.credits);
+    function adjust(delta) {
+        const next = Number((hours + delta).toFixed(2));
+        if (next > 0 && next <= 100) change({ credits: next });
+    }
     return <>
         <input className={s.field} aria-label="Course name" value={course.name} placeholder="Course name" maxLength={100}
             required pattern=".*\S.*" onChange={e => change({ name: e.target.value })} />
-        <Numeric value={course.credits} label="Credit hours" min={0.01} onChange={credits => change({ credits })} />
+        <div className={s.stepper}>
+            <button type="button" aria-label="Decrease credit hours" disabled={hours <= 1} onClick={() => adjust(-1)}>−</button>
+            <input type="number" inputMode="decimal" aria-label="Credit hours" required min={Number.isInteger(hours) ? 1 : 0.01}
+                step={Number.isInteger(hours) ? 1 : 0.01} max={100} value={course.credits}
+                onChange={e => change({ credits: e.target.value })}
+                onKeyDown={event => {
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    event.preventDefault();
+                    adjust(event.key === 'ArrowUp' ? 1 : -1);
+                }} />
+            <button type="button" aria-label="Increase credit hours" disabled={hours > 99} onClick={() => adjust(1)}>+</button>
+        </div>
     </>;
 }
 

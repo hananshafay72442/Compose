@@ -10,6 +10,8 @@ from ..extensions import db, socketio
 from ..models import MemberGpa, RoomGpa
 
 
+SEMESTERS = 8
+
 DEFAULT_RULES = {
     'mode': 'linear', 'maximum': 4, 'fullAt': 80, 'deduction': 0.1, 'zeroBelow': 50,
     'bands': [
@@ -67,17 +69,27 @@ def valid_id(value):
     return isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9_-]{1,48}', value)
 
 
-def validate_courses(rows, *, private):
-    check(isinstance(rows, list) and len(rows) <= (600 if private else 300), 'Too many courses.')
-    cleaned, seen = [], set()
+def semester(value):
+    check(type(value) is int and 1 <= value <= SEMESTERS, f'Choose a semester from 1 to {SEMESTERS}.')
+    return value
+
+
+def active_courses(row):
+    return [course for course in row.courses if course['semester'] <= SEMESTERS] if row else []
+
+
+def validate_courses(rows, *, private, previous):
+    # Preserve data saved when the selector allowed up to 20 semesters.
+    archived = [course for course in previous or [] if course['semester'] > SEMESTERS]
+    check(isinstance(rows, list) and len(rows) + len(archived) <= (600 if private else 300), 'Too many courses.')
+    cleaned, seen = [], {course['id'] for course in archived}
     for row in rows:
         check(isinstance(row, dict))
         key, name, term = row.get('id'), row.get('name'), row.get('semester')
         check(valid_id(key) and key not in seen, 'Invalid or duplicate course ID.')
         seen.add(key)
         check(isinstance(name, str) and 1 <= len(name.strip()) <= 100, 'Enter a course name of 1–100 characters.')
-        check(type(term) is int and 1 <= term <= 20, 'Choose a semester from 1 to 20.')
-        course = {'id': key, 'name': name.strip(), 'semester': term,
+        course = {'id': key, 'name': name.strip(), 'semester': semester(term),
                   'credits': number(row.get('credits'), 0.01, 100, 'Credit hours')}
         if private:
             mark = row.get('mark')
@@ -85,7 +97,7 @@ def validate_courses(rows, *, private):
         else:
             check('mark' not in row, 'Room courses cannot contain marks.')
         cleaned.append(course)
-    return cleaned
+    return cleaned + archived
 
 
 def next_version(row, data):
@@ -101,10 +113,10 @@ def calculator(token):
     shared = db.session.get(RoomGpa, room_id)
     mine = db.session.get(MemberGpa, (room_id, user_id))
     response = jsonify(
-        shared={'version': shared.version, 'courses': shared.courses, 'rules': shared.rules}
+        shared={'version': shared.version, 'courses': active_courses(shared), 'rules': shared.rules}
         if shared else {'version': 0, 'courses': [], 'rules': DEFAULT_RULES},
-        personal={'version': mine.version, 'courses': mine.courses, 'hidden': mine.hidden}
-        if mine else {'version': 0, 'courses': [], 'hidden': []},
+        personal={'version': mine.version if mine else 0, 'courses': active_courses(mine),
+                  'hidden': mine.hidden if mine else [], 'currentSemester': mine.current_semester if mine else 1},
     )
     response.headers['Cache-Control'] = 'private, no-store'
     return response
@@ -121,9 +133,9 @@ def set_shared_gpa(token):
         row = RoomGpa(room_id=room_id)
         db.session.add(row)
     row.rules = validate_rules(data.get('rules'))
-    row.courses = validate_courses(data.get('courses'), private=False)
+    row.courses = validate_courses(data.get('courses'), private=False, previous=row.courses)
     row.version = version
-    result = {'version': version, 'rules': row.rules, 'courses': row.courses}
+    result = {'version': version, 'rules': row.rules, 'courses': active_courses(row)}
     db.session.commit()
     socketio.emit('gpa:updated', result, to=f'workspace:{room_id}')
     return result
@@ -133,15 +145,17 @@ def set_shared_gpa(token):
 def set_personal_gpa(token):
     room_id, user_id, _ = university(token)
     data = payload()
-    check(set(data) == {'courses', 'hidden', 'version'})
+    check(set(data) - {'currentSemester'} == {'courses', 'hidden', 'version'})
     row = db.session.get(MemberGpa, (room_id, user_id), with_for_update=True)
     version = next_version(row, data)
     hidden = data['hidden']
     check(isinstance(hidden, list) and len(hidden) <= 300 and all(valid_id(key) for key in hidden))
-    courses = validate_courses(data['courses'], private=True)
+    current = semester(data.get('currentSemester', row.current_semester if row else 1))
+    courses = validate_courses(data['courses'], private=True, previous=row.courses if row else None)
     if row is None:
         row = MemberGpa(room_id=room_id, user_id=user_id)
         db.session.add(row)
+    row.current_semester = current
     row.version, row.courses, row.hidden = version, courses, hidden
     db.session.commit()
     return {'version': version}

@@ -34,8 +34,10 @@ Room owners and admins can connect a repository for GitHub contributions. See th
 
 ## University GPA calculator
 
-In a University Room, open **Tools → GPA calculator** and select a semester. Owners and admins can use **Room courses** to set its shared course names and credit hours. **Grading rules** applies to all semesters and supports either a deduction per mark or fixed points per grade.
+In a University Room, open **Tools → GPA calculator** and choose Semester 1–8. Select **Set as current** to make that semester open by default for you in this room. The calculator starts on Semester 1 until you choose a different default. Browsing another semester leaves your current semester unchanged.
 
-Enter marks out of 100. **Add course** and the remove button change only your own list. Marks and personal courses save privately with your room membership. Removing a room course from your list clears its mark. You can restore the course under **Removed room courses**. If an admin removes a shared course you have already graded, it stays on your private list. Leaving the room or losing membership deletes your private calculation for that room.
+Owners and admins can use **Room courses** to set its shared course names and credit hours. **Grading rules** applies to all semesters and supports either a deduction per mark or fixed points per grade.
+
+Use **−** or **+** to adjust credits by one hour, or type the credit hours directly. Enter marks out of 100. **Add course** and the remove button change only your own list. Marks and personal courses save privately with your room membership. Removing a room course from your list clears its mark. You can restore the course under **Removed room courses**. If an admin removes a shared course you have already graded, it stays on your private list. Leaving the room or losing membership deletes your private calculation for that room.
 
 Each course contributes its grade points multiplied by its credit hours. **Semester GPA** divides the total by graded credit hours for the chosen semester. **CGPA** uses all graded courses across semesters. Blank marks are skipped and zero marks count. For example, 78 marks in a three-credit course and 90 in a one-credit course give (3.8 × 3 + 4 × 1) ÷ 4 = 3.85 under the default rules.

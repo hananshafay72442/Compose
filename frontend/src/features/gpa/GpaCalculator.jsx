@@ -11,20 +11,32 @@ import s from './Gpa.module.css';
 
 function Result({ courses, rules, cumulative }) {
     const { average, weighted, graded, credits } = summarize(courses, rules);
-    const percent = (average ?? 0) / rules.maximum * 100;
+    const total = Number(courses.reduce((sum, course) => sum + course.credits, 0).toFixed(2));
     return <section className={s.summary} aria-live="polite">
         <div className={s.score}>
-            <svg viewBox="0 0 44 44" aria-hidden="true">
-                <circle cx="22" cy="22" r="19" />
-                <circle cx="22" cy="22" r="19" pathLength="100" visibility={percent ? 'visible' : 'hidden'} strokeDasharray={`${percent} 100`} />
-            </svg>
-            <div><small>{cumulative ? 'Cumulative GPA' : 'Semester GPA'}</small>
-                <div><strong>{average?.toFixed(2) ?? '—'}</strong> / {rules.maximum.toFixed(2)}</div>
+            <span>{cumulative ? 'Cumulative GPA' : 'Semester GPA'}</span>
+            <div><strong>{average?.toFixed(2) ?? '—'}</strong> / {rules.maximum.toFixed(2)}</div>
+            <div className={s.meter} aria-hidden="true">
+                <span style={{ width: ((average ?? 0) / rules.maximum * 100) + '%' }} />
             </div>
         </div>
-        <div><small>Graded courses</small><strong>{graded} / {courses.length}</strong></div>
-        <div><small>Graded credits</small><strong>{credits}</strong></div>
-        <div><small>Weighted points</small><strong>{Number(weighted.toFixed(2))}</strong></div>
+        <dl className={s.metrics}>
+            <div>
+                <dt><RoomIcon name="tasks" size={17} />Graded courses</dt>
+                <dd>{graded} <span>/ {courses.length}</span></dd>
+            </div>
+            <div>
+                <dt><RoomIcon name="library" size={17} />Graded credits</dt>
+                <dd>{credits} <span>/ {total}</span></dd>
+            </div>
+            <div>
+                <dt><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                    <path d="M4 20h16M6 16v-4m6 4V8m6 8V4" />
+                </svg>Weighted points</dt>
+                <dd>{graded ? Number(weighted.toFixed(2)) : '—'}</dd>
+            </div>
+        </dl>
     </section>;
 }
 
@@ -82,7 +94,7 @@ function Calculator({ initial, room, admin, root, update }) {
     const { rules } = shared;
     const { personal, change, flush, status, error } = usePersonalRecord(root, initial.personal);
     const courses = mergeCourses(shared.courses, personal);
-    const [semester, setSemester] = useState(() => Math.max(1, ...courses.map(c => c.semester)));
+    const [semester, setSemester] = useState(initial.personal.currentSemester);
     const [cumulative, setCumulative] = useState(false);
     const [dialog, setDialog] = useState(null);
     const current = courses.filter(c => c.semester === semester);
@@ -92,7 +104,7 @@ function Calculator({ initial, room, admin, root, update }) {
     const close = () => setDialog(null);
 
     function edit(next, hiddenIds = personal.hidden, immediate = true) {
-        change(personalRecord(shared.courses, next, hiddenIds), immediate);
+        change({ ...personalRecord(shared.courses, next, hiddenIds), currentSemester: personal.currentSemester }, immediate);
     }
     function remove(course) {
         edit(courses.filter(c => c.id !== course.id), [...personal.hidden, course.id]);
@@ -106,15 +118,21 @@ function Calculator({ initial, room, admin, root, update }) {
         </div>
         <div className={s.toolbar}>
             <div className={s.toggle} role="group" aria-label="Calculation">
-                <button aria-pressed={!cumulative} onClick={() => setCumulative(false)}>Semester GPA</button>
+                <button aria-pressed={!cumulative} aria-label="Semester GPA" onClick={() => setCumulative(false)}>
+                    <span className={s.longLabel}>Semester </span>GPA
+                </button>
                 <button aria-pressed={cumulative} onClick={() => setCumulative(true)}>CGPA</button>
             </div>
-            {!cumulative && <SemesterSelect value={semester} onChange={setSemester} />}
+            {!cumulative && <SemesterSelect value={semester} current={personal.currentSemester} onChange={setSemester} />}
         </div>
         <Result courses={cumulative ? courses : current} rules={rules} cumulative={cumulative} />
         <div className={s.note}>
-            <span>Private marks · Blanks excluded</span>
-            <span role="status">{status}</span>
+            <span><span role="status">{status || 'Private marks'}</span> · Blanks excluded</span>
+            {!cumulative && semester !== personal.currentSemester && !readOnly &&
+                <button className={s.pin} onClick={() => change({ ...personal, currentSemester: semester }, true)}
+                    title={`Open Semester ${semester} by default in this room`}>
+                    <RoomIcon name="pin" size={16} />Set as current
+                </button>}
         </div>
         {error && <p role="alert" className={s.error}>{error.message} {error.status === 409
             ? <button className={s.button} onClick={() => window.location.reload()}>Reload</button>
