@@ -15,6 +15,7 @@ const paths = {
     search: 'm21 21-5-5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
     join: 'M15 4h5v16h-5M3 12h12m-4-4 4 4-4 4',
     settings: 'M4 7h3m4 0h9M4 17h9m4 0h3M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    grading: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 11l1.5 1.5 2.5-3M14 11h2M8 16l1.5 1.5 2.5-3M14 16h2',
     documents: 'M5 3h10l4 4v14H5zm10 0v5h4M8 12h8m-8 4h8',
     pulse: 'M3 12h4l3-7 4 14 3-7h4',
     library: 'M4 4h6v16H4zm6 0h5v16h-5zm7 1 4 1-3 14-4-1',

@@ -6,14 +6,13 @@
     font-size: .9rem;
     font-variant-numeric: tabular-nums;
 }
-.heading, .toolbar, .toggle, .bar, .form footer, .note, .hidden > div {
+.toolbar, .toggle, .bar, .form footer, .note, .hidden > div {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
-.heading, .toolbar, .note, .hidden > div { justify-content: space-between; }
-.heading h1, .bar h2, .empty h3 { font: 650 1.15rem/1.25 var(--font-display); letter-spacing: -.02em; }
-.heading h1 { font-size: clamp(1.25rem, 4cqi, 2rem); }
-.toolbar { margin-block: 22px 15px; }
-.toggle { padding: 4px; border-radius: var(--radius-md); gap: 2px; background: var(--surface-disabled); }
+.hidden > div { justify-content: space-between; }
+.bar h2, .empty h3 { font: 650 1.15rem/1.25 var(--font-display); letter-spacing: -.02em; }
+.toolbar { margin-bottom: 15px; flex-wrap: nowrap; }
+.toggle { padding: 4px; border-radius: var(--radius-md); gap: 2px; background: var(--surface-disabled); flex: none; flex-wrap: nowrap; }
 .button, .primary, .danger, .toggle button, .edit, .remove {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px;
     border: 1px solid var(--border-field); border-radius: var(--radius-control);
@@ -38,7 +37,10 @@
     border-radius: var(--radius-field); font: 550 .9rem/1.35 var(--font-body);
 }
 select.field { padding-inline: 12px 26px; cursor: pointer; }
-.toolbar select { width: auto; font-weight: 650; font-size: .85rem; }
+.toolbar select { width: auto; margin-left: auto; font-weight: 650; font-size: .85rem; }
+.rulesButton { margin-left: auto; flex: 0 0 42px; width: 42px; height: 42px; padding: 0; }
+.toolbar select + .rulesButton { margin-left: 0; }
+.loadingSemester { margin-left: auto; flex-shrink: 1; max-width: 190px; }
 .field:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .field[aria-invalid=true] { border-color: var(--error); }
 .form button:disabled, .field:disabled { opacity: .65; cursor: default; }
@@ -60,16 +62,21 @@ select.field { padding-inline: 12px 26px; cursor: pointer; }
 .metrics svg { color: var(--accent-quiet); flex: none; }
 .metrics dd { margin: 0; font: 650 clamp(1.3rem, 3.2cqi, 1.75rem)/1.1 var(--font-display); overflow-wrap: anywhere; }
 .metrics dd span { font-size: .95rem; color: var(--text-secondary); font-weight: 500; }
-.note { margin: 2px 2px 10px; min-height: 40px; font-size: .775rem; line-height: 1.6; color: var(--text-secondary); gap: 4px; }
+.note { margin: 4px 2px 0; justify-content: flex-end; gap: 4px; }
+.saveStatus { color: var(--text-secondary); font-size: .75rem; }
 .pin {
     display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; min-height: 38px;
     background: transparent; color: var(--accent-strong); border: 0; border-radius: 8px;
     font: 700 .8rem/1 var(--font-body); cursor: pointer;
 }
 .pin:hover { background: var(--accent-hover); }
-.panel { border: 1px solid var(--border); border-radius: var(--radius-card); overflow: clip; }
+.panel { margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: clip; }
+.note + .panel { margin-top: 4px; }
 .bar { padding: 16px 20px; }
 .bar h2 { margin-right: auto; }
+.desktopActions, .mobileActions { display: flex; align-items: center; gap: 8px; }
+.mobileActions { display: none; padding: 12px; border-top: 1px solid var(--border); }
+.mobileActions > button { flex: 1; }
 .row, .term {
     display: grid; align-items: center; gap: 10px; padding: 11px 20px;
     grid-template-columns: minmax(0, 1fr) 82px 110px 80px 80px 80px;
@@ -126,7 +133,7 @@ select.field { padding-inline: 12px 26px; cursor: pointer; }
 .form > button { justify-self: start; }
 .form footer { justify-content: flex-end; padding-top: 15px; border-top: 1px solid var(--border); }
 .error, .form p.error { color: var(--error); font-weight: 650; }
-.page > .error { margin-bottom: 12px; }
+.page > .error { margin-block: 12px; }
 
 .roomTerm, .copyBox { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .roomTerm strong, .draft h3 { font: 650 1rem/1.35 var(--font-display); }
@@ -150,12 +157,13 @@ select.field { padding-inline: 12px 26px; cursor: pointer; }
     .hours { display: none; }
 }
 @container (max-width: 500px) {
-    .heading, .toolbar, .bar { gap: 6px; }
-    .heading h1 { font-size: 1.15rem; }
-    .toolbar { margin-block: 12px; }
+    .toolbar, .bar { gap: 6px; }
+    .toolbar { margin-bottom: 12px; }
     .toggle button, .button, .primary, .toolbar select { padding-inline: 9px; font-size: .76rem; }
     .button, .primary { gap: 4px; }
-    .toolbar select { padding-right: 3px; }
+    .toolbar select { padding-inline: 6px 3px; }
+    .rulesButton { padding: 0; }
+    .longLabel { display: none; }
     .metrics svg { display: none; }
     .summary { padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .score { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between;
@@ -165,27 +173,30 @@ select.field { padding-inline: 12px 26px; cursor: pointer; }
     .metrics > div:first-child { border: 0; }
     .metrics dd { font-size: 1.15rem; }
     .actions .remove { display: none; }
-    .note, .pin { font-size: .72rem; }
+    .pin, .saveStatus { font-size: .72rem; }
     .pin { padding-inline: 3px; }
-    .toolbar select { max-width: 52%; padding-left: 6px; }
+    .panel { margin-top: 12px; }
     .bar { padding: 10px 12px; }
     .bar h2 { font-size: 1rem; }
+    .desktopActions { display: none; }
+    .mobileActions { display: flex; }
     .row { grid-template-columns: minmax(0, 1fr) 82px 52px 38px; padding: 10px 6px 10px 12px; gap: 4px; font-size: .82rem; }
     .row.labels { font-size: .71rem; }
     .points { display: none; }
     .outcome small { display: block; }
     .term { padding: 14px 12px; grid-template-columns: minmax(0, 1fr) 54px 16px; }
     .track { display: none; }
-    .note { margin-bottom: 4px; }
 }
 @container (max-width: 360px) {
-    .bar[data-manage=true] h2 { width: 100%; }
     .metrics dd span { font-size: .74rem; }
-    .longLabel { display: none; }
-    .toolbar select { max-width: 60%; }
     .pin svg { display: none; }
     .toolbar select { font-size: .72rem; }
-    .toggle button { padding-inline: 6px; }
+    .toggle button { padding-inline: 4px; }
+    .row { grid-template-columns: minmax(0, 1fr) 68px 44px 38px; }
+}
+@media (max-width: 760px) {
+    .desktopActions { display: none; }
+    .mobileActions { display: flex; }
 }
 @media (max-width: 500px) {
     .roomTerm, .copyBox { flex-direction: column; align-items: stretch; gap: 8px; }

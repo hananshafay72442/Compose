@@ -5,6 +5,7 @@ import MessageHistoryLoading from '../messaging/components/MessageHistoryLoading
 import TasksLoading from '../tasks/TasksLoading';
 import LibraryLoading from '../library/LibraryLoading';
 import VideoLibraryLoading from '../video-workbench/VideoLibraryLoading';
+import gpa from '../gpa/Gpa.module.css';
 import layout from './RoomWorkspace.module.css';
 import overview from './MobileRoomOverview.module.css';
 import styles from './RoomSkeleton.module.css';
@@ -61,12 +62,37 @@ function ToolTilesLoading() {
     </Skeleton>;
 }
 
+function GpaLoading() {
+    return <Skeleton label="Loading GPA calculator" className={gpa.page}>
+        <div className={gpa.toolbar}>
+            <SkeletonBar width="32%" height={42} shape="control" />
+            <SkeletonBar className={gpa.loadingSemester} width="40%" height={42} shape="control" />
+            <SkeletonBar width={42} height={42} shape="control" />
+        </div>
+        <div className={gpa.summary}>
+            <div className={gpa.score}><SkeletonBar width={96} /><SkeletonBar width={72} height={24} /></div>
+            <div className={gpa.metrics}>
+                {[1, 2].map(item => <div key={item}><SkeletonBar width={90} /><SkeletonBar width={50} height={22} /></div>)}
+            </div>
+        </div>
+        <div className={gpa.panel}>
+            <div className={gpa.bar}><SkeletonBar width={86} height={16} /></div>
+            {[1, 2, 3, 4].map(item => <div className={gpa.row} key={item}>
+                <SkeletonBar width="85%" /><SkeletonBar className={gpa.hours} width={24} />
+                <SkeletonBar width="100%" height={42} shape="control" />
+                <SkeletonBar width={30} height={26} /><SkeletonBar className={gpa.points} width={30} />
+            </div>)}
+        </div>
+    </Skeleton>;
+}
+
 export default function RoomViewLoading({ view }) {
     if (view === 'overview') return <OverviewLoading />;
     if (view === 'chat') return <ChatLoading />;
     if (view === 'meeting') return <MeetingLobbyLoading />;
     if (view === 'board' || view === 'visual-board') return <BoardLoading visual={view === 'visual-board'} />;
     if (view === 'tools') return <ToolTilesLoading />;
+    if (view === 'gpa') return <GpaLoading />;
     if (view === 'groups') return null;
 
     if (view === 'library' || view === 'videos' || view === 'tasks' || view === 'deadlines') {
@@ -81,7 +107,7 @@ export default function RoomViewLoading({ view }) {
         </div>;
     }
 
-    return <Skeleton label={view === 'gpa' ? 'Loading GPA calculator' : view === 'announcements' ? 'Loading announcements' : view === 'settings' ? 'Loading room settings' : 'Loading contributions'}
+    return <Skeleton label={view === 'announcements' ? 'Loading announcements' : view === 'settings' ? 'Loading room settings' : 'Loading contributions'}
         className={layout.toolsPage}>
         <SkeletonBar className={styles.title} width={163} height={27} />
         <div className={styles.detailCards} data-view={view}>

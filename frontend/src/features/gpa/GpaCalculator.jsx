@@ -32,10 +32,14 @@ function Result({ courses, rules, cumulative }) {
     </section>;
 }
 
-function SemesterList({ courses, rules, choose }) {
+function SaveStatus({ status }) {
+    return <span className={s.saveStatus} role="status">{status}</span>;
+}
+
+function SemesterList({ courses, rules, choose, status }) {
     const terms = [...new Set(courses.map(course => course.semester))].sort((a, b) => a - b);
     return <section className={s.panel}>
-        <div className={s.bar}><h2>By semester</h2></div>
+        <div className={s.bar}><h2>By semester</h2><SaveStatus status={status} /></div>
         {!terms.length && <p className={s.empty}>Add courses in Semester GPA to get started.</p>}
         {terms.map(term => {
             const rows = courses.filter(c => c.semester === term);
@@ -105,6 +109,11 @@ function Calculator({ initial, room, admin, root, update }) {
     const close = () => setDialog(null);
     const followRoom = personal.currentSemester != null &&
         (semester === currentSemester || semester === shared.currentSemester);
+    const showDefault = !cumulative && !readOnly && (semester !== currentSemester || followRoom);
+    const courseActions = !readOnly && <>
+        {manage && <button className={s.button} onClick={() => setDialog('room')}>Room courses</button>}
+        <button className={s.primary} onClick={() => setDialog({ addTo: semester })}><RoomIcon name="add" size={16} />Add course</button>
+    </>;
 
     function setDefault() {
         setSemester(null);
@@ -119,11 +128,7 @@ function Calculator({ initial, room, admin, root, update }) {
         close();
     }
 
-    return <section className={s.page}>
-        <div className={s.heading}>
-            <h1>GPA calculator</h1>
-            <button className={s.button} onClick={() => setDialog('rules')}><RoomIcon name="settings" size={17} />Grading rules</button>
-        </div>
+    return <section className={s.page} aria-label="GPA calculator">
         <div className={s.toolbar}>
             <div className={s.toggle} role="group" aria-label="Calculation">
                 <button aria-pressed={!cumulative} aria-label="Semester GPA" onClick={() => setCumulative(false)}>
@@ -132,25 +137,25 @@ function Calculator({ initial, room, admin, root, update }) {
                 <button aria-pressed={cumulative} onClick={() => setCumulative(true)}>CGPA</button>
             </div>
             {!cumulative && <SemesterSelect value={semester} current={currentSemester} onChange={setSemester} />}
+            <button className={s.button + ' ' + s.rulesButton} aria-label="Grading rules" title="Grading rules"
+                onClick={() => setDialog('rules')}><RoomIcon name="grading" size={20} /></button>
         </div>
         <Result courses={cumulative ? courses : current} rules={rules} cumulative={cumulative} />
-        <div className={s.note}>
-            <span><span role="status">{status || 'Private marks'}</span> · Blanks excluded</span>
-            {!cumulative && (semester !== currentSemester || followRoom) && !readOnly &&
-                <button className={s.pin} onClick={setDefault}
-                    title={followRoom ? `Follow the room’s semester (Semester ${shared.currentSemester})` : `Open Semester ${semester} by default for me`}>
-                    <RoomIcon name="pin" size={16} />{followRoom ? `Use room default (${shared.currentSemester})` : 'Set as current'}
-                </button>}
-        </div>
+        {showDefault && <div className={s.note}>
+            <button className={s.pin} onClick={setDefault}
+                title={followRoom ? `Follow the room’s semester (Semester ${shared.currentSemester})` : `Open Semester ${semester} by default for me`}>
+                <RoomIcon name="pin" size={16} />{followRoom ? `Use room default (${shared.currentSemester})` : 'Set as current'}
+            </button>
+        </div>}
         {error && <p role="alert" className={s.error}>{error.message} {error.status === 409
             ? <button className={s.button} onClick={() => window.location.reload()}>Reload</button>
             : <button className={s.button} onClick={flush}>Retry</button>}</p>}
-        {cumulative ? <SemesterList courses={courses} rules={rules} choose={term => { setSemester(term); setCumulative(false); }} />
+        {cumulative ? <SemesterList courses={courses} rules={rules} status={status} choose={term => { setSemester(term); setCumulative(false); }} />
             : <section className={s.panel}>
-                <div className={s.bar} data-manage={manage}>
+                <div className={s.bar}>
                     <h2>My courses</h2>
-                    {manage && <button className={s.button} onClick={() => setDialog('room')}>Room courses</button>}
-                    {!readOnly && <button className={s.primary} onClick={() => setDialog({ addTo: semester })}><RoomIcon name="add" size={16} />Add course</button>}
+                    <SaveStatus status={status} />
+                    {!readOnly && <div className={s.desktopActions}>{courseActions}</div>}
                 </div>
                 {current.length ? <>
                     <div className={s.row + ' ' + s.labels}>
@@ -172,6 +177,7 @@ function Calculator({ initial, room, admin, root, update }) {
                         <button className={s.button} onClick={() => edit(courses, personal.hidden.filter(id => id !== course.id))}>Restore</button>
                     </div>)}
                 </details>}
+                {!readOnly && <div className={s.mobileActions}>{courseActions}</div>}
             </section>}
         {(dialog?.addTo || dialog?.edit) && !readOnly && <CourseDialog semester={dialog.edit?.semester ?? dialog.addTo}
             original={dialog.edit} roomCourse={shared.courses.find(c => c.id === dialog.edit?.id)}
