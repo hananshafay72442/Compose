@@ -419,7 +419,7 @@ function RoomWorkspace({ token }) {
                                 listingRevision={libraryRevision} cache={libraryCache} refreshLibrary={refreshLibrary} />
                             : view === 'visual-board' ? <VisualBoard room={room} members={workspace.members} revision={pinRevision} />
                             : view === 'board' ? <RoomWhiteboard room={room} revision={pinRevision} />
-                            : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} readOnly={room.archived} startCreating={createDeadline} /></div>
+                            : view === 'deadlines' ? <div className={styles.events}><DeadlinesPanel roomId={room.id} mobileRoom={isMobile} readOnly={room.archived} startCreating={createDeadline} /></div>
                             : view === 'gpa' ? <GpaCalculator key={room.userId} room={room} admin={admin} update={gpaUpdate} />
                             : view === 'tasks' ? <RoomTasks key={view} room={room} members={workspace.members} />
                             : view === 'videos' ? <RoomVideos room={room} groups={workspace.groups} currentUser={workspace.members.find(member => member.id === room.userId)} />

@@ -7,13 +7,15 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import { DeadlineRowsLoading } from './DeadlineLoading';
 import AddIcon from '../../components/icons/AddIcon';
+import CalendarIcon from '../../components/icons/CalendarIcon';
+import floating from '../rooms/MobileRoomActions.module.css';
 import DeadlineIllustration from './DeadlineIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCard from './DeadlineCard';
 import DeadlineOptions from './DeadlineOptions';
 import countdownStyles from './DeadlineCountdown.module.css';
 
-export default function DeadlinesPanel({ roomId, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false, university = false }) {
+export default function DeadlinesPanel({ roomId, mobileRoom = false, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false, university = false }) {
     const [params] = useSearchParams();
     const focusedId = university && params.get('activity') ? `moodle-${params.get('activity')}` : params.get('deadline');
     const [focused, setFocused] = useState(null);
@@ -165,17 +167,26 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         };
     }).filter(({ state, row }) => completed || state !== 'past' || row.id === linked?.id);
     if (completed) visibleEntries.sort((a, b) => Number(a.state === 'past') - Number(b.state === 'past'));
-    return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''} ${university ? styles.universityPanel : ''}`} aria-label={university ? 'Course activity deadlines' : 'Deadlines'}>
+    const zoneLink = <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>;
+    const createButton = <button type="button" className={mobileRoom ? floating.toggle : styles.addButton}
+        disabled={readOnly || !data?.canCreate || busy} aria-haspopup="dialog" aria-expanded={Boolean(editor)}
+        aria-controls={`deadline-dialog-${roomId}`} aria-label={mobileRoom ? 'New deadline' : undefined} onClick={() => openEditor()}>
+        {mobileRoom ? <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
+            : <><AddIcon />{compact ? 'Deadline' : 'New deadline'}</>}
+    </button>;
+    return <section className={`${styles.panel} ${compact ? styles.compact : ''} ${global && !compact ? styles.globalPanel : ''} ${university ? styles.universityPanel : ''} ${mobileRoom ? styles.mobileRoom : ''}`} aria-label={university ? 'Course activity deadlines' : 'Deadlines'}>
         <div className={`${styles.heading} ${global && !compact && !university ? styles.pageHeading : ''}`}>
             <div>
                 {university ? <h2>Course activity</h2> : compact || embedded ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
-                {!compact && <p>{university ? 'Assignments, quizzes and what’s due next.' : global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
+                {mobileRoom ? zoneLink : !compact && <p>{university ? 'Assignments, quizzes and what’s due next.' : global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
             </div>
             {global && !compact && !university && <DeadlineIllustration />}
-            {!university && <div className={styles.headingActions}>
-                <button type="button" className={styles.addButton} disabled={readOnly || !data?.canCreate || busy}
-                    aria-haspopup="dialog" aria-expanded={Boolean(editor)} aria-controls={`deadline-dialog-${roomId}`}
-                    onClick={() => openEditor()}><AddIcon />{compact ? 'Deadline' : 'New deadline'}</button>
+            {mobileRoom && <Link className={styles.calendarIcon} to="/dashboard/calendar" aria-label="Open calendar">
+                <CalendarIcon />
+            </Link>}
+            {!university && !mobileRoom && <div className={styles.headingActions}>
+                {createButton}
                 {compact && onViewAll && <button type="button" className={styles.textButton}
                     onClick={onViewAll}>View all <span aria-hidden="true">→</span></button>}
             </div>}
@@ -192,8 +203,8 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
                 <option value="all">All sources</option><option value="moellim">University</option><option value="room">Rooms</option>
             </select></label>}
             {global && !university && source !== 'moellim' && <label className={styles.roomFilter}>Room<select value={selectedRoom} disabled={busy || loadingMore} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-            <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>
-            <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
+            {!mobileRoom && <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>}
+            {!mobileRoom && zoneLink}
         </div>}
         {global && completed && <p className={styles.statusNote}>{!university && 'Completed deadlines and past events appear here. '}Marking university work done in Compose does not submit it to your university.</p>}
 
@@ -249,6 +260,9 @@ export default function DeadlinesPanel({ roomId, compact = false, onViewAll, rea
         </div>
         {!compact && data?.nextOffset != null && <button type="button" className={styles.textButton}
             disabled={loadingMore || busy} onClick={more}>{loadingMore ? 'Loading…' : 'Load more deadlines'}</button>}
+        {mobileRoom && !readOnly && data?.canCreate && <div className={floating.floating} data-tab-swipe-ignore>
+            {createButton}
+        </div>}
     </section>;
 }
 
