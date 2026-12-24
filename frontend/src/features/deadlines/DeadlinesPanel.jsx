@@ -7,13 +7,24 @@ import styles from './Deadlines.module.css';
 import Modal from '../../components/Modal';
 import { DeadlineRowsLoading } from './DeadlineLoading';
 import AddIcon from '../../components/icons/AddIcon';
-import CalendarIcon from '../../components/icons/CalendarIcon';
 import floating from '../rooms/MobileRoomActions.module.css';
 import DeadlineIllustration from './DeadlineIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCard from './DeadlineCard';
 import DeadlineOptions from './DeadlineOptions';
 import countdownStyles from './DeadlineCountdown.module.css';
+
+function RoomCalendarLink() {
+    return <Link className={styles.calendarIcon} to="/dashboard/calendar" aria-label="Open calendar" title="Open calendar">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <rect x="3" y="4.5" width="18" height="17" rx="4" />
+            <path d="M7.5 2.5v4m9-4v4M3 9.5h18" />
+            <path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01" strokeWidth="2.1" />
+            <circle cx="16.5" cy="17.5" r="1.75" fill="currentColor" stroke="none" />
+        </svg>
+    </Link>;
+}
 
 export default function DeadlinesPanel({ roomId, mobileRoom = false, compact = false, onViewAll, readOnly = false, startCreating = false, embedded = false, university = false }) {
     const [params] = useSearchParams();
@@ -167,7 +178,6 @@ export default function DeadlinesPanel({ roomId, mobileRoom = false, compact = f
         };
     }).filter(({ state, row }) => completed || state !== 'past' || row.id === linked?.id);
     if (completed) visibleEntries.sort((a, b) => Number(a.state === 'past') - Number(b.state === 'past'));
-    const zoneLink = <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>;
     const createButton = <button type="button" className={mobileRoom ? floating.toggle : styles.addButton}
         disabled={readOnly || !data?.canCreate || busy} aria-haspopup="dialog" aria-expanded={Boolean(editor)}
         aria-controls={`deadline-dialog-${roomId}`} aria-label={mobileRoom ? 'New deadline' : undefined} onClick={() => openEditor()}>
@@ -179,14 +189,12 @@ export default function DeadlinesPanel({ roomId, mobileRoom = false, compact = f
         <div className={`${styles.heading} ${global && !compact && !university ? styles.pageHeading : ''}`}>
             <div>
                 {university ? <h2>Course activity</h2> : compact || embedded ? <h2>Deadlines</h2> : <h1>Deadlines</h1>}
-                {mobileRoom ? zoneLink : !compact && <p>{university ? 'Assignments, quizzes and what’s due next.' : global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
+                {!mobileRoom && !compact && <p>{university ? 'Assignments, quizzes and what’s due next.' : global ? 'Due dates from your rooms and university.' : 'These deadlines appear in each member’s personal calendar.'}</p>}
             </div>
             {global && !compact && !university && <DeadlineIllustration />}
-            {mobileRoom && <Link className={styles.calendarIcon} to="/dashboard/calendar" aria-label="Open calendar">
-                <CalendarIcon />
-            </Link>}
-            {!university && !mobileRoom && <div className={styles.headingActions}>
-                {createButton}
+            {!university && <div className={styles.headingActions}>
+                {!global && !compact && <RoomCalendarLink />}
+                {!mobileRoom && createButton}
                 {compact && onViewAll && <button type="button" className={styles.textButton}
                     onClick={onViewAll}>View all <span aria-hidden="true">→</span></button>}
             </div>}
@@ -203,8 +211,10 @@ export default function DeadlinesPanel({ roomId, mobileRoom = false, compact = f
                 <option value="all">All sources</option><option value="moellim">University</option><option value="room">Rooms</option>
             </select></label>}
             {global && !university && source !== 'moellim' && <label className={styles.roomFilter}>Room<select value={selectedRoom} disabled={busy || loadingMore} onChange={e => {setSelectedRoom(e.target.value); setEditor(null); setError('');}}><option value="">All rooms</option>{roomChoices.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-            {!mobileRoom && <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>}
-            {!mobileRoom && zoneLink}
+            {global && <>
+                <Link className={styles.calendarLink} to="/dashboard/calendar">Calendar</Link>
+                <Link className={styles.zone} to="/dashboard/settings" title="Change your display time zone">Times in {zone.replaceAll('_', ' ')}</Link>
+            </>}
         </div>}
         {global && completed && <p className={styles.statusNote}>{!university && 'Completed deadlines and past events appear here. '}Marking university work done in Compose does not submit it to your university.</p>}
 

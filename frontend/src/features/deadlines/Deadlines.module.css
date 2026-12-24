@@ -173,13 +173,13 @@
 .mobileRoom { padding:4px 0 8px; }
 .mobileRoom .heading { margin-bottom:12px; flex-wrap:nowrap; }
 .mobileRoom .heading h1 { font-size:26px; }
-.mobileRoom .zone { display:inline-block; width:auto; margin:0; font-size:12px; text-decoration:none; overflow-wrap:anywhere; }
 .calendarIcon {
     display:grid; place-items:center; flex:none; width:44px; height:44px;
+    border:1px solid var(--accent-border); touch-action:manipulation;
     border-radius:var(--radius-control); color:var(--accent-strong); background:var(--accent-soft);
 }
-.calendarIcon:is(:hover,:active) { background:var(--accent-hover); }
-.calendarIcon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+@media (hover:hover) { .calendarIcon:hover { border-color:var(--accent); background:var(--accent-hover); } }
+.calendarIcon:active { color:var(--text-on-accent); background:var(--action); border-color:var(--action); }
 .mobileRoom .toolbar { display:block; padding-bottom:12px; }
 .mobileRoom .tabs { width:100%; }
 .mobileRoom .tabs button { flex:1; min-height:40px; font-size:13px; }
