@@ -43,6 +43,18 @@
     text-transform:uppercase;
     letter-spacing:.05em;
 }
+/* Keep the date column aligned for both two- and three-digit day counts. */
+@container deadlines (326px < width <= 600px) {
+    .countdown { min-inline-size:9.5rem; }
+    .unit { flex-grow:1; }
+}
+@container deadlines (max-width:326px) {
+    .countdown { padding-inline:2px; }
+    .unit { min-inline-size:25px; padding-inline:1px; }
+    .unit:first-child { min-inline-size:34px; }
+    .unit b { font-size:1.0625rem; }
+    .unit small { font-size:.5rem; }
+}
 .dayCountdown {
     display:inline-flex;
     align-items:baseline;

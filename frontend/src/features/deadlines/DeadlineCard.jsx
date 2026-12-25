@@ -55,6 +55,7 @@ export default function DeadlineCard({ row, timing, state, daysRemaining, groupe
     const { provider, name } = deadlineSource(row);
     const canEdit = !readOnly && row.canEdit;
     const canComplete = !readOnly && row.canComplete && state !== 'past';
+    const showDueLabel = !row.dueDate && !grouped && (state === 'today' || state === 'tomorrow');
     const expandable = Boolean(row.description);
     const Card = expandable ? 'details' : 'div';
     const Summary = expandable ? 'summary' : 'div';
@@ -93,10 +94,11 @@ export default function DeadlineCard({ row, timing, state, daysRemaining, groupe
                     <span className={styles.schedule}>
                         <DeadlineCountdown remaining={timing.timestamp - now} state={state}
                             dateOnly={Boolean(row.dueDate)} daysRemaining={daysRemaining} />
-                        <span className={styles.dueDate}>
-                            {!row.dueDate && !grouped && (state === 'today' || state === 'tomorrow') && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
-                            <time className={styles.when} dateTime={row.dueDate || row.dueAt}><span>{timing.date}</span><span>{timing.time}</span></time>
-                        </span>
+                        <time className={styles.dueDate} dateTime={row.dueDate || row.dueAt}>
+                            <span className={styles.date}>{timing.date}</span>
+                            <span>{timing.time}</span>
+                            {showDueLabel && <span className={styles.dueLabel}>{deadlineLabels[state]}</span>}
+                        </time>
                     </span>
                 </Summary>
                 {expandable && <div className={styles.details}><p>{row.description}</p></div>}
