@@ -179,11 +179,10 @@
 .mobileRoom .heading h1 { font-size:26px; }
 .calendarIcon {
     display:grid; place-items:center; flex:none; width:44px; height:44px;
-    border:1px solid var(--accent-border); touch-action:manipulation;
-    border-radius:var(--radius-control); color:var(--accent-strong); background:var(--accent-soft);
+    border-radius:var(--radius-control); touch-action:manipulation;
 }
-@media (hover:hover) { .calendarIcon:hover { border-color:var(--accent); background:var(--accent-hover); } }
-.calendarIcon:active { color:var(--text-on-accent); background:var(--action); border-color:var(--action); }
+@media (hover:hover) { .calendarIcon:hover { background:var(--accent-hover); } }
+.calendarIcon:active { background:var(--accent-soft); }
 .mobileRoom .toolbar { display:block; padding-bottom:12px; }
 .mobileRoom .tabs { width:100%; }
 .mobileRoom .tabs button { flex:1; min-height:40px; font-size:13px; }

@@ -8,6 +8,7 @@ import Modal from '../../components/Modal';
 import { DeadlineRowsLoading } from './DeadlineLoading';
 import AddIcon from '../../components/icons/AddIcon';
 import floating from '../rooms/MobileRoomActions.module.css';
+import calendarIcon from './DeadlineCalendar.svg';
 import DeadlineIllustration from './DeadlineIllustration';
 import { deadlineDate, deadlineDay, deadlineDaysRemaining, deadlineLabels, deadlineState, useDeadlineClock } from './deadlinePresentation';
 import DeadlineCard from './DeadlineCard';
@@ -16,13 +17,7 @@ import countdownStyles from './DeadlineCountdown.module.css';
 
 function RoomCalendarLink() {
     return <Link className={styles.calendarIcon} to="/dashboard/calendar" aria-label="Open calendar" title="Open calendar">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-            <rect x="3" y="4.5" width="18" height="17" rx="4" />
-            <path d="M7.5 2.5v4m9-4v4M3 9.5h18" />
-            <path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01" strokeWidth="2.1" />
-            <circle cx="16.5" cy="17.5" r="1.75" fill="currentColor" stroke="none" />
-        </svg>
+        <img src={calendarIcon} width="32" height="32" alt="" />
     </Link>;
 }
 
