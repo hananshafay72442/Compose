@@ -12,6 +12,7 @@ export function selectedMentions(body, members) {
 }
 
 export function replyPreview(message) {
-  return message ? { id: message.id, senderName: message.senderName, body: (message.body || '').slice(0, 240),
+  return message ? { id: message.id, senderId: message.senderId, senderName: message.senderName, body: (message.body || '').slice(0, 240),
+    sourceTitle: !message.body && message.kind === 'share' ? message.source?.title : undefined,
     attachmentName: message.attachment?.name || message.attachmentName || null, deleted: Boolean(message.deleted) } : null;
 }

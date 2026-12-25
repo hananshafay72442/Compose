@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import MessageAvatar from './MessageAvatar';
 import MessageText from './MessageText';
 import ReplyPreview from './ReplyPreview';
 import { Link } from 'react-router';
-import LibraryIcon from '../../library/LibraryIcon';
+import LibraryIcon, { ResourcePicture } from '../../library/LibraryIcon';
 import { useAccount } from '../../account/AccountContext';
 import { formatEventTime } from '../../events/eventTime';
 
@@ -13,10 +13,12 @@ const shareDestinations = {
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export default function MessageItem({ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onShowReactions, selection, onSelect, selectionDisabled, idPrefix = 'message' }) {
+export default function MessageItem({ message, userId, grouped, onShowSeen, onOpenMenu, onDownload, onReply, onJump, onShowReactions, selection, onSelect, selectionDisabled, idPrefix = 'message' }) {
   const account = useAccount();
   const mine = message.senderId === userId;
-  const sent = new Date(message.createdAt);
+  const stamp = useMemo(() => <MessageStamp message={message} mine={mine} onShowSeen={selection ? null : onShowSeen} />,
+    [message, mine, onShowSeen, selection]);
+  const linked = message.kind === 'share' || message.source?.url;
   const { attachment } = message;
   const hold = useRef(null);
   const start = useRef(null);
@@ -41,7 +43,8 @@ export default function MessageItem({ message, userId, currentUserName, currentU
     }, 550);
   }
 
-  return <li id={`${idPrefix}-${message.id}`} className={`rm-message${mine ? ' rm-message--mine' : ''}${selection?.includes(message.id) ? ' rm-message--selected' : ''}`} tabIndex={0} aria-haspopup={selection ? undefined : 'menu'}
+  return <li data-unseen-id={!mine && !message.seenByMe ? message.id : undefined}
+    id={`${idPrefix}-${message.id}`} className={`rm-message${mine ? ' rm-message--mine' : ''}${grouped ? ' rm-message--grouped' : ''}${selection?.includes(message.id) ? ' rm-message--selected' : ''}`} tabIndex={0} aria-haspopup={selection ? undefined : 'menu'}
     onContextMenu={openMenu} onDoubleClick={event => {
       if (!selection && !event.target.closest('a, button')) onReply?.(message);
     }} onKeyDown={event => {
@@ -76,40 +79,60 @@ export default function MessageItem({ message, userId, currentUserName, currentU
       }
     }}>
     {selection && <input className="rm-select-message" type="checkbox" checked={selection.includes(message.id)}
-      disabled={selectionDisabled} onChange={() => onSelect(message)} aria-label={`Select message from ${message.senderName} at ${sent.toLocaleString()}`} />}
-    <MessageAvatar avatar={mine ? currentUserAvatar ?? message.senderAvatar : message.senderAvatar} name={message.senderName || (mine ? currentUserName : '')} />
+      disabled={selectionDisabled} onChange={() => onSelect(message)} aria-label={`Select message from ${message.senderName} at ${new Date(message.createdAt).toLocaleString()}`} />}
+    {!mine && (grouped ? <span className="rm-avatar-space" aria-hidden="true" />
+      : <MessageAvatar avatar={message.senderAvatar} name={message.senderName} />)}
     <div className="rm-message-content">
-      <div className="rm-message-meta">
-        <strong>{mine ? 'You' : message.senderName}</strong>
-        <time dateTime={message.createdAt} title={sent.toLocaleString()}>{timeFormat.format(sent)}</time>
-        {message.forwarded && <span className="rm-sent">Forwarded</span>}
-        {message.editedAt && <span className="rm-sent" title={new Date(message.editedAt).toLocaleString()}>Edited</span>}
-        {message.question && <span className="rm-sent">{message.resolved ? 'Resolved question' : 'Open question'}</span>}
-        {!selection && <button className="rm-message-actions" type="button" aria-label={`Message actions for ${mine ? 'your message' : message.senderName}`}
-          aria-haspopup="menu" onClick={event => {
-            const anchor = event.currentTarget;
-            const bounds = anchor.getBoundingClientRect();
-            onOpenMenu?.(message, anchor, bounds.right, bounds.bottom);
-          }}><span aria-hidden="true">⋯</span></button>}
-      </div>
+      {!selection && <button className="rm-message-actions" type="button" aria-label={`Message actions for ${mine ? 'your message' : message.senderName}`}
+        aria-haspopup="menu" onClick={event => {
+          const anchor = event.currentTarget;
+          const bounds = anchor.getBoundingClientRect();
+          onOpenMenu?.(message, anchor, bounds.right, bounds.bottom);
+        }}>
+        <LibraryIcon name="more" size={19} />
+      </button>}
       <div className="rm-bubble">
+        {!mine && !grouped && <strong className="rm-sender" data-tone={message.senderId % 5}>{message.senderName}</strong>}
+        {message.forwarded && <span className="rm-forwarded">
+          <LibraryIcon name="share" size={14} />Forwarded</span>}
+        {message.question && <span className="rm-question">{message.resolved ? 'Resolved question' : 'Open question'}</span>}
         <ReplyPreview reply={message.replyTo} onJump={onJump} />
         {attachment && <button type="button" className="rm-attachment" onClick={() => onDownload(attachment)}>
-          <span className="rm-file-type">{attachment.name.split('.').at(-1).toUpperCase()}</span>
-          <span><strong>{attachment.name}</strong><small>{formatBytes(attachment.size)} · Download</small></span>
+          <ResourcePicture resource={{ fileName: attachment.name }} />
+          <span><strong title={attachment.name}>{attachment.name}</strong><small>{formatBytes(attachment.size)} · Download</small></span>
+          <LibraryIcon name="download" size={18} />
         </button>}
-        <MessageText body={message.body} mentions={message.mentions} userId={userId} />
+        <MessageText body={message.body} mentions={message.mentions} userId={userId} footer={linked ? null : stamp} />
         {message.kind === 'share' ? message.source?.url ? <Link className="rm-share-card" to={message.source.url}>
           <span className="rm-share-icon"><LibraryIcon name={message.source.kind === 'resource' ? message.source.resourceKind || 'file' : message.source.kind} size={24} /></span>
           <span><small>{message.source.kind === 'video' ? `Video · Version ${message.source.version}` : message.source.kind === 'resource' ? 'Library resource' : message.source.kind}</small><strong>{message.source.title}</strong>
           {message.source.dueAt && <time dateTime={message.source.dueAt}>Due {formatEventTime(message.source.dueAt, account?.settings?.timezone)}</time>}<small>Open in {shareDestinations[message.source.kind] || 'room'}</small></span>
           <LibraryIcon name="chevron" size={16} /></Link> : <div className="rm-share-unavailable">This shared item is no longer available.</div>
           : message.source?.url && <Link className="rm-work-link" to={message.source.url}>Linked work · {message.source.title}</Link>}
+        {linked && stamp}
       </div>
       {Boolean(message.reactions?.length) && <ReactionBadge reactions={message.reactions}
         disabled={Boolean(selection)} onClick={() => onShowReactions(message.id)} />}
     </div>
   </li>;
+}
+
+function MessageStamp({ message, mine, onShowSeen }) {
+  const sent = new Date(message.createdAt);
+  const time = <time dateTime={message.createdAt} title={sent.toLocaleString()}>{timeFormat.format(sent)}</time>;
+  const status = message.seen ? 'Seen' : 'Sent';
+  return <span className="rm-stamp">
+    {message.editedAt && <span title={new Date(message.editedAt).toLocaleString()}>Edited</span>}
+    {mine && onShowSeen ? <button type="button" className="rm-receipt" aria-haspopup="dialog"
+      aria-label={`${status} · ${timeFormat.format(sent)} · Show who has seen this message`}
+      title={`${status} · Seen by`} onClick={() => onShowSeen(message.id)}>
+      {time}
+      <svg className={message.seen ? 'rm-ticks--seen' : ''} width="18" height="14" viewBox="0 0 22 16"
+        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {message.seen ? <path d="m1.5 8 4 4.2 9-9.5M9.5 10.5l1.7 1.7 9-9.5" /> : <path d="m4.5 8 4 4.2 9-9.5" />}
+      </svg>
+    </button> : time}
+  </span>;
 }
 
 function formatBytes(size) {

@@ -12,7 +12,7 @@ import MessageContextMenu from './components/MessageContextMenu';
 import PinnedMessages from './components/PinnedMessages';
 import { EditMessageDialog, ForwardMessageDialog, SearchMessagesDialog } from './components/ChatDialogs';
 import { useRoomMessages } from './hooks/useRoomMessages';
-import { useAccount } from '../account/AccountContext';
+import SeenByDialog from './components/SeenByDialog';
 import ReasonDialog from '../rooms/ReasonDialog';
 import './messaging.css';
 
@@ -22,8 +22,9 @@ export default function RoomMessaging({ room, group, members = [], groups = [], 
 
 function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo, groupInfoOpen, backTo, backLabel }) {
   const memberCountId = useId();
-  const account = useAccount();
+  const [seenId, setSeenId] = useState(null);
   const chat = useRoomMessages(room.id, group.id, room.userId, onWorkspaceChange, group.lastMessage?.id);
+  const seenMessage = seenId && chat.messages.find(message => message.id === seenId && message.senderId === room.userId);
   const [replyTo, setReplyTo] = useState(null);
   const [reactionId, setReactionId] = useState(null);
   const reactionMessage = reactionId && chat.messages.find(item => item.id === reactionId);
@@ -186,7 +187,7 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
       </div>}
       <div className="rm-wallpaper">
         <MessageList messages={chat.messages} pending={chat.pending} loading={chat.loading}
-          error={chat.error} userId={room.userId} currentUserName={account?.user?.name} currentUserAvatar={account?.user?.avatar}
+          error={chat.error} userId={room.userId} onSeen={chat.markSeen} onShowSeen={setSeenId}
           selection={selection} onSelect={toggleSelected} selectionDisabled={Boolean(batch)} jumpToId={focus} jumpRequest={jumpRequest}
           onRetry={chat.sendMessage} hasMore={chat.hasMore} loadingOlder={chat.loadingOlder} onLoadOlder={chat.loadOlder}
           canSend={canSend} onOpenMenu={openMenu} onDownload={chat.downloadFile}
@@ -200,9 +201,11 @@ function RoomChat({ room, group, members, groups, onWorkspaceChange, onGroupInfo
           onSend={(body, context) => chat.sendMessage(body, undefined, context)} onUpload={chat.uploadFile}
           scheduleRoot={`/rooms/${room.id}/groups/${group.id}/scheduled-messages`} onScheduled={() => setNotice('Message scheduled. Open the clock to manage it.')} />}
       </> : <p className="rm-read-only" role="status">{restriction}</p>}
+      {seenMessage && <SeenByDialog message={seenMessage} onClose={() => setSeenId(null)} />}
       {reactionMessage && <ReactionDetails message={reactionMessage} userId={room.userId}
         onReact={canInteract ? react : undefined} onClose={() => setReactionId(null)} />}
       {showMenu && <MessageContextMenu menu={menu} canDelete={!room.archived && (admin || menu.message.senderId === room.userId)}
+        onShowSeen={menu.message.senderId === room.userId ? setSeenId : undefined}
         canReport={!room.archived && menu.message.senderId !== room.userId}
         canReply={canInteract} onClose={closeMenu} onReply={reply}
         onPin={canInteract ? chat.pinMessage : undefined} pinning={chat.pinning}

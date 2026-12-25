@@ -50,7 +50,7 @@ class RoomMessage(db.Model):
         reply = None
         if quote and quote.room_id == self.room_id and quote.group_id == self.group_id:
             deleted = quote.deleted_at is not None or quote.review_status != "published"
-            reply = {'id': quote.id, 'senderName': quote.sender.name, 'deleted': deleted,
+            reply = {'id': quote.id, 'senderId': quote.sender_id, 'senderName': quote.sender.name, 'deleted': deleted,
                      'body': None if deleted else (quote.body or ('Shared item' if quote.kind == 'share' else ''))[:240],
                      'attachmentName': quote.attachment.original_name if not deleted and quote.attachment else None}
         return {
@@ -89,6 +89,14 @@ class MessageAttachmentChunk(db.Model):
     attachment_id: Mapped[int] = mapped_column(ForeignKey('message_attachments.id', ondelete='CASCADE'), primary_key=True)
     number: Mapped[int] = mapped_column(primary_key=True)
     data: Mapped[bytes] = mapped_column(LargeBinary().with_variant(mysql.MEDIUMBLOB(), 'mysql'))
+
+
+class MessageReceipt(db.Model):
+    __tablename__ = 'message_receipts'
+
+    message_id: Mapped[int] = mapped_column(ForeignKey('room_messages.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class MessageReaction(db.Model):

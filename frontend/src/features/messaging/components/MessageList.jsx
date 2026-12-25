@@ -1,15 +1,17 @@
 import { Fragment, useLayoutEffect, useRef } from "react";
 import MessageItem from "./MessageItem";
-import MessageAvatar from "./MessageAvatar";
+import { dayLabel, followsMessage } from "../messageTimeline";
+import { useVisibleMessages } from "../hooks/useVisibleMessages";
 import MessageText from "./MessageText";
 import ReplyPreview from "./ReplyPreview";
 import MessageHistoryLoading from "./MessageHistoryLoading";
 
 export default function MessageList({
-  messages, pending, loading, error, userId, currentUserName, currentUserAvatar, onRetry, canSend, onOpenMenu, onDownload, onReply, onJump, onShowReactions,
+  messages, pending, loading, error, userId, onSeen, onShowSeen, onRetry, canSend, onOpenMenu, onDownload, onReply, onJump, onShowReactions,
   hasMore, loadingOlder, onLoadOlder, selection, onSelect, selectionDisabled, jumpToId, jumpRequest,
 }) {
   const list = useRef(null);
+  useVisibleMessages(list, messages, error ? null : onSeen);
   const newestId = messages.at(-1)?.id;
   const oldestId = messages[0]?.id;
   const previous = useRef({ oldestId: null, oldestTop: 0, pending: 0 });
@@ -96,24 +98,23 @@ export default function MessageList({
           const previousDay = index ? new Date(messages[index - 1].createdAt).toDateString() : '';
           return <Fragment key={message.id}>
             {day.toDateString() !== previousDay && <li className="rm-message-day">
-              <time dateTime={message.createdAt}>{day.toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+              <time dateTime={message.createdAt}>{dayLabel(day)}</time>
             </li>}
-            <MessageItem {...{ message, userId, currentUserName, currentUserAvatar, onOpenMenu, onDownload, onReply, onJump, onShowReactions, selection, onSelect, selectionDisabled }} />
+            <MessageItem grouped={followsMessage(message, messages[index - 1])} {...{ message, userId, onShowSeen, onOpenMenu, onDownload, onReply, onJump, onShowReactions, selection, onSelect, selectionDisabled }} />
           </Fragment>;
         })}
         {pending.map(({ clientId, body, state, context = {}, error: sendError }) => (
           <li className="rm-message rm-message--mine" key={clientId}>
-            <MessageAvatar avatar={currentUserAvatar} name={currentUserName} />
             <div className="rm-message-content">
-              <div className="rm-message-meta">
-                <strong>You</strong>
-                <span>{state === "sending" ? "Sending…" : "Send failed"}</span>
-                {state === "failed" && canSend && (
-                  <button type="button" className="rm-text-button"
-                    onClick={() => onRetry(body, clientId)}>Retry</button>
-                )}
+              <div className="rm-bubble">
+                <ReplyPreview reply={context.replyTo} />
+                <MessageText body={body} mentions={context.mentions} userId={userId} />
+                <span className="rm-stamp" role="status">
+                  {state === "sending" ? "Sending…" : "Send failed"}
+                  {state === "failed" && canSend && <button type="button" className="rm-text-button"
+                    onClick={() => onRetry(body, clientId)}>Retry</button>}
+                </span>
               </div>
-              <div className="rm-bubble"><ReplyPreview reply={context.replyTo} /><MessageText body={body} mentions={context.mentions} userId={userId} /></div>
               {sendError && <small className="rm-send-error">{sendError}</small>}
             </div>
           </li>

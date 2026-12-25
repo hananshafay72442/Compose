@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { roomSocket } from '../../rooms/roomSocket';
 import { chatKey, forgetHistory, recentHistory, rememberHistory } from '../chatCache';
 import { messagingApi } from '../services/messagingApi';
@@ -131,6 +131,12 @@ export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
     }
     socket.on('disconnect', fallback);
     socket.on('connect_error', fallback);
+    socket.on('msg:seen', change => {
+      if (change.roomId !== roomId || change.groupId !== groupId) return;
+      const ids = new Set(change.messageIds);
+      setMessages(items => items.map(item => item.senderId === userId && ids.has(item.id)
+        ? { ...item, seen: true, seenVersion: (item.seenVersion ?? 0) + 1 } : item));
+    });
     socket.on('msg:changed', change => {
       if (change.roomId !== roomId || change.groupId !== groupId) return;
       if (!invalidationTimer) invalidationTimer = setTimeout(() => { invalidationTimer = null; refresh(); }, 150);
@@ -147,7 +153,18 @@ export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [api, roomId, groupId, setPending, key, cached]);
+  }, [api, roomId, groupId, userId, setPending, key, cached]);
+
+  const markSeen = useCallback(async messageIds => {
+    try {
+      await api.markSeen(messageIds);
+      if (!active.current) return;
+      const ids = new Set(messageIds);
+      setMessages(items => items.map(item => ids.has(item.id) ? { ...item, seenByMe: true } : item));
+    } catch {
+      // A later history sync retries visible messages. Never interrupt typing.
+    }
+  }, [api]);
 
   function addMessage(message) {
     revision.current += 1;
@@ -189,7 +206,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
     try {
       await api.remove(id, reason);
       onActivity?.();
-      const deletedQuote = reply => ({ ...reply, deleted: true, body: null, attachmentName: null });
+      const deletedQuote = reply => ({ ...reply, deleted: true, body: null, attachmentName: null, sourceTitle: null });
       setPending(items => items.filter(item => item.message?.id !== id).map(item => {
         let updated = item;
         if (item.message?.replyTo?.id === id) updated = { ...updated, message: { ...item.message, replyTo: deletedQuote(item.message.replyTo) } };
@@ -200,7 +217,7 @@ export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
         revision.current += 1;
         setPins(items => items.filter(pin => pin.id !== id));
         setMessages(items => items.filter(item => item.id !== id).map(item => item.replyTo?.id === id
-          ? { ...item, replyTo: { ...item.replyTo, deleted: true, body: null, attachmentName: null } } : item));
+          ? { ...item, replyTo: { ...item.replyTo, deleted: true, body: null, attachmentName: null, sourceTitle: null } } : item));
       }
     } catch (err) {
       if (reason) throw err;
@@ -254,15 +271,15 @@ export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
     }
   }
 
-  const visibleMessages = [...new Map([...pending.filter(item => item.state === 'sent').map(item => item.message), ...messages]
-    .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id);
+  const visibleMessages = useMemo(() => [...new Map([...pending.filter(item => item.state === 'sent').map(item => item.message), ...messages]
+    .map(message => [message.id, message])).values()].sort((a,b) => a.id-b.id), [pending, messages]);
   return { messages: visibleMessages, pending: pending.filter(item => item.state !== 'sent'), loading, error, actionError, actionNotice, uploading, hasMore, loadingOlder,
-    pins, pinning, pinMessage, clearActionError: () => setActionError(''),
+    pins, pinning, pinMessage, markSeen, clearActionError: () => setActionError(''),
     receiveMessage: addMessage, sendMessage, deleteMessage, reportMessage, uploadFile, downloadFile, loadOlder,
     replaceMessage(item) {
       revision.current += 1;
       if (item.body) setPins(items => items.map(pin => pin.id === item.id ? { ...pin, text: item.body.slice(0, 240) } : pin));
-      setMessages(current => current.map(message => message.id === item.id ? item : message));
+      setMessages(current => current.map(message => message.id === item.id ? { ...message, ...item } : message));
     } };
 }
 

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 import ReactionPicker from './ReactionPicker';
 
-export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onDelete, onReport, onQuestion, onLink, onEdit, onCopy, onReact, onForward, onSelect, onPin, pinned, pinning }) {
+export default function MessageContextMenu({ menu, canDelete, canReply, canReport, canManage, onClose, onReply, onShowSeen, onDelete, onReport, onQuestion, onLink, onEdit, onCopy, onReact, onForward, onSelect, onPin, pinned, pinning }) {
   const ref = useRef(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -50,6 +50,7 @@ export default function MessageContextMenu({ menu, canDelete, canReply, canRepor
     {onReact && <ReactionPicker onPick={emoji => { onReact(menu.message, emoji); onClose(); }} />}
     <div className="rm-message-menu" role="menu" aria-label="Message actions">
     <button type="button" role="menuitem" disabled={!canReply} onClick={() => { onReply(menu.message); onClose(); }}>Reply</button>
+    {onShowSeen && <button type="button" role="menuitem" onClick={() => { onShowSeen(menu.message.id); onClose(); }}>Seen by</button>}
     {onPin && <button type="button" role="menuitem" disabled={pinning}
       onClick={() => { onPin(menu.message.id, !pinned); onClose(); }}>{pinned ? 'Unpin message' : 'Pin message'}</button>}
     {onEdit && <button type="button" role="menuitem" onClick={() => { onEdit(menu.message); onClose(); }}>Edit</button>}

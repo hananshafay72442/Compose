@@ -7,11 +7,12 @@ from sqlalchemy.orm import joinedload
 
 from . import messaging_bp
 from .events import changed
+from .receipts import history_receipt, record_views, seen_by
 from .file_rules import MAX_FILE_BYTES, discard_file, download_attachment, save_file_message, upload_directory
 from .services import MessagingError, message_context, message_query, published_messages, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
-from ..rooms.work_sources import resolve_source, resolve_sources, validate_source
+from ..rooms.work_sources import resolve_sources, validate_source
 from ..extensions import db
 from ..models import RoomMember, RoomReport, User
 from ..models.messaging import MessageAttachment, MessageReaction, RoomMessage, utc_now
@@ -92,18 +93,50 @@ def pin_message(room_id, group_id, message_id):
 @messaging_bp.get(ROOT)
 def history(room_id, group_id):
     room, member, _, _ = require_group(room_id, group_id)
-    query = message_query(room_id, group_id)
+    query = message_query(room_id, group_id).add_columns(history_receipt(room_id, member.user_id))
     before = request.args.get("before")
     if before is not None:
         if len(before) > 10 or not before.isascii() or not before.isdigit() or not 0 < int(before) <= 2147483647:
             raise MessagingError("Invalid history cursor.")
         query = query.where(RoomMessage.id < int(before))
-    rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(51)).all()
-    sources = resolve_sources(room, (row.work_source for row in rows[:50]))
-    result = {"messages": [discussion_data(room, row, member.user_id, sources) for row in reversed(rows[:50])], "hasMore": len(rows) > 50}
+    rows = db.session.execute(query.order_by(RoomMessage.id.desc()).limit(51)).all()
+    sources = discussion_sources(room, (row for row, _ in rows[:50]))
+    messages = []
+    for row, seen in reversed(rows[:50]):
+        item = discussion_data(room, row, member.user_id, sources)
+        item['seen' if row.sender_id == member.user_id else 'seenByMe'] = bool(seen)
+        messages.append(item)
+    result = {"messages": messages, "hasMore": len(rows) > 50}
     if before is None:
         result['pins'] = pin_previews(room, group_id)
     return result
+
+
+@messaging_bp.put(ROOT + "/seen")
+def mark_seen(room_id, group_id):
+    # Reading an admin-only chat is allowed. Receipts need no room-wide write lock.
+    _, member, _, _ = require_group(room_id, group_id, allow_archived=True, lock=False)
+    record_views(room_id, group_id, member.user_id, payload().get('messageIds'))
+    return {'ok': True}
+
+
+@messaging_bp.get(ROOT + "/<int:message_id>/seen")
+def message_readers(room_id, group_id, message_id):
+    _, member, _, _ = require_group(room_id, group_id)
+    return {'readers': seen_by(room_id, group_id, member.user_id, message_id)}
+
+
+def discussion_sources(room, rows):
+    # Resolve shared titles for the page and its replies together, including
+    # quotes of older messages outside the loaded history.
+    sources = []
+    for row in rows:
+        sources.append(row.work_source)
+        quote = row.reply_to
+        if (quote and quote.kind == 'share' and not quote.body and quote.room_id == room.id
+                and quote.group_id == row.group_id and not quote.deleted_at and quote.review_status == 'published'):
+            sources.append(quote.work_source)
+    return resolve_sources(room, sources)
 
 
 def discussion_data(room, row, user_id, sources=None):
@@ -113,11 +146,16 @@ def discussion_data(room, row, user_id, sources=None):
         item['count'] += 1
         item['mine'] |= reaction.user_id == user_id
     if sources is None:
-        source = resolve_source(room, row.work_source)
-    else:
-        source = sources.get((row.work_source['kind'], row.work_source['id'])) if row.work_source else None
-    return {**row.to_dict(), "source": source,
-            "reactions": list(reactions.values())}
+        sources = discussion_sources(room, [row])
+    source = sources.get((row.work_source['kind'], row.work_source['id'])) if row.work_source else None
+    data = row.to_dict()
+    reply = data['replyTo']
+    if reply and not reply['deleted'] and row.reply_to.kind == 'share' and not row.reply_to.body:
+        ref = row.reply_to.work_source
+        shared = sources.get((ref['kind'], ref['id'])) if ref else None
+        if shared:
+            reply['sourceTitle'] = shared['title']
+    return {**data, "source": source, "reactions": list(reactions.values())}
 
 
 @messaging_bp.get(ROOT + "/<int:message_id>")
@@ -142,7 +180,7 @@ def search_messages(room_id, group_id):
         raise MessagingError('Enter between 2 and 100 characters.')
     query = message_query(room_id, group_id).where(RoomMessage.body.icontains(term, autoescape=True))
     rows = db.session.scalars(query.order_by(RoomMessage.id.desc()).limit(25)).all()
-    sources = resolve_sources(room, (row.work_source for row in rows))
+    sources = discussion_sources(room, rows)
     return {'messages': [discussion_data(room, row, member.user_id, sources) for row in rows]}
 
 

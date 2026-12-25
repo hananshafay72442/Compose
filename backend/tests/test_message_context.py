@@ -42,6 +42,22 @@ class MessageContextTest(unittest.TestCase):
         self.assertEqual(saved['replyTo'], row['replyTo'])
         self.assertEqual(saved['mentions'], row['mentions'])
 
+    def test_shared_reply_title_respects_current_source_visibility(self):
+        share = self.write(self.root + '/share', {
+            'clientId': str(uuid4()), 'create': {'kind': 'announcement', 'title': 'Writing notes',
+                                                 'announcement': 'Read before class.'}
+        }).json
+        reply = self.message('Thanks!', replyToId=share['id']).json
+        history = self.client.get(self.root).json['messages']
+        self.assertEqual(history[-1]['replyTo']['sourceTitle'], 'Writing notes')
+        self.assertEqual(history[-1]['replyTo']['senderId'], 1)
+        from app.models import Announcements
+        db.session.delete(db.session.get(Announcements, share['source']['id']))
+        db.session.commit()
+        result = self.client.get(self.root + '/' + str(reply['id'])).json
+        self.assertNotIn('sourceTitle', result['replyTo'])
+        self.assertNotIn('Writing notes', str(result))
+
     def test_reply_cannot_reference_another_group_or_room(self):
         group = self.write(self.base+'/groups', {'name': 'Other'}).json
         other_root = f'/api/rooms/{self.room_id}/groups/{group["id"]}/messages'

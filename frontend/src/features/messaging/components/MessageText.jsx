@@ -23,7 +23,7 @@ function mentionText(text, mentions, userId) {
   return parts;
 }
 
-const MessageText = memo(function MessageText({ body = '', mentions = [], userId }) {
+const MessageText = memo(function MessageText({ body = '', mentions = [], userId, footer }) {
   const blocks = useMemo(() => parseMessage(body), [body]);
   function inline(nodes) {
     return nodes.map((node, key) => {
@@ -48,9 +48,14 @@ const MessageText = memo(function MessageText({ body = '', mentions = [], userId
         </li>)}</List>;
       }
       const Tag = node.type === 'heading' ? `h${node.level}` : 'p';
-      return <Tag key={key}>{inline(node.children)}</Tag>;
+      const lastParagraph = nodes === blocks && key === blocks.length - 1 && Tag === 'p';
+      return <Tag key={key}>{inline(node.children)}{lastParagraph && footer}</Tag>;
     });
   }
-  return blocks.length ? <div className="rm-message-text">{render(blocks)}</div> : null;
+  if (!blocks.length) return footer ?? null;
+  return <div className="rm-message-text">
+    {render(blocks)}
+    {blocks.at(-1).type !== 'paragraph' && footer}
+  </div>;
 });
 export default MessageText;

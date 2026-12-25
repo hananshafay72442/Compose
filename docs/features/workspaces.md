@@ -14,6 +14,8 @@ Users create rooms or join by invitation. Room owners manage ownership and admin
 
 Messages support replies, editing within the allowed window, reactions, forwarding, scheduling, mentions and file attachments. Room announcements and deadline cards surface important updates. Global Search (Ctrl+K or Cmd+K) searches eligible content across your rooms. Scheduled sends recheck permissions. Socket notifications tell clients to refresh authorized data; they do not replace API access checks.
 
+One check means the message was sent. Two blue checks mean at least one other current room member has seen it. Tap the time or checks on a message you sent, or choose **Seen by** from its menu, to see readers and first-view times. Only the sender can open this list. A view is recorded when the message stays visible in a focused chat. Opening a notification or loading older history alone does not count. Views before this feature was enabled cannot be recovered.
+
 Uploads are limited to 10 MiB and the room quota. Supported types are PDF, Office documents, PNG/JPEG images and TXT/CSV. New chat files are stored transactionally in database chunks. Legacy local files remain downloadable only where the actual files still exist. Missing files from old ephemeral containers cannot be reconstructed from metadata.
 
 Both upload paths check format signatures or Office ZIP structure, size and text content as applicable. Office macro-enabled ZIP content is rejected. These are format checks, not an antivirus guarantee. Downloads use attachment disposition and `nosniff`.

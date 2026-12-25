@@ -43,10 +43,10 @@ def require_admin(role):
         raise RoomAccessError("Only room admins can change these settings.", 403)
 
 
-def require_group(room_id, group_id, *, writing=False, uploading=False, allow_archived=False):
+def require_group(room_id, group_id, *, writing=False, uploading=False, allow_archived=False, lock=True):
     if any(type(value) is not int or not 0 < value <= 2147483647 for value in (room_id, group_id)):
         raise RoomAccessError("Group not found.", 404)
-    room, member, role = require_room(room_id=room_id, allow_archived=allow_archived)
+    room, member, role = require_room(room_id=room_id, allow_archived=allow_archived, lock=lock)
     group = db.session.get(RoomGroup, group_id)
     if group is None or group.room_id != room.id:
         raise RoomAccessError("Group not found.", 404)
