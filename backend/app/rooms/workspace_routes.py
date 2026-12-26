@@ -12,7 +12,8 @@ from .settings import mode, permission_updates
 from .moderation_services import reason_text, record_action
 from ..extensions import db, socketio
 from ..messaging.events import changed, room_changed
-from ..models import Room, RoomGroup, RoomMember, User
+from ..models import RoomGroup, RoomMember, User
+from .work_sources import resolve_sources
 from ..models.messaging import MessageAttachment, RoomMessage
 
 
@@ -27,28 +28,36 @@ def group_data(group, *, is_general=False):
             "messagingMode": "all" if is_general else group.messaging_mode}
 
 
-def conversation_previews(room_id):
-    from .work_sources import resolve_source
-    room = db.session.get(Room, room_id)
-    def shared_title(message):
-        linked = resolve_source(room, message.work_source) if message.kind == 'share' else None
-        return f"Shared {linked['kind']}: {linked['title']}" if linked else 'Shared item unavailable' if message.kind == 'share' else ''
+def conversation_previews(room):
+    room_id = room.id
     latest = select(func.max(RoomMessage.id)).where(
         RoomMessage.room_id == room_id, RoomMessage.deleted_at.is_(None),
         RoomMessage.review_status == "published",
     ).group_by(RoomMessage.group_id)
     rows = db.session.execute(select(
-        RoomMessage, User.name, MessageAttachment.original_name
+        RoomMessage.group_id, RoomMessage.id, RoomMessage.sender_id, RoomMessage.body,
+        RoomMessage.kind, RoomMessage.work_source, RoomMessage.created_at,
+        User.name, MessageAttachment.original_name
     ).join(User, User.id == RoomMessage.sender_id).outerjoin(
         MessageAttachment, MessageAttachment.message_id == RoomMessage.id
-    ).where(RoomMessage.id.in_(latest)))
+    ).where(RoomMessage.id.in_(latest))).all()
+    sources = resolve_sources(room, (row.work_source for row in rows
+                                      if row.kind == 'share' and not row.body and not row.original_name))
+
+    def shared_title(message):
+        if message.kind != 'share':
+            return ''
+        ref = message.work_source
+        linked = sources.get((ref['kind'], ref['id'])) if ref else None
+        return f"Shared {linked['kind']}: {linked['title']}" if linked else 'Shared item unavailable'
+
     return {
         message.group_id: {
-            "id": message.id, "senderId": message.sender_id, "senderName": sender,
-            "text": " ".join((message.body or attachment or shared_title(message)).split())[:140],
+            "id": message.id, "senderId": message.sender_id, "senderName": message.name,
+            "text": " ".join((message.body or message.original_name or shared_title(message)).split())[:140],
             "createdAt": message.created_at.isoformat() + "Z",
         }
-        for message, sender, attachment in rows
+        for message in rows
     }
 
 
@@ -70,7 +79,7 @@ def workspace(token):
     room, member, role = require_room(token=token)
     groups = db.session.scalars(select(RoomGroup).where(
         RoomGroup.room_id == room.id).order_by(RoomGroup.id)).all()
-    previews = conversation_previews(room.id)
+    previews = conversation_previews(room)
     access = access_state(room, member)
     profile = profile_capabilities(room, access)
     suspended = is_suspended(room, member, role, state=access)
@@ -80,7 +89,7 @@ def workspace(token):
         RoomMember.room_id == room.id).order_by(User.name, User.id)).all()
     from .meetings import meeting_status
 
-    return {"room": room_data(room, member.user_id, workspace=True),
+    return {"room": room_data(room, member.user_id, workspace=True, member_count=len(members)),
             "meeting": meeting_status(room, member, role),
             "groups": [{**group_data(group, is_general=index == 0), "lastMessage": previews.get(group.id),
                         "canSend": not room.archived_at and not suspended and

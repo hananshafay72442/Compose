@@ -2,9 +2,8 @@ import json
 import re
 from codecs import BOM_UTF8, BOM_UTF16_BE, BOM_UTF16_LE
 from io import BytesIO
-from tempfile import SpooledTemporaryFile
 from urllib.parse import urlsplit
-from flask import request, send_file
+from flask import current_app, request, send_file
 from sqlalchemy import select, or_, func, cast, String
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
@@ -15,6 +14,7 @@ from .permission_policy import is_suspended, room_permission
 from .moderation_services import record_action, reason_text, storage_used
 from .work_sources import validate_source, resolve_source, resolve_sources
 from ..extensions import db, socketio
+from ..file_cache import open_upload
 from ..contributions import credit
 from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, User
 from ..models.library import library_name_key
@@ -312,23 +312,46 @@ def delete_resource(token,rid):
     db.session.commit()
     return {'ok':True}
 
+
+def resource_key(row):
+    # Editing code creates a new ResourceFile. Include the resource creation
+    # timestamp because SQLite can reuse numeric IDs after a deletion.
+    return ('library', row.room_id, row.id, row.created_at, row.file_id, row.size_bytes)
+
+
+def open_resource(row):
+    query = select(ResourceChunk.data).where(ResourceChunk.file_id == row.file_id).order_by(ResourceChunk.number)
+    return open_upload(resource_key(row), row.size_bytes, query, RoomAccessError('File is incomplete.', 503))
+
+
 def read_code_bytes(row, limit):
-    data = bytearray()
-    chunks = db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id == row.file_id)
-                                .order_by(ResourceChunk.number).execution_options(yield_per=1))
+    def load_prefix(stream):
+        # Bound SQL output too. Closing a streaming cursor may drain the entire
+        # result. Older files may use smaller chunks than the preview limit.
+        number = -1
+        while stream.tell() < limit:
+            part = db.session.execute(select(ResourceChunk.number,
+                func.substr(ResourceChunk.data, 1, limit - stream.tell())).where(
+                    ResourceChunk.file_id == row.file_id, ResourceChunk.number > number
+                ).order_by(ResourceChunk.number).limit(1)).first()
+            if part is None:
+                raise RoomAccessError('File is incomplete.', 503)
+            number, chunk = part
+            stream.write(chunk)
+
+    if limit == row.size_bytes:
+        reader = open_resource(row)
+    else:
+        key = resource_key(row)
+        reader = current_app.extensions['upload_cache'].open(
+            ('preview', key, limit), limit, load_prefix, full_key=key)
     try:
-        for chunk in chunks:
-            data.extend(chunk[:limit - len(data)])
-            if len(data) == limit:
-                break
+        return reader.read(limit)
     finally:
-        chunks.close()
-    if len(data) != limit:
-        raise RoomAccessError('File is incomplete.', 503)
-    return bytes(data)
+        reader.close()
 
 
-def code_preview(row, can_edit, *, full=False):
+def code_preview(row, can_edit, *, full=False, saved_bytes=None):
     extension = library_code_extension(row)
     if not extension:
         raise RoomAccessError('Code preview not available.', 404)
@@ -338,7 +361,8 @@ def code_preview(row, can_edit, *, full=False):
     limit = row.size_bytes if full else min(row.size_bytes, CODE_PREVIEW_BYTES)
     truncated = row.size_bytes > limit
     try:
-        source = decode_upload_text(read_code_bytes(row, limit), final=not truncated)
+        data = read_code_bytes(row, limit) if saved_bytes is None else saved_bytes[:limit]
+        source = decode_upload_text(data, final=not truncated)
     except UnicodeError as error:
         raise RoomAccessError('The file could not be read as text.', 422) from error
 
@@ -395,7 +419,7 @@ def save_code(token, rid):
     except ValueError as error:
         raise RoomAccessError(str(error), 413 if isinstance(error, UploadTooLarge) else 400) from error
     if data == original:
-        return code_preview(row, True)
+        return code_preview(row, True, saved_bytes=original)
 
     if room.upload_limit_bytes is not None:
         used = storage_used(room.id)
@@ -417,7 +441,7 @@ def save_code(token, rid):
     db.session.flush()
     from .library_storage import collect_unused_files
     collect_unused_files(room.id)
-    result = code_preview(row, True)
+    result = code_preview(row, True, saved_bytes=data)
     db.session.commit()
     socketio.emit('room:changed', {'area': 'library'}, to=f'workspace:{room.id}')
     return result
@@ -435,23 +459,11 @@ def resource_file(token,rid):
     preview = preview_mode == '1'
     if preview and not is_library_pdf(row):
         raise RoomAccessError('PDF preview not available.', 404)
-    # Keep at most 1 MiB in the spool; release the DB cursor before serving a slow client.
-    data=SpooledTemporaryFile(max_size=1024*1024,mode='w+b')
-    try:
-        chunks=db.session.scalars(select(ResourceChunk.data).where(ResourceChunk.file_id==row.file_id).order_by(ResourceChunk.number).execution_options(yield_per=1))
-        try:
-            for chunk in chunks: data.write(chunk)
-        finally: chunks.close()
-        if data.tell()!=row.size_bytes: raise RoomAccessError('File is incomplete.',503)
-        size=row.size_bytes
-        filename,mime=row.file_name,row.mime_type
-        data.seek(0)
-        response=send_file(data,as_attachment=not preview,download_name=filename,mimetype=mime,conditional=False)
-        response.content_length=size
-        response.headers['Cache-Control']='private, no-store'
-        response.headers['X-Content-Type-Options']='nosniff'
-        response.call_on_close(data.close)
-        return response
-    except BaseException:
-        data.close()
-        raise
+    data = open_resource(row)
+    response = send_file(data, as_attachment=not preview, download_name=row.file_name,
+                         mimetype=row.mime_type, conditional=False)
+    response.content_length = row.size_bytes
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.call_on_close(data.close)
+    return response

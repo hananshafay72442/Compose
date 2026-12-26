@@ -58,7 +58,8 @@ def pinned_query(room_id, group_id):
 
 def pin_previews(room, group_id):
     rows = db.session.scalars(pinned_query(room.id, group_id).options(
-        joinedload(RoomMessage.sender), joinedload(RoomMessage.attachment))).all()
+        joinedload(RoomMessage.sender).load_only(User.name),
+        joinedload(RoomMessage.attachment).load_only(MessageAttachment.original_name))).all()
     sources = resolve_sources(room, (row.work_source for row in rows if row.kind == 'share'))
     previews = []
     for row in rows:
@@ -253,10 +254,9 @@ def forward_message(room_id, group_id, message_id):
         raise MessagingError('Choose a text message or shared item to forward.')
     data = payload()
     target = data.get('groupId')
-    _, member, _, _ = require_group(room_id, target, writing=True)
+    room, member, role, _ = require_group(room_id, target, writing=True)
     if row.kind == 'share':
         from .sharing import save_share
-        room, _, role, _ = require_group(room_id, target, writing=True)
         message = save_share(room, target, member, role, {**data, 'source': row.work_source, 'body': row.body}, forwarded=True)
     else:
         message = save_text(room_id, target, member.user_id, row.body, data.get('clientId'), forwarded=True)

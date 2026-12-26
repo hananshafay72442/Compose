@@ -6,6 +6,27 @@ from ..models import Announcements, MessageAttachment, Note, Recording, RoomDead
 from .permissions import RoomAccessError
 
 
+# Keep source references small even when the underlying note or announcement is large.
+def source_columns(query, kind):
+    if kind == 'file':
+        return query.options(
+            load_only(MessageAttachment.message_id, MessageAttachment.original_name),
+            joinedload(MessageAttachment.message).load_only(RoomMessage.group_id))
+    columns = {
+        'message': (RoomMessage.group_id, RoomMessage.body),
+        'document': (RoomDocument.title,),
+        'resource': (Resource.title, Resource.kind, Resource.file_name, Resource.size_bytes),
+        'folder': (ResourceFolder.name,),
+        'video': (Recording.title, Recording.version),
+        'video-note': (Note.recording_id, Note.title),
+        'announcement': (Announcements.title,),
+        'task': (RoomTask.title,),
+        'deadline': (RoomDeadline.title, RoomDeadline.due_at, RoomDeadline.completed_at, RoomDeadline.is_event),
+        'pin': (VisualPin.content,),
+    }
+    return query.options(load_only(*columns[kind]))
+
+
 def work_query(room, kind):
     if kind == "message":
         model = RoomMessage
@@ -29,14 +50,7 @@ def work_query(room, kind):
         if model is None:
             return None
         query = select(model).where(model.room_id == room.id)
-    if kind == 'document':
-        query = query.options(load_only(RoomDocument.id,RoomDocument.title))
-    if kind == 'resource':
-        query = query.options(load_only(Resource.id, Resource.title, Resource.kind,
-                                       Resource.file_name, Resource.size_bytes))
-    if kind == 'file':
-        query = query.options(joinedload(MessageAttachment.message).load_only(RoomMessage.group_id))
-    return model, query
+    return model, source_columns(query, kind)
 
 
 def available_work(room, kind, item_id=None):

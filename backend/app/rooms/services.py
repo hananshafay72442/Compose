@@ -9,10 +9,11 @@ from ..models import Room, RoomMember, RoomGroup, User
 from .permission_policy import CAPABILITIES, access_state, is_suspended, profile_capabilities, room_permission
 
 
-def room_data(room, user_id, *, workspace=False):
-    member_count = db.session.scalar(
-        select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)
-    )
+def room_data(room, user_id, *, workspace=False, member_count=None):
+    if member_count is None:
+        member_count = db.session.scalar(
+            select(func.count()).select_from(RoomMember).where(RoomMember.room_id == room.id)
+        )
     data = {
         "token": room.token,
         "roomName": room.room_name,

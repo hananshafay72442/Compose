@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from flask import Flask, session
+from flask import Flask, request, session
 from .extensions import db, csrf, migrate, socketio
 
 
@@ -19,6 +19,8 @@ def create_app(config_class=None):
 
     from .auth_limits import install_body_limits, install as install_auth_limits
     install_body_limits(app)
+    from .file_cache import FileCache
+    app.extensions['upload_cache'] = FileCache()
     db.init_app(app)
     csrf.init_app(app)
     install_auth_limits(app)
@@ -36,8 +38,12 @@ def create_app(config_class=None):
 
     @app.before_request
     def validate_session_version():
-        if session.get("user_id") and session_user() is None:
-            session.clear()
+        if session.get("user_id"):
+            # Keep a strong reference in this request only. SQLAlchemy's identity
+            # map can otherwise discard the user and repeat the same SELECT.
+            request.session_user = session_user()
+            if request.session_user is None:
+                session.clear()
 
     from .performance_limits import install as install_performance_limits
     install_performance_limits(app)

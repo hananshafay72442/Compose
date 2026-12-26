@@ -2,13 +2,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from flask import current_app, send_from_directory, send_file
-from tempfile import SpooledTemporaryFile
 from sqlalchemy import select
 from ..upload_validation import validate_upload, UploadTooLarge
 from ..upload_storage import store_chunks
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
+from ..file_cache import open_upload
 from ..models.messaging import MessageAttachment, MessageAttachmentChunk, RoomMessage
 from .services import MessagingError
 from ..notifications.room_alerts import invalidate, message_alerts
@@ -34,35 +34,23 @@ def upload_directory():
 
 
 def download_attachment(attachment):
-    data = SpooledTemporaryFile(max_size=1024*1024, mode='w+b')
-    try:
-        rows = db.session.scalars(select(MessageAttachmentChunk.data).where(
-            MessageAttachmentChunk.attachment_id == attachment.id).order_by(
-            MessageAttachmentChunk.number).execution_options(yield_per=1))
-        try:
-            for chunk in rows:
-                data.write(chunk)
-        finally:
-            rows.close()
-        if data.tell() == 0:
-            data.close()
-            # Existing local attachments remain readable wherever their files still exist.
-            response = send_from_directory(upload_directory().resolve(), attachment.stored_name,
-                as_attachment=True, download_name=attachment.original_name, mimetype=attachment.mime_type)
-        else:
-            if data.tell() != attachment.size_bytes:
-                raise MessagingError('Attachment storage is incomplete.', 503)
-            data.seek(0)
-            response = send_file(data, as_attachment=True, download_name=attachment.original_name,
-                                 mimetype=attachment.mime_type, conditional=False)
-            response.content_length = attachment.size_bytes
-            response.call_on_close(data.close)
-        response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['Cache-Control'] = 'private, no-store'
-        return response
-    except BaseException:
-        data.close()
-        raise
+    chunks = select(MessageAttachmentChunk.data).where(
+        MessageAttachmentChunk.attachment_id == attachment.id).order_by(MessageAttachmentChunk.number)
+    key = ('chat', attachment.id, attachment.stored_name, attachment.size_bytes)
+    data = open_upload(key, attachment.size_bytes, chunks,
+                       MessagingError('Attachment storage is incomplete.', 503), legacy=True)
+    if data is None:
+        # Existing local attachments remain readable wherever their files still exist.
+        response = send_from_directory(upload_directory().resolve(), attachment.stored_name,
+            as_attachment=True, download_name=attachment.original_name, mimetype=attachment.mime_type)
+    else:
+        response = send_file(data, as_attachment=True, download_name=attachment.original_name,
+                             mimetype=attachment.mime_type, conditional=False)
+        response.content_length = attachment.size_bytes
+        response.call_on_close(data.close)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 
 def discard_stored_file(stored_name):

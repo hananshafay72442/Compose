@@ -157,3 +157,36 @@ class QueryScalingTest(unittest.TestCase):
                        '/activity?before=999999999999999999999999999999',
                        '/search?author=-1', '/search?to=9999-12-31'):
             self.assertEqual(self.client.get(self.base + suffix).status_code, 400)
+
+    def test_workspace_batches_shared_previews_and_reuses_members(self):
+        from app.models import RoomGroup
+        groups = [RoomGroup(room_id=self.room_id, name=f'Group {i}') for i in range(6)]
+        notes = [Resource(room_id=self.room_id, author_id=1, title=f'Note {i}',
+                          kind='note', content='x' * 10000) for i in range(6)]
+        db.session.add_all(groups + notes)
+        db.session.flush()
+        for group, note in zip(groups, notes):
+            db.session.add(RoomMessage(room_id=self.room_id, group_id=group.id, sender_id=1,
+                                       kind='share', work_source={'kind': 'resource', 'id': note.id}))
+        db.session.commit()
+        db.session.remove()
+        statements = []
+
+        def capture(conn, cursor, statement, params, context, many):
+            statements.append(statement)
+
+        event.listen(db.engine, 'before_cursor_execute', capture)
+        try:
+            response = self.client.get(self.base + '/workspace')
+            self.assertEqual(response.status_code, 200)
+            data = response.json
+            self.assertEqual(data['room']['memberCount'], len(data['members']))
+            self.assertEqual([g['lastMessage']['text'] for g in data['groups'][1:]],
+                             [f'Shared resource: Note {i}' for i in range(6)])
+            sources = [sql for sql in statements if 'FROM room_resources' in sql]
+            self.assertEqual(len(sources), 1)
+            self.assertNotIn('room_resources.content', sources[0])
+            self.assertFalse(any('count(' in sql and 'FROM room_members' in sql for sql in statements))
+            self.assertEqual(sum('FROM users' in sql and 'users.password_hash' in sql for sql in statements), 1)
+        finally:
+            event.remove(db.engine, 'before_cursor_execute', capture)

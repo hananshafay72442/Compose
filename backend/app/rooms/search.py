@@ -1,10 +1,9 @@
 from datetime import datetime,timedelta
 from sqlalchemy import select,or_,cast,String
-from sqlalchemy.orm import joinedload,load_only
 from flask import request
 from . import rooms_bp
 from .permissions import require_room, RoomAccessError
-from .work_sources import source_data, resolve_sources
+from .work_sources import source_columns, source_data, resolve_sources
 from ..extensions import db
 from ..models import Resource,ResourceFolder,RoomMessage,RoomGroup,RoomTask,RoomDeadline,Note,Recording,Announcements,MessageAttachment,RoomAudit,User,RoomDocument
 
@@ -63,8 +62,7 @@ def search(token):
         ids=[r[2] for r in page if r[1]==name]
         # Retain the original room/published visibility constraints when hydrating.
         query=next(s[2] for s in specs if s[0]==name).where(model.id.in_(ids))
-        if name=='file': query=query.options(joinedload(MessageAttachment.message).load_only(RoomMessage.group_id))
-        if name=='document': query=query.options(load_only(RoomDocument.id,RoomDocument.title))
+        query = source_columns(query, name)
         loaded.update(((name,row.id),row) for row in db.session.scalars(query))
     items=[]
     for created,name,rid,author_id in page:

@@ -36,6 +36,13 @@ def find(room,did):
     if not doc or doc.room_id!=room.id: raise RoomAccessError('Document not found.',404)
     return doc
 
+def check_document(room, did):
+    # Presence, ticket and checkpoint requests only need to verify room ownership.
+    if db.session.scalar(select(RoomDocument.id).where(
+            RoomDocument.id == did, RoomDocument.room_id == room.id)) is None:
+        raise RoomAccessError('Document not found.', 404)
+
+
 def check_revision(value,expected):
     if type(value) is not int or value!=expected:
         raise RoomAccessError('Someone changed this content. Review the latest version before saving.',409)
@@ -45,13 +52,13 @@ def info(doc):
 
 def details(doc,room):
     since=utc_now()-timedelta(seconds=45)
-    active=db.session.execute(select(DocumentPresence,User).join(User,User.id==DocumentPresence.user_id)
+    active=db.session.execute(select(User.id, User.name).select_from(DocumentPresence).join(User,User.id==DocumentPresence.user_id)
         .join(RoomMember,(RoomMember.room_id==room.id)&(RoomMember.user_id==User.id))
         .where(DocumentPresence.document_id==doc.id,DocumentPresence.seen_at>=since)).all()
     comments=db.session.execute(select(DocumentComment,User.name).outerjoin(User,User.id==DocumentComment.author_id)
         .where(DocumentComment.document_id==doc.id).order_by(DocumentComment.id).limit(1000)).all()
-    checkpoints=db.session.scalars(select(DocumentCheckpoint).where(DocumentCheckpoint.document_id==doc.id).order_by(DocumentCheckpoint.id.desc()).limit(100)).all()
-    return {**info(doc),'blocks':doc.blocks,'people':[{'id':u.id,'name':u.name} for _,u in active],
+    checkpoints=db.session.execute(select(DocumentCheckpoint.id, DocumentCheckpoint.name, DocumentCheckpoint.created_at).where(DocumentCheckpoint.document_id==doc.id).order_by(DocumentCheckpoint.id.desc()).limit(100)).all()
+    return {**info(doc),'blocks':doc.blocks,'people':[{'id':u.id,'name':u.name} for u in active],
             'comments':[{'id':c.id,'authorId':c.author_id,'author':name or 'Deleted account','parentId':c.parent_id,'blockId':c.block_id,'quote':c.quote,'body':c.body,'resolved':c.resolved,'createdAt':c.created_at.isoformat()+'Z'} for c,name in comments],
             'checkpoints':[{'id':c.id,'name':c.name,'createdAt':c.created_at.isoformat()+'Z'} for c in checkpoints]}
 
@@ -91,7 +98,7 @@ def create_document(token):
 @rooms_bp.post('/<token>/documents/<int:did>/collaboration-ticket')
 def collaboration_ticket(token,did):
     room,member,_=require_room(token=token,allow_archived=True)
-    find(room,did)
+    check_document(room, did)
     if not current_app.config.get('COLLAB_INTERNAL_SECRET'): raise RoomAccessError('Collaboration server is not configured.',503)
     from ..collaboration_api import serializer
     user=db.session.get(User,member.user_id)
@@ -107,7 +114,7 @@ def document(token,did):
 @rooms_bp.post('/<token>/documents/<int:did>/presence')
 def presence(token,did):
     room,member,_=require_room(token=token,allow_archived=True)
-    find(room,did)
+    check_document(room, did)
     row=db.session.get(DocumentPresence,(did,member.user_id))
     if row: row.seen_at=utc_now()
     else: db.session.add(DocumentPresence(document_id=did,user_id=member.user_id))
@@ -249,7 +256,7 @@ def export_document(token, did):
 @rooms_bp.get('/<token>/documents/<int:did>/checkpoints/<int:cid>')
 def preview_checkpoint(token, did, cid):
     room, _, _ = require_room(token=token, allow_archived=True)
-    find(room, did)
+    check_document(room, did)
     row = db.session.get(DocumentCheckpoint, cid)
     if not row or row.document_id != did:
         raise RoomAccessError('Checkpoint not found.', 404)
