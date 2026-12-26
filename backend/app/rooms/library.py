@@ -19,9 +19,11 @@ from ..contributions import credit
 from ..models import Resource, ResourceFolder, ResourceChunk, ResourceBookmark, ResourceFile, User
 from ..models.library import library_name_key
 from ..models.messaging import utc_now
-from ..messaging.file_rules import FILE_TYPES, MAX_FILE_BYTES
+from ..messaging.file_rules import FILE_TYPES
 from ..notifications.room_alerts import enqueue, invalidate
-from ..upload_validation import CODE_FILE_EXTENSIONS, UploadTooLarge, decode_upload_text, validate_upload
+from ..upload_storage import store_chunks
+from ..upload_validation import (CODE_FILE_EXTENSIONS, MAX_FILE_BYTES, UPLOAD_SIZE_ERROR,
+                                 UploadTooLarge, decode_upload_text, validate_upload)
 
 RESOURCE_FILE_TYPES = {**FILE_TYPES, **dict.fromkeys(CODE_FILE_EXTENSIONS, "text/plain")}
 CODE_PREVIEW_BYTES = 64 * 1024
@@ -215,20 +217,13 @@ def create_folder(token):
 @rooms_bp.post('/<token>/resources')
 def create_resource(token):
     room,member,role=require_room(token=token)
-    request.max_content_length=MAX_FILE_BYTES+65536
     data=body()
     kind=data.get('kind')
     if kind not in ('note','link','file'): raise RoomAccessError('Choose a note, link or file.')
     row=Resource(room_id=room.id,author_id=member.user_id,kind=kind,content='',title='',description='',version='1',tags=[],
                  status='pending' if room.require_upload_approval and role not in MODERATORS else 'published')
     metadata(room,row,data,role)
-    db.session.add(row)
-    db.session.flush()
     if kind=='file':
-        stored = ResourceFile(room_id=room.id, size_bytes=0)
-        db.session.add(stored)
-        db.session.flush()
-        row.file_id = stored.id
         if not room_permission(room, role, 'upload_files', member=member): raise RoomAccessError('File sharing is disabled.',403)
         upload=request.files.get('file')
         if not upload or not upload.filename: raise RoomAccessError('Choose a file.')
@@ -238,20 +233,19 @@ def create_resource(token):
         row.file_name=(secure_filename(stem)[:240] or 'file')+'.'+ext
         row.mime_type=RESOURCE_FILE_TYPES[ext]
         try:
-            validate_upload(upload.stream, ext)
+            size = validate_upload(upload.stream, ext)
         except ValueError as error:
             raise RoomAccessError(str(error), 413 if isinstance(error, UploadTooLarge) else 400) from error
-        remaining=room.upload_limit_bytes-storage_used(room.id) if room.upload_limit_bytes is not None else MAX_FILE_BYTES
-        size=0
-        i=0
-        while chunk:=upload.stream.read(512*1024):
-            size+=len(chunk)
-            if size>min(MAX_FILE_BYTES,remaining): raise RoomAccessError('File exceeds the room limit.',413)
-            db.session.add(ResourceChunk(file_id=stored.id,number=i,data=chunk))
-            i+=1
-        if not size: raise RoomAccessError('File is empty.')
-        row.size_bytes=size
-        stored.size_bytes=size
+        if room.upload_limit_bytes is not None and size > room.upload_limit_bytes - storage_used(room.id):
+            raise RoomAccessError('File exceeds the room limit.', 413)
+        stored = ResourceFile(room_id=room.id, size_bytes=size)
+        db.session.add(stored)
+        db.session.flush()
+        store_chunks(upload.stream, ResourceChunk, file_id=stored.id)
+        row.file_id = stored.id
+        row.size_bytes = size
+    db.session.add(row)
+    db.session.flush()
     record_action(room.id,member.user_id,'resource.upload','resource',row.id,'Resource created.')
     if row.status=='published': credit(room.id,row.author_id,'resource',row.id,row.title)
     db.session.commit()
@@ -382,7 +376,6 @@ def save_code(token, rid):
     if not extension or not row.file_id or row.status == 'rejected':
         raise RoomAccessError('Code preview not available.', 404)
 
-    request.max_content_length = MAX_FILE_BYTES + 65536
     revision = body().get('revision')
     if type(revision) is not int or revision != row.file_id:
         raise RoomAccessError('This file changed while you were editing it. Reopen the preview to get the latest code.', 409)
@@ -394,7 +387,7 @@ def save_code(token, rid):
     try:
         text = upload.stream.read(MAX_FILE_BYTES + 1)
         if len(text) > MAX_FILE_BYTES:
-            raise UploadTooLarge('Files must be 10 MB or smaller.')
+            raise UploadTooLarge(UPLOAD_SIZE_ERROR)
         data = encode_code_edit(text.decode('utf-8'), original)
         validate_upload(BytesIO(data), extension)
     except UnicodeError as error:
@@ -418,9 +411,7 @@ def save_code(token, rid):
     )
     db.session.add(stored)
     db.session.flush()
-    chunk_bytes = 512 * 1024
-    for number, offset in enumerate(range(0, len(data), chunk_bytes)):
-        db.session.add(ResourceChunk(file_id=stored.id, number=number, data=data[offset:offset + chunk_bytes]))
+    store_chunks(BytesIO(data), ResourceChunk, file_id=stored.id)
     row.file_id = stored.id
     row.size_bytes = len(data)
     db.session.flush()

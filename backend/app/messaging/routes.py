@@ -8,7 +8,8 @@ from sqlalchemy.orm import joinedload
 from . import messaging_bp
 from .events import changed
 from .receipts import history_receipt, record_views, seen_by
-from .file_rules import MAX_FILE_BYTES, discard_file, download_attachment, save_file_message, upload_directory
+from .file_rules import discard_file, download_attachment, save_file_message, upload_directory
+from ..upload_validation import UPLOAD_SIZE_ERROR
 from .services import MessagingError, message_context, message_query, published_messages, save_text, validate_body
 from ..rooms.permissions import MODERATORS, require_group
 from ..rooms.moderation_services import reason_text, record_action, storage_used
@@ -26,7 +27,7 @@ def messaging_error(error):
 
 @messaging_bp.errorhandler(413)
 def too_large(_error):
-    return {"error": "Files must be 10 MB or smaller."}, 413
+    return {"error": UPLOAD_SIZE_ERROR}, 413
 
 
 @messaging_bp.after_request
@@ -309,8 +310,6 @@ def send(room_id, group_id):
 @messaging_bp.post(ROOT + "/upload")
 def upload(room_id, group_id):
     room, member, role, group = require_group(room_id, group_id, writing=True, uploading=True)
-    request.max_content_length = min(request.max_content_length or MAX_FILE_BYTES + 65536,
-                                     MAX_FILE_BYTES + 65536)
     body = validate_body(request.form.get("body"), optional=True)
     raw_reply = request.form.get('replyToId')
     try:

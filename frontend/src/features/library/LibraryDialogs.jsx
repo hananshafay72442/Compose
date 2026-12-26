@@ -1,3 +1,4 @@
+import { FILE_SIZE_LABEL } from '../../app/uploadLimits.js';
 import { useRef } from 'react';
 import LibraryIcon from './LibraryIcon';
 import LibraryUpload from './LibraryUpload';
@@ -15,7 +16,7 @@ export function ResourceAddDialog({ allowUploads, onChoose, onFiles, onDocument,
     const input = useRef(null);
     const choices = [
         ...(onDocument ? [{ kind: 'document', label: 'Live document', description: 'Write and edit together in real time', icon: 'note' }] : []),
-        { kind: 'file', label: 'Upload files', description: 'Choose from your device · Up to 10 MB each', icon: 'upload' },
+        { kind: 'file', label: 'Upload files', description: `Choose from your device · Up to ${FILE_SIZE_LABEL} each`, icon: 'upload' },
         { kind: 'link', label: 'Add link', description: 'Share a website or online reference', icon: 'link' },
         { kind: 'note', label: 'Write note', description: 'Keep useful information in the library', icon: 'note' },
     ];

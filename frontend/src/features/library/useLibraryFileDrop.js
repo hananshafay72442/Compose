@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { MAX_FILE_BYTES, FILE_SIZE_ERROR } from '../../app/uploadLimits.js';
 
 const fileExtensions = new Set(
     ('pdf doc docx ppt pptx xls xlsx txt csv png jpg jpeg '
@@ -12,7 +13,7 @@ export function uploadError(file) {
         return 'Choose a supported code, PDF, Office, text, CSV, PNG or JPEG file.';
     }
     if (!file.size) return 'This file is empty. Choose another file.';
-    if (file.size > 10 * 1024 * 1024) return 'Files must be 10 MB or smaller.';
+    if (file.size > MAX_FILE_BYTES) return FILE_SIZE_ERROR;
     return '';
 }
 

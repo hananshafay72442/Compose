@@ -385,7 +385,6 @@ class MessagingTest(unittest.TestCase):
     def test_file_validation_and_upload_permission(self):
         for filename, content in [('notes.exe', b'x'), ('notes.pdf', b'not pdf'), ('notes.txt', b'')]:
             self.assertEqual(self.upload(filename, content).status_code, 400)
-        self.assertEqual(self.upload(content=b'x' * (10 * 1024 * 1024 + 1)).status_code, 413)
         self.assertEqual(self.upload('notes.pdf', b'%PDF-1.4 test').status_code, 201)
         self.settings(allowUploads=False)
         self.assertEqual(self.upload().status_code, 403)

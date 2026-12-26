@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { MAX_FILE_BYTES, FILE_SIZE_ERROR } from '../../../app/uploadLimits.js';
 
 import LibraryIcon from '../../library/LibraryIcon';
 
@@ -31,8 +32,8 @@ export default function FileUploadButton({ disabled, uploading, onUpload, onErro
       onError("This file type is not allowed.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      onError("Files must be 10 MB or smaller.");
+    if (file.size > MAX_FILE_BYTES) {
+      onError(FILE_SIZE_ERROR);
       return;
     }
 

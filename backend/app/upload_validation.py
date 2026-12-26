@@ -3,9 +3,14 @@
 These checks detect mismatched formats; they are not malware scanning.
 """
 from codecs import getincrementaldecoder
+import re
 from zipfile import ZipFile, BadZipFile
 
-MAX_BYTES = 10 * 1024 * 1024
+MAX_FILE_MB = 25
+MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024
+MAX_UPLOAD_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024  # multipart boundaries, caption and metadata
+UPLOAD_SIZE_ERROR = f'Files must be {MAX_FILE_MB} MB or smaller.'
+_CONTROL_CHAR = re.compile(r'[\x00-\x08\x0b\x0e-\x1f]')
 CODE_FILE_EXTENSIONS = frozenset(
     "c cc cpp cxx h hh hpp hxx py js mjs cjs jsx ts tsx java cs go rs rb swift kt kts sql asm s inc sh css html htm json xml yaml yml".split()
 )
@@ -23,13 +28,29 @@ def decode_upload_text(data, *, final=True):
         return data.decode('cp1252')
 
 
+def valid_text(stream, header):
+    # Validate incrementally so a large text file doesn't require a second full copy.
+    encoding = 'utf-16' if header.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+    for codec in (encoding, 'cp1252'):
+        stream.seek(0)
+        decoder = getincrementaldecoder(codec)()
+        try:
+            while block := stream.read(64 * 1024):
+                if _CONTROL_CHAR.search(decoder.decode(block)):
+                    return False
+            return not _CONTROL_CHAR.search(decoder.decode(b'', final=True))
+        except UnicodeError:
+            if codec == 'cp1252':
+                raise
+
+
 def validate_upload(stream, extension):
     try:
         stream.seek(0, 2)
         size = stream.tell()
         stream.seek(0)
-        if size > MAX_BYTES:
-            raise UploadTooLarge('Files must be 10 MB or smaller.')
+        if size > MAX_FILE_BYTES:
+            raise UploadTooLarge(UPLOAD_SIZE_ERROR)
         if not size:
             raise ValueError('The file is empty.')
         header = stream.read(512)
@@ -52,14 +73,12 @@ def validate_upload(stream, extension):
                 valid = valid and len(entries) <= 2000 and sum(e.file_size for e in entries) <= 100*1024*1024
                 valid = valid and not any(e.flag_bits & 1 or e.filename.lower().endswith('vbaproject.bin') for e in entries)
         elif extension in ('txt', 'csv') or extension in CODE_FILE_EXTENSIONS:
-            stream.seek(0)
-            data = stream.read(MAX_BYTES+1)
-            text = decode_upload_text(data)
-            valid = not any(ord(c) < 32 and c not in '\t\r\n\f' for c in text)
+            valid = valid_text(stream, header)
         else:
             valid = False
         if not valid:
             raise ValueError('The file contents do not match the selected file type.')
+        return size
     except (BadZipFile, UnicodeError, OSError) as error:
         raise ValueError('The file is damaged or does not match its file type.') from error
     finally:

@@ -1,3 +1,4 @@
+import { FILE_SIZE_LABEL } from '../../app/uploadLimits.js';
 import LibraryLoading from './LibraryLoading';
 import CodeResourcePreview from './CodeResourcePreview';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -391,7 +392,7 @@ export default function ResourceLibrary({ room, mobile = false, groups = [], rev
                 </div></div>
             </article>)}</div>}
             {uploadsAllowed && <div className={styles.dropHint}>
-                <LibraryIcon name="upload" size={18} /><span>Drop files here <span className={styles.dropLimit}>· Up to 10 MB each</span></span>
+                <LibraryIcon name="upload" size={18} /><span>Drop files here <span className={styles.dropLimit}>· Up to {FILE_SIZE_LABEL} each</span></span>
                 <button type="button" disabled={busy} onClick={() => { setError(''); filePicker.current.click(); }}>Choose file</button>
                 <input ref={filePicker} hidden type="file" multiple disabled={busy} accept={uploadAccept} aria-label="Upload resource file" onChange={event => { if (event.target.files.length) chooseFile(Array.from(event.target.files)); event.target.value = ''; }} />
             </div>}

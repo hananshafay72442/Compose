@@ -5,6 +5,7 @@ from flask import current_app, send_from_directory, send_file
 from tempfile import SpooledTemporaryFile
 from sqlalchemy import select
 from ..upload_validation import validate_upload, UploadTooLarge
+from ..upload_storage import store_chunks
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
@@ -12,7 +13,6 @@ from ..models.messaging import MessageAttachment, MessageAttachmentChunk, RoomMe
 from .services import MessagingError
 from ..notifications.room_alerts import invalidate, message_alerts
 
-MAX_FILE_BYTES = 10 * 1024 * 1024
 FILE_TYPES = {
     "pdf": "application/pdf",
     "doc": "application/msword",
@@ -91,31 +91,20 @@ def save_file_message(directory, upload, room_id, group_id, user_id, body, reply
     safe_stem = secure_filename(stem)[:255 - len(extension) - 1] or "file"
     Path(directory).mkdir(parents=True, exist_ok=True)
     try:
-        validate_upload(upload.stream, extension)
+        size = validate_upload(upload.stream, extension)
     except ValueError as error:
         raise MessagingError(str(error), 413 if isinstance(error, UploadTooLarge) else 400) from error
+    if remaining_bytes is not None and size > remaining_bytes:
+        raise MessagingError('This room has reached its file storage limit.', 413)
 
     try:
         message = RoomMessage(room_id=room_id, group_id=group_id, sender_id=user_id, kind='file', body=body,
             reply_to_id=reply_to_id, mentions=mentions or [], review_status='pending' if pending else 'published')
         message.attachment = MessageAttachment(original_name=f'{safe_stem}.{extension}',
-            stored_name=f'{uuid4().hex}.{extension}', mime_type=FILE_TYPES[extension], size_bytes=0)
+            stored_name=f'{uuid4().hex}.{extension}', mime_type=FILE_TYPES[extension], size_bytes=size)
         db.session.add(message)
         db.session.flush()
-        size = 0
-        for number in range((MAX_FILE_BYTES // (512*1024)) + 1):
-            chunk = upload.stream.read(512*1024)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > MAX_FILE_BYTES:
-                raise MessagingError('Files must be 10 MB or smaller.', 413)
-            if remaining_bytes is not None and size > remaining_bytes:
-                raise MessagingError('This room has reached its file storage limit.', 413)
-            db.session.add(MessageAttachmentChunk(attachment_id=message.attachment.id, number=number, data=chunk))
-        if not size:
-            raise MessagingError('The file is empty.')
-        message.attachment.size_bytes = size
+        store_chunks(upload.stream, MessageAttachmentChunk, attachment_id=message.attachment.id)
         from ..rooms.moderation_services import record_action
         record_action(room_id, user_id, 'file.upload', 'file', message.attachment.id, 'File uploaded.')
         alerts = message_alerts(message) if not pending else ()

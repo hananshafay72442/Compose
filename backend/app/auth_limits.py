@@ -4,6 +4,7 @@ from hashlib import sha256
 from threading import BoundedSemaphore
 from flask import g, request, session, current_app
 from .performance_limits import TokenBudget
+from .upload_validation import MAX_UPLOAD_REQUEST_BYTES, UPLOAD_SIZE_ERROR
 
 # A single Argon2 operation at a time protects the small memory allocation.
 # Do not change Argon2 parameters or stored hashes.
@@ -40,6 +41,12 @@ RULES={
 def install_body_limits(app):
     @app.before_request
     def bound_auth_body():
+        # Flask-WTF reads multipart data before the view runs.
+        if request.endpoint in ('messaging.upload', 'rooms.create_resource', 'rooms.save_code'):
+            limit = min(request.max_content_length or MAX_UPLOAD_REQUEST_BYTES, MAX_UPLOAD_REQUEST_BYTES)
+            request.max_content_length = limit
+            if request.content_length is not None and request.content_length > limit:
+                return {'error': UPLOAD_SIZE_ERROR}, 413
         if request.method == 'POST' and request.path in ('/api/support', '/api/moellim/connection'):
             request.max_content_length=16*1024
         if (request.method,request.path) in RULES and request.method != 'GET':

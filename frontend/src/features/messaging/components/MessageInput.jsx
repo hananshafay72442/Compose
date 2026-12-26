@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { chatKey, readDraft, saveDraft } from '../chatCache';
+import { FILE_SIZE_LABEL } from '../../../app/uploadLimits.js';
 import FileUploadButton from './FileUploadButton';
 import MessageAvatar from './MessageAvatar';
 import ReplyPreview from './ReplyPreview';
@@ -166,7 +167,7 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
       </div>
     </div>
     <div className="rm-composer-footer">
-      <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ' · Files up to 10 MB' : ' · Device uploads are disabled'}</small>
+      <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ` · Files up to ${FILE_SIZE_LABEL}` : ' · Device uploads are disabled'}</small>
       <div><button type="button" className="rm-format-button" disabled={!trimmed} aria-pressed={preview} aria-controls={preview && trimmed ? previewId : undefined} onClick={() => setPreview(value => !value)}>Preview</button>
         <button type="button" className="rm-format-button" aria-haspopup="dialog" onClick={() => setFormatting(true)}>Formatting</button></div>
     </div>
