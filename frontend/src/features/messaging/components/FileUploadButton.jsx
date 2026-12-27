@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef } from "react";
-import { MAX_FILE_BYTES, FILE_SIZE_ERROR } from '../../../app/uploadLimits.js';
+import { chatExtensions } from '../chatAttachments';
 
 import LibraryIcon from '../../library/LibraryIcon';
 
-const extensions = ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt", "csv", "png", "jpg", "jpeg"];
-
-export default function FileUploadButton({ disabled, uploading, onUpload, onError, allowUploads = true, onChoose }) {
+export default function FileUploadButton({ disabled, uploading, onFile, allowUploads = true, onChoose }) {
   const input = useRef(null);
   const menu = useRef(null);
   const trigger = useRef(null);
@@ -22,33 +20,16 @@ export default function FileUploadButton({ disabled, uploading, onUpload, onErro
   }, []);
   function choose(kind) { menu.current.hidePopover(); if (kind === 'device') input.current.click(); else onChoose?.(kind); }
 
-  async function selectFile(event) {
+  function selectFile(event) {
     const file = event.target.files[0];
     event.target.value = "";
-    if (!file) return;
-
-    const extension = file.name.includes(".") ? file.name.split(".").at(-1).toLowerCase() : "";
-    if (!extensions.includes(extension)) {
-      onError("This file type is not allowed.");
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      onError(FILE_SIZE_ERROR);
-      return;
-    }
-
-    onError("");
-    try {
-      await onUpload(file);
-    } catch (error) {
-      onError(error.message);
-    }
+    if (file) onFile(file);
   }
 
   return (
     <>
       <input ref={input} hidden type="file"
-        accept={extensions.map((extension) => `.${extension}`).join(",")} onChange={selectFile} />
+        accept={chatExtensions.map((extension) => `.${extension}`).join(",")} onChange={selectFile} />
       <button ref={trigger} type="button" className="rm-attach-button" aria-label={uploading ? "Uploading file" : "Attach file"} aria-busy={uploading || undefined} title={uploading ? "Uploading file…" : "Attach file"}
         disabled={disabled || uploading} popoverTarget={menuId} aria-haspopup="menu">
         {uploading ? <span className="rm-upload-spinner" aria-hidden="true" /> : (

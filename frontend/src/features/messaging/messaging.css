@@ -490,3 +490,53 @@ dialog.rm-reaction-details::backdrop { background: rgb(0 0 0 / .28); }
   }
   .rm-group-info strong { font: 800 1rem/1.25 var(--font-body); }
 }
+
+.rm-quote p svg { vertical-align: -2px; margin-right: 4px; }
+/* Reserve the photo's space before the request so loading never shifts the timeline. */
+.rm-photo-bubble { width: 340px; padding: 4px; }
+.rm-photo-bubble > :is(.rm-sender, .rm-question, .rm-forwarded, .rm-message-text) { padding: 2px 6px; }
+.rm-photo-bubble > .rm-message-text { padding-top: 6px; }
+.rm-photo { position: relative; width: 100%; aspect-ratio: 4 / 3; }
+.room-messaging :is(.rm-photo-open, .rm-photo-fallback) {
+  display: grid; place-items: center; width: 100%; height: 100%; position: absolute; inset: 0;
+  border: 0; border-radius: 10px; overflow: hidden; padding: 0; background: var(--accent-tint);
+  color: var(--accent-strong); -webkit-touch-callout: none;
+}
+.room-messaging .rm-photo-fallback { padding: 12px; align-content: center; gap: 8px; font-size: .85rem; }
+.rm-photo-open img { position: absolute; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.rm-photo:has(> .rm-stamp)::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 50px; pointer-events: none;
+  border-radius: 0 0 10px 10px; background: linear-gradient(transparent, rgb(0 0 0 / .65));
+}
+.rm-photo > .rm-stamp { position: absolute; z-index: 1; bottom: 6px; right: 8px; color: white; margin: 0; }
+.rm-photo .rm-ticks--seen, :root[data-theme="dark"] .rm-photo .rm-ticks--seen { color: #71d9ff; }
+.rm-image-draft { display: flex; align-items: center; gap: 12px; margin: 4px 6px 6px; font-size: .82rem; }
+.rm-image-draft .rm-image-inspect { display: block; width: min(42%, 160px); height: clamp(54px, 14dvh, 112px); padding: 0; border-radius: 14px; overflow: hidden; cursor: zoom-in; }
+.rm-image-draft img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.rm-image-draft span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-secondary); }
+.rm-image-draft button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--text); background: var(--surface); border: 0; }
+.rm-compose-row .rm-schedule-button:disabled { opacity: .4; }
+@media (pointer: coarse) { .rm-key-hint { display: none; } }
+
+dialog.rm-photo-viewer {
+  width: 100%; height: 100dvh; max-height: none; margin: 0; overflow: hidden;
+  background: #101116; color: white; border: 0; border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+dialog.rm-photo-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.rm-photo-viewer > div:first-child { margin: 0; padding: 8px 12px 8px 18px; }
+.rm-photo-viewer h2 { font: 600 .95rem var(--font-body); color: inherit; letter-spacing: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-photo-stage { touch-action: manipulation; display: flex; overflow: auto; overscroll-behavior: contain; container-type: size; background: #090a0d; }
+.rm-photo-stage img {
+  margin: auto; flex: none; max-width: none; width: calc(min(100cqw, var(--ratio) * 100cqh) * var(--zoom));
+  height: auto; aspect-ratio: var(--ratio); object-fit: contain; user-select: none;
+}
+.rm-photo-tools { display: flex; gap: 4px; align-items: center; justify-content: center; padding: 12px 4px; }
+dialog.rm-photo-viewer :is(button, a) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0;
+  background: transparent; color: white; border: 0; border-radius: 24px; font: 500 1.5rem var(--font-body); cursor: pointer;
+}
+.rm-photo-viewer .rm-photo-tools button:nth-child(2) { min-width: 56px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+dialog.rm-photo-viewer a { margin-left: 8px; background: #ffffff1f; text-decoration: none; padding: 0 14px; font-size: .85rem; }
+dialog.rm-photo-viewer :is(button:not(:disabled), a):hover { background: #ffffff30; color: white; }
+dialog.rm-photo-viewer button:disabled { opacity: .35; cursor: default; }

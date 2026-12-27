@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { roomSocket } from '../../rooms/roomSocket';
-import { chatKey, forgetHistory, recentHistory, rememberHistory } from '../chatCache';
+import { chatKey, forgetHistory, recentHistory, rememberHistory, rememberImage } from '../chatCache';
+import { isChatImage } from '../chatAttachments';
 import { messagingApi } from '../services/messagingApi';
 
 // Keep in-flight and failed sends when members switch tabs or groups. The key
@@ -234,7 +235,10 @@ export function useRoomMessages(roomId, groupId, userId, onActivity, latestId) {
       if (!active.current) return;
       if (message.status === 'pending') {
         setActionNotice('File submitted for review. You can check its status in Room settings → My submissions.');
-      } else addMessage(message);
+      } else {
+        if (isChatImage(message.attachment)) rememberImage(key, message.attachment.id, file);
+        addMessage(message);
+      }
     } finally {
       if (active.current) setUploading(false);
     }

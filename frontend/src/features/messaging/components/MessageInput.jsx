@@ -1,6 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { chatKey, readDraft, saveDraft } from '../chatCache';
 import { FILE_SIZE_LABEL } from '../../../app/uploadLimits.js';
+import { attachmentError, clipboardImage, isChatImage } from '../chatAttachments';
+import LibraryIcon from '../../library/LibraryIcon';
+import { ImageViewer } from './ChatImage';
 import FileUploadButton from './FileUploadButton';
 import MessageAvatar from './MessageAvatar';
 import ReplyPreview from './ReplyPreview';
@@ -11,13 +14,14 @@ import { replyPreview, selectedMentions } from '../mentions';
 import ScheduledMessages from './ScheduledMessages';
 import ShareDialog from '../../sharing/ShareDialog';
 
-export default function MessageInput({ room, group, onShared, disabled, uploading, allowUploads, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed, scheduleRoot, onScheduled }) {
+export default function MessageInput({ room, group, onShared, disabled, uploading, allowUploads = true, onSend, onUpload, members = [], replyTo, onClearReply, onReplyUsed, scheduleRoot, onScheduled }) {
   const key = chatKey(room.userId, room.id, group.id);
   const [draft] = useState(() => readDraft(key));
   const [body, setBody] = useState(draft.body);
   const [schedule, setSchedule] = useState(false);
   const [shareKind, setShareKind] = useState(null);
   const [fileError, setFileError] = useState('');
+  const [image, setImage] = useState(null);
   const [formatting, setFormatting] = useState(false);
   const [preview, setPreview] = useState(false);
   const [caret, setCaret] = useState(0);
@@ -28,6 +32,7 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
   const listId = useId();
   const previewId = useId();
   const trimmed = body.trim();
+  const sendDisabled = disabled || (image ? uploading || !allowUploads : !trimmed);
   const match = body.slice(0, caret).match(/(?:^|[\s*_~])@([^\s@*_~]*)$/);
   const suggestions = match && !dismissed && !disabled
     ? members.filter(member => member.name.toLocaleLowerCase().includes(match[1].toLocaleLowerCase())).slice(0, 6) : [];
@@ -75,7 +80,8 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
 
   function submit(event) {
     event.preventDefault();
-    if (disabled || !trimmed) return;
+    if (sendDisabled) return;
+    if (image) { upload(image); return; }
     onSend(trimmed, context());
     onReplyUsed?.(replyTo?.id);
     setBody(''); setTaggedMembers([]); setCaret(0); setDismissed(false); setFileError('');
@@ -83,11 +89,55 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
 
   async function upload(file) {
     const sentReplyId = replyTo?.id;
-    await onUpload(file, trimmed, context());
+    setFileError('');
+    try {
+      await onUpload(file, trimmed, context());
+    } catch (error) {
+      setFileError(error.message);
+      return;
+    }
+    setImage(null);
+    setFileError('');
     // Preserve text or a different reply selected while the upload was running.
     setBody(draft => draft === body ? '' : draft);
     onReplyUsed?.(sentReplyId);
   }
+
+  function chooseFile(file) {
+    const error = attachmentError(file);
+    if (error || !allowUploads) { setFileError(error || 'Device uploads are disabled.'); return; }
+    if (disabled || uploading || image) return;
+    setFileError('');
+    if (!isChatImage(file)) { upload(file); return; }
+    setImage(file);
+    setDismissed(true);
+    input.current?.focus({ preventScroll: true });
+  }
+
+  // Also accept Ctrl/Cmd+V after clicking the timeline. Leave other editors and dialogs alone.
+  const pasteImage = useEffectEvent(event => {
+    const field = input.current;
+    const chat = field.closest('.room-messaging');
+    const target = event.target;
+    if (event.defaultPrevented || disabled || !field.getClientRects().length || document.querySelector('dialog[open]')) return;
+    if (target !== field && target !== document.body &&
+        (!chat?.contains(target) || target.closest('input, textarea, [contenteditable]'))) return;
+    try {
+      const file = clipboardImage(event.clipboardData);
+      if (!file) return;
+      event.preventDefault();
+      if (uploading || image) { setFileError('Send or remove the current attachment first.'); return; }
+      chooseFile(file);
+    } catch (error) {
+      event.preventDefault();
+      setFileError(error.message);
+    }
+  });
+  useEffect(() => {
+    const paste = event => pasteImage(event);
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  }, []);
 
   function chooseMember(member) {
     if (!match) return;
@@ -106,6 +156,7 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
 
   function keyDown(event) {
     if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter' && window.matchMedia('(max-width: 800px), (pointer: coarse)').matches) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && ['b', 'i'].includes(event.key.toLowerCase())) {
       event.preventDefault();
       const field = event.currentTarget, marker = event.key.toLowerCase() === 'b' ? '**' : '__';
@@ -139,8 +190,11 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
         <ReplyPreview reply={replyTo} />
         <button type="button" aria-label="Cancel reply" onClick={() => { onClearReply?.(); input.current?.focus(); }}>×</button>
       </div>}
+      {image && <ImageDraft file={image} uploading={uploading} onRemove={() => {
+        setImage(null); setFileError(''); input.current?.focus();
+      }} />}
       <div className="rm-compose-row">
-        <FileUploadButton disabled={disabled} uploading={uploading} allowUploads={allowUploads} onChoose={setShareKind} onUpload={upload} onError={setFileError} />
+        <FileUploadButton disabled={disabled || Boolean(image)} uploading={uploading} allowUploads={allowUploads} onChoose={setShareKind} onFile={chooseFile} />
         <div className="rm-input-wrap">
           {suggestions.length > 0 && <ul className="rm-mention-menu" id={listId} role="listbox" aria-label="Room members">
             {suggestions.map((member, index) => <li key={member.id} id={`${listId}-${member.id}`} role="option" aria-selected={index === selected}
@@ -148,26 +202,26 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
               <MessageAvatar avatar={member.avatar} name={member.name} /><span>{member.name}</span>
             </li>)}
           </ul>}
-          <textarea ref={input} aria-label="Message" rows="1" placeholder="Write a message…" value={body} role="combobox"
+          <textarea ref={input} aria-label="Message" rows="1" enterKeyHint="enter" placeholder={image ? "Add a caption…" : "Write a message…"} value={body} role="combobox"
             aria-autocomplete="list" aria-expanded={suggestions.length > 0} aria-controls={suggestions.length ? listId : undefined}
             aria-activedescendant={suggestions.length ? `${listId}-${suggestions[selected].id}` : undefined}
             maxLength={2000} disabled={disabled} onChange={event => {
               setBody(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(false);
             }} onSelect={event => setCaret(event.target.selectionStart)} onKeyDown={keyDown} />
         </div>
-        <button type="button" className="rm-schedule-button" aria-label="Schedule a message" title="Schedule a message"
+        <button type="button" className="rm-schedule-button" disabled={Boolean(image)} aria-label="Schedule a message" title="Schedule a message"
           onClick={() => setSchedule(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5l3 2" /></svg>
         </button>
-        <button type="submit" className="rm-send-button" disabled={disabled || !trimmed} aria-label="Send" title="Send">
+        <button type="submit" className="rm-send-button" disabled={sendDisabled} aria-label="Send" title="Send">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Zm3 8h8" /></svg>
         </button>
       </div>
     </div>
     <div className="rm-composer-footer">
-      <small className="rm-composer-hint">Enter to send · Shift + Enter for a new line · @ to tag a member{allowUploads ? ` · Files up to ${FILE_SIZE_LABEL}` : ' · Device uploads are disabled'}</small>
+      <small className="rm-composer-hint"><span className="rm-key-hint">Enter to send · Shift + Enter for a new line · </span>@ to tag a member{allowUploads ? ` · Files up to ${FILE_SIZE_LABEL}` : ' · Device uploads are disabled'}</small>
       <div><button type="button" className="rm-format-button" disabled={!trimmed} aria-pressed={preview} aria-controls={preview && trimmed ? previewId : undefined} onClick={() => setPreview(value => !value)}>Preview</button>
         <button type="button" className="rm-format-button" aria-haspopup="dialog" onClick={() => setFormatting(true)}>Formatting</button></div>
     </div>
@@ -180,4 +234,25 @@ export default function MessageInput({ room, group, onShared, disabled, uploadin
         setBody(''); setTaggedMembers([]); setCaret(0); setFileError(''); onScheduled();
       }} />}
   </>;
+}
+
+function ImageDraft({ file, uploading, onRemove }) {
+  const preview = useRef(null);
+  const [fullSize, setFullSize] = useState(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    preview.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <div className="rm-image-draft">
+    <button className="rm-image-inspect" type="button" aria-label="Preview image before sending" aria-haspopup="dialog"
+      onClick={() => setFullSize(preview.current.src)}>
+      <img ref={preview} alt="Image to send" />
+    </button>
+    {fullSize && <ImageViewer url={fullSize} name={file.name} onClose={() => setFullSize(null)} />}
+    <span>{file.name}</span>
+    <button type="button" aria-label="Remove image" disabled={uploading} onClick={onRemove}>
+      <LibraryIcon name="close" size={20} />
+    </button>
+  </div>;
 }

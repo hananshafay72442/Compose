@@ -2,7 +2,11 @@ import { roomRequest } from '../../rooms/workspaceApi';
 
 export function messagingApi(roomId, groupId) {
   const root = `/rooms/${roomId}/groups/${groupId}/messages`;
+  async function readFile(id, signal) {
+    return (await roomRequest(`${root}/files/${id}`, { signal })).blob();
+  }
   return {
+    readFile,
     async history(signal, before) {
       return (await roomRequest(root + (before ? `?before=${before}` : ''), { signal })).json();
     },
@@ -30,8 +34,7 @@ export function messagingApi(roomId, groupId) {
       return (await roomRequest(root + '/upload', { method: 'POST', body })).json();
     },
     async download({ id, name }) {
-      const response = await roomRequest(`${root}/files/${id}`);
-      const url = URL.createObjectURL(await response.blob());
+      const url = URL.createObjectURL(await readFile(id));
       const link = document.createElement('a');
       link.href = url;
       link.download = name;

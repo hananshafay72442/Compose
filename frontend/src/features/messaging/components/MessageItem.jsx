@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { isChatImage } from '../chatAttachments';
+import ChatImage from './ChatImage';
 import MessageAvatar from './MessageAvatar';
 import MessageText from './MessageText';
 import ReplyPreview from './ReplyPreview';
@@ -20,6 +22,8 @@ export default function MessageItem({ message, userId, grouped, onShowSeen, onOp
     [message, mine, onShowSeen, selection]);
   const linked = message.kind === 'share' || message.source?.url;
   const { attachment } = message;
+  const photo = isChatImage(attachment);
+  const overlayStamp = photo && !message.body && !linked;
   const hold = useRef(null);
   const start = useRef(null);
   const suppressClick = useRef(false);
@@ -27,6 +31,7 @@ export default function MessageItem({ message, userId, grouped, onShowSeen, onOp
 
   function cancelHold() { clearTimeout(hold.current); start.current = null; }
   function openMenu(event) {
+    if (!event.currentTarget.contains(event.target)) return;
     event.preventDefault();
     if (selection) return;
     cancelHold();
@@ -34,7 +39,7 @@ export default function MessageItem({ message, userId, grouped, onShowSeen, onOp
   }
   function pointerDown(event) {
     cancelHold(); suppressClick.current = false;
-    if (selection || event.target.closest('a, button') || event.isPrimary === false || event.button > 0 || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+    if (selection || !event.currentTarget.contains(event.target) || event.target.closest('a, button:not(.rm-photo-open)') || event.isPrimary === false || event.button > 0 || (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
     const anchor = event.currentTarget;
     start.current = { x: event.clientX, y: event.clientY };
     hold.current = setTimeout(() => {
@@ -46,7 +51,7 @@ export default function MessageItem({ message, userId, grouped, onShowSeen, onOp
   return <li data-unseen-id={!mine && !message.seenByMe ? message.id : undefined}
     id={`${idPrefix}-${message.id}`} className={`rm-message${mine ? ' rm-message--mine' : ''}${grouped ? ' rm-message--grouped' : ''}${selection?.includes(message.id) ? ' rm-message--selected' : ''}`} tabIndex={0} aria-haspopup={selection ? undefined : 'menu'}
     onContextMenu={openMenu} onDoubleClick={event => {
-      if (!selection && !event.target.closest('a, button')) onReply?.(message);
+      if (!selection && event.currentTarget.contains(event.target) && !event.target.closest('a, button')) onReply?.(message);
     }} onKeyDown={event => {
       if (selection) {
         if ((event.key === ' ' || event.key === 'Enter') && event.target === event.currentTarget) {
@@ -91,18 +96,19 @@ export default function MessageItem({ message, userId, grouped, onShowSeen, onOp
         }}>
         <LibraryIcon name="more" size={19} />
       </button>}
-      <div className="rm-bubble">
+      <div className={photo ? 'rm-bubble rm-photo-bubble' : 'rm-bubble'}>
         {!mine && !grouped && <strong className="rm-sender" data-tone={message.senderId % 5}>{message.senderName}</strong>}
         {message.forwarded && <span className="rm-forwarded">
           <LibraryIcon name="share" size={14} />Forwarded</span>}
         {message.question && <span className="rm-question">{message.resolved ? 'Resolved question' : 'Open question'}</span>}
         <ReplyPreview reply={message.replyTo} onJump={onJump} />
-        {attachment && <button type="button" className="rm-attachment" onClick={() => onDownload(attachment)}>
+        {photo ? <ChatImage key={attachment.id} message={message} userId={userId} onDownload={onDownload}
+          stamp={overlayStamp ? stamp : null} /> : attachment && <button type="button" className="rm-attachment" onClick={() => onDownload(attachment)}>
           <ResourcePicture resource={{ fileName: attachment.name }} />
           <span><strong title={attachment.name}>{attachment.name}</strong><small>{formatBytes(attachment.size)} · Download</small></span>
           <LibraryIcon name="download" size={18} />
         </button>}
-        <MessageText body={message.body} mentions={message.mentions} userId={userId} footer={linked ? null : stamp} />
+        <MessageText body={message.body} mentions={message.mentions} userId={userId} footer={linked || overlayStamp ? null : stamp} />
         {message.kind === 'share' ? message.source?.url ? <Link className="rm-share-card" to={message.source.url}>
           <span className="rm-share-icon"><LibraryIcon name={message.source.kind === 'resource' ? message.source.resourceKind || 'file' : message.source.kind} size={24} /></span>
           <span><small>{message.source.kind === 'video' ? `Video · Version ${message.source.version}` : message.source.kind === 'resource' ? 'Library resource' : message.source.kind}</small><strong>{message.source.title}</strong>
