@@ -21,12 +21,6 @@ export function BoardLoading({ visual = false }) {
 function OverviewLoading() {
     return <Skeleton label="Loading room overview" className={overview.page}>
         <div>
-            <div className={overview.heading}><SkeletonBar width={124} height={18} /></div>
-            <div className={overview.recent}>
-                <SkeletonBar width={42} height={42} /><div className={`${overview.copy} compose-skeleton-lines`}><SkeletonBar width={91} height={15} /><SkeletonBar width={118} height={12} /></div>
-            </div>
-        </div>
-        <div>
             <div className={overview.heading}><SkeletonBar width={98} height={18} /></div>
             <ul className={overview.rows}>
                 {[116, 87, 128, 96, 102].map(width => <li key={width}><div className={overview.row}>
@@ -35,6 +29,15 @@ function OverviewLoading() {
                     </div>
                 </div></li>)}
             </ul>
+        </div>
+        <div className={overview.conversations}>
+            <div className={overview.heading}><SkeletonBar width={124} height={18} /><SkeletonBar width={20} height={20} shape="round" /></div>
+            <div className={layout.conversationList}>
+                {[120, 72, 143].map(width => <div key={width} className={layout.groupLink}>
+                    <SkeletonBar width={42} height={42} shape="round" />
+                    <div className={layout.groupText}><SkeletonBar width={width} height={15} /><SkeletonBar width="83%" height={12} /></div>
+                </div>)}
+            </div>
         </div>
     </Skeleton>;
 }

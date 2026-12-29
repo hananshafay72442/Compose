@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { routePaths } from '../../app/routePaths';
 import composeQrMark from '../../brand/logo/icons/compose-black.svg?inline';
@@ -7,9 +7,10 @@ import Modal from '../../components/Modal';
 import { trackConversationScroll } from './conversationScroll';
 import { RoomIcon, RoomMark } from './RoomIdentity';
 import styles from './RoomWorkspace.module.css';
+import mobile from './MobileRoomOverview.module.css';
 
-function matches(name, query) {
-    return name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+function useOrderedGroups(groups) {
+    return useMemo(() => [...groups].sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0)), [groups]);
 }
 
 function Search({ label, value, onChange }) {
@@ -19,13 +20,15 @@ function Search({ label, value, onChange }) {
     </label>;
 }
 
-function ConversationList({ groups, search, selected, userId, groupUrl, onChoose }) {
-    const visible = groups.filter(group => matches(group.name, search));
+function ConversationList({ groups, search, selected, userId, groupUrl, onChoose, fromOverview }) {
+    const query = search.trim().toLocaleLowerCase();
+    const visible = query ? groups.filter(group => group.name.toLocaleLowerCase().includes(query)) : groups;
     return <nav ref={trackConversationScroll} className={styles.conversationList} aria-label="Choose a group">
         {visible.map(group => {
             const last = group.lastMessage;
             const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}`;
             return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset onClick={onChoose}
+                state={fromOverview ? { fromRoomOverview: true } : undefined}
                 aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
                 <RoomMark name={group.name} id={group.id} />
                 <span className={styles.groupText}>
@@ -34,8 +37,65 @@ function ConversationList({ groups, search, selected, userId, groupUrl, onChoose
                 </span>
             </Link>;
         })}
-        {visible.length === 0 && <p className={styles.noGroups}>{search.trim() ? 'No groups match your search.' : 'No conversations yet.'}</p>}
+        {visible.length === 0 && <p className={styles.noGroups} role="status">{query ? 'No groups match your search.' : 'No conversations yet.'}</p>}
     </nav>;
+}
+
+export function MobileConversations({ groups, userId, groupUrl, onNew, fromOverview }) {
+    const ordered = useOrderedGroups(groups);
+    const [open, setOpen] = useState(false);
+    const [search, setSearch] = useState('');
+    const input = useRef(null);
+    const toggle = useRef(null);
+    const searchId = useId();
+
+    useLayoutEffect(() => {
+        if (!open) return;
+        const field = input.current;
+        field.focus({ preventScroll: true });
+        // The keyboard can shrink the room after the browser has focused the field.
+        function keepSearchVisible() {
+            if (document.activeElement === field) field.scrollIntoView({ block: 'nearest' });
+        }
+        window.visualViewport?.addEventListener('resize', keepSearchVisible);
+        return () => window.visualViewport?.removeEventListener('resize', keepSearchVisible);
+    }, [open]);
+
+    function closeSearch() {
+        toggle.current.focus({ preventScroll: true });
+        setOpen(false);
+        setSearch('');
+    }
+
+    return <section className={mobile.conversations} aria-labelledby="mobile-room-conversations">
+        <div className={mobile.heading} data-tour="room-conversations" data-searching={open || undefined}
+            onKeyDown={event => {
+                if (open && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    closeSearch();
+                }
+            }}>
+            <h2 id="mobile-room-conversations">Conversations</h2>
+            <div className={mobile.searchReveal} inert={!open} aria-hidden={!open}>
+                <label data-search-field>
+                    <RoomIcon name="search" size={18} />
+                    <input id={searchId} ref={input} type="search" aria-label="Search groups" placeholder="Search groups"
+                        value={search} onChange={event => setSearch(event.target.value)} />
+                </label>
+            </div>
+            <button className={mobile.searchToggle} type="button" ref={toggle} aria-controls={searchId}
+                aria-expanded={open} aria-label={open ? 'Close group search' : 'Search groups'}
+                onClick={() => open ? closeSearch() : setOpen(true)}>
+                {open ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                    : <RoomIcon name="search" />}
+            </button>
+        </div>
+        <ConversationList groups={ordered} search={search} userId={userId} groupUrl={groupUrl} fromOverview={fromOverview} />
+        {onNew && <button type="button" className={mobile.newGroup} onClick={onNew} aria-haspopup="dialog">
+            <RoomIcon name="add" /> New group
+        </button>}
+    </section>;
 }
 
 function ConversationPicker({ groups, selected, userId, groupUrl, onNew, onOpenLatest }) {
@@ -127,7 +187,7 @@ function ConversationPicker({ groups, selected, userId, groupUrl, onNew, onOpenL
 
 export default function RoomConversations({ groups, selected, userId, groupUrl, onNew, onOpenLatest, compact, children }) {
     const [search, setSearch] = useState('');
-    const ordered = [...groups].sort((a, b) => (b.lastMessage?.id ?? 0) - (a.lastMessage?.id ?? 0));
+    const ordered = useOrderedGroups(groups);
 
     return <aside className={styles.groups} id="room-sidebar" aria-label="Room sidebar" data-compact={compact || undefined}>
         {compact ? <ConversationPicker groups={ordered} selected={selected} userId={userId} groupUrl={groupUrl}

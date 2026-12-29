@@ -1,7 +1,7 @@
 import RoomPicture from './avatars/RoomPicture';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import RoomConversations, { NewGroup, RoomInvite } from './RoomConversations';
+import RoomConversations, { MobileConversations, NewGroup, RoomInvite } from './RoomConversations';
 import RoomInfoPanel from './RoomInfoPanel';
 import { MemberCount, RoomIcon, RoomMark } from './RoomIdentity';
 import { RoomMessaging } from '../messaging';
@@ -330,7 +330,10 @@ function RoomWorkspace({ token }) {
         setWorkspace(current => current && !current.groups.some(item => item.id === created.id)
             ? { ...current, groups: [...current.groups, created] } : current);
         setDialog(null);
-        openView('chat', created.id);
+        navigate(roomUrl('chat', created.id), {
+            preventScrollReset: true,
+            state: view === 'overview' ? { fromRoomOverview: true } : undefined,
+        });
         refresh().catch(() => {});
     }
 
@@ -352,6 +355,11 @@ function RoomWorkspace({ token }) {
     }
 
     if (error && !workspace) throw error;
+
+    const onNew = canCreate ? () => setDialog('new') : undefined;
+    const groupUrl = id => roomUrl('chat', id);
+    const mobileConversations = isMobile && workspace && <MobileConversations groups={workspace.groups}
+        userId={room.userId} groupUrl={groupUrl} onNew={onNew} fromOverview={view === 'overview'} />;
 
     return <section className={styles.workspace} ref={workspaceRef} data-view={workspace ? view : loadingView} data-sidebar-open={sidebarOpen} data-document-open={documentOpen}
         data-meeting-lobby={inLobby ? '' : undefined} data-mobile-room-focus={roomFocus ? '' : undefined}>
@@ -396,17 +404,20 @@ function RoomWorkspace({ token }) {
                     <NotificationBell />
                 </div>
             </header>
-            <RoomConversations groups={workspace.groups} userId={room.userId}
-                selected={activeChatId} groupUrl={id => roomUrl('chat', id)} compact={sidebarCompact}
-                onOpenLatest={openLatestChat} onNew={canCreate ? () => setDialog('new') : undefined}>
+            {!isMobile && <RoomConversations groups={workspace.groups} userId={room.userId}
+                selected={activeChatId} groupUrl={groupUrl} compact={sidebarCompact}
+                onOpenLatest={openLatestChat} onNew={onNew}>
                 <RoomNavigation view={view} roomUrl={roomUrl} toolIsOpen={toolIsOpen} meetingLive={!!workspace.meeting?.active} compact={sidebarCompact} />
                 <SidebarResizeHandle />
-            </RoomConversations>
+            </RoomConversations>}
+            {isMobile && view === 'groups' && <aside className={styles.groups}>{mobileConversations}</aside>}
             <div className={styles.roomMain}>
                 <div className={styles.content} ref={content}>
                     {room.archived && view !== 'chat' && <p className={styles.archiveNotice} role="status">This room is archived and read-only.</p>}
                     <LazyPanel resetKey={view} fallback={<RoomViewLoading view={view} />}>
-                        {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} roomUrl={roomUrl} />
+                        {view === 'overview' && isMobile ? <MobileRoomOverview workspace={workspace} roomUrl={roomUrl}>
+                            {mobileConversations}
+                        </MobileRoomOverview>
                             : view === 'meeting' ? <MeetingEntry room={room} meeting={workspace.meeting} members={workspace.members}
                             meetingUrl={roomUrl(isMobile ? 'overview' : 'tools')}
                             backLabel={isMobile ? 'Back to room overview' : undefined} joinUrl={id => roomUrl('meeting', id)}
