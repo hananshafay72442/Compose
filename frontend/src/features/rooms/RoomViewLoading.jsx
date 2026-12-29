@@ -34,8 +34,11 @@ function OverviewLoading() {
             <div className={overview.heading}><SkeletonBar width={124} height={18} /><SkeletonBar width={20} height={20} shape="round" /></div>
             <div className={layout.conversationList}>
                 {[120, 72, 143].map(width => <div key={width} className={layout.groupLink}>
-                    <SkeletonBar width={42} height={42} shape="round" />
-                    <div className={layout.groupText}><SkeletonBar width={width} height={15} /><SkeletonBar width="83%" height={12} /></div>
+                    <SkeletonBar width={48} height={48} shape="round" />
+                    <div className={layout.groupText}>
+                        <SkeletonBar width={width} height={16} /><SkeletonBar width={48} height={11} />
+                        <SkeletonBar className={layout.groupPreview} width="83%" height={13} />
+                    </div>
                 </div>)}
             </div>
         </div>

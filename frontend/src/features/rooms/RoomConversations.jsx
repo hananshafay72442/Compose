@@ -4,6 +4,9 @@ import { Link } from 'react-router';
 import { routePaths } from '../../app/routePaths';
 import composeQrMark from '../../brand/logo/icons/compose-black.svg?inline';
 import Modal from '../../components/Modal';
+import { useAccount } from '../account/AccountContext';
+import { messagePlainText } from '../messaging/messageFormatting';
+import { chatTimeLabel } from '../../pages/chats/chatInbox';
 import { trackConversationScroll } from './conversationScroll';
 import { RoomIcon, RoomMark } from './RoomIdentity';
 import styles from './RoomWorkspace.module.css';
@@ -20,20 +23,24 @@ function Search({ label, value, onChange }) {
     </label>;
 }
 
-function ConversationList({ groups, search, selected, userId, groupUrl, onChoose, fromOverview }) {
+function ConversationList({ groups, search, selected, userId, groupUrl, onChoose, fromOverview, mobileDetails }) {
     const query = search.trim().toLocaleLowerCase();
     const visible = query ? groups.filter(group => group.name.toLocaleLowerCase().includes(query)) : groups;
     return <nav ref={trackConversationScroll} className={styles.conversationList} aria-label="Choose a group">
         {visible.map(group => {
             const last = group.lastMessage;
-            const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${last.text}`;
+            const details = mobileDetails?.get(group.id);
+            const preview = last && `${last.senderId === userId ? 'You' : last.senderName}: ${details?.text ?? last.text}`;
             return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset onClick={onChoose}
                 state={fromOverview ? { fromRoomOverview: true } : undefined}
                 aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
                 <RoomMark name={group.name} id={group.id} />
                 <span className={styles.groupText}>
                     <strong className={styles.groupName}>{group.name}</strong>
-                    {last && <span className={styles.groupPreview}>{preview}</span>}
+                    {details?.time && <time className={styles.groupTime} dateTime={last.createdAt}>
+                        {details.time}
+                    </time>}
+                    {(last || mobileDetails) && <span className={styles.groupPreview}>{preview || 'No messages yet'}</span>}
                 </span>
             </Link>;
         })}
@@ -43,6 +50,16 @@ function ConversationList({ groups, search, selected, userId, groupUrl, onChoose
 
 export function MobileConversations({ groups, userId, groupUrl, onNew, fromOverview }) {
     const ordered = useOrderedGroups(groups);
+    const { settings } = useAccount();
+    const zone = settings?.timezone || undefined;
+    const mobileDetails = useMemo(() => {
+        const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+        const now = new Date();
+        return new Map(groups.map(({ id, lastMessage }) => [id, {
+            text: lastMessage?.text ? messagePlainText(lastMessage.text) || lastMessage.text : '',
+            time: lastMessage?.createdAt && chatTimeLabel(lastMessage.createdAt, zone, now, dateFormat),
+        }]));
+    }, [groups, zone]);
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const input = useRef(null);
@@ -91,9 +108,14 @@ export function MobileConversations({ groups, userId, groupUrl, onNew, fromOverv
                     : <RoomIcon name="search" />}
             </button>
         </div>
-        <ConversationList groups={ordered} search={search} userId={userId} groupUrl={groupUrl} fromOverview={fromOverview} />
-        {onNew && <button type="button" className={mobile.newGroup} onClick={onNew} aria-haspopup="dialog">
-            <RoomIcon name="add" /> New group
+        <ConversationList groups={ordered} search={search} userId={userId} groupUrl={groupUrl} fromOverview={fromOverview}
+            mobileDetails={mobileDetails} />
+        {onNew && <button type="button" className={mobile.newGroup} onClick={onNew} aria-haspopup="dialog"
+            aria-label="New group" title="New group">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5.5 3.5h13A3.5 3.5 0 0 1 22 7v9a3.5 3.5 0 0 1-3.5 3.5H9L4 22a.7.7 0 0 1-1-.63V18.5A3.5 3.5 0 0 1 2 16V7a3.5 3.5 0 0 1 3.5-3.5Z" />
+                <path d="M12 8v7m-3.5-3.5h7" stroke="var(--action)" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
         </button>}
     </section>;
 }

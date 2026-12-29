@@ -49,15 +49,17 @@
 }
 .searchToggle:active, .searchToggle[aria-expanded='true'] { background: var(--accent-soft); }
 .newGroup {
-    gap: 8px;
-    width: 100%;
-    margin-top: 6px;
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-md);
-    background: var(--accent-soft);
-    font: 750 .9rem/1.3 var(--font-body);
+    display: flex;
+    width: 56px;
+    height: 56px;
+    margin: 10px 0 0 auto;
+    border: 0;
+    border-radius: 17px;
+    color: var(--text-on-accent);
+    background: var(--action);
+    box-shadow: 0 2px 5px rgb(0 0 0 / 16%);
 }
-.newGroup:active { background: var(--accent-selection); }
+.newGroup:active { background: var(--action-hover); }
 
 @media (prefers-reduced-motion: reduce) {
     .conversations h2, .searchReveal { transition: none; }

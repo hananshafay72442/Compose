@@ -291,7 +291,32 @@
         padding: 3px 0; text-align: center; font-size: clamp(.61rem, 1.6vw, .76rem);
     }
     .workspace[data-view='groups'] .groups { display: flex; overflow-y: auto; }
-    .conversationList { overflow: visible; }
+    .conversationList { overflow: visible; gap: 0; padding: 0; margin-inline-start: -4px; }
+    .groupLink {
+        min-height: 76px;
+        padding: 10px 0;
+        border: 0;
+        border-radius: 0;
+        gap: 12px;
+        touch-action: manipulation;
+    }
+    .groupLink:hover { background: transparent; }
+    .groupLink:active { background: var(--accent-soft); }
+    .groupLink .roomMark {
+        width: 48px;
+        height: 48px;
+        border: 0;
+        font: 750 1rem/1 var(--font-body);
+        background: color-mix(in srgb, var(--mark-tint) 17%, var(--surface));
+        color: color-mix(in srgb, var(--mark-tint) 62%, var(--text));
+    }
+    .groupLink .roomMark[data-tone='1'] { --mark-tint: #268c7d; }
+    .groupLink .roomMark[data-tone='2'] { --mark-tint: #387fd0; }
+    .groupLink .roomMark[data-tone='3'] { --mark-tint: #d06847; }
+    .groupText { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
+    .groupName { font: 700 1rem/1.3 var(--font-body); letter-spacing: -.012em; }
+    .groupTime { color: var(--text-secondary); font-size: .75rem; font-weight: 500; white-space: nowrap; }
+    .groupPreview { grid-column: 1 / -1; font-size: .91rem; font-weight: 500; color: var(--text-secondary); }
     .workspace[data-view='groups'] .roomMain { display: none; }
     .workspace[data-view='chat'] .shell { grid-template-rows: minmax(0, 1fr); }
     .workspace[data-view='chat'] :is(.workspaceHeader, .mobileNav) { display: none; }
@@ -513,8 +538,6 @@
 
     .groups { padding-top: 13px; background: var(--mobile-canvas); }
     .groupHeading h2, .toolsPage h1 { font: 800 1.1rem/1.25 var(--font-body); }
-    .groupLink { padding: 12px; border-color: var(--border); background: var(--surface); }
-    .conversationList { gap: 8px; }
     .conversationEmpty h2 { font-family: var(--font-body); }
 }
 

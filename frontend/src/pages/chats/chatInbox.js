@@ -41,13 +41,14 @@ function localDay(date, zone) {
     return Date.UTC(Number(fields.year), Number(fields.month) - 1, Number(fields.day));
 }
 
-export function chatTimeLabel(value, zone, now) {
+export function chatTimeLabel(value, zone, now, dateFormat) {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return '';
     const today = localDay(now, zone);
     const day = localDay(date, zone);
     if (day === today) return date.toLocaleTimeString(undefined, { timeZone: zone, hour: 'numeric', minute: '2-digit' });
     if (today - day === 86_400_000) return 'Yesterday';
+    if (dateFormat) return dateFormat.format(date);
     return date.toLocaleDateString(undefined, {
         timeZone: zone, month: 'short', day: 'numeric',
         year: new Date(day).getUTCFullYear() !== new Date(today).getUTCFullYear() ? 'numeric' : undefined,

@@ -59,3 +59,12 @@ test('mobile chat timestamps use the selected time zone when the date changes', 
     assert.match(chatTimeLabel('2025-11-01T12:00:00Z', 'UTC', now), /2025/);
     assert.equal(chatTimeLabel('invalid', 'UTC', now), '');
 });
+
+test('room groups use numeric dates only for messages before yesterday in the account timezone', () => {
+    const zone = 'Asia/Karachi';
+    const now = new Date('2026-12-28T19:05:00Z');
+    const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+    assert.equal(chatTimeLabel('2026-12-28T19:01:00Z', zone, now, format), chatTimeLabel('2026-12-28T19:01:00Z', zone, now));
+    assert.equal(chatTimeLabel('2026-12-28T18:59:00Z', zone, now, format), 'Yesterday');
+    assert.equal(chatTimeLabel('2026-12-26T20:00:00Z', zone, now, format), '27/12/2026');
+});
