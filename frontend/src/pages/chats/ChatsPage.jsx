@@ -4,9 +4,9 @@ import { Link, useSearchParams } from 'react-router';
 import { useAccount } from '../../features/account/AccountContext';
 import { listRooms } from '../../features/rooms/roomApi';
 import { roomRequest } from '../../features/rooms/workspaceApi';
-import RoomPicture from '../../features/rooms/avatars/RoomPicture';
+import { messagePlainText } from '../../features/messaging/messageFormatting';
 import { timeZone } from '../../features/events/eventTime';
-import { RoomIcon } from '../../features/rooms/RoomIdentity';
+import { RoomIcon, RoomMark } from '../../features/rooms/RoomIdentity';
 import { chatRows, recentChats, chatTimeLabel, selectDesktopChat } from './chatInbox';
 import styles from './ChatsPage.module.css';
 import directory from '../../layouts/dashboard/MobileDirectory.module.css';
@@ -42,22 +42,26 @@ async function fetchChats(signal, includeWorkspace = false) {
 }
 
 function ChatPreview({ lastMessage, userId }) {
-    return <small>{lastMessage ? `${lastMessage.senderId === userId ? 'You' : lastMessage.senderName}: ${lastMessage.text}` : 'No messages yet'}</small>;
+    const text = lastMessage?.text || '';
+    return <small className={directory.preview}>{lastMessage
+        ? `${lastMessage.senderId === userId ? 'You' : lastMessage.senderName}: ${text && (messagePlainText(text) || text)}`
+        : 'No messages yet'}</small>;
 }
 
 function MobileChatList({ chats, userId, zone }) {
     const now = new Date();
+    const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: zone });
     return <ul className={directory.list} role="list" aria-label="Recent conversations">
         {chats.map(({ key, room, group, lastMessage, url }) => <li key={key}>
-            <Link className={`${directory.row} ${styles.mobileChat}`} to={url}>
-                <RoomPicture avatar={room.avatar} preset={room.preset} className={`${directory.avatar} ${styles.chatAvatar}`} />
-                <span className={styles.chatDetails}>
-                    <span className={styles.chatHeading}>
+            <Link className={directory.row} to={url}>
+                <RoomMark name={group.name} id={group.id} className={directory.avatar} />
+                <span className={directory.details}>
+                    <span className={directory.heading}>
                         <strong>{group.name}</strong>
-                        {lastMessage && <time dateTime={lastMessage.createdAt}>{chatTimeLabel(lastMessage.createdAt, zone, now)}</time>}
+                        {lastMessage && <time dateTime={lastMessage.createdAt}>{chatTimeLabel(lastMessage.createdAt, zone, now, dateFormat)}</time>}
                     </span>
-                    <small className={styles.chatRoom}>{room.roomName}</small>
                     <ChatPreview lastMessage={lastMessage} userId={userId} />
+                    <small className={`${directory.meta} ${styles.chatRoom}`}>{room.roomName}</small>
                 </span>
             </Link>
         </li>)}
@@ -71,12 +75,12 @@ function ChatsLoading({ mobile }) {
         </div> : <h2>Recent conversations</h2>}
         <ul className={mobile ? directory.list : styles.rows}>
             {[70, 60, 57, 65].map(width => <li key={width}>
-                <div className={mobile ? `${directory.row} ${styles.mobileChat}` : styles.row}>
-                    <SkeletonBar className={mobile ? `${directory.avatar} ${styles.chatAvatar}` : styles.avatar}
-                        width={44} height={44} shape="round" />
+                <div className={mobile ? directory.row : styles.row}>
+                    <SkeletonBar className={mobile ? directory.avatar : styles.avatar}
+                        width={mobile ? 48 : 44} height={mobile ? 48 : 44} shape="round" />
                     <div className={styles.copy}><SkeletonBar width={width + '%'} height={15} />
                         <SkeletonBar width="42%" height={11} /><SkeletonBar width="77%" height={12} /></div>
-                    <SkeletonBar width={37} height={10} />
+                    {!mobile && <SkeletonBar width={37} height={10} />}
                 </div>
             </li>)}
         </ul>
@@ -208,7 +212,7 @@ function DesktopChats({state,setState,results,error,retry,query,setQuery,filter,
                 {error ? <p role="alert">{error} <button type="button" onClick={retry}>Retry</button></p> : !state ? <ChatsLoading mobile={false} /> : <>
                     {state.failures>0 && <p role="alert">Some rooms could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
                     <ul className={styles.desktopRows}>{results.map(row=><li key={row.key}><button type="button" className={styles.desktopRow} aria-pressed={selectedKey===row.key} onClick={()=>choose(row)}>
-                        <RoomPicture avatar={row.room.avatar} preset={row.room.preset} className={styles.avatar}/>
+                        <RoomMark name={row.group.name} id={row.group.id} className={styles.avatar} />
                         <span className={styles.copy}><strong>{row.group.name}</strong><small>{row.room.roomName}</small><ChatPreview lastMessage={row.lastMessage} userId={user?.id}/></span>
                         {row.lastMessage && <time dateTime={row.lastMessage.createdAt}>{chatTimeLabel(row.lastMessage.createdAt,zone,new Date())}</time>}
                     </button></li>)}</ul>

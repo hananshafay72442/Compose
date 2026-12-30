@@ -34,7 +34,7 @@ function ConversationList({ groups, search, selected, userId, groupUrl, onChoose
             return <Link key={group.id} to={groupUrl(group.id)} preventScrollReset onClick={onChoose}
                 state={fromOverview ? { fromRoomOverview: true } : undefined}
                 aria-current={selected === group.id ? 'page' : undefined} className={styles.groupLink}>
-                <RoomMark name={group.name} id={group.id} />
+                <RoomMark name={group.name} id={group.id} className={styles.groupAvatar} />
                 <span className={styles.groupText}>
                     <strong className={styles.groupName}>{group.name}</strong>
                     {details?.time && <time className={styles.groupTime} dateTime={last.createdAt}>

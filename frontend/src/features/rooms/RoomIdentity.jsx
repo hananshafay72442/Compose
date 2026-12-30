@@ -1,5 +1,5 @@
 import AddIcon from '../../components/icons/AddIcon';
-import styles from './RoomWorkspace.module.css';
+import styles from './avatars/RoomPicture.module.css';
 
 const paths = {
     forward: 'm10 6 6 6-6 6',
@@ -35,9 +35,9 @@ export function RoomIcon({ name, size = 20 }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
-export function RoomMark({ name, id = 0, icon }) {
+export function RoomMark({ name, id = 0, icon, className = '' }) {
     const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase();
-    return <span className={styles.roomMark} data-tone={id % 4} aria-hidden="true">
+    return <span className={`${styles.picture} ${className}`} data-tone={id % 4} aria-hidden="true">
         {icon ? <RoomIcon name={icon} /> : initials}
     </span>;
 }

@@ -31,17 +31,17 @@ function ActiveRoomMembers({ presence }) {
 function MobileRoomList({ rooms }) {
     return <ul className={directory.list} role="list" aria-label="Your rooms">
         {rooms.map(room => <li key={room.token}>
-            <Link to={'/dashboard/rooms/' + room.token} className={`${directory.row} ${styles.mobileRoom}`}>
+            <Link to={'/dashboard/rooms/' + room.token} className={directory.row}>
                 <RoomPicture avatar={room.avatar} preset={room.preset} className={directory.avatar} />
-                <div className={styles.mobileRoomDetails}>
-                    <div className={styles.mobileRoomHeading}>
+                <div className={directory.details}>
+                    <div className={directory.heading}>
                         <h2>{room.roomName}</h2>
                         {room.archived ? <small>Archived</small> : room.isOwner && <small>Owner</small>}
                     </div>
                     <div className={styles.mobileRoomSummary}>
                         <div className={styles.mobileRoomCopy}>
-                            {room.description && <p className={styles.roomDescription}>{room.description}</p>}
-                            <span className={styles.mobileRoomMeta}>{roomType(room.preset).label}, {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
+                            {room.description && <p className={directory.preview}>{room.description}</p>}
+                            <span className={directory.meta}>{roomType(room.preset).label}, {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}</span>
                         </div>
                         {room.activeMembers?.members?.length > 0 && <div className={styles.mobilePresence}>
                             <span className={styles.presenceLabel} aria-hidden="true">Active now</span>
@@ -63,9 +63,9 @@ function RoomsLoading({ mobile }) {
             </div>
         </div>
         {mobile ? <ul className={directory.list}>{[72, 56, 63, 68].map(width => <li key={width}>
-            <div className={`${directory.row} ${styles.mobileRoom}`}>
-                <SkeletonBar width={50} height={50} shape="round" />
-                <div className={`${styles.mobileRoomDetails} compose-skeleton-lines`}>
+            <div className={directory.row}>
+                <SkeletonBar width={48} height={48} shape="round" />
+                <div className={`${directory.details} compose-skeleton-lines`}>
                     <SkeletonBar width={width + '%'} height={16} />
                     <SkeletonBar width="83%" height={12} />
                     <SkeletonBar width="51%" height={11} />
