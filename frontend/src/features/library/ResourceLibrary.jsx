@@ -1,6 +1,7 @@
 import { FILE_SIZE_LABEL } from '../../app/uploadLimits.js';
 import LibraryLoading from './LibraryLoading';
 import CodeResourcePreview from './CodeResourcePreview';
+import PdfResourcePreview from './PdfResourcePreview';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api';
@@ -35,9 +36,25 @@ function fileSize(size) {
     return size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : size >= 1024 ? `${Math.ceil(size / 1024)} KB` : `${size} B`;
 }
 
+function PdfResourceLink({ resource, inApp }) {
+    const { search, hash, state } = useLocation();
+    if (!inApp) return <a className={styles.pdfOpen} href={resource.previewUrl} target="_blank" rel="noopener noreferrer"
+        aria-label={`Open ${resource.title} as PDF in a new tab`} title="Open PDF in a new tab">
+        {resource.title}<LibraryIcon name="external" size={13} />
+    </a>;
+
+    // Push even though the folder URL stays the same. Back and the close button both pop this entry.
+    return <Link className={styles.pdfOpen} to={{ search, hash }} replace={false} preventScrollReset
+        state={{ ...state, libraryPdfId: resource.id }} aria-label={`Open ${resource.title} as PDF`}>
+        {resource.title}
+    </Link>;
+}
+
 export default function ResourceLibrary({ room, mobile = false, groups = [], revision, listingRevision, cache, refreshLibrary }) {
     const [params, setParams] = useSearchParams();
     const { state: locationState } = useLocation();
+    const inAppPdf = mobile || window.matchMedia('(display-mode: standalone), (pointer: coarse)').matches || navigator.standalone;
+    const pdfPreviewId = locationState?.libraryPdfId;
     const navigate = useNavigate();
     const focus = Number(params.get('resource'));
     const codePreviewId = Number(params.get('codePreview'));
@@ -59,7 +76,7 @@ export default function ResourceLibrary({ room, mobile = false, groups = [], rev
     const filePicker = useRef(null);
     const searchField = useRef(null);
     const uploadsAllowed = !room.archived && (room.effectivePermissions?.upload_files ?? room.settings?.allowUploads !== false);
-    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing || codePreviewId));
+    const { dragging, dropHandlers } = useLibraryFileDrop(chooseFile, !uploadsAllowed || busy || Boolean(editor || adding || folderEditor || review || operation || sharing || codePreviewId || pdfPreviewId));
     const folderHintId = useId();
     const root = `/room/${encodeURIComponent(room.token)}`;
     const linkedResource = focused?.id === focus ? focused : null;
@@ -82,6 +99,7 @@ export default function ResourceLibrary({ room, mobile = false, groups = [], rev
     const resources = data?.resources || [];
     const rows = linkedResource && !searching && kind === 'all' && filter === 'all' && linkedResource.folderId === folderId && !resources.some(row => row.id === linkedResource.id)
         ? [linkedResource, ...resources] : resources;
+    const pdfPreview = pdfPreviewId && rows.find(row => row.id === pdfPreviewId && row.previewUrl);
     const codePreview = previewResource?.id === codePreviewId ? previewResource : rows.find(row => row.id === codePreviewId && row.codePreviewUrl);
     const message = error || loadError;
     const missingFolder = data && folderId && !currentFolder;
@@ -366,10 +384,7 @@ export default function ResourceLibrary({ room, mobile = false, groups = [], rev
                 <div className={styles.resourceHead}>{selectionMode && <label className={styles.resourceCheckbox}><input type="checkbox" aria-label={`Select resource ${resource.title}`} checked={isSelected(itemData('resource', resource))} onChange={() => toggleSelected(itemData('resource', resource))} /></label>}<span className={styles.resourceIcon}><ResourcePicture resource={resource} /></span><div className={styles.resourceTitle}>
                     <div className={styles.resourceMeta}><span>{resource.source?.kind === 'document' ? 'Live document' : resource.kind === 'file' ? resource.fileName?.split('.').at(-1)?.toUpperCase() || 'File' : kindLabels[resource.kind]}</span>{resource.kind === 'file' && <span>{fileSize(resource.size)}</span>}{resource.source?.kind !== 'document' && <span>Version {resource.version}</span>}{resource.pinned && <span><LibraryIcon name="pin" size={12} />Pinned</span>}{resource.status !== 'published' && <span className={styles.status} data-status={resource.status}>{statusLabels[resource.status]}</span>}</div>
                     <h3>{resource.previewUrl && !selectionMode
-                        ? <a className={styles.pdfOpen} href={resource.previewUrl} target="_blank" rel="noopener noreferrer"
-                            aria-label={`Open ${resource.title} as PDF in a new tab`} title="Open PDF in a new tab">
-                            {resource.title}<LibraryIcon name="external" size={13} />
-                        </a>
+                        ? <PdfResourceLink resource={resource} inApp={inAppPdf} />
                         : resource.title}</h3>
                     <p>{resource.author} <span aria-hidden="true">·</span> <time dateTime={resource.createdAt}>{new Date(resource.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></p>
                 </div>
@@ -398,6 +413,7 @@ export default function ResourceLibrary({ room, mobile = false, groups = [], rev
             </div>}
             {data?.nextOffset != null && <button type="button" className={styles.loadMore} disabled={more} onClick={loadMore}>{more ? 'Loading…' : `Load more resources (${rows.length} of ${data.total})`}</button>}
         </section>}
+        {pdfPreview && <PdfResourcePreview key={pdfPreview.id} resource={pdfPreview} onClose={() => navigate(-1)} />}
         {codePreview && <CodeResourcePreview key={codePreview.id} resource={codePreview} onClose={closeCodePreview}
             onSaved={refreshLibrary} />}
         {menu && <LibraryItemMenu menu={menu} busy={busy} canMove={!room.archived && moveItemsFor(menu.item).every(item => item.canManage)}

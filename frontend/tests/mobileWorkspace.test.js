@@ -30,3 +30,14 @@ test('mobile rooms use dashboard navigation with a clear exit from focused views
  assert.match(css,/\.workspaceBack, \.mobileNav, \.roomMemberCount \{ display: none; \}/);
  for(const view of ['announcements','deadlines','library','meeting','tools'])assert.ok(overview.includes("['"+view+"',"),view);
 });
+
+test('mobile PDF previews push a library entry and close only that entry', () => {
+ const library=read('features/library/ResourceLibrary.jsx');
+ const preview=read('features/library/PdfResourcePreview.jsx');
+ assert.match(library,/inAppPdf = mobile \|\| .*display-mode: standalone/);
+ assert.match(library,/to=\{\{ search, hash \}\} replace=\{false\} preventScrollReset\s+state=\{\{ \.\.\.state, libraryPdfId: resource\.id \}\}/);
+ assert.match(library,/pdfPreview && <PdfResourcePreview .*onClose=\{\(\) => navigate\(-1\)\}/);
+ assert.match(preview,/if \(closing\.current\) return;/);
+ assert.match(preview,/onClose=\{close\}/);
+ assert.doesNotMatch(preview,/window\.(?:open|close)\(|target="_blank"/);
+});

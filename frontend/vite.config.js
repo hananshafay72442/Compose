@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { routePaths } from './src/app/routePaths.js'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { startupMarkup } from './src/app/startupMarkup.js'
 
@@ -21,6 +21,19 @@ export default defineConfig({
         const svg = readFileSync(new URL('./src/brand/logo/motion/violet/fold.svg', import.meta.url), 'utf8');
         return html.replace('<!-- compose-startup-markup -->', () => startupMarkup(svg));
       },
+    },
+  }, {
+    name: 'compose-pdf-assets',
+    apply: 'build',
+    generateBundle() {
+      // PDF.js resolves these names at runtime. Serve them locally and only fetch what the file needs.
+      const root = new URL('./node_modules/pdfjs-dist/', import.meta.url)
+      const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
+      const assets = ['cmaps', 'standard_fonts', 'wasm'].flatMap(dir =>
+        readdirSync(new URL(dir, root)).map(file => dir + '/' + file))
+      for (const file of ['LICENSE', ...assets]) {
+        this.emitFile({ type: 'asset', fileName: `assets/pdfjs-${version}/${file}`, source: readFileSync(new URL(file, root)) })
+      }
     },
   }, {
     name: 'compose-route-paths',
