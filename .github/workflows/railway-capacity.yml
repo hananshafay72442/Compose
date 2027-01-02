@@ -49,7 +49,7 @@ jobs:
         run: python backend/load_testing/capacity.py --run-live --max-users "$MAX_USERS" --seconds "$STAGE_SECONDS" --modes "$MODES" --p95-ms "$P95_MS" --max-minutes 15 --output capacity-results.json
       - name: Upload sanitized report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: railway-capacity-results
           path: capacity-results.json
