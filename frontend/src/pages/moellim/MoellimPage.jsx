@@ -141,7 +141,7 @@ export default function MoellimPage() {
             {data.error && <p role="alert" className={local.errorNotice}>{data.error}</p>}
             <p className={local.connectionCapability}>
                 {calendarConnection ? 'Calendar dates update automatically. Mark completed work in Compose. Calendar groups reflect the events included in your feed.'
-                    : data.capabilities?.deadlines === false ? 'This connection currently exposes courses only. A permitted calendar export can provide due dates. Disconnect this account before changing connection methods.'
+                    : data.capabilities?.deadlines === false ? 'This connection does not provide deadlines. A permitted calendar export can provide due dates. Disconnect this account before changing connection methods.'
                     : data.capabilities?.submissionSync ? 'Confirmed Moodle submissions are marked done automatically. Submission checks run in batches with your university sync.'
                         : 'This connection can import the data your university permits. Submission status is unavailable with its current permissions, so mark completed work in Compose.'}
             </p>
@@ -149,7 +149,7 @@ export default function MoellimPage() {
                 <DeadlinesPanel university embedded />
                 <details className={local.updatesSection} open={Boolean(selected && data.activities.some(item => !item.dueAt && String(item.id) === selected)) || undefined}>
                     <summary>Course updates <span>{data.activities.filter(item => !item.dueAt).length}</span></summary>
-                    <p className={local.updatesNote}>Announcements and activities without a due date.</p>
+                    <p className={local.updatesNote}>Course materials and other activities without a due date.</p>
                     {!data.activities.some(item => !item.dueAt) && <p className={local.empty}>No other course updates in this page of activity.</p>}
                     <div className={local.activityList}>{data.activities.filter(item => !item.dueAt).map(item => <article key={item.id} id={`moodle-activity-${item.id}`} className={local.updateCard} data-selected={String(item.id) === selected}>
                         <div className={local.activityMeta}><span>{item.kind}</span><small>{item.course}</small></div>
@@ -176,18 +176,21 @@ export default function MoellimPage() {
                     {!courseQuery && courses.length > 6 && <button className={local.moreButton} onClick={() => setAllCourses(value => !value)}>{allCourses ? 'Show fewer courses' : `Show all ${courses.length} courses`}</button>}
                 </section>
             </div>
-            <UniversitySharing />
+            <UniversitySharing moellim={data.provider === 'moellim'} lastSyncAt={data.lastSyncAt} />
             <details className={local.syncSettings}><summary>Sync settings & connection details</summary>
                 <div className={local.settingsBody}>
                     <p>{data.username && <>University username: {data.username}<br /></>}{data.lastSyncAt ? `Last updated ${formatEventTime(data.lastSyncAt, settings?.timezone)}` : 'First sync pending'}</p>
                     <label className={styles.toggle}><span>Automatic synchronization</span><Switch checked={data.enabled} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { enabled: event.target.checked } }, 'Sync setting saved.')} /></label>
                     <label className={styles.toggle}><span>Notify me about new activities</span><Switch checked={data.notify} disabled={busy} onChange={event => change('/moellim/connection', { method: 'PATCH', body: { notify: event.target.checked } }, 'Notification setting saved.')} /></label>
                     <p>{calendarConnection ? 'Calendar feeds are checked every fifteen minutes. Manual sync requests have a five-minute cooldown.' : 'Moodle updates are checked about every five minutes. Large accounts use rotating batches of submission checks.'} Failed connections retry with a longer delay. Existing work is imported silently on the first sync.</p>
-                    {data.authMethod === 'web' && <p>Web connections import courses and pending work from Moodle’s dashboard timeline, including overdue items. Full announcements and course-content feeds require authorized API access. If your session expires, reconnect here.</p>}
+                    {data.provider === 'moellim' && <p>Compose checks visible course materials in batches. The first check of each course is silent. Later uploads can also appear in linked rooms when you turn on upload announcements.</p>}
+                    {data.uploadSync && data.courses.length > 0 && <p role="status">{data.uploadSync.selected
+                        ? `Last upload check covered ${data.uploadSync.checked} of ${data.uploadSync.selected} courses in this batch.`
+                        : 'This connection could not check course uploads.'}</p>}
                     <p>For alerts while Compose is closed, enable device notifications in <Link to="/dashboard/settings">Settings</Link>.</p>
                     <UniversityLink href={data.siteUrl}>University portal</UniversityLink>
                     <button className={styles.dangerOutline} disabled={busy} onClick={() => setConfirmDisconnect(true)}>Disconnect account</button>
-                    {confirmDisconnect && <div className={local.confirm} role="group" aria-label="Confirm disconnection"><p>Disconnect {brand} and remove its personal imported activities? Shared room deadlines remain, but stop updating.</p><button className={styles.danger} disabled={busy} onClick={async () => { await change('/moellim/connection', { method: 'DELETE' }, 'University account disconnected.'); setConfirmDisconnect(false); }}>Disconnect</button><button className={styles.quiet} disabled={busy} onClick={() => setConfirmDisconnect(false)}>Cancel</button></div>}
+                    {confirmDisconnect && <div className={local.confirm} role="group" aria-label="Confirm disconnection"><p>Disconnect {brand} and remove its personal imported activities? Previously shared deadlines and announcements will stay in their rooms.</p><button className={styles.danger} disabled={busy} onClick={async () => { await change('/moellim/connection', { method: 'DELETE' }, 'University account disconnected.'); setConfirmDisconnect(false); }}>Disconnect</button><button className={styles.quiet} disabled={busy} onClick={() => setConfirmDisconnect(false)}>Cancel</button></div>}
                 </div>
             </details>
         </>}

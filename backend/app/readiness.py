@@ -28,7 +28,7 @@ def expected_heads(directory):
 
 def check_database():
     """Check the real database without applying DDL or reading student records."""
-    from .moellim.models import MoodleActivity, MoodleConnection
+    from .moellim.models import MoodleActivity, MoodleConnection, UniversityRoomLink
 
     with db.engine.connect() as connection:
         heads = frozenset(MigrationContext.configure(connection).get_current_heads())
@@ -37,6 +37,7 @@ def check_database():
         # Also detect a manually stamped or partially changed university schema.
         connection.execute(select(MoodleActivity.due_date).limit(0))
         connection.execute(select(MoodleConnection.details_json, MoodleConnection.sync_failures).limit(0))
+        connection.execute(select(UniversityRoomLink.announce_uploads).limit(0))
 
 
 def register(app):

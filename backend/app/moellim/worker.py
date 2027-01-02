@@ -11,6 +11,7 @@ from .models import MoodleConnection, MoodleActivity, MoodlePush, existing_activ
 from .deadline_identity import module_link_key
 from .client import Client, cipher, MoodleError
 from .web import WebClient, PREFIX
+from .uploads import UploadScan
 from .calendar import CalendarClient, PREFIX as CALENDAR_PREFIX
 
 
@@ -38,6 +39,7 @@ def synchronize_due(now=None, user_id=None):
             continue
         encrypted, remote_id = row.token_ciphertext, row.remote_user_id
         provider,site_url,display_name=row.provider,row.site_url,row.display_name
+        details_json = row.details_json
 
         db.session.rollback()  # Do not hold a connection while waiting for the university server.
         try:
@@ -53,6 +55,10 @@ def synchronize_due(now=None, user_id=None):
                 client = WebClient(token)
             else:
                 client = Client(token, site)
+            uploads = None
+            if provider == 'moellim' and not calendar:
+                uploads = UploadScan(json.loads(details_json or '{}').get('uploads', {}))
+                client.uploads = uploads
             previous = []
             if isinstance(client, WebClient):
                 from .submissions import candidates
@@ -90,6 +96,8 @@ def synchronize_due(now=None, user_id=None):
             if identity.get('fullname'):
                 row.display_name = str(identity['fullname'])[:200]
             details = json.loads(row.details_json or '{}')
+            if uploads is not None:
+                details['uploads'] = uploads.state()
             if hasattr(client, 'capabilities'):
                 details['capabilities'] = client.capabilities
             row.details_json = json.dumps(details)
@@ -105,7 +113,8 @@ def synchronize_due(now=None, user_id=None):
             keys=list(dict.fromkeys(item['source_key'] for item in rows))
             existing = existing_activities(uid, keys)
             subs=list(db.session.scalars(select(PushSubscription.id).where(PushSubscription.user_id==uid))) if preferences and preferences.push_enabled else []
-            added=[]
+            added = []
+            new_uploads = []
             for item in rows:
                 item = dict(item)
                 submitted = item.pop('submission_state', None)
@@ -127,13 +136,16 @@ def synchronize_due(now=None, user_id=None):
                                 activity.completed_at = None
                             activity.submitted_at = None
                     continue
-                activity = MoodleActivity(user_id=uid, **item, notified=not first and row.notify)
+                silent = first or (uploads is not None and item['source_key'] in uploads.silent)
+                activity = MoodleActivity(user_id=uid, **item, notified=not silent and row.notify)
                 if submitted:
                     activity.submitted_at = activity.completed_at = now
                     activity.notified = False
                 db.session.add(activity)
                 existing[activity.source_key]=activity
                 added.append(activity)
+                if uploads is not None and activity.kind == 'material' and not silent:
+                    new_uploads.append(activity)
             db.session.flush()
             db.session.add_all(MoodlePush(activity_id=a.id,subscription_id=sid) for a in added if a.notified for sid in subs)
             course_keys = [item['source_key'] for item in rows if item['kind'] == 'course']
@@ -161,8 +173,8 @@ def synchronize_due(now=None, user_id=None):
                 absent = select(MoodleActivity.id).where(*absent_filter)
                 db.session.execute(db.delete(MoodlePush).where(MoodlePush.activity_id.in_(absent)))
                 db.session.execute(db.delete(MoodleActivity).where(*absent_filter))
-            from .sharing import share_deadlines
-            recipients = share_deadlines(uid, rows, row)
+            from .sharing import share_course_updates
+            recipients = share_course_updates(uid, rows, row, new_uploads)
             row.last_sync_at, row.next_sync_at = utc_now(), utc_now() + sync_delay(uid, calendar=calendar)
             row.lease_until, row.error, row.sync_failures = None, None, 0
             db.session.commit()

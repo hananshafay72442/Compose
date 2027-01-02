@@ -1,4 +1,4 @@
-"""Explicit course-to-room sharing; tokens and submissions remain private."""
+"""Explicit course-to-room sharing. Tokens, files and submissions remain private."""
 from sqlalchemy import and_, case, exists, func, or_, select
 from sqlalchemy.orm import aliased
 from . import moellim_bp
@@ -7,7 +7,7 @@ from .deadline_identity import module_link_key
 from ..account import current_user, payload
 from ..extensions import db
 from ..models import Room, RoomMember, RoomDeadline
-from ..rooms.permissions import require_room, require_admin, RoomAccessError, MODERATORS
+from ..rooms.permissions import require_room, require_admin, RoomAccessError, MODERATORS, is_suspended
 from ..notifications.room_alerts import enqueue
 from .client import base_url
 
@@ -77,13 +77,27 @@ def personal_deadlines_for(user_id):
     return select(MoodleActivity).where(MoodleActivity.id.in_(ids))
 
 
-def share_deadlines(user_id, activities, connection):
+def share_course_updates(user_id, activities, connection, new_uploads=()):
+    from ..announcements.services import stage_announcement
     recipients = set()
-    for link in db.session.scalars(select(UniversityRoomLink).where(UniversityRoomLink.user_id == user_id)):
-        room = db.session.get(Room, link.room_id, with_for_update=True, populate_existing=True)
-        member = db.session.get(RoomMember, (link.room_id, user_id), with_for_update=True, populate_existing=True)
+    links = db.session.execute(select(UniversityRoomLink.id, UniversityRoomLink.room_id)
+        .where(UniversityRoomLink.user_id == user_id).order_by(UniversityRoomLink.room_id)).all()
+    for link_id, room_id in links:
+        room = db.session.get(Room, room_id, with_for_update=True, populate_existing=True)
+        member = db.session.get(RoomMember, (room_id, user_id), with_for_update=True, populate_existing=True)
         if not room or room.archived_at or not member or (room.owner_id != user_id and member.role not in MODERATORS):
             continue
+        # Check for a disconnect or opt-out after acquiring the same lock as the room settings.
+        link = db.session.get(UniversityRoomLink, link_id, with_for_update=True, populate_existing=True)
+        if not link or link.room_id != room.id or link.user_id != user_id:
+            continue
+        if link.announce_uploads and new_uploads and not is_suspended(room, member, member.role):
+            for item in new_uploads:
+                if link.course not in ('*', item.course):
+                    continue
+                _, alerted = stage_announcement(item.title[:150], f'New upload on Moellim — {item.course}',
+                                                room.id, user_id, automatic=True)
+                recipients.update(alerted)
         for item in activities:
             if item['source_key'].startswith('shared:'):
                 continue  # Never re-publish a copy imported from another room.
@@ -124,13 +138,26 @@ def share_deadlines(user_id, activities, connection):
     return recipients
 
 
+def shareable_courses(user_id):
+    names = select(MoodleActivity.course).where(MoodleActivity.user_id == user_id,
+                                                MoodleActivity.due_at.is_not(None))
+    connection = db.session.get(MoodleConnection, user_id)
+    if connection and connection.provider == 'moellim':
+        # A course with no pending assignments can still have new material.
+        names = names.union(select(MoodleActivity.title).where(
+            MoodleActivity.user_id == user_id, MoodleActivity.kind == 'course'))
+    return sorted(set(db.session.scalars(names)))
+
+
 @moellim_bp.get('/sharing')
 def sharing_status():
     user = current_user()
     rooms = db.session.execute(select(Room, RoomMember).join(RoomMember, RoomMember.room_id == Room.id).where(RoomMember.user_id == user.id, Room.archived_at.is_(None))).all()
     return {'rooms': [{'id': room.id, 'name': room.room_name} for room, member in rooms if room.owner_id == user.id or member.role in MODERATORS],
-            'links': [{'id': row.id, 'roomId': row.room_id, 'course': row.course} for row in db.session.scalars(select(UniversityRoomLink).where(UniversityRoomLink.user_id == user.id))],
-            'courses': sorted(set(db.session.scalars(select(MoodleActivity.course).where(MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None)))))}
+            'links': [{'id': row.id, 'roomId': row.room_id, 'course': row.course,
+                       'announceUploads': row.announce_uploads} for row in db.session.scalars(
+                           select(UniversityRoomLink).where(UniversityRoomLink.user_id == user.id))],
+            'courses': shareable_courses(user.id)}
 
 
 @moellim_bp.post('/sharing')
@@ -146,7 +173,7 @@ def connect_room():
         raise RoomAccessError('Another admin already connected this room. Ask them to disconnect it first.', 409)
     connection = db.session.get(MoodleConnection, user.id)
     course = data.get('course')
-    if not connection or not isinstance(course, str) or (course != '*' and not db.session.scalar(select(MoodleActivity.id).where(MoodleActivity.user_id == user.id, MoodleActivity.course == course, MoodleActivity.due_at.is_not(None)))):
+    if not connection or not isinstance(course, str) or (course != '*' and course not in shareable_courses(user.id)):
         raise RoomAccessError('Choose a synchronized course or all courses.')
     existing = next((link for link in links if link.course in (course, '*')), None)
     if course == '*':
@@ -156,11 +183,36 @@ def connect_room():
     if not existing:
         db.session.add(UniversityRoomLink(room_id=room.id, user_id=user.id, course=course))
     db.session.flush()
-    recipients = share_deadlines(user.id, [dict(source_key=row.source_key, kind=row.kind, title=row.title, course=row.course, url=row.url, due_at=row.due_at) for row in db.session.scalars(select(MoodleActivity).where(MoodleActivity.user_id == user.id))], connection)
+    deadlines = db.session.scalars(select(MoodleActivity).where(
+        MoodleActivity.user_id == user.id, MoodleActivity.due_at.is_not(None)))
+    recipients = share_course_updates(user.id, [dict(source_key=row.source_key, kind=row.kind,
+        title=row.title, course=row.course, url=row.url, due_at=row.due_at) for row in deadlines], connection)
     db.session.commit()
     from ..notifications.room_alerts import invalidate
     invalidate(recipients)
     return {'ok': True}, 201
+
+
+@moellim_bp.patch('/sharing/<int:link_id>')
+def set_upload_announcements(link_id):
+    user, data = current_user(), payload()
+    enabled = data.get('announceUploads')
+    if type(enabled) is not bool:
+        raise RoomAccessError('Choose whether to announce new uploads.')
+    link = db.session.get(UniversityRoomLink, link_id)
+    if not link or link.user_id != user.id:
+        raise RoomAccessError('Room connection not found.', 404)
+    room, _, role = require_room(room_id=link.room_id)
+    require_admin(role)
+    connection = db.session.get(MoodleConnection, user.id)
+    if not connection or connection.provider != 'moellim':
+        raise RoomAccessError('Upload announcements require a Moellim connection.')
+    link = db.session.get(UniversityRoomLink, link_id, with_for_update=True, populate_existing=True)
+    if not link or link.user_id != user.id or link.room_id != room.id:
+        raise RoomAccessError('Room connection not found.', 404)
+    link.announce_uploads = enabled
+    db.session.commit()
+    return {'ok': True}
 
 
 @moellim_bp.delete('/sharing/<int:link_id>')

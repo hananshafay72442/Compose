@@ -22,6 +22,7 @@ def connection_data(row):
     web = secret.startswith(PREFIX)
     calendar = secret.startswith(CALENDAR_PREFIX)
     details = json.loads(row.details_json or '{}') if row else {}
+    uploads = details.get('uploads')
     institution = None
     if details.get('institutionId'):
         try:
@@ -44,6 +45,7 @@ def connection_data(row):
         'displayName': row.display_name if row else None,
         'institution': institution, 'capabilities': capabilities,
         'authMethod': ('calendar' if calendar else 'web' if web else 'api') if row else None,
+        'uploadSync': {'checked': uploads['checked'], 'selected': uploads['selected']} if uploads else None,
         'calendarTimezone': details.get('timezone'),
         'username': username, 'enabled': row.enabled if row else True,
         'notify': row.notify if row else True,

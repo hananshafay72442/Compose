@@ -66,6 +66,7 @@ class UniversityRoomLink(db.Model):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
     room_id: Mapped[int] = mapped_column(ForeignKey('rooms.id', ondelete='CASCADE'))
     course: Mapped[str] = mapped_column(String(250))
+    announce_uploads: Mapped[bool] = mapped_column(default=False, server_default='0')
 
 
 class UniversityRoomDeadline(db.Model):

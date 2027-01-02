@@ -127,6 +127,7 @@ class Client:
         self.token = token
         self.site = site or base_url()
         self.deadline = None
+        self.uploads = None
     def call(self, function, **params):
         if self.deadline is not None and time.monotonic() > self.deadline:
             raise MoodleError('The university took too long to synchronize. Previous deadlines are kept until the next successful check.')
@@ -199,14 +200,31 @@ class Client:
                 except MoodleError:
                     continue
         if 'core_course_get_contents' in functions:
-            for course in courses[:20]:
+            from .uploads import MATERIALS
+            course_ids = self.uploads.select_courses(names, 20) if self.uploads else list(names)[:20]
+            for cid in course_ids:
                 if time.monotonic() > self.deadline - 10:
                     break
-                for section in self.call('core_course_get_contents', courseid=course['id']):
-                    for item in section.get('modules', []):
-                        if item.get('uservisible', True) and item.get('modname') not in ('assign', 'quiz'):
-                            add(f"module:{item['id']}", 'activity', item['name'], course['id'], item.get('description'),
-                                f"/course/view.php?id={int(course['id'])}#module-{int(item['id'])}")
+                if self.uploads:
+                    self.uploads.cursor = cid
+                try:
+                    options = {'options[0][name]': 'excludecontents', 'options[0][value]': 1} if self.uploads else {}
+                    sections = self.call('core_course_get_contents', courseid=cid, **options)
+                    if not isinstance(sections, list):
+                        continue
+                    modules = [item for section in sections if section.get('uservisible', True) and section.get('visible', True)
+                               for item in section.get('modules', []) if item.get('uservisible', True)
+                               and item.get('visible', True) and item.get('visibleoncoursepage', True)]
+                    if self.uploads:
+                        rows.extend(self.uploads.collect(cid, names[cid], (
+                            (m['modname'], m['id'], m['name']) for m in modules if m.get('modname') in MATERIALS)))
+                except (MoodleError, ValueError, KeyError, TypeError, AttributeError):
+                    continue  # Optional course content must not discard the student's deadlines.
+                for item in modules:
+                    if item.get('modname') in ('assign', 'quiz') or (self.uploads and item.get('modname') in MATERIALS):
+                        continue
+                    add(f"module:{item['id']}", 'activity', item['name'], cid, item.get('description'),
+                        f"/course/view.php?id={int(cid)}#module-{int(item['id'])}")
         if courses and {'mod_forum_get_course_forums', 'mod_forum_get_forum_discussions'} <= functions and time.monotonic() <= self.deadline - 10:
             forums = self.call('mod_forum_get_course_forums', **params)
             news = [forum for forum in forums if forum.get('type') == 'news'][:10]

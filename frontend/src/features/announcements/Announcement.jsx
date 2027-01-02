@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { apiRequest } from "../../api";
+import { useNotifications } from "../notifications/NotificationProvider";
 import styles from "./Announcement.module.css";
 import Modal from "../../components/Modal";
 import Skeleton, { SkeletonBar } from "../../components/Skeleton";
@@ -32,6 +33,8 @@ function PinIcon() {
 export default function Announcement({ roomId, readOnly = false }) {
     const [params] = useSearchParams();
     const focus = Number(params.get("announcement"));
+    const latestPost = useNotifications()?.notifications.find(item =>
+        item.kind === 'announcement' && item.groupKey?.startsWith(`${roomId}:`))?.id;
     const [values, setValues] = useState({ title: "", announcement: "" });
     const [announcements, setAnnouncements] = useState([]);
     const [showForm, setShowForm] = useState(false);
@@ -60,7 +63,7 @@ export default function Announcement({ roomId, readOnly = false }) {
         }
         loadAnnouncements();
         return () => { active = false; };
-    }, [roomId]);
+    }, [roomId, focus, latestPost]);
 
     function handleChange(event) {
         setValues(previous => ({ ...previous, [event.target.name]: event.target.value }));

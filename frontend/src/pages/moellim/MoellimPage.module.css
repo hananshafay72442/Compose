@@ -119,6 +119,8 @@
 .shareForm { display:grid; grid-template-columns:1fr 1fr auto; gap:12px; align-items:end; margin:18px 0; }
 .sharedRooms > div { display:flex; align-items:center; justify-content:space-between; gap:14px; border:1px solid var(--border); border-radius:10px; padding:14px; margin:10px 0; }
 .sharedRooms strong { display:block; font-size:13px; }.sharedRooms small { display:block; margin-top:5px; font-size:11px; color:var(--text-muted); }
+.sharedCourse { min-width:0; overflow-wrap:anywhere; }
+.announceUploads { display:flex; gap:10px; align-items:center; margin-top:12px; font-size:13px; color:var(--text-secondary); cursor:pointer; }
 @media(max-width:600px) { .universityArt { width:clamp(104px,28vw,128px); } .universityHero { gap:8px; } .shareForm { grid-template-columns:1fr; } .sharedRooms > div { align-items:start; flex-direction:column; } .platformPicker { gap:8px; } .platformPicker button { padding:12px 8px; } .platformPicker small { font-size:10px; } }
 @media(prefers-reduced-motion:reduce) { .floatingPage,.universityPulse { animation:none; } }
 

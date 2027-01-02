@@ -26,6 +26,18 @@ def announcement_data(record, user_id, role):
     }
 
 
+def stage_announcement(title, announcement, room_id, creator_id, *, automatic=False):
+    """Add a post and its alerts to the caller's transaction under the room lock."""
+    record = Announcements(title=title, announcement=announcement,
+                           room_id=room_id, creator_id=creator_id)
+    db.session.add(record)
+    db.session.flush()
+    reason = 'Moellim upload announced automatically.' if automatic else 'Announcement published.'
+    record_action(room_id, creator_id, 'announcement.create', 'announcement', record.id, reason)
+    recipients = publication_alerts(room_id, creator_id, 'announcement', record.id, record.title)
+    return record, recipients
+
+
 def create_announcement(title, announcement, room_id, creator_id):
     if not isinstance(title, str) or not isinstance(announcement, str):
         return {"error": "Title and announcement must be text."}, 400
@@ -38,13 +50,8 @@ def create_announcement(title, announcement, room_id, creator_id):
         return {"error": "Announcement is required."}, 400
     if len(announcement) > 10000:
         return {"error": "Announcement must be 10,000 characters or fewer."}, 400
-    record = Announcements(title=title, announcement=announcement,
-                           room_id=room_id, creator_id=creator_id)
-    db.session.add(record)
     try:
-        db.session.flush()
-        record_action(room_id, creator_id, 'announcement.create', 'announcement', record.id, 'Announcement published.')
-        recipients = publication_alerts(room_id, creator_id, 'announcement', record.id, record.title)
+        record, recipients = stage_announcement(title, announcement, room_id, creator_id)
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()

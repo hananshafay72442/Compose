@@ -1,7 +1,7 @@
 """Moodle dashboard session fallback when the university disables token issuance.
 
 Only session cookies are retained, encrypted by the connection layer. Passwords
-are used for login once. This method imports courses and the dashboard pending-work timeline.
+are used for login once. Course headings supplement the dashboard pending-work timeline.
 """
 import json
 import re
@@ -71,21 +71,25 @@ class WebClient:
         self.session.headers['User-Agent'] = 'Compose Moellim Integration'
         self.sesskey = None
         self.username = None
+        self.uploads = None
         if secret:
             data = json.loads(secret.removeprefix(PREFIX))
             self.sesskey, self.username = data['sesskey'], data['username']
             for cookie in data['cookies']:
                 self.session.cookies.set(cookie['name'], cookie['value'], domain=cookie['domain'], path=cookie['path'], secure=True)
 
-    def request(self, method, path, **kwargs):
+    def request(self, method, path, *, optional=False, **kwargs):
         # Follow only same-origin HTTPS redirects; never forward login/session
         # material to a different host or downgrade to HTTP.
         url = base_url() + path
         origin = urlsplit(base_url())
         try:
             for _ in range(6):
-                response = self.session.request(method, url, timeout=(5, 20), allow_redirects=False, **kwargs)
+                response = self.session.request(method, url, timeout=(3, 7) if optional else (5, 20),
+                                                allow_redirects=False, **kwargs)
                 if response.status_code in (301, 302, 303, 307, 308):
+                    if optional:
+                        raise ValueError()
                     url = urljoin(url, response.headers.get('Location', ''))
                     target = urlsplit(url)
                     if (target.scheme, target.netloc) != (origin.scheme, origin.netloc):
@@ -234,7 +238,11 @@ class WebClient:
         raise MoodleError('Moellim returned too many pending activities. Existing imports have been kept.')
 
     def activities(self, user_id):
-        return self.courses() + self.pending_work()
+        courses = self.courses()
+        rows = courses + self.pending_work()
+        if self.uploads is not None:
+            rows.extend(self.uploads.web_rows(self, courses))
+        return rows
 
     def close(self):
         self.session.close()
