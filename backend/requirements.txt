@@ -37,4 +37,4 @@ python-docx==1.2.0
 lxml==6.2.1
 
 icalendar==7.3.2
-recurring-ical-events==3.8.2
+recurring-ical-events==3.10.3
